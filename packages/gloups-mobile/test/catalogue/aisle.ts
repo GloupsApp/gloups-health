@@ -22,6 +22,7 @@ import {
 } from "@gloups/domain/rules/product";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -42,13 +43,14 @@ import { vi } from "vitest";
 
 import {
   Ambient,
-  PaintWindow,
+  PaintWindowLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import { ScanSession } from "../../src/ambient/components/ScanSession.ts";
 import * as Products from "../../src/catalogue/layer.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
+import { LogKnownLive } from "../../src/meals/log-known.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as SystemBackground from "../../src/native/services/SystemBackground.ts";
 import { NutrientPage } from "../../src/pages/nutrient.ts";
@@ -214,7 +216,13 @@ const Screens = Native.component({
                 Offline: () => OfflinePage(h, {}),
                 Product: ({ search }) => ProductPage(h, { props: search }),
                 Products: () => ProductsPage(h, {}),
-                Scanner: ({ search }) => ScannerPage(h, { props: search }),
+                Scanner: ({ search }) =>
+                  ScannerPage(h, {
+                    props: {
+                      ...search,
+                      covered: id !== Arr.lastNonEmpty(stack).id,
+                    },
+                  }),
                 Session: () => SessionPage(h, {}),
               }),
               Match.orElse(() => null)
@@ -227,6 +235,8 @@ const Screens = Native.component({
 
 /** What the person allows, and what the phone then answers. */
 export interface Camera {
+  /** How often the system asked. */
+  asked: number;
   granted: boolean;
   canAskAgain: boolean;
   /** What a question changes it to. */
@@ -236,6 +246,7 @@ export interface Camera {
 const cameraModule = (camera: Camera) => ({
   getCameraPermissionsAsync: () => Promise.resolve({ ...camera }),
   requestCameraPermissionsAsync: () => {
+    camera.asked += 1;
     camera.granted = camera.answer;
 
     return Promise.resolve({ ...camera });
@@ -246,7 +257,12 @@ const cameraModule = (camera: Camera) => ({
 export const makeAisle = Effect.fnUntraced(function* (
   around: Partial<Surroundings> = {}
 ) {
-  const camera: Camera = { answer: true, canAskAgain: true, granted: true };
+  const camera: Camera = {
+    answer: true,
+    asked: 0,
+    canAskAgain: true,
+    granted: true,
+  };
   vi.stubGlobal("expo", { modules: { ExpoCamera: cameraModule(camera) } });
   yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
   yield* TestClock.setTime(now);
@@ -254,7 +270,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const phone = yield* makePhone;
   const played: Haptics.Haptic[] = [];
   const pictures: { answer: () => Response } = {
-    answer: () => new Response(new Uint8Array([255, 216])),
+    answer: () => new Response(new Uint8Array([255, 216, 255])),
   };
   const shop: Shop = {
     away: false,
@@ -277,7 +293,7 @@ export const makeAisle = Effect.fnUntraced(function* (
     SystemBackground.layerTest(),
     http
   );
-  const layers = yield* Products.layer.pipe(
+  const layers = yield* Layer.merge(Products.layer, LogKnownLive).pipe(
     Layer.provideMerge(phone.app()),
     Layer.provideMerge(server(shop)),
     Layer.provideMerge(shelf.app()),
@@ -290,7 +306,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const open = Effect.fnUntraced(function* (route: AppRoute) {
     const context = yield* layers;
     const App = Component.provide(Screens, [
-      PaintWindow.layer,
+      PaintWindowLive,
       { provider: Ambient, props: () => ({ initial: { ...home, ...around } }) },
       { provider: SignedIn, props: () => ({ person: sam }) },
       ScanSession,
@@ -347,13 +363,9 @@ type Fires = Pick<Play.Play<never, never, never, never>, "fire">;
 export const press = (play: Fires) => (label: string) =>
   play.fire(labelled(label), "press", { x: 0, y: 0 });
 
-/** Tries a check again until it holds: the journal answers when it can. */
+/**
+ * Tries a check again until it holds: the journal answers when it can. The
+ * screen is only drawn again as it settles.
+ */
 export const soon = <A, E, R>(check: Effect.Effect<A, E, R>) =>
-  check.pipe(
-    Effect.sandbox,
-    Effect.retry({
-      times: 300,
-      while: () =>
-        TestClock.withLive(Effect.sleep("10 millis")).pipe(Effect.as(true)),
-    })
-  );
+  TestHost.settle.pipe(Effect.andThen(check), eventually);

@@ -73,10 +73,12 @@ export const GoalCard = <Msg>(
 
   if (draft.goal === "maintain") {
     return card.children(
-      Text(h, "caption", "inkSecondary").children(
-        t(language, "account.profile.stayAround")
-      ),
-      Text(h, "figure").children(weight)
+      h.view.children(
+        Text(h, "caption", "inkSecondary").children(
+          t(language, "account.profile.stayAround")
+        ),
+        Text(h, "figure").children(weight)
+      )
     );
   }
 
@@ -168,9 +170,11 @@ export const GoalCard = <Msg>(
       ),
     Slope(h, draft.goal === "lose"),
     h.view
+      // Two dates, or large text, take a line of their own.
       .style({
+        columnGap: space.md,
         flexDirection: "row",
-        gap: space.md,
+        flexWrap: "wrap",
         justifyContent: "space-between",
       })
       .children(

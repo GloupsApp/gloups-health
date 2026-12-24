@@ -14,7 +14,6 @@ export const site = {
   },
   summary:
     "Gloups is a mobile health app for keeping a food diary and talking things through with its AI coach.",
-  tagline: "A little care, every day.",
   title: "Gloups — Food diary and everyday health coach",
   // Change this when the page copy changes. Search engines only trust lastmod
   // while it stays accurate, so don't derive it from the build date.

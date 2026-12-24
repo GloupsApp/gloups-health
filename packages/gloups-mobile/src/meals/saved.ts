@@ -1,4 +1,5 @@
 import type { OutboxState } from "@gloups/client/Outbox";
+import { stateOf } from "@gloups/client/saved";
 import {
   type AccountState,
   newAccount,
@@ -8,7 +9,7 @@ import { analysesState, type QuotaState } from "@gloups/domain/rules/quota";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
-import type { Moment } from "./moment.ts";
+import type { PhoneTime } from "#sync/clock";
 
 /** A sheet of the server, saved or fresh, as the `shown…` functions take it. */
 export const sheetOf = AsyncResult.value;
@@ -25,9 +26,6 @@ export const outboxOf = <E>(outbox: AsyncResult.AsyncResult<OutboxState, E>) =>
     Option.getOrElse(() => nothingWaits)
   );
 
-export const entriesOf = <E>(outbox: AsyncResult.AsyncResult<OutboxState, E>) =>
-  outboxOf(outbox).entries;
-
 /** The person's latest meals, newest first. */
 export const mealsOf = <E>(
   habits: AsyncResult.AsyncResult<
@@ -35,8 +33,7 @@ export const mealsOf = <E>(
     E
   >
 ) =>
-  AsyncResult.value(habits).pipe(
-    Option.flatMap(({ state }) => state),
+  stateOf(habits).pipe(
     Option.match({ onNone: () => [], onSome: ({ meals }) => meals })
   );
 
@@ -53,7 +50,7 @@ export const analysesOf = <E>({
     { readonly state: Option.Option<AccountState> },
     E
   >;
-  readonly at: Moment | null;
+  readonly at: PhoneTime | null;
 }): QuotaState | null =>
   at === null
     ? null

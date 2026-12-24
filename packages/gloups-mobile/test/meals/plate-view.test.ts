@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import type { MealTip } from "@gloups/domain/Library/tips";
-import { atWallClock } from "@gloups/domain/rules/calendar";
+import { atWallClock, dayKey } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
@@ -18,6 +18,9 @@ const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const DATE = "2026-09-10";
 const at = (hour: number, minute: number, date = DATE) =>
   atWallClock(date, hour * 60 + minute, zone);
+
+/** The phone's time, at this instant. */
+const timeAt = (now: number) => ({ date: dayKey(now, zone), now, zone });
 
 const dinner = curry({ eatenAt: at(19, 20), mealType: "dinner" });
 
@@ -37,7 +40,7 @@ const plate = (
       },
       props: {
         adding: false,
-        at: { now: at(20, 20), zone },
+        at: timeAt(at(20, 20)),
         corrects: true,
         meal,
         pinned: null,
@@ -53,6 +56,13 @@ const isFood = (label: unknown) =>
   Predicate.isString(label) && Str.startsWith(label, "Show the details");
 
 layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
+  it.effect("leads from its figures to where they come from", () =>
+    Effect.gen(function* () {
+      const { play } = yield* plate();
+      yield* play.expect(labelled("Calculations and sources")).toExist();
+    })
+  );
+
   it.effect("shows one figure, and says it is an estimate", () =>
     Effect.gen(function* () {
       const { play } = yield* plate();
@@ -60,8 +70,8 @@ layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
         "438",
         "cal, roughly",
         "41\u00A0g prot.",
-        "52\u00A0g carbs.",
-        "5\u00A0g fat.",
+        "52\u00A0g carbs",
+        "5\u00A0g fat",
         "Basmati rice",
         "180 g",
         "Dinner · 7:20\u00A0PM",
@@ -69,6 +79,17 @@ layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
         yield* play.expect(Locator.text(text)).toExist();
       }
       yield* play.expect(Locator.text(/fiber/iu)).toBeAbsent();
+    })
+  );
+
+  it.effect("offers a photo only when there is one", () =>
+    Effect.gen(function* () {
+      const photo = labelled("See the photo full size");
+      const without = yield* plate({ ...dinner, photos: [] });
+      expect(without.props(photo)).toMatchObject({ accessible: false });
+
+      const pictured = yield* plate({ ...dinner, photos: ["sam/m1/0.jpg"] });
+      expect(pictured.props(photo)).toMatchObject({ accessible: true });
     })
   );
 
@@ -283,7 +304,7 @@ layer(phone(), { buildPerTest: true })("the moment of a meal", (it) => {
   it.effect("says so when the meal is not from today", () =>
     Effect.gen(function* () {
       const { play } = yield* plate(dinner, {
-        at: { now: at(9, 0, "2026-09-11"), zone },
+        at: timeAt(at(9, 0, "2026-09-11")),
       });
       yield* play
         .expect(Locator.text("Dinner · yesterday 7:20\u00A0PM"))

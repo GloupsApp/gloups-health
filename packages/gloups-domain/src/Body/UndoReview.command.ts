@@ -5,6 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Instant } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 
 export class ReviewUndone extends Domain.Event('ReviewUndone', {
   /** Which review, by when it was given. */
@@ -18,7 +19,7 @@ export class NothingToUndo extends Domain.Rejection('NothingToUndo', {}, { httpA
 
 /** Puts the calories back as they were before the latest move: the person disagreed, and that is allowed. */
 export class UndoReview extends Domain.Command('UndoReview', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { person: PersonId },
   events: [ReviewUndone],
   rejects: [NotYours, NothingToUndo],

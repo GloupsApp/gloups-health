@@ -15,7 +15,7 @@ export const turnOf: {
 } = dual(2, (person: PersonId, name: string): TurnId => TurnId.make(`${person}.${name}`));
 
 /** The name the phone gave it. */
-export function nameOf(turn: string): string {
+function nameOf(turn: string): string {
   return Str.slice(personOf(turn).length + 1)(turn);
 }
 

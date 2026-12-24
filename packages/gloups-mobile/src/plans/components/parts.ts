@@ -12,18 +12,6 @@ import type { TapOptions } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 
-/** A white group with round corners. */
-export const Card = <Msg>(h: Look<Msg>) => {
-  const { color, radius } = theme(h.reads.app.scheme);
-
-  return h.view.style({
-    backgroundColor: color.card,
-    borderCurve: "continuous",
-    borderRadius: radius.card,
-    overflow: "hidden",
-  });
-};
-
 /** The part of a row past its picture, under a hairline but for the first. */
 export const Line = <Msg>(h: Look<Msg>, index: number) => {
   const { hairline, scheme } = h.reads.app;

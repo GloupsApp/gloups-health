@@ -3,6 +3,7 @@ import { TestDevice } from "@effect/ui-native/testing";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 import * as Component from "effect/ui/Component";
 import { Locator, Play, TestHost } from "effect/ui/testing";
@@ -10,7 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
-  PaintWindow,
+  PaintWindowLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import type { Look } from "../../src/kit/theme.ts";
@@ -65,7 +66,7 @@ export const benchIn =
             view: (h, said) => h.view.children(view(h, said)),
           }),
           [
-            PaintWindow.layer,
+            PaintWindowLive,
             {
               provider: Ambient,
               props: () => ({ initial: { ...phoneOf, scheme } }),
@@ -90,7 +91,7 @@ export const bench = benchIn({});
 /** Finds what was given the native prop `name`: `Locator.attr` is for HTML. */
 export const withProp =
   (name: string) =>
-  (value: string | number): Locator.Locator =>
+  (value: string | number | boolean): Locator.Locator =>
     Locator.make(`${name}=${value}`, (root) =>
       Arr.filter(Locator.elements(root), ({ props }) => props?.[name] === value)
     );
@@ -100,5 +101,6 @@ export const labelled = withProp("accessibilityLabel");
 /** A phone for the bench, which keeps no time of its own. */
 export const phone = Layer.mergeAll(
   TestDevice.layer("ios"),
-  SystemBackground.layerTest()
+  SystemBackground.layerTest(),
+  AtomRegistry.layer
 ).pipe(Layer.provideMerge(TestHost.layer()));

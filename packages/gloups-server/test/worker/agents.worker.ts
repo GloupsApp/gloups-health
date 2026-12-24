@@ -8,34 +8,36 @@ import { FetchHttpClient, HttpRouter } from 'effect/http';
 import { McpLive } from '../../src/Agents/Mcp.ts';
 import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
 import { HealthzUntraced } from '../../src/Edge/Healthz.ts';
-import { RateLimits, ThrottleLive } from '../../src/Edge/RateLimits.ts';
+import { SubscriptionsLive } from '../../src/Billing/Subscriptions.ts';
+import { RateLimitsLive, ThrottleLive } from '../../src/Edge/RateLimits.ts';
+import { StrictCounterLive } from '../../src/Edge/StrictCounter.ts';
 import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
-import { AgentGrants } from '../../src/Identity/AgentGrants.ts';
-import { Auth } from '../../src/Identity/Auth.ts';
+import { AgentGrantsLive } from '../../src/Identity/AgentGrants.ts';
+import { AuthLive } from '../../src/Identity/Auth.ts';
 import { SessionLive } from '../../src/Identity/Session.ts';
-import { OfflineCatalogue } from '../../src/Library/OfflineCatalogue.ts';
-import { ProductImages } from '../../src/Library/ProductImages.ts';
-import { Photos } from '../../src/Photos/Photos.ts';
+import { OfflineCatalogueLive } from '../../src/Library/OfflineCatalogue.ts';
+import { ProductImagesLive } from '../../src/Library/ProductImages.ts';
+import { PhotosLive } from '../../src/Photos/Photos.ts';
 import { PhotoStoreLive } from '../../src/Photos/PhotoStore.ts';
-import { Settings } from '../../src/Settings.ts';
+import { SettingsLive } from '../../src/Settings.ts';
 import { observeRequests } from '../../src/Telemetry/Metrics.ts';
-import { MobileEvents } from '../../src/Telemetry/MobileEvents.ts';
+import { MobileEventsLive } from '../../src/Telemetry/MobileEvents.ts';
 import { PrivateTelemetry } from '../../src/Telemetry/PrivateTelemetry.ts';
 
-const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
-  Layer.provideMerge(Auth.layer),
+const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
+  Layer.provideMerge(AuthLive),
   Layer.provideMerge(ThrottleLive),
   Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide([PhotoStoreLive, SilentModel]))),
   Layer.provideMerge(
     Layer.mergeAll(
       AccountDirectoryLive,
       HealthzUntraced,
-      MobileEvents.layer,
-      OfflineCatalogue.layer,
-      Photos.layer,
-      // No test here asks for a picture.
-      ProductImages.layer.pipe(Layer.provide(FetchHttpClient.layer)),
-      RateLimits.layer,
+      MobileEventsLive,
+      OfflineCatalogueLive,
+      PhotosLive,
+      // No test here asks for a picture, nor of the store.
+      Layer.merge(ProductImagesLive, SubscriptionsLive).pipe(Layer.provide(FetchHttpClient.layer)),
+      RateLimitsLive.pipe(Layer.provide(StrictCounterLive)),
     ),
   ),
   Layer.provideMerge(Cloudflare.D1.QueryDatabaseBinding),
@@ -47,7 +49,7 @@ const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
     DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }),
   ]),
   Layer.provideMerge(PrivateTelemetry),
-  Layer.provideMerge(Settings.layer),
+  Layer.provideMerge(SettingsLive),
 );
 
 /** The three doors on one router, as the API hosts them: the edge, the journal and the agents' own. */

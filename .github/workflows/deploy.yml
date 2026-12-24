@@ -13,13 +13,23 @@ on:
         default: staging
         type: string
       action:
-        description: Deploy or destroy (destroy refuses prod and staging)
+        description: Plan only shows what a deploy would change (destroy refuses prod)
         required: true
         default: deploy
         type: choice
         options:
           - deploy
+          - plan
           - destroy
+      cutover:
+        description: Who answers, for a rehearsal. Production ignores it and reads the GLOUPS_CUTOVER variable
+        required: true
+        default: open
+        type: choice
+        options:
+          - open
+          - importing
+          - "off"
 
 permissions:
   contents: read
@@ -51,13 +61,14 @@ env:
 jobs:
   deploy:
     if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy')
+      (github.event_name != 'workflow_dispatch' || inputs.action != 'destroy')
       && github.event.action != 'closed'
       && github.actor != 'dependabot[bot]'
       && (github.event_name != 'pull_request'
         || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A new view waits for its history, in a deploy that can take half an hour.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,9 +80,24 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
-      - name: Deploy with Alchemy
-        run: bun alchemy deploy --stage "${{ env.STAGE }}" --yes
+      # `nx run` fails on an unknown project, where `run-many` builds nothing.
+      - run: bun run contracts:build
+      - run: bun run nx run @gloups/ui:build
+      # Names a missing credential in seconds.
+      - run: bun alchemy provider check-env
+        env: &credentials
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The old database is still in the state of production and of open
+          # previews, and a plan stops at a resource it has no provider for.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_ORG_ID: ${{ vars.NEON_ORG_ID }}
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
+          AXIOM_ORG_ID: ${{ vars.AXIOM_ORG_ID }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy (or plan) with Alchemy
+        run: bun alchemy ${{ inputs.action == 'plan' && 'plan' || 'deploy --yes' }} --stage "$STAGE"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -79,9 +105,21 @@ jobs:
           NEON_ORG_ID: ${{ vars.NEON_ORG_ID }}
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           AXIOM_ORG_ID: ${{ vars.AXIOM_ORG_ID }}
-          GLOUPS_STAGE: ${{ env.STAGE }}
+          # Unset, production's addresses stay with the old server and every
+          # other stage is open. Only production reads the variable, so nothing
+          # else closes with it while its data moves.
+          GLOUPS_CUTOVER: ${{ env.STAGE == 'prod' && vars.GLOUPS_CUTOVER || env.STAGE != 'prod' && inputs.cutover || '' }}
+          # The two that open people's journals never reach a pull request's
+          # code, nor its preview: empty counts as unset. The first is read
+          # while importing only, the second opens the list of photos.
+          GLOUPS_IMPORT_SECRET: ${{ github.event_name != 'pull_request' && secrets.GLOUPS_IMPORT_SECRET || '' }}
+          GLOUPS_OWNER_SECRET: ${{ github.event_name != 'pull_request' && secrets.GLOUPS_OWNER_SECRET || '' }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Who answers in production and staging. Written here, so that changing
+          # it is a pull request: the privacy policy and the consent name them.
+          GLOUPS_AI_PROVIDER: cloudflare
+          # Read only when that says `anthropic`. A preview's answers are scripted.
+          ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
           REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
           REVENUECAT_PROJECT_ID: ${{ vars.REVENUECAT_PROJECT_ID }}
           REVENUECAT_WEBHOOK_SECRET: ${{ secrets.REVENUECAT_WEBHOOK_SECRET }}
@@ -96,6 +134,22 @@ jobs:
           PULL_REQUEST: ${{ github.event.number }}
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # For the test below, and in the log for who rehearses the cutover.
+      - name: Read the stage's addresses
+        if: env.STAGE != 'prod' && inputs.action != 'plan'
+        shell: bash
+        run: |
+          bun alchemy state read "Gloups/$STAGE/output" --log-level none \
+            | jq -er '"GLOUPS_TEST_API=\(.apiUrl)", "GLOUPS_TEST_WEB=\(.webUrl)"' | tee -a "$GITHUB_ENV"
+        env: *credentials
+      # What a preview answers is scripted, so testing it costs no model call.
+      - name: Test the preview
+        if: github.event_name == 'pull_request'
+        working-directory: packages/gloups-server
+        run: bun test ./test/worker/worker.test.ts
+        env:
+          ALCHEMY_PROFILE: gloups-none
+          CLOUDFLARE_ACCOUNT_ID: "00000000000000000000000000000000"
 
   cleanup:
     if: >-
@@ -119,21 +173,16 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
+      # `nx run` fails on an unknown project, where `run-many` builds nothing.
+      - run: bun run contracts:build
+      - run: bun run nx run @gloups/ui:build
       - name: Guard against destroying production
         run: |
-          if [ "${{ env.STAGE }}" = "prod" ] || [ "${{ env.STAGE }}" = "staging" ]; then
-            echo "::error::Refusing to destroy protected stage ${{ env.STAGE }}"
+          if [ "$STAGE" = "prod" ]; then
+            echo "::error::Refusing to destroy production"
             exit 1
           fi
-      - name: Destroy preview stage
-        run: bun alchemy destroy --stage "${{ env.STAGE }}" --yes
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_ORG_ID: ${{ vars.NEON_ORG_ID }}
-          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
-          AXIOM_ORG_ID: ${{ vars.AXIOM_ORG_ID }}
-          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # `staging` too: the cutover's rehearsal leaves a copy of real data there.
+      - name: Destroy the stage
+        run: bun alchemy destroy --stage "$STAGE" --yes
+        env: *credentials

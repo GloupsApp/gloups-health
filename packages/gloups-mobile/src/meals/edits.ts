@@ -52,7 +52,7 @@ export const MealEdit = UiSchema.TaggedEnum({
 });
 export type MealEdit = typeof MealEdit.Type;
 
-export interface Editing {
+interface Editing {
   readonly edit: MealEdit;
   readonly day: DayId;
   readonly meal: DayMeal;

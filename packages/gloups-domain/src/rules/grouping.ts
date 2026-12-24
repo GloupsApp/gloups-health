@@ -178,7 +178,7 @@ function unmatched(ours: readonly string[], theirs: readonly string[]): string[]
  * "juiced monster ripper" and "juiced monster mango" are a chain waiting to
  * happen, and one such chain swallowed a whole range.
  */
-export const conflicting: {
+const conflicting: {
   (right: Entry): (left: Entry) => boolean;
   (left: Entry, right: Entry): boolean;
 } = dual(2, (left: Entry, right: Entry): boolean => {

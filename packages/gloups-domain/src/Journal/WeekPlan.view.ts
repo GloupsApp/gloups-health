@@ -11,8 +11,8 @@ import { PlannedMeal } from '../rules/planned.ts';
 import { Session } from '../Session.middleware.ts';
 import { isWeekId, WeekId, weekOfDay } from './Week.id.ts';
 
-export const PlannedDay = Schema.Struct({ date: Schema.String, plans: Schema.Array(PlannedMeal) });
-export type PlannedDay = typeof PlannedDay.Type;
+const PlannedDay = Schema.Struct({ date: Schema.String, plans: Schema.Array(PlannedMeal) });
+type PlannedDay = typeof PlannedDay.Type;
 
 const byDate = Order.mapInput(Order.String, (day: PlannedDay) => day.date);
 

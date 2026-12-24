@@ -79,6 +79,29 @@ describe("days", () => {
     ]);
   });
 
+  it("rank the first of a month in French", () => {
+    const first = atWallClock("2026-10-01", 12 * 60, PHONE_ZONE);
+
+    expect([
+      formatDay("2027-01-01", FRENCH),
+      formatDay("2027-01-01", ENGLISH),
+      formatShortDay("2026-10-01", "fr"),
+      formatReadingDay(first, "fr"),
+      formatFullReadingDay(first, "fr"),
+      formatArrival(
+        { earliest: "2027-02-01", latest: "2027-02-20", onDate: "2027-02-10" },
+        FRENCH
+      ),
+    ]).toStrictEqual([
+      "1er janvier",
+      "January 1",
+      "1er oct.",
+      "Jeu. 1er oct.",
+      "jeudi 1er octobre",
+      "entre le 1er et le 20 février",
+    ]);
+  });
+
   it("shorten where room is short", () => {
     expect([
       formatShortDay("2026-09-12", "en"),

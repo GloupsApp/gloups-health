@@ -2,12 +2,13 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import { RuntimeContext } from 'alchemy';
 import { Context, Effect, Layer, Stream } from 'effect';
 import { HttpClient } from 'effect/http';
+import { bindingContext } from '../binding-context.ts';
 import { CatalogBucket } from './CatalogBucket.ts';
 import { LibraryDb } from './LibraryDb.ts';
 import type { CatalogBucketClient } from './OfflineCatalogue.ts';
 import { askingOpenFoodFacts, fetchImage } from './OpenFoodFacts.ts';
 
-export interface ProductImagesParts {
+interface ProductImagesParts {
   readonly bucket: CatalogBucketClient;
   readonly http: HttpClient.HttpClient;
   /** Where the picture of a product is found outside, when it has one. */
@@ -21,31 +22,31 @@ export class ProductImages extends Context.Service<
     /** The thumbnail, or the `full` picture. Null when there is none to be had. */
     open(image: { readonly barcode: string; readonly full: boolean }): Effect.Effect<Stream.Stream<Uint8Array, Cloudflare.R2.R2Error> | null>;
   }
->()('@gloups/server/Library/ProductImages') {
-  static readonly layer = Layer.effect(
-    ProductImages,
-    Effect.gen(function* () {
-      const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
-      const db = yield* Cloudflare.D1.QueryDatabase(LibraryDb);
-      const http = yield* HttpClient.HttpClient;
-      const address = db.prepare(
-        `SELECT coalesce(
-           (SELECT nullif("imageUrl", '') FROM entry WHERE barcode = ?1),
-           (SELECT nullif(json_extract(stored, '$.product.imageUrl'), '') FROM product WHERE barcode = ?1)
-         ) AS address`,
-      );
-      return yield* productImagesIn({
-        bucket,
-        http,
-        addressOf: (barcode) => address.bind(barcode).first<string>('address'),
-      });
-    }),
-  );
-}
+>()('@gloups/server/Library/ProductImages') {}
 
-export const productImagesIn = Effect.fnUntraced(function* ({ bucket, http, addressOf }: ProductImagesParts) {
+export const ProductImagesLive = Layer.effect(
+  ProductImages,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
+    const db = yield* Cloudflare.D1.QueryDatabase(LibraryDb);
+    const http = yield* HttpClient.HttpClient;
+    const address = db.prepare(
+      `SELECT coalesce(
+         (SELECT nullif("imageUrl", '') FROM entry WHERE barcode = ?1),
+         (SELECT nullif(json_extract(stored, '$.product.imageUrl'), '') FROM product WHERE barcode = ?1)
+       ) AS address`,
+    );
+    return yield* productImagesIn({
+      bucket,
+      http,
+      addressOf: (barcode) => address.bind(barcode).first<string>('address'),
+    });
+  }),
+);
+
+const productImagesIn = Effect.fnUntraced(function* ({ bucket, http, addressOf }: ProductImagesParts) {
   // Bindings ask for the runtime in their types alone.
-  const runtime = yield* Layer.build(RuntimeContext.phantom);
+  const runtime = yield* bindingContext;
   const client = askingOpenFoodFacts(http);
 
   return ProductImages.of({

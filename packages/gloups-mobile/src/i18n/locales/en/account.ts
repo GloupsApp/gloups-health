@@ -36,7 +36,7 @@ export const account = {
     intro:
       "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
     points: {
-      ai: "Your meal photos and your messages to the coach, with the useful context (meals, weight, goal, allergies), are sent to Claude, an AI model run by Anthropic in the United States. Anthropic doesn’t use them to train its models.",
+      ai: "Your meal photos and your messages to the coach, with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
       neverSold: "It’s never sold, or used for advertising.",
       storage: "It’s stored in the European Union.",
       withdraw:
@@ -90,6 +90,7 @@ export const account = {
     intro: "Moving more than usual raises your daily goal.",
     reading: "Reading...",
     reads: "Gloups reads",
+    nothing: "Nothing arrived? Check what Gloups may read in the Health app.",
     rows: {
       activity: "Calories burned",
       steps: "Steps and workouts",
@@ -205,18 +206,24 @@ export const account = {
       rate: "{{rate}} kg",
       targetWeightKilos: "Target weight in kilos",
       title: "Where do you want to go?",
-      tooFast: "Too fast to keep up. {{rate}} kg a week would hold better.",
+      tooFast:
+        "That takes more than a quarter of what you burn. {{rate}} kg a week is gentler.",
+      tooFastGain:
+        "That is more than {{percent}}% of your weight a week, past what is advised to build muscle. {{rate}} kg a week is enough.",
       underFloor:
         "Below {{floor}} kg, you’d drop under the healthy threshold. Aim for {{floor}} kg at least.",
     },
     goals: {
-      gain: { detail: "A light surplus, more protein", label: "Build muscle" },
+      gain: {
+        detail: "A light surplus, with strength training",
+        label: "Build muscle",
+      },
       lose: { detail: "About 0.5 kg a week", label: "Lose weight" },
       maintain: { detail: "Stay where you are", label: "Maintain" },
     },
     healthCard: {
       body: "You’ll just have to check.",
-      connect: "Connect",
+      connect: "Fill in from Health",
       title: "Gloups can read your height and weight in {{store}}",
     },
     hints: {
@@ -256,7 +263,6 @@ export const account = {
       terms: "Terms",
     },
     noneFound: "No subscription found on your {{store}} account.",
-    notAvailable: "Subscriptions aren’t available in this version yet.",
     offerUnavailable: "The offer isn’t available right now.",
     paid: {
       body: "Unlimited analyses and coach. Manage your subscription in your {{store}} account.",
@@ -271,32 +277,26 @@ export const account = {
     reasons: {
       coach: {
         body: "Your requests come back Monday. With a subscription, you can write to it whenever you want.",
-        closed: "Your requests come back Monday. Unlimited is coming soon.",
         stay: "Wait for Monday",
         title: "Your coach, whenever you want",
       },
       low: {
         body: "With a subscription, you snap as much as you like.",
-        closed:
-          "Your 3 analyses come back tomorrow morning. Unlimited is coming soon.",
         stay: "Keep my last analysis",
         title: "One analysis left today",
       },
       quota: {
         body: "They come back tomorrow morning. With a subscription, you snap as much as you like.",
-        closed: "They come back tomorrow morning. Unlimited is coming soon.",
         stay: "Keep going with 3 analyses a day",
         title: "You’ve used your 3 analyses for today",
       },
       settings: {
         body: "Free, 3 analyses a day. With a subscription, everything is unlimited.",
-        closed: "Free, 3 analyses a day. Unlimited is coming soon.",
         stay: "Stay on free",
         title: "Gloups Unlimited",
       },
     },
     restored: "Your subscription is back.",
-    soon: "Soon",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",
@@ -304,7 +304,7 @@ export const account = {
     },
   },
   policy: {
-    body: "It now says where your journal is kept, who handles crash reports, and how long erasing your account takes.",
+    body: "It now says where your journal is kept, which AI reads your meals and who runs it, who handles crash reports, and how long erasing your account takes.",
     read: "Read it",
     title: "Our privacy policy has changed",
   },
@@ -352,8 +352,10 @@ export const account = {
     inUnit: "{{label}}, in {{unit}}",
     keepPace: "If you keep this pace",
     linkHealth: "Connect Health",
+    maxGain:
+      "Gloups suggests {{rate}} kg a week at most. Past about {{percent}}% of your weight a week, more of it may be fat.",
     maxPace:
-      "Sustainable max: {{rate}} kg a week. Past that, the weight comes back fast.",
+      "Gloups suggests {{rate}} kg a week at most, to stay under a quarter of what you burn.",
     meals: "Your meals",
     minor: "Gloups calculates for adults, 18 and over.",
     no: "No",

@@ -5,10 +5,12 @@ import {
   budgetOf,
   Change,
   changed,
+  gentlePace,
   isSavable,
   isTooFast,
   limitsOf,
   type ProfileDraft,
+  startingPace,
   suggestedTarget,
 } from "../../src/profile/draft.ts";
 import { ratesOf } from "../../src/profile/rates.ts";
@@ -40,6 +42,11 @@ const gains = (keepsTarget: boolean) =>
 const loses = (safeRateKgPerWeek: number) =>
   after(Change.Goal({ goal: "lose", keepsTarget: true, safeRateKgPerWeek }))
     .rateKgPerWeek;
+
+const paces = (change: Partial<ProfileDraft>) =>
+  Arr.map(["lose", "maintain", "gain"] as const, (goal) =>
+    startingPace({ draft: { ...draft, ...change, goal }, now })
+  );
 
 const skip = (moment: "breakfast" | "dinner" | "lunch") =>
   Change.Meal({ isEaten: false, moment });
@@ -130,16 +137,48 @@ describe("the figures", () => {
 
     expect(isTooFast({ draft: fast, maintenanceKcal: 2000 })).toBe(true);
     expect(isTooFast({ draft: fast, maintenanceKcal: 4000 })).toBe(false);
+  });
+
+  it("warn past half a percent of the weight a week, for a gain", () => {
+    const gain = { ...draft, goal: "gain", targetWeightKg: 80 } as const;
+    const isFast = (rateKgPerWeek: number, weightKg: number) =>
+      isTooFast({
+        draft: { ...gain, rateKgPerWeek, weightKg },
+        maintenanceKcal: 2000,
+      });
+
+    expect([isFast(0.25, 45), isFast(0.5, 75), isFast(0.5, 100)]).toStrictEqual(
+      [false, true, false]
+    );
     expect(
-      isTooFast({ draft: { ...fast, goal: "gain" }, maintenanceKcal: 2000 })
-    ).toBe(false);
+      Arr.map(
+        ratesOf({ draft: gain, language: "en", maintenanceKcal: 2000, now }),
+        ({ warning }) => warning
+      )
+    ).toStrictEqual([null, "Too fast", "Too fast"]);
+  });
+
+  it("suggest no pace past those there are to pick from", () => {
+    expect(
+      Arr.map([1900, 2200, 4400], (maintenanceKcal) =>
+        gentlePace({ draft, maintenanceKcal })
+      )
+    ).toStrictEqual([0.25, 0.5, 0.75]);
+    expect(
+      gentlePace({ draft: { ...draft, goal: "gain" }, maintenanceKcal: 0 })
+    ).toBe(0.25);
+  });
+
+  it("start each goal on its own pace, or a slower one that does not warn", () => {
+    // Half a kilo a week is past a quarter of what she burns, not of his.
+    expect(paces({ birthYear: 1996 })).toStrictEqual([0.25, 0, 0.25]);
+    expect(paces({ sex: "male" })).toStrictEqual([0.5, 0, 0.25]);
   });
 
   it("say what each pace costs, and when it arrives", () => {
     const rates = ratesOf({
       draft,
       language: "en",
-      locale: "en-US",
       maintenanceKcal: 2000,
       now,
     });

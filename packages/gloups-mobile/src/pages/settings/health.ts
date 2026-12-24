@@ -1,4 +1,5 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as Linking from "@effect/ui-native/kit/Linking";
 import { Switch } from "@effect/ui-native/kit/Switch";
 import * as Native from "@effect/ui-native/Native";
 import type { Language } from "@gloups/domain/rules/language";
@@ -10,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
+import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Intro } from "#kit/Intro";
@@ -51,6 +53,7 @@ const Message = UiSchema.TaggedEnum({
     connected: Schema.Boolean,
     preferences: HealthPreferences,
   },
+  PressedSettings: {},
   PressedSync: {},
   Connected: { granted: Schema.Boolean },
   Synced: { outcome: Outcome },
@@ -271,6 +274,27 @@ const Choices = (
   );
 };
 
+/** Health never says what it was refused, only that there is nothing. */
+const Nothing = (h: Look<Message>) => {
+  const { language, scheme } = h.reads.app;
+  const { space } = theme(scheme);
+
+  return h.view
+    .style({ alignItems: "flex-start", gap: space.sm, paddingLeft: space.lg })
+    .children(
+      Text(h, "caption", "inkSecondary").children(
+        t(language, "account.health.nothing")
+      ),
+      Button(h, {
+        id: "settings",
+        label: t(language, "common.openSettings"),
+        onPress: Message.PressedSettings(),
+        size: "compact",
+        variant: "secondary",
+      })
+    );
+};
+
 /** Health, and what goes from it to Gloups. Only iOS has one to connect. */
 export const HealthPage = Native.component({
   name: "HealthPage",
@@ -306,6 +330,8 @@ export const HealthPage = Native.component({
             outcome: () => ({ days: 0, status: "denied" as const }),
           }),
     PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
+    PressedSettings: ($) =>
+      $.run(Linking.OpenSettings.make({}).pipe(Command.asNoop)),
     PressedSync: ($) => {
       const { outcome } = $.model;
       const isLinked =
@@ -362,6 +388,9 @@ export const HealthPage = Native.component({
                 words: t(language, "account.health.intro"),
               }),
               Store(h, { available, busy, outcome }),
+              (outcome?.status === "denied" ||
+                (outcome?.status === "synced" && outcome.days === 0)) &&
+                Nothing(h),
               h.view.style({ gap: 6 }).children(
                 Eyebrow(h)
                   .style({ paddingHorizontal: space.lg })

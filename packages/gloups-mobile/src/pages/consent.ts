@@ -16,7 +16,7 @@ import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Heading, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
-import { KeepPolicyRead, StartFrom } from "#session/commands";
+import { StartFrom } from "#session/commands";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
 import { EraseEverything, NotErased } from "#session/leaving";
@@ -118,7 +118,6 @@ export const ConsentPage = Native.component({
     Erased: ($) => $.send(Session, SessionMessage.Left({ why: "erased" })),
     Kept: ($) =>
       $.run(
-        KeepPolicyRead.make().pipe(Command.asNoop),
         (hasProfile($.queries.body)
           ? StartFrom.make({ route: AppRoute.Tabs() })
           : AppRoute.Onboarding.replace()

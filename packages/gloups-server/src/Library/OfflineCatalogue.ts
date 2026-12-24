@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { type OfflineCountry, OfflineManifest } from '@gloups/domain/Catalogue.external';
-import { RuntimeContext } from 'alchemy';
 import { Context, Effect, Layer, Schema, Struct } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { CatalogBucket } from './CatalogBucket.ts';
 
 /** What a country's build is called, both where it is made and where phones find it. */
@@ -34,19 +34,19 @@ export class OfflineCatalogue extends Context.Service<
     /** What changed since the build before, as JSON. */
     openChanges(country: OfflineCountry): Effect.Effect<Cloudflare.R2.ObjectBody | null>;
   }
->()('@gloups/server/Library/OfflineCatalogue') {
-  static readonly layer = Layer.effect(
-    OfflineCatalogue,
-    Effect.gen(function* () {
-      const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
-      return yield* offlineCatalogueIn(bucket);
-    }),
-  );
-}
+>()('@gloups/server/Library/OfflineCatalogue') {}
 
-export const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
+export const OfflineCatalogueLive = Layer.effect(
+  OfflineCatalogue,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
+    return yield* offlineCatalogueIn(bucket);
+  }),
+);
+
+const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
   // Bindings ask for the runtime in their types alone.
-  const runtime = yield* Layer.build(RuntimeContext.phantom);
+  const runtime = yield* bindingContext;
 
   const manifest = Effect.fn('OfflineCatalogue.manifest')(function* (country: OfflineCountry) {
     const object = yield* bucket.get(inBucket(offlineFiles(country).manifest));

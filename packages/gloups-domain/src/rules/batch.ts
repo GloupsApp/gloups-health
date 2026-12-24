@@ -9,8 +9,8 @@ import type { Language } from './language.ts';
 import type { MealType } from './meal.ts';
 import { type Ingredient, mealTargetKcal, type Plan, planOf } from './planned.ts';
 
-/** Food kept cold at 0-4°C holds three days (ANSES); past that, a box goes to the freezer. */
-export const FRIDGE_DAYS = 3;
+/** Anses advises less than three days in the fridge for a cooked dish; past two, a box goes to the freezer. */
+export const FRIDGE_DAYS = 2;
 /** A proposal older than this is not waiting for anyone any more. */
 export const DRAFT_MS = 2 * 60 * 60 * 1000;
 /** A session stays current for the week after it is cooked. */
@@ -57,7 +57,7 @@ export interface BatchRecipe {
  * One line of the session, across all recipes. A passive step runs on its own
  * (the oven, a simmer) and is where the next active steps slot in.
  */
-export interface BatchStep {
+interface BatchStep {
   readonly text: string;
   readonly minutes: number;
   readonly appliance: Appliance | null;
@@ -67,7 +67,7 @@ export interface BatchStep {
 }
 
 /** A line of the session's shopping, with the dishes it goes into, as indices into the recipes. */
-export interface BatchIngredient extends Ingredient {
+interface BatchIngredient extends Ingredient {
   readonly recipes: readonly number[];
 }
 

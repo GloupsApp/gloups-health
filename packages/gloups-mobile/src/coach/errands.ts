@@ -36,12 +36,12 @@ export const monthsFor = ({
   moment,
 }: {
   readonly errands: readonly Errand[];
-  readonly moment: { readonly today: string; readonly zone: string } | null;
+  readonly moment: { readonly date: string; readonly zone: string } | null;
 }): string[] =>
   moment === null
     ? []
     : Arr.dedupe([
-        ...monthsUntil(moment.today),
+        ...monthsUntil(moment.date),
         ...Arr.flatMap(errands, ({ askedAt }) => {
           const date = dayKey(askedAt, moment.zone);
 
@@ -65,12 +65,14 @@ const run = ({
       }).pipe(Command.asNoop)
     : Keep.make({
         commandId: errand.commandId,
-        draft: {
-          write: RemoveMeal.make({
-            day: dayOf(person, date),
-            mealId: errand.mealId,
-          }),
-        },
+        drafts: [
+          {
+            write: RemoveMeal.make({
+              day: dayOf(person, date),
+              mealId: errand.mealId,
+            }),
+          },
+        ],
       }).pipe(
         // Its row tells how it goes, from what waits on this phone.
         Command.match({

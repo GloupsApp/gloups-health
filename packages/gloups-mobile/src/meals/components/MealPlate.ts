@@ -11,18 +11,20 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { MealPhoto } from "#cards/MealPhoto";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatCalories, formatGrams, formatKcal } from "#format/format";
 import { MACROS } from "#format/macros";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { arrive } from "#kit/motion";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { PhoneTime } from "#sync/clock";
 
 import { MealEdit } from "../edits.ts";
-import { Moment } from "../moment.ts";
-import { Answer, Card, Dot, rule } from "./look.ts";
+import { Answer, Dot, rule } from "./look.ts";
 import { MealItemRow } from "./MealItemRow.ts";
 import { MealMoment } from "./MealMoment.ts";
 
@@ -35,7 +37,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const MealPlateEvents = UiSchema.TaggedEnum({
+const MealPlateEvents = UiSchema.TaggedEnum({
   Edited: { edit: MealEdit },
   PressedAdd: {},
   PressedCorrect: {},
@@ -88,12 +90,14 @@ const Thumbnails = (h: Look<Message>, meal: DayMeal) => {
     id: "photo",
     onPress: Message.PressedPhoto(),
   })
-    .prop(
-      "accessibilityLabel",
-      count > 1
-        ? t(language, "home.headline.photos", { n: count })
-        : t(language, "home.headline.photo")
-    )
+    .props({
+      accessibilityLabel:
+        count > 1
+          ? t(language, "home.headline.photos", { n: count })
+          : t(language, "home.headline.photo"),
+      // A drawing leads nowhere.
+      accessible: count > 0,
+    })
     .children(
       count > 1
         ? square
@@ -116,7 +120,7 @@ const Headline = (
     meal,
     thumbnail,
   }: {
-    readonly at: Moment;
+    readonly at: PhoneTime;
     readonly meal: DayMeal;
     readonly thumbnail: boolean;
   }
@@ -149,7 +153,7 @@ const Headline = (
       accessibilityLabel: Arr.join(
         Arr.map(LINE, ({ key, label }) =>
           t(language, "home.headline.macro", {
-            grams: Math.round(totals[`${key}G`]),
+            count: Math.round(totals[`${key}G`]),
             label: label(language),
           })
         ),
@@ -166,7 +170,7 @@ const Headline = (
           .children(
             Dot(h, key),
             Text(h, "caption", "inkSecondary").children(
-              `${formatGrams(totals[`${key}G`])} ${Str.toLowerCase(short(language))}.`
+              `${formatGrams(totals[`${key}G`])} ${Str.toLowerCase(short(language))}`
             )
           )
       )
@@ -190,7 +194,9 @@ const Headline = (
           })
         )
       ),
-    h.view.style({ gap: space.xs }).children(figure, macros)
+    h.view
+      .style({ gap: space.xs })
+      .children(figure, macros, SourcesLink(h, { props: { look: "line" } }))
   );
 };
 
@@ -321,7 +327,7 @@ const Whole = (
   } as const;
   const addFood = t(language, "logging.mealResult.addFood");
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: space.xs, paddingLeft: space.lg })
     .children(
       Tap(h, {
@@ -366,7 +372,7 @@ const Whole = (
 export const MealPlate = Native.component({
   name: "MealPlate",
   props: Schema.Struct({
-    at: Moment,
+    at: PhoneTime,
     meal: DayMeal,
     /** Off when the screen already shows the photo above. */
     thumbnail: Schema.Boolean,
@@ -439,7 +445,7 @@ export const MealPlate = Native.component({
             Eyebrow(h)
               .style({ marginLeft: space.lg })
               .children(t(app.language, "logging.mealResult.onThePlate")),
-            Card(h)
+            Group(h)
               .style({ paddingLeft: space.lg })
               .children(
                 Arr.map(unsure, (item, index) => row(item, index > 0)),

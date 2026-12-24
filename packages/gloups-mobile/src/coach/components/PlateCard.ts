@@ -46,7 +46,7 @@ export const PlateCard = <Msg>(
         .props({
           accessibilityLabel: t(language, "planning.coach.plate.a11y", {
             kcal,
-            protein: plate.proteinG,
+            count: plate.proteinG,
             title: plate.title,
           }),
           accessible: true,

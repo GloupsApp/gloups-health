@@ -5,7 +5,7 @@ import type { Cooking } from '../Kitchen/Cooking.aggregate.ts';
 import { BatchDrafted } from '../Kitchen/DraftBatch.command.ts';
 import type { Favorites } from '../Kitchen/Favorites.aggregate.ts';
 import { FavoritePinned } from '../Kitchen/PinFavorite.command.ts';
-import { PantrySet } from '../Kitchen/SetPantry.command.ts';
+import { PantrySet } from '../Kitchen/ChangePantry.command.ts';
 import type { ShoppingList } from '../Kitchen/ShoppingList.aggregate.ts';
 import { ShoppingItemsAdded } from '../Kitchen/StockUp.command.ts';
 import { FavoriteUsed } from '../Kitchen/UseFavorite.command.ts';

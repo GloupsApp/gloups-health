@@ -169,15 +169,17 @@ const eventually = <A, E, R>(check: Effect.Effect<A, E, R>) =>
 interface Call {
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
-  /** The bytes of a photo, which nobody here looks at. */
+  /** What a photo holds after its first bytes. */
   readonly jpeg?: string;
 }
+
+const photographed = (text: string) => Uint8Array.of(0xff, 0xd8, 0xff, ...new TextEncoder().encode(text));
 
 /** One request, whatever its status, its redirect handed back. */
 const send = (method: 'GET' | 'HEAD' | 'POST' | 'PUT', url: string, { headers = {}, jpeg, json: body }: Call = {}) => {
   let request = HttpClientRequest.make(method)(url, { headers });
   if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
-  if (jpeg !== undefined) request = HttpClientRequest.bodyText(request, jpeg, 'image/jpeg');
+  if (jpeg !== undefined) request = HttpClientRequest.bodyUint8Array(request, photographed(jpeg), 'image/jpeg');
   return HttpClient.execute(request).pipe(
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: 'manual' }),
     Effect.provide(FetchHttpClient.layer),
@@ -489,6 +491,7 @@ const deployApi = (stage: string, env: Readonly<Record<string, string>>) =>
 runHere('a rehearsal of production asks the real model, and corrects it by the food table', () =>
   Effect.gen(function* () {
     const { api } = yield* deployApi('staging', {
+      GLOUPS_AI_PROVIDER: 'anthropic',
       ANTHROPIC_API_KEY: 'synthetic-model-key',
       ANTHROPIC_API_URL: `http://127.0.0.1:${model.port}`,
     });

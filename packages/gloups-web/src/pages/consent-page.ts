@@ -26,6 +26,8 @@ import {
   Wordmark,
 } from "#components/ui";
 import {
+  destinationOf,
+  goesElsewhere,
   grantedScope,
   hostOf,
   requestedScopes,
@@ -44,7 +46,7 @@ export const ConsentMessage = UiSchema.TaggedEnum({
 });
 
 /** What an agent says about itself, shown before anyone lets it in. */
-export class GetPublicClient extends Query.Service<GetPublicClient>()(
+class GetPublicClient extends Query.Service<GetPublicClient>()(
   "agents/GetPublicClient",
   {
     args: { clientId: Schema.String },
@@ -52,15 +54,15 @@ export class GetPublicClient extends Query.Service<GetPublicClient>()(
     staleTime: "1 minute",
     success: PublicClient,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* makeGetPublicClient() {
-      const auth = yield* WebAuth;
+) {}
 
-      return ({ clientId }) => auth.client(clientId);
-    })
-  );
-}
+const GetPublicClientLive = GetPublicClient.toLayer(
+  Effect.gen(function* makeGetPublicClient() {
+    const auth = yield* WebAuth;
+
+    return ({ clientId }) => auth.client(clientId);
+  })
+);
 
 /** Answers the agent. Better Auth sends the browser back to it either way. */
 export class DecideConsent extends Command.Service<DecideConsent>()(
@@ -69,22 +71,21 @@ export class DecideConsent extends Command.Service<DecideConsent>()(
     args: { accept: Schema.Boolean, scope: Schema.NullOr(Schema.String) },
     success: ConsentMessage,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* makeDecideConsent() {
-      const auth = yield* WebAuth;
+) {}
 
-      return ({ accept, scope }) =>
-        auth.answer(accept, scope).pipe(
-          Effect.match({
-            onFailure: ({ code }) =>
-              ConsentMessage.FailedDecideConsent({ code }),
-            onSuccess: () => ConsentMessage.SucceededDecideConsent(),
-          })
-        );
-    })
-  );
-}
+const DecideConsentLive = DecideConsent.toLayer(
+  Effect.gen(function* makeDecideConsent() {
+    const auth = yield* WebAuth;
+
+    return ({ accept, scope }) =>
+      auth.answer(accept, scope).pipe(
+        Effect.match({
+          onFailure: ({ code }) => ConsentMessage.FailedDecideConsent({ code }),
+          onSuccess: () => ConsentMessage.SucceededDecideConsent(),
+        })
+      );
+  })
+);
 
 export const ConsentPageNoDeps = Html.component({
   message: ConsentMessage,
@@ -96,6 +97,7 @@ export const ConsentPageNoDeps = Html.component({
   name: "ConsentPage",
   props: Schema.Struct({
     clientId: Schema.String,
+    redirectUri: Schema.NullOr(Schema.String),
     scope: Schema.NullOr(Schema.String),
   }),
   queries: {
@@ -191,10 +193,20 @@ export const ConsentPageNoDeps = Html.component({
         const name = client.client_name ?? "An assistant";
         const host = hostOf(client.client_uri);
         const asked = requestedScopes(h.props.scope);
+        const destination = destinationOf(h.props.redirectUri);
         const waiting = {
           "aria-disabled": model.phase === "asking" ? undefined : "true",
           type: "button",
         } as const;
+
+        if (destination === null) {
+          return page(
+            "Nothing to connect",
+            CardDescription(h).children(
+              `${name} did not say where your access would be sent, so it cannot be connected. Go back to it and connect again.`
+            )
+          );
+        }
 
         if (asked.length === 0) {
           return page(
@@ -217,6 +229,19 @@ export const ConsentPageNoDeps = Html.component({
           CardContent(h)
             .class("grid gap-5")
             .children(
+              h.p
+                .class("text-sm")
+                .children(
+                  "Your access will be sent to ",
+                  h.strong
+                    .class("font-medium wrap-anywhere")
+                    .children(destination.host ?? "an app on this device"),
+                  "."
+                ),
+              goesElsewhere({ claimed: host, sentTo: destination.host }) &&
+                ErrorText(h).children(
+                  "This is not the site it says it comes from. Don’t allow it unless you know that address."
+                ),
               h.fieldset
                 .class("grid gap-3")
                 .disabled(model.phase !== "asking")
@@ -235,7 +260,9 @@ export const ConsentPageNoDeps = Html.component({
                       .children(
                         h.input
                           .attr("type", "checkbox")
-                          .class("accent-primary mt-0.5 size-4 rounded")
+                          .class(
+                            "accent-primary mt-0.5 size-4 shrink-0 rounded"
+                          )
                           .checked(model.kept.includes(scope))
                           .on("change", ({ checked }) =>
                             ConsentMessage.ToggledScope({ checked, scope })
@@ -290,5 +317,5 @@ export const ConsentPageNoDeps = Html.component({
 });
 
 export const ConsentPage = ConsentPageNoDeps.pipe(
-  Component.provide([GetPublicClient.layer, DecideConsent.layer])
+  Component.provide([GetPublicClientLive, DecideConsentLive])
 );

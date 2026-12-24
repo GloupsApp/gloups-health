@@ -29,8 +29,7 @@ import {
   type Trouble,
 } from "#days/day";
 import { pastMoments } from "#days/moments";
-import { PhoneTime, ticking } from "#days/phone-time";
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
@@ -41,6 +40,7 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AbsentMoment } from "../cards/AbsentMoment.ts";
 import { cardMeal, MealCard } from "../cards/MealCard.ts";
@@ -68,19 +68,17 @@ const titleOf = (
   date: string,
   { locale, today }: { readonly locale: string; readonly today: string }
 ) =>
-  dateFormat(
-    {
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-      weekday: "long",
-      // A date of another year says so.
-      ...(Str.slice(0, 4)(date) === Str.slice(0, 4)(today)
-        ? {}
-        : { year: "numeric" }),
-    },
-    locale
-  ).format(noon(date));
+  formatDate(noon(date), {
+    day: "numeric",
+    locale,
+    month: "long",
+    timeZone: "UTC",
+    weekday: "long",
+    // A date of another year says so.
+    ...(Str.slice(0, 4)(date) === Str.slice(0, 4)(today)
+      ? {}
+      : { year: "numeric" }),
+  });
 
 /** Nothing of the day was ever read here: why, and a way to try again. */
 const Failed = (h: Look<Message>, trouble: Trouble) => {
@@ -330,7 +328,7 @@ const Add = (h: Look<Message>, title: string) => {
     );
 };
 
-export const DayPageEvents = UiSchema.TaggedEnum({
+const DayPageEvents = UiSchema.TaggedEnum({
   /** To the tab of today, from wherever this day was opened. */
   LeftForToday: {},
 });
@@ -406,7 +404,7 @@ const DayPageNoDeps = Native.component({
     Turned: ($, { days }) =>
       $.evolve({ date: (date) => addDays(date, days), refreshing: false }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { date, refreshing, time }) => {
     const { app, person } = h.reads;
     const { language, locale, scheme } = app;
@@ -419,7 +417,7 @@ const DayPageNoDeps = Native.component({
       });
     }
 
-    const { shown, trouble, waiting } = readDay({
+    const { awaited, shown, trouble } = readDay({
       date,
       now: time.now,
       person,
@@ -430,7 +428,15 @@ const DayPageNoDeps = Native.component({
 
     const body = () => {
       if (shown === null) {
-        return trouble === null ? Skeleton(h) : Failed(h, trouble);
+        if (trouble !== null) {
+          return Failed(h, trouble);
+        }
+
+        return awaited === null
+          ? Skeleton(h)
+          : Late(h, {
+              view: ({ late }) => (late ? Failed(h, awaited) : Skeleton(h)),
+            });
       }
 
       return Scroll(h, { sheet: true })
@@ -448,12 +454,11 @@ const DayPageNoDeps = Native.component({
             .on("refresh", Message.Pulled()),
           DayTotals(h, shown.summary),
           trouble !== null && Stale(h, trouble),
-          trouble === null &&
-            waiting &&
+          awaited !== null &&
             Late(h, {
-              view: ({ late }) => h.view.children(late && Stale(h, "network")),
+              view: ({ late }) => h.view.children(late && Stale(h, awaited)),
             }),
-          Moments(h, { date, shown, timeZone: time.timeZone })
+          Moments(h, { date, shown, timeZone: time.zone })
         );
     };
 

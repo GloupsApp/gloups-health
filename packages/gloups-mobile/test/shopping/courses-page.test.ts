@@ -1,6 +1,6 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer as suite } from "@effect/vitest";
-import { SetPantry } from "@gloups/domain/Kitchen/SetPantry.command";
+import { ChangePantry } from "@gloups/domain/Kitchen/ChangePantry.command";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -161,9 +161,10 @@ suite(layer, { buildPerTest: true })("the groceries", (it) => {
       const long = "Extra virgin olive oil from the first cold press";
       yield* kitchen.did(
         {
-          write: SetPantry.make({
-            pantry: Arr.makeBy(80, (n) => `thing ${n}`),
+          write: ChangePantry.make({
+            add: Arr.makeBy(80, (n) => `thing ${n}`),
             person: sam,
+            remove: [],
           }),
         },
         dinner("Pie", lines([long, null]))
@@ -219,7 +220,9 @@ suite(layer, { buildPerTest: true })("the groceries", (it) => {
     Effect.gen(function* () {
       const kitchen = yield* makeKitchen;
       yield* kitchen.did(
-        { write: SetPantry.make({ pantry: ["rice"], person: sam }) },
+        {
+          write: ChangePantry.make({ add: ["rice"], person: sam, remove: [] }),
+        },
         dinner("Pie", lines(["Leeks", null]))
       );
       const { drawn, press, went } = yield* opened(kitchen);

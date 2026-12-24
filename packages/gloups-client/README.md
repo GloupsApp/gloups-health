@@ -8,26 +8,28 @@ Node.
 
 ## Use it
 
-`signedIn({ person, origin, token })` from `@gloups/client/phone` is one Layer
-with all of it. The app gives it a `KeyValueStore`, an `HttpClient` and
-`PhotoFiles`. Provide it under a key made of the person and the token.
+`keptFor(person)` from `@gloups/client/phone` is one Layer with all of it, over
+`nativeConnection({ origin, token })` from `@gloups/client/connection`. The app
+gives them a `KeyValueStore`, an `HttpClient` and `PhotoFiles`. Provide them
+under a key made of the person and the token.
 
 | Module | Holds |
 | --- | --- |
-| `phone` | The Layer above, and `keptFor` without the connection |
+| `phone` | `keptFor`, above |
 | `connection` | The only place with the token: in the message of a call, in a header of a live read or a photo |
 | `GloupsUI` | Every command and view as Effect UI services, for what needs an answer |
-| `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`: live, and kept for a start with no network |
+| `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`, `SavedMonth`: live, and kept for a start with no network |
 | `Write`, `Outbox` | What can wait, and what waits |
-| `waiting` | `Waiting` and `Keep`: the outbox as a query and a command of a component |
+| `waiting` | `Waiting` and `Keep`: the outbox as a query and a command of a component. `entriesOf` reads the first |
 | `overlay` | `shownDay`, `shownBody`, `shownShopping` and `shownFavorites`: a sheet, then the writes it does not show yet |
 | `photos` | `photoKey`, the files the app lends, and the photos on the server |
 | `storage` | The prefix of every key: `gloups.p.<person>.` |
 
 A screen reads `SavedDay` and `Waiting`, draws `shownDay(…)`, and writes with
-`Keep`. It names the meal and the command itself. Never use a command id again
-with another input. A write that has begun is stored even if its screen closes,
-but one still queued goes with it. So a sheet or a composer that closes as it
+`Keep`, or in a service with `Outbox.add`. Either names the command by itself:
+give a `commandId` only to look for the write in `Waiting`, and never use one
+again with another input. `newId` names a meal or a line. A write that has begun
+is stored even if its screen closes, but one still queued goes with it. So a sheet or a composer that closes as it
 saves hands its draft to the component that opened it, which runs `Keep`.
 
 A week, or any run of days, is one `SavedDay` for each: `queryMany` in a
@@ -46,11 +48,19 @@ command id: they can be ticked before the server hears of them. Check
 `MAX_FAVORITES` before `PinFavorite`: past it nothing shows, and the write is
 dropped.
 
-What needs an answer goes through `GloupsUI`: `SetKitchen`, `SaveProfile`,
+What needs an answer goes through `GloupsUI`: `ChangeKitchen`, `SaveProfile`,
 `GiveHealthConsent`, and all that asks something of the kitchen or the coach
 (`AskKitchen`, `ConfirmBatch`, `CallOffBatch`, `StartOver`, `AskCoach`). So do
 `AcknowledgeReview` and `UndoReview`: they name no review, and days later they
 would act on one the person never saw.
+
+What changes the plans of some days goes through `Outbox.inTurn`: `StartOver`,
+`ConfirmBatch` and `CallOffBatch`. It sends what waits on those plans and on the
+shopping list when it is called, then the command, and holds the other writes
+until the answer. A planned meal eaten then taken off is among the first, since
+its plan is to be eaten again. What is written after the call goes after the
+command. It waits for no photo and no other day. When something before it cannot go, it fails
+with `StillWaiting` and the command is not sent.
 
 ## What the outbox does with an answer
 
@@ -60,7 +70,13 @@ would act on one the person never saw.
 | `Throttled` or 429 | waits | wait a minute, whoever asks |
 | `QuotaExhausted` | waits until `resetsAt`, with later writes on the same meal | go on |
 | A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal, or the same list |
+| `PlanNotFound` for a planned meal that was eaten | becomes a `LogMeal` of what the plan said | go on |
 | Any other refusal, or 400, 413, 415, 422 | dropped | go on |
+
+That `LogMeal` can be a second meal: when two phones ate the same plan and one
+then planned something else, the day no longer says that the dish was eaten. Two
+meals can be mended by hand, and a lost one cannot. The entry keeps its
+`commandId` and goes under `sentAs`.
 
 A dropped `PlanMeal` takes with it what was bought for that dish and the meal it
 became: the server may hold another plan for that moment, and would act on it.

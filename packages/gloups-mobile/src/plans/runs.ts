@@ -143,14 +143,14 @@ export class AskForMeals extends Command.Service<AskForMeals>()(
     success: KitchenRunId,
     error: NotAsked,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      GloupsApi.Client,
-      (api) => (question) => Effect.uninterruptible(asked({ ...question, api }))
-    )
-  );
-}
+) {}
+
+export const AskForMealsLive = AskForMeals.toLayer(
+  Effect.map(
+    GloupsApi.Client,
+    (api) => (question) => Effect.uninterruptible(asked({ ...question, api }))
+  )
+);
 
 /** A question and its run. Asked again under that name, it is the same one. */
 export const NamedQuestion = Schema.Struct({
@@ -179,33 +179,37 @@ export class AskInTurn extends Command.Service<AskInTurn>()("plans/AskInTurn", {
     lost: Schema.NullOr(NamedQuestion),
   },
   success: AskedInTurn,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(GloupsApi.Client, (api) =>
-      Effect.fnUntraced(function* ({ language, lost, person, wishes }) {
-        const began: (typeof NamedQuestion.Type)[] = [];
+}) {}
 
-        for (const wish of wishes) {
-          const again =
-            lost !== null && Equal.equals(lost.wish, wish) ? lost.run : null;
-          const outcome = yield* Effect.result(
-            asked({ again, api, language, person, wish })
-          );
+export const AskInTurnLive = AskInTurn.toLayer(
+  Effect.map(GloupsApi.Client, (api) =>
+    Effect.fnUntraced(function* ({ language, lost, person, wishes }) {
+      const began: (typeof NamedQuestion.Type)[] = [];
 
-          if (Result.isFailure(outcome)) {
-            const { reason, run } = outcome.failure;
+      for (const wish of wishes) {
+        const again =
+          lost !== null && Equal.equals(lost.wish, wish) ? lost.run : null;
+        const outcome = yield* Effect.result(
+          asked({ again, api, language, person, wish })
+        );
 
-            return { began, refused: { reason, run, wish } };
-          }
+        if (Result.isFailure(outcome)) {
+          const { reason, run } = outcome.failure;
 
-          began.push({ run: outcome.success, wish });
+          return { began, refused: { reason, run, wish } };
         }
 
-        return { began, refused: null };
-      }, Effect.uninterruptible)
-    )
-  );
-}
+        began.push({ run: outcome.success, wish });
+      }
+
+      return { began, refused: null };
+    }, Effect.uninterruptible)
+  )
+);
+
+/** Why a run that ended wrote nothing. */
+export const breakdownOf = ({ failure }: RunState): "error" | "usedUp" =>
+  failure === "ai_used_up" ? "usedUp" : "error";
 
 /**
  * What a run has written so far, for as long as someone looks. When the network
@@ -215,19 +219,19 @@ export class AskInTurn extends Command.Service<AskInTurn>()("plans/AskInTurn", {
 export class KitchenRuns extends Query.StreamService<KitchenRuns>()(
   "plans/KitchenRuns",
   { args: { run: KitchenRunId }, success: RunState }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      GloupsApi.Client,
-      (api) =>
-        ({ run }) =>
-          api.KitchenRunSheet.watch(run).pipe(
-            Stream.tapError(() => Query.reconnecting),
-            Stream.retry(Schedule.spaced("5 seconds")),
-            Stream.map(({ state }) => state ?? unasked),
-            // It is tried again for as long as it fails.
-            Stream.orDie
-          )
-    )
-  );
-}
+) {}
+
+export const KitchenRunsLive = KitchenRuns.toLayer(
+  Effect.map(
+    GloupsApi.Client,
+    (api) =>
+      ({ run }) =>
+        api.KitchenRunSheet.watch(run).pipe(
+          Stream.tapError(() => Query.reconnecting),
+          Stream.retry(Schedule.spaced("5 seconds")),
+          Stream.map(({ state }) => state ?? unasked),
+          // It is tried again for as long as it fails.
+          Stream.orDie
+        )
+  )
+);

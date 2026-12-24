@@ -9,6 +9,7 @@ import * as Str from 'effect/String';
 
 import { CurrentPerson } from '../CurrentPerson.context.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { monthIdOf, monthOf } from './Month.id.ts';
 import { BookDay, type BookMeal, MonthBook } from './MonthBook.view.ts';
 import { Shelf } from './Shelf.view.ts';
@@ -23,7 +24,7 @@ export class MealHistory extends Domain.Query(
     success: BookDay,
     paged: true,
     waitsFor: [Shelf, MonthBook],
-    middleware: [Session],
+    middleware: [Session, Throttle],
   },
   { description: "The person's own past days and their meals, latest first, searched by the name of a meal or a food." },
 ) {}

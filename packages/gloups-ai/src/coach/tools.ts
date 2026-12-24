@@ -100,6 +100,8 @@ function refusalOf({ reason }: ActionRefused, noMeal: string): string {
       return NO_ANALYSIS_LEFT;
     case 'meal_not_found':
       return noMeal;
+    case 'meal_changed':
+      return "La personne a modifié ce repas entre-temps, il est resté comme elle l'a laissé.";
     case 'no_food':
       return 'Erreur: not_food';
     case 'failed':

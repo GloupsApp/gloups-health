@@ -1,6 +1,6 @@
-import * as LayoutAnimation from "@effect/ui-native/kit/LayoutAnimation";
 import * as Native from "@effect/ui-native/Native";
 
+import { SourcesLink } from "#cards/SourcesLink";
 import { t } from "#i18n/index";
 import { coveredBelow } from "#kit/keyboard";
 import { Tap } from "#kit/Tap";
@@ -11,15 +11,11 @@ import * as Svg from "#native/Svg";
 /** The field, for whoever has to focus it. */
 export const Field = Native.ref("coach's field");
 
-/** Moves the bar with the keyboard, on the curve and in the time of iOS. */
-export const withKeyboard = LayoutAnimation.define("gloupsCoachKeyboard", {
-  duration: 250,
-  update: { type: "keyboard" },
-});
-
 const SEND = 38;
 /** Between the bar and what is under it. */
 const MARGIN = 8;
+/** The least width the words on the AI take beside the link to the sources. */
+const BESIDE = 160;
 /** From here down, the bar tells how many questions are left. */
 const LOW = 2;
 
@@ -136,6 +132,29 @@ export const Composer = <Msg, R = never>(
                 })
               )
             )
+        ),
+      h.view
+        .key("sources")
+        .style({
+          alignItems: "center",
+          columnGap: space.sm,
+          flexDirection: "row",
+          // In large text the link leaves no room beside it, and goes under.
+          flexWrap: "wrap",
+          paddingHorizontal: space.xs,
+        })
+        .children(
+          Text(h, "caption", "inkSecondary")
+            .style({
+              flexBasis: BESIDE,
+              flexGrow: 1,
+              flexShrink: 1,
+              fontSize: 12,
+            })
+            .children(t(language, "planning.coach.composer.byAi")),
+          h.view
+            .style({ maxWidth: "100%" })
+            .children(SourcesLink(h, { props: { look: "line" } }))
         ),
       // The whole count is in the menu: the field only warns when it runs low.
       remaining !== null &&

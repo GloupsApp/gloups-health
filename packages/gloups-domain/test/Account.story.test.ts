@@ -11,6 +11,7 @@ import * as Str from 'effect/String';
 import { Account } from '../src/Account/Account.aggregate.ts';
 import { type AccountState, newAccount } from '../src/Account/Account.state.ts';
 import { reserveQuestion } from '../src/Account/allowance.ts';
+import { ChangeKitchen, KitchenSet } from '../src/Account/ChangeKitchen.command.ts';
 import { GiveHealthConsent, HealthConsentGiven } from '../src/Account/GiveHealthConsent.command.ts';
 import { Me, MeLive } from '../src/Account/Me.view.ts';
 import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
@@ -18,7 +19,6 @@ import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
 import { PlanEnded, PlanStarted, RecordStoreEvent } from '../src/Account/RecordStoreEvent.command.ts';
 import { AnalysisReserved, ReserveAnalysis } from '../src/Account/ReserveAnalysis.command.ts';
 import { AnalysisReturned, QuestionReturned, ReturnAllowance } from '../src/Account/ReturnAllowance.command.ts';
-import { KitchenSet, SetKitchen } from '../src/Account/SetKitchen.command.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import { PersonId } from '../src/Person.id.ts';
@@ -26,9 +26,10 @@ import { isPaid } from '../src/rules/billing.ts';
 import { DEFAULT_KITCHEN } from '../src/rules/kitchen.ts';
 import { analysesState, questionsState } from '../src/rules/quota.ts';
 import { Session } from '../src/Session.middleware.ts';
+import { Throttle } from '../src/Throttle.middleware.ts';
 
 class Accounts extends Domain.Model('Accounts', { aggregates: [Account], views: [Me] }) {}
-class AccountsApi extends Domain.Api('AccountsApi', { model: Accounts, commands: ['SetKitchen'], views: ['Me'] }) {}
+class AccountsApi extends Domain.Api('AccountsApi', { model: Accounts, commands: ['ChangeKitchen'], views: ['Me'] }) {}
 
 const story = Story.make(Accounts, { layer: MeLive });
 const sam = PersonId.make('sam');
@@ -51,7 +52,7 @@ const nothing = Story.then(account);
 const analysis = (runId: string, on = '2026-09-09') => AnalysisReserved.make({ runId, on });
 const reserve = (runId: string) => Story.when(ReserveAnalysis.make({ person: sam, runId }));
 const reserved = (runId: string, on?: string) => Story.then(account, analysis(runId, on));
-const giveBack = (runId: string) => Story.when(ReturnAllowance.make({ person: sam, runId }));
+const giveBack = (runId: string, wasted = false) => Story.when(ReturnAllowance.make({ person: sam, runId, wasted }));
 
 /** What the account shows its owner, at this instant. */
 const shows = (now: number, expected: { readonly tier: string; readonly analyses: number | null }) =>
@@ -85,35 +86,46 @@ describe('consent', () => {
 });
 
 describe('the kitchen', () => {
+  const change = (said: ChangeKitchen['change']) => Story.when(ChangeKitchen.make({ person: sam, change: said }));
+
   it.effect('is kept tidied: nothing twice, no stray space', () => {
-    const kitchen = { ...DEFAULT_KITCHEN, household: 4, equipment: ['oven', 'oven', 'hob'] as const };
-    const tidy = { ...kitchen, equipment: ['oven', 'hob'] as const, dislikes: 'coriander' };
+    const tidy = { ...DEFAULT_KITCHEN, household: 4, equipment: ['hob', 'microwave', 'steamer'] as const, dislikes: 'coriander' };
     return story(
       asSam,
-      Story.when(SetKitchen.make({ person: sam, kitchen: { ...kitchen, dislikes: ' coriander ' } })),
+      change({ household: 4, equipment: { add: ['steamer', 'hob'], remove: ['oven'] }, dislikes: ' coriander ' }),
       Story.then(account, KitchenSet.make({ kitchen: tidy })),
       Story.view(Me, account, { kitchen: tidy }),
     );
   });
 
-  it.effect('is nobody else’s to set', () =>
+  it.effect('keeps what another phone said of it, whichever comes last', () =>
     story(
-      asAlex,
-      Story.when(SetKitchen.make({ person: sam, kitchen: DEFAULT_KITCHEN })),
-      Story.rejected(NotYours.make()),
+      asSam,
+      // One phone records an allergy, another that had not heard of it changes the diet, then takes another allergy off.
+      change({ allergies: { add: ['peanuts', 'milk'], remove: [] } }),
+      change({ diet: 'vegan' }),
+      change({ allergies: { add: [], remove: ['milk'] } }),
+      Story.then(
+        account,
+        KitchenSet.make({ kitchen: { ...DEFAULT_KITCHEN, allergies: ['peanuts', 'milk'] } }),
+        KitchenSet.make({ kitchen: { ...DEFAULT_KITCHEN, diet: 'vegan', allergies: ['peanuts', 'milk'] } }),
+        KitchenSet.make({ kitchen: { ...DEFAULT_KITCHEN, diet: 'vegan', allergies: ['peanuts'] } }),
+      ),
     ),
   );
 
+  it.effect('is nobody else’s to change', () => story(asAlex, change({ household: 2 }), Story.rejected(NotYours.make())));
+
   it('feeds one to eight, and lists no more than a kitchen holds', () => {
-    const accepts = (extra: object) => Schema.is(SetKitchen.fields.kitchen)({ ...DEFAULT_KITCHEN, ...extra });
+    const accepts = Schema.is(ChangeKitchen.fields.change);
+    expect(accepts({})).toBe(true);
     expect(accepts({ household: 1 })).toBe(true);
     expect(accepts({ household: 8 })).toBe(true);
     expect(accepts({ household: 0 })).toBe(false);
     expect(accepts({ household: 9 })).toBe(false);
     expect(accepts({ dislikes: Str.repeat('x', 200) })).toBe(true);
     expect(accepts({ dislikes: Str.repeat('x', 201) })).toBe(false);
-    expect(accepts({ equipment: Arr.makeBy(10, () => 'oven') })).toBe(false);
-    expect(accepts({ allergies: Arr.makeBy(16, () => 'nuts') })).toBe(false);
+    expect(accepts({ allergies: { add: Arr.makeBy(16, () => 'nuts'), remove: [] } })).toBe(false);
   });
 });
 
@@ -232,7 +244,7 @@ describe('analyses', () => {
       Story.clock(wednesday),
       Story.given(account, analysis('a'), analysis('b'), analysis('c')),
       giveBack('b'),
-      Story.then(account, AnalysisReturned.make({ runId: 'b' })),
+      Story.then(account, AnalysisReturned.make({ runId: 'b', wasted: false })),
       giveBack('b'),
       nothing,
       giveBack('never asked'),
@@ -244,6 +256,30 @@ describe('analyses', () => {
       Story.rejected(QuotaExhausted.make({ resetsAt: Date.UTC(2026, 8, 10) })),
     ),
   );
+
+  it.effect('come back five times a day when the model was asked for nothing, and always when it was not', () => {
+    const wasted = (runId: string, on?: string) => [
+      reserve(runId),
+      reserved(runId, on),
+      giveBack(runId, true),
+      Story.then(account, AnalysisReturned.make({ runId, wasted: true })),
+    ];
+    return story(
+      Story.clock(wednesday),
+      ...Arr.flatMap(['1', '2', '3', '4', '5'], (runId) => wasted(runId)),
+      reserve('6'),
+      reserved('6'),
+      giveBack('6', true),
+      nothing,
+      shows(wednesday, { tier: 'free', analyses: 2 }),
+      reserve('7'),
+      reserved('7'),
+      giveBack('7'),
+      Story.then(account, AnalysisReturned.make({ runId: '7', wasted: false })),
+      Story.clock(Date.UTC(2026, 8, 10)),
+      ...wasted('8', '2026-09-10'),
+    );
+  });
 
   it.effect('are not counted for someone who pays, and are again once the paid period is over', () =>
     story(
@@ -263,7 +299,7 @@ describe('analyses', () => {
 describe('questions to the coach', () => {
   const asked = (runId: string, week = '2026-09-07') => QuestionReserved.make({ runId, week });
   const ten = Arr.makeBy(10, (index) => `q${index}`);
-  const withTen: AccountState = { ...newAccount, questions: { week: '2026-09-07', ids: ten } };
+  const withTen: AccountState = { ...newAccount, questions: { week: '2026-09-07', ids: ten, wasted: 0 } };
   const at = (day: number, hour = 0) => DateTime.makeUnsafe(Date.UTC(2026, 8, day, hour));
 
   it.effect('are ten a week, until Monday UTC', () =>
@@ -295,7 +331,7 @@ describe('questions to the coach', () => {
       Story.clock(wednesday),
       Story.given(account, analysis('a'), asked('q1'), asked('q2')),
       giveBack('q1'),
-      Story.then(account, QuestionReturned.make({ runId: 'q1' })),
+      Story.then(account, QuestionReturned.make({ runId: 'q1', wasted: false })),
       giveBack('q1'),
       nothing,
       Story.view(Me, account, (me) => {
@@ -305,10 +341,26 @@ describe('questions to the coach', () => {
     ),
   );
 
+  it.effect('come back five times a week when the model was asked for nothing', () => {
+    const wasted = (runId: string, week?: string) => [
+      Story.given(account, asked(runId, week)),
+      giveBack(runId, true),
+      Story.then(account, QuestionReturned.make({ runId, wasted: true })),
+    ];
+    return story(
+      ...Arr.flatMap(['1', '2', '3', '4', '5'], (runId) => wasted(runId)),
+      Story.given(account, asked('6')),
+      giveBack('6', true),
+      nothing,
+      Story.view(Me, account, (me) => expect(questionsState(me, wednesday).remaining).toBe(9)),
+      ...wasted('7', '2026-09-14'),
+    );
+  });
+
   it.effect('start a new count with a new week', () =>
     story(
       Story.given(account, asked('q1'), asked('q2', '2026-09-14')),
-      Story.state(account, { questions: { week: '2026-09-14', ids: ['q2'] } }),
+      Story.state(account, { questions: { week: '2026-09-14', ids: ['q2'], wasted: 0 } }),
     ),
   );
 });
@@ -317,15 +369,13 @@ describe('Me', () => {
   const as = (person: PersonId) =>
     AccountsApi.clientInProcess.pipe(
       Effect.provideService(Session, Effect.provideService(CurrentPerson, { personId: person })),
+      Effect.provideService(Throttle, (effect) => effect),
     );
 
   it.live('is for its owner alone', () =>
     Effect.gen(function* () {
       const mine = yield* as(sam);
-      const { stream, version } = yield* mine.SetKitchen({
-        person: sam,
-        kitchen: { ...DEFAULT_KITCHEN, household: 2 },
-      });
+      const { stream, version } = yield* mine.ChangeKitchen({ person: sam, change: { household: 2 } });
       const seen = yield* mine.Me.get(sam, { atLeast: { stream, version } });
       expect(seen?.kitchen.household).toBe(2);
 

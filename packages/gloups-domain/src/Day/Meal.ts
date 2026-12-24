@@ -1,11 +1,12 @@
 import * as Arr from 'effect/Array';
+import * as Equal from 'effect/Equal';
 import { dual } from 'effect/Function';
 import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 import * as Str from 'effect/String';
 
 import { personOf } from '../owned.ts';
-import { Alternative, Food, Line, Meal, Portion } from '../rules/meal.ts';
+import { Alternative, Food, Line, Meal, MealType, Portion } from '../rules/meal.ts';
 import { lineOn } from './figures.ts';
 
 /*
@@ -36,6 +37,27 @@ export const DayMeal = Schema.Struct({
   nextLine: Schema.Int,
 });
 export type DayMeal = typeof DayMeal.Type;
+
+/** What a correction writes anew, as it was when the model was asked. */
+export const Plate = Schema.Struct({
+  title: Schema.String,
+  mealType: MealType,
+  items: Schema.Array(DayLine),
+});
+export type Plate = typeof Plate.Type;
+
+export function plateOf({ items, mealType, title }: DayMeal): Plate {
+  return { title, mealType, items };
+}
+
+/**
+ * Whether nobody touched the meal since the model was asked to put this right.
+ * Its answer takes the place of the whole plate: over a food added or taken off
+ * meanwhile, it would undo that without a word.
+ */
+export function isStill({ meal, read }: { readonly meal: DayMeal; readonly read: Plate }): boolean {
+  return Equal.equals(plateOf(meal), read);
+}
 
 /** What a food was before the person put it right: what the next estimates learn from. */
 export const Said = Schema.Struct({

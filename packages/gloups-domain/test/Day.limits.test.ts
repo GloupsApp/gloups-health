@@ -124,7 +124,8 @@ limits(EditMeal, on, { mealId: ids, title: names, eatenAt: instants });
 
 const between = { from: monday, to: tuesday, mealId: 'm-1', eatenAt: noon, mealType: 'lunch' };
 limits(MoveMeal, between, { mealId: ids, eatenAt: instants });
-limits(EatPlanned, between, { mealId: ids, eatenAt: instants });
+const dish = { title: 'Lentils', batchId: null };
+limits(EatPlanned, { ...between, dish }, { mealId: ids, eatenAt: instants });
 
 limits(
   ResizeMealItem,

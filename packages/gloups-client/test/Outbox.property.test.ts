@@ -1,5 +1,6 @@
 import type { DayState } from '@gloups/domain/Day/Day.state';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import { normalizePantry } from '@gloups/domain/rules/kitchen';
 import { Throttled } from '@gloups/domain/Throttle.middleware';
 import { expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
@@ -10,10 +11,11 @@ import * as Schema from 'effect/Schema';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
+import type { Draft } from '../src/Write.ts';
 import { draftOf, tags } from './drafts.ts';
 import { type Held, hold, onServer, shownOver, undated } from './held.ts';
 import { monday, sam, tuesday } from './fixtures.ts';
-import { answers, makePhone, Server, summary, type Trouble } from './phone.ts';
+import { answers, eventually, makePhone, Server, summary, type Trouble } from './phone.ts';
 
 /** What happens to a phone, beside what is written on it. */
 const accidents = [
@@ -37,6 +39,33 @@ const Step = Schema.Struct({
   choice: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 20 })),
 });
 type Step = typeof Step.Type;
+
+/** The same on one of two phones: what both can do to one thing, more often than the rest. */
+const StepOfTwo = Schema.Struct({
+  ...Step.fields,
+  isSecond: Schema.Boolean,
+  what: Schema.Literals([
+    ...tags,
+    ...Arr.flatten(
+      Arr.replicate(
+        [
+          'PlanMeal',
+          'EatPlanned',
+          'RemovePlan',
+          'AddShoppingItem',
+          'RemoveShoppingItems',
+          'ChangePantry',
+          'DeleteWeighIn',
+          'UnpinFavorite',
+          'the network is away',
+          'the network is up',
+          'look',
+        ] as const,
+        6,
+      ),
+    ),
+  ]),
+});
 
 const isAccident = (what: Step['what']): what is (typeof accidents)[number] => Arr.contains(accidents, what);
 
@@ -65,16 +94,14 @@ const inOrder = (held: Held) => {
     },
   };
 };
-const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
-  yield* hold;
-  const api = yield* GloupsApi.Client;
-  const phone = yield* makePhone;
-
-  const sheet = <State>({ cursor, state }: { readonly cursor: number; readonly state: State | null }) => ({
-    cursor,
-    state: Option.fromNullishOr(state),
-  });
-  const look = Effect.all(
+const sheet = <State>({ cursor, state }: { readonly cursor: number; readonly state: State | null }) => ({
+  cursor,
+  state: Option.fromNullishOr(state),
+});
+type Api = Effect.Success<typeof GloupsApi.Client>;
+/** What every sheet says now. */
+const lookAt = (api: Api) =>
+  Effect.all(
     {
       monday: Effect.map(api.DaySheet.snapshot(monday), sheet),
       tuesday: Effect.map(api.DaySheet.snapshot(tuesday), sheet),
@@ -84,6 +111,22 @@ const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
     },
     { concurrency: 1 },
   );
+type Looked = Effect.Success<ReturnType<typeof lookAt>>;
+
+/** The outbox hears what they said. */
+const tell = Effect.fnUntraced(function* (outbox: Outbox['Service'], sheets: Looked) {
+  yield* outbox.seen(`Day/${monday}`, sheets.monday.cursor);
+  yield* outbox.seen(`Day/${tuesday}`, sheets.tuesday.cursor);
+  yield* outbox.seen(`Body/${sam}`, sheets.body.cursor);
+  yield* outbox.seen(`ShoppingList/${sam}`, sheets.shopping.cursor);
+  yield* outbox.seen(`Favorites/${sam}`, sheets.favorites.cursor);
+});
+
+const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
+  yield* hold;
+  const api = yield* GloupsApi.Client;
+  const phone = yield* makePhone;
+  const look = lookAt(api);
   let sheets = yield* look;
   let count = 0;
   const broken = new Set<string>();
@@ -101,11 +144,7 @@ const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
     const shown = Effect.map(outbox.current, ({ entries }) => shownOver({ sheets, entries }));
     const lookAgain = Effect.gen(function* () {
       sheets = yield* look;
-      yield* outbox.seen(`Day/${monday}`, sheets.monday.cursor);
-      yield* outbox.seen(`Day/${tuesday}`, sheets.tuesday.cursor);
-      yield* outbox.seen(`Body/${sam}`, sheets.body.cursor);
-      yield* outbox.seen(`ShoppingList/${sam}`, sheets.shopping.cursor);
-      yield* outbox.seen(`Favorites/${sam}`, sheets.favorites.cursor);
+      yield* tell(outbox, sheets);
     });
 
     for (const [at, { choice, isMonday, what }] of todo.entries()) {
@@ -150,5 +189,105 @@ it.effect.prop(
   'what someone sees never steps back, and is what the server holds in the end',
   { steps: Schema.Array(Step).check(Schema.isMinLength(20), Schema.isMaxLength(40)) },
   ({ steps }) => useApp(steps).pipe(Effect.scoped, Effect.provide(Server)),
+  { arbitrary: { runs: 150 } },
+);
+
+/** What a phone does and what happens to it, but being killed: that is tried above. */
+type Used = { readonly id: string; readonly draft: Draft };
+
+/**
+ * Two phones of one person, each with its own network and what it last saw. What
+ * one refuses to the other is told, and nothing done on one is undone by a write
+ * of the other that did not mean it.
+ */
+const useBoth = Effect.fnUntraced(function* (steps: readonly (typeof StepOfTwo.Type)[]) {
+  yield* hold;
+  const api = yield* GloupsApi.Client;
+  const look = lookAt(api);
+  const made: Used[] = [];
+
+  const phoneOf = Effect.fnUntraced(function* (name: string) {
+    const phone = yield* makePhone;
+    let sheets = yield* look;
+    let count = 0;
+    const use = (outbox: Outbox['Service']) => {
+      const shown = Effect.map(outbox.current, ({ entries }) => shownOver({ sheets, entries }));
+      const lookAgain = Effect.gen(function* () {
+        sheets = yield* look;
+        yield* tell(outbox, sheets);
+      });
+      const step = Effect.fnUntraced(function* ({ choice, isMonday, what }: Step) {
+        const before = yield* shown;
+        if (isAccident(what)) {
+          if (what === 'look') return yield* lookAgain;
+          phone.network.trouble = () => (what === 'the network is away' ? 'away' : null);
+          return;
+        }
+        const day = isMonday ? monday : tuesday;
+        const state = isMonday ? before.monday : before.tuesday;
+        const id = `${name}-${count}`;
+        count += 1;
+        const draft = draftOf[what]({ ...before, day, state, fresh: `${id}-n`, choice });
+        if (draft === null) return;
+        made.push({ id, draft });
+        yield* outbox.add(draft, id);
+      });
+      const settle = Effect.gen(function* () {
+        phone.network.trouble = () => null;
+        yield* outbox.retry;
+      });
+      return { step, settle, lookAgain, shown, summary: summary(outbox) };
+    };
+    return { run: phone.run, use };
+  });
+
+  const [first, second] = [yield* phoneOf('a'), yield* phoneOf('b')];
+  yield* first.run((one) =>
+    second.run((two) =>
+      Effect.gen(function* () {
+        const phones = [first.use(one), second.use(two)] as const;
+        for (const step of steps) yield* phones[step.isSecond ? 1 : 0].step(step);
+        for (const { settle } of phones) yield* settle;
+
+        const there = yield* onServer;
+        const refused: string[] = [];
+        for (const { lookAgain, shown, summary: told } of phones) {
+          // A sheet follows what the other phone wrote a moment later.
+          yield* eventually(lookAgain.pipe(Effect.andThen(shown), Effect.map(inOrder)), inOrder(there));
+          const { dropped, waiting } = yield* told;
+          expect(waiting).toEqual([]);
+          refused.push(...Arr.map(dropped, ([id]) => String(id)));
+        }
+        keptByBoth({ there, taken: Arr.filter(made, ({ id }) => !Arr.contains(refused, id)) });
+      }),
+    ),
+  );
+});
+
+/** What the server took is there, unless a write that named it took it away. */
+function keptByBoth({ taken, there }: { readonly there: Held; readonly taken: readonly Used[] }) {
+  const writes = Arr.map(taken, ({ draft }) => draft.write);
+  const removed = Arr.flatMap(writes, (write) => (write._tag === 'RemoveShoppingItems' ? write.itemIds : []));
+  const added = Arr.flatMap(writes, (write) => (write._tag === 'AddShoppingItem' ? [write.itemId] : []));
+  const lines = Arr.map(there.shopping.items, ({ id }) => id);
+  expect(Arr.difference(added, [...removed, ...lines])).toEqual([]);
+
+  const words = (of: 'add' | 'remove') =>
+    normalizePantry(Arr.flatMap(writes, (write) => (write._tag === 'ChangePantry' ? write[of] : [])));
+  expect(Arr.difference(words('add'), [...words('remove'), ...there.shopping.pantry])).toEqual([]);
+
+  // A plan is marked eaten by the meal someone had of that very dish.
+  const eaten = Arr.flatMap(taken, ({ draft }) =>
+    'plan' in draft ? [[draft.write.mealId, draft.plan.title] as const] : [],
+  );
+  for (const { doneMealId, title } of [...there.monday.plans, ...there.tuesday.plans]) {
+    if (doneMealId !== null) expect(eaten).toContainEqual([doneMealId, title]);
+  }
+}
+
+it.effect.prop(
+  'two phones end with what the server holds, and neither undoes the other',
+  { steps: Schema.Array(StepOfTwo).check(Schema.isMinLength(20), Schema.isMaxLength(40)) },
+  ({ steps }) => useBoth(steps).pipe(Effect.scoped, Effect.provide(Server)),
   { arbitrary: { runs: 150 } },
 );

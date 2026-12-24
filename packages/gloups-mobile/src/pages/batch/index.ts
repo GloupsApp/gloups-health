@@ -1,5 +1,6 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedCooking, SavedShopping } from "@gloups/client/saved";
+import { SavedCooking, SavedShopping, stateOf } from "@gloups/client/saved";
+import { dayOf } from "@gloups/domain/Day/Day.id";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
 import {
@@ -7,9 +8,10 @@ import {
   draftAt,
   nothingCooking,
 } from "@gloups/domain/Kitchen/Cooking.state";
-import type {
-  CookingSession,
-  SessionRequest,
+import {
+  type CookingSession,
+  datesOf,
+  type SessionRequest,
 } from "@gloups/domain/Kitchen/CookingSession";
 import { KitchenRunId, runName } from "@gloups/domain/Kitchen/KitchenRun.id";
 import {
@@ -20,6 +22,7 @@ import {
   nothingToBuy,
   type ShoppingState,
 } from "@gloups/domain/Kitchen/Shopping.state";
+import { FRIDGE_DAYS } from "@gloups/domain/rules/batch";
 import { linesToBuy } from "@gloups/domain/rules/shopping";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -35,11 +38,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
+import { SourcesLink } from "#cards/SourcesLink";
 import { CookingLoader } from "#drawings/Cooking";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -59,7 +64,6 @@ import {
 } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -67,18 +71,18 @@ import {
   sayTrouble,
 } from "#plans/components/parts";
 import { Recipe } from "#plans/components/Recipe";
-import { Now, onNow } from "#plans/now";
 import {
   AskFailure,
   AskForMeals,
+  breakdownOf,
   KitchenRuns,
   KitchenWish,
   latestBatchRun,
   NamedQuestion,
 } from "#plans/runs";
-import { stateOf } from "#plans/sheets";
 import { BoxedMoment } from "#plans/week";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
@@ -86,7 +90,7 @@ import { AppRoute } from "../../routes.ts";
 const DISH_MS = 25_000;
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   PressedDish: { title: Schema.String },
   PressedSwap: { index: Schema.Int },
   PressedAgain: {},
@@ -156,6 +160,12 @@ const towardsSession = (said: Parameters<typeof isPlaced>[0]) =>
 const agreedOn = (batchId: string) =>
   ({ confirmed: () => batchId, leaving: true }) as const;
 
+const TROUBLES = {
+  error: "planning.batch.error",
+  quota: "planning.quotaWeek",
+  usedUp: "common.usedUp",
+} as const;
+
 type Status =
   | { readonly _tag: "Composing"; readonly run: RunState }
   | { readonly _tag: "Ready"; readonly draft: CookingSession }
@@ -203,7 +213,16 @@ const statusOf = ({
 /** The dishes as they are written, then the plan, while a session is composed. */
 const Composing = (
   h: Look<Message>,
-  { away, run }: { readonly run: RunState; readonly away: boolean }
+  {
+    away,
+    draft,
+    run,
+  }: {
+    readonly run: RunState;
+    readonly away: boolean;
+    /** The session a dish is written for. */
+    readonly draft: CookingSession | null;
+  }
 ) => {
   const { language } = h.reads.app;
   const { parts, wish } = run;
@@ -215,6 +234,7 @@ const Composing = (
     : isTagged(wish, "Dish")
       ? 1
       : 2;
+  const people = isTagged(wish, "Batch") ? wish.people : draft?.people;
   const missing = Math.max(0, dishes - written.length);
 
   return [
@@ -235,8 +255,8 @@ const Composing = (
         total: dishes + 1,
       },
     }),
-    Card(h).children(
-      Arr.map(written, (dish, index) => Recipe(h, { dish, index })),
+    Group(h).children(
+      Arr.map(written, (dish, index) => Recipe(h, { dish, index, people })),
       missing === 0
         ? CookingPlace(h, {
             id: "plan",
@@ -274,7 +294,7 @@ const Storage = (h: Look<Message>, { boxes }: CookingSession) => {
         Text(h, "body", "inkSecondary").children(days)
       );
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: space.sm })
     .children(
       fridge.length > 0 &&
@@ -361,7 +381,7 @@ const Proposal = (
   const free = slots.length - boxes.length;
 
   return [
-    Card(h)
+    Group(h)
       .key("dishes")
       .children(
         Arr.map(recipes, (dish, index) =>
@@ -385,7 +405,7 @@ const Proposal = (
         Eyebrow(h)
           .style({ paddingHorizontal: space.lg })
           .children(t(language, "planning.batch.yourWeek")),
-        Card(h)
+        Group(h)
           .style({
             flexDirection: "row",
             paddingHorizontal: space.sm,
@@ -396,14 +416,17 @@ const Proposal = (
         Footnote(h).children(
           Arr.join(
             [
-              t(language, "planning.batch.storageNote"),
+              t(language, "planning.batch.storageNote", { days: FRIDGE_DAYS }),
               ...(free > 0
                 ? [t(language, "planning.batch.freeMeals", { count: free })]
                 : []),
             ],
             " "
           )
-        )
+        ),
+        h.view
+          .style({ paddingHorizontal: space.lg })
+          .children(SourcesLink(h, { props: { look: "line" } }))
       ),
   ];
 };
@@ -552,7 +575,7 @@ const repeatOf = (
   }
 
   const held = cookingIn(cooking);
-  const draft = now === null ? null : draftAt({ cooking: held, now: now.at });
+  const draft = now === null ? null : draftAt({ cooking: held, now: now.now });
   const latest = followed(run, held);
   const isOfDraft =
     draft !== null &&
@@ -565,7 +588,7 @@ const repeatOf = (
 
 const Model = Schema.Struct({
   /** Null until the clock is read. */
-  now: Schema.NullOr(Now),
+  now: Schema.NullOr(PhoneTime),
   /** The dishes shown in full, by title. */
   open: Schema.Array(Schema.String),
   /** What was last asked here, and whether the question is still on its way. */
@@ -591,7 +614,7 @@ const Model = Schema.Struct({
  * swappable, and the week its boxes fill. The week and the cooking day are
  * chosen on the week page; saying yes plans every box and fills the list.
  */
-export const BatchPageNoDeps = Native.component({
+const BatchPageNoDeps = Native.component({
   name: "BatchPage",
   model: Model,
   message: Message,
@@ -635,7 +658,7 @@ export const BatchPageNoDeps = Native.component({
     watched: null,
     wish: null,
   }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     Began: ($, { run }) =>
       $.evolve({
@@ -686,6 +709,7 @@ export const BatchPageNoDeps = Native.component({
 
       return $.evolve({ agreed: () => batchId, leaving: true }).run(
         Kitchen.Tell.make({
+          days: Arr.map(datesOf(draft), (date) => dayOf(person, date)),
           said: ConfirmBatch.make({ batchId, language, person }),
         }).pipe(
           Command.match({
@@ -712,6 +736,7 @@ export const BatchPageNoDeps = Native.component({
 
       return $.evolve({ leaving: true }).run(
         Kitchen.Tell.make({
+          days: [],
           said: CallOffBatch.make({
             batchId: draft.id,
             person: $.reads.person,
@@ -804,7 +829,7 @@ export const BatchPageNoDeps = Native.component({
     const run = followed(model.run, cooking);
     const status = statusOf({
       cooking,
-      now: now.at,
+      now: now.now,
       result: answer,
       run,
       watched,
@@ -818,16 +843,20 @@ export const BatchPageNoDeps = Native.component({
         : null;
     const ended = answer.pipe(
       AsyncResult.value,
-      Option.exists(
+      Option.filter(
         (one) => one.status === "failed" || one.status === "cancelled"
-      )
+      ),
+      Option.getOrNull
     );
     const trouble =
       failure ??
-      (ended && (watched === run || proposal === null) ? "error" : null);
+      (ended !== null && (watched === run || proposal === null)
+        ? breakdownOf(ended)
+        : null);
     const isComposing = asking || isTagged(status, "Composing");
     const canRepeat =
-      trouble === "error" && repeatOf(model, h.queries) !== null;
+      (trouble === "error" || trouble === "usedUp") &&
+      repeatOf(model, h.queries) !== null;
 
     const heading = h.view
       .style({ gap: space.xxs })
@@ -847,6 +876,7 @@ export const BatchPageNoDeps = Native.component({
             away: AsyncResult.isSuccess(answer)
               ? answer.waiting
               : !asking && watched !== run,
+            draft: cooking.draft,
             run: {
               ...answered,
               wish: answered.wish ?? model.wish,
@@ -862,11 +892,7 @@ export const BatchPageNoDeps = Native.component({
         page.children(
           heading,
           trouble !== null &&
-            Notice(h, "ink").children(
-              trouble === "quota"
-                ? t(language, "planning.quotaWeek")
-                : t(language, "planning.batch.error")
-            ),
+            Notice(h, "ink").children(t(language, TROUBLES[trouble])),
           proposal !== null && Proposal(h, { draft: proposal, open })
         ),
         proposal !== null &&

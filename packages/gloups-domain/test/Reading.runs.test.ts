@@ -19,6 +19,7 @@ import { PhotoStore } from '../src/PhotoStore.external.ts';
 import { ReadingPlate, ReadingPlateLive } from '../src/Reading/ReadingPlate.policy.ts';
 import { monday, noon, sam } from './Day.fixtures.ts';
 import { besides, chickenItem, done, part, Plates, riceItem, scripted } from './Reading.fixtures.ts';
+import { settled } from './turns.ts';
 
 /*
  * What a story cannot show: a story waits for its policies, so a model that
@@ -71,7 +72,7 @@ const asSam = Effect.provideService(CurrentPerson, { personId: sam });
 
 /** What the day and the account show once everything asked for so far has been done. */
 const shown = Effect.gen(function* () {
-  yield* Effect.repeat(Effect.yieldNow, { times: 500 });
+  yield* settled;
   const day = yield* (yield* Day).get(monday);
   const { analyses } = yield* (yield* Account).get(sam);
   return { meals: Arr.map(day.meals, ({ id }) => id), reading: day.reading, held: analyses.ids.length };

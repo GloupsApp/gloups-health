@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import * as Arr from 'effect/Array';
 import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
@@ -221,17 +222,24 @@ describe('the endpoints beside the health journal', () => {
   );
 
   check(
-    'refuse a photo that is empty or too large before any handler sees it',
+    'refuse a photo that is empty, too large or no photo before any handler sees it',
     Effect.gen(function* () {
-      const put = (bytes: number) =>
+      const put = (bytes: Uint8Array) =>
         statusOf(
           HttpClientRequest.put(`${API}/media/photos/${mealId}/0`, { headers: SAM }).pipe(
-            HttpClientRequest.bodyUint8Array(new Uint8Array(bytes), 'image/jpeg'),
+            HttpClientRequest.bodyUint8Array(bytes, 'image/jpeg'),
           ),
         );
-      yield* answers(put(PHOTO_MAX_BYTES), 200);
-      yield* answers(put(PHOTO_MAX_BYTES + 1), 400);
-      yield* answers(put(0), 400);
+      const jpegOf = (size: number) => {
+        const bytes = new Uint8Array(size);
+        bytes.set(photo.subarray(0, 3));
+        return bytes;
+      };
+      yield* answers(put(jpegOf(PHOTO_MAX_BYTES)), 200);
+      yield* answers(put(jpegOf(PHOTO_MAX_BYTES + 1)), 400);
+      yield* answers(put(new Uint8Array(0)), 400);
+      yield* answers(put(photo.subarray(0, 2)), 400);
+      yield* answers(put(new TextEncoder().encode('<html>not a photo</html>')), 400);
     }),
   );
 
@@ -293,6 +301,36 @@ describe('the endpoints beside the health journal', () => {
         HttpClientRequest.bodyJsonUnsafe({ events: [{ ...event, timestamp: '2026-06-01T08:00:00.000Z' }] }),
       );
       yield* answers(statusOf(old), 202);
+    }),
+  );
+
+  check(
+    'refuse an event that says more than a listed word or a bounded number',
+    Effect.gen(function* () {
+      const event = {
+        name: 'screen',
+        operation: 'home',
+        outcome: 'success',
+        platform: 'ios',
+        release: '1.0.0',
+        timestamp: '2026-06-01T08:00:00.000Z',
+        durationMs: 1250,
+      };
+      const report = (events: readonly object[]) =>
+        statusOf(
+          HttpClientRequest.post(`${API}/api/telemetry/mobile`).pipe(HttpClientRequest.bodyJsonUnsafe({ events })),
+        );
+      yield* answers(report(Arr.replicate(event, 20)), 202);
+      yield* answers(report(Arr.replicate(event, 21)), 400);
+      for (const said of [
+        { operation: 'synthetic soup' },
+        { release: 'a note with spaces' },
+        { durationMs: 300_001 },
+        { count: 0 },
+        { timestamp: 'synthetic soup' },
+      ]) {
+        yield* answers(report([{ ...event, ...said }]), 400);
+      }
     }),
   );
 

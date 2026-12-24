@@ -12,22 +12,22 @@ import { shotName, shotsFolder } from "../shots.ts";
 import { FILL } from "./look.ts";
 
 /** Says where the picture just taken of a meal is, on this phone. */
-export class FindShot extends Command.Service<FindShot>()("meals/FindShot", {
+class FindShot extends Command.Service<FindShot>()("meals/FindShot", {
   args: { mealId: Schema.String },
   success: Schema.NullOr(Schema.String),
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Files,
-      (files) =>
-        ({ mealId }) =>
-          Effect.provideService(shotsFolder, Files, files).pipe(
-            Effect.map((folder) => `${folder}${shotName(mealId)}`),
-            Effect.orElseSucceed(() => null)
-          )
-    )
-  );
-}
+}) {}
+
+export const FindShotLive = FindShot.toLayer(
+  Effect.map(
+    Files,
+    (files) =>
+      ({ mealId }) =>
+        Effect.provideService(shotsFolder, Files, files).pipe(
+          Effect.map((folder) => `${folder}${shotName(mealId)}`),
+          Effect.orElseSucceed(() => null)
+        )
+  )
+);
 
 const Message = UiSchema.TaggedEnum({
   FoundShot: { uri: Schema.NullOr(Schema.String) },

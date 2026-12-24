@@ -1,5 +1,6 @@
 import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
+import * as Arr from 'effect/Array';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
 import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
@@ -15,7 +16,7 @@ import { ExpireEstimate } from '../src/Day/ExpireEstimate.command.ts';
 import { EatPlanned, PlanEaten } from '../src/Day/EatPlanned.command.ts';
 import { EstimateFailed, FailEstimate } from '../src/Day/FailEstimate.command.ts';
 import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
-import { newMeal } from '../src/Day/Meal.ts';
+import { newMeal, plateOf } from '../src/Day/Meal.ts';
 import { MealNotFound } from '../src/Day/MealNotFound.rejection.ts';
 import { MealMovedAway, MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { MealPlanned } from '../src/Day/PlanMeal.command.ts';
@@ -26,7 +27,7 @@ import { ReadingRestarted, RestartReading } from '../src/Day/RestartReading.comm
 import { FoodSpotted, SpotFood } from '../src/Day/SpotFood.command.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import type { Food } from '../src/rules/meal.ts';
-import { foodFromPlan, planOf } from '../src/rules/planned.ts';
+import { dishOf, foodFromPlan, planOf } from '../src/rules/planned.ts';
 import {
   asAlex,
   asSam,
@@ -70,6 +71,7 @@ const answer = {
   scale: 'a fork',
   model: 'the-model',
   items: [rice],
+  corrects: null,
 } as const;
 
 const anyLogged = MealLogged.make({
@@ -198,9 +200,9 @@ describe('AskEstimate', () => {
       Story.then(Day.ref(tuesday), asked('r-1', words)),
       Story.then(account, AnalysisReserved.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }), on: '2026-12-21' })),
       // And a cancel there gives back that one alone.
-      Story.when(ReturnAllowance.make({ person: sam, runId: runOf({ day: tuesday, readingId: 'r-1' }) })),
-      Story.then(account, AnalysisReturned.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }) })),
-      Story.state(account, { analyses: { on: '2026-12-21', ids: [runOf({ day: monday, readingId: 'r-1' })] } }),
+      Story.when(ReturnAllowance.make({ person: sam, runId: runOf({ day: tuesday, readingId: 'r-1' }), wasted: false })),
+      Story.then(account, AnalysisReturned.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }), wasted: false })),
+      Story.state(account, { analyses: { on: '2026-12-21', ids: [runOf({ day: monday, readingId: 'r-1' })], wasted: 0 } }),
     ),
   );
 
@@ -352,10 +354,28 @@ describe('a reading', () => {
     ),
   );
 
+  const plate = plateOf(lunchLogged.meal);
+  it.effect.each([
+    { what: 'a food taken off', read: { ...plate, items: Arr.take(plate.items, 1) } },
+    { what: 'a food put right', read: { ...plate, items: Arr.map(plate.items, (line) => ({ ...line, confidence: 1 })) } },
+    { what: 'another name', read: { ...plate, title: 'Leftovers' } },
+    { what: 'another moment', read: { ...plate, mealType: 'snack' as const } },
+  ])('leaves a meal as it is when the model read $what', ({ read }) =>
+    story(
+      Story.given(day, lunchLogged, asked('r-1', correction), begun()),
+      Story.when(RecordEstimate.make({ ...answer, corrects: read })),
+      Story.then(day, EstimateFailed.make({ readingId: 'r-1', reason: 'changed' })),
+    ),
+  );
+
   it.effect('writes the meal anew from what was said of it, under new names', () =>
     story(
       Story.given(day, lunchLogged, asked('r-1', correction), begun()),
-      Story.when(RecordEstimate.make({ ...answer, items: [food({ name: 'Rice', kcal: 360 })] })),
+      Story.when(RecordEstimate.make({
+        ...answer,
+        items: [food({ name: 'Rice', kcal: 360 })],
+        corrects: plateOf(lunchLogged.meal),
+      })),
       Story.then(
         day,
         MealCorrected.make({
@@ -511,7 +531,7 @@ describe('a reading nobody wants any more', () => {
       asSam,
       Story.given(Day.ref(tuesday), plan, MealLogged.make({ meal: { ...lunchLogged.meal, id: 'm-2', photos: [] } })),
       Story.given(day, asked('r-1', photo), asked('r-2', { ...photo, evidence: { ...photo.evidence, key: 'sam/m-2/0.jpg' } }, 'm-2')),
-      Story.when(EatPlanned.make({ from: tuesday, to: monday, mealType: 'lunch', mealId: 'm-1', eatenAt: noon })),
+      Story.when(EatPlanned.make({ from: tuesday, to: monday, mealType: 'lunch', dish: dishOf(plan.plan), mealId: 'm-1', eatenAt: noon })),
       Story.then(Day.ref(tuesday), PlanEaten.make({ mealType: 'lunch', mealId: 'm-1' })),
       Story.then(day, over, kept('Lentils', [foodFromPlan(planOf(lentils))])),
       Story.when(MoveMeal.make({ from: tuesday, to: monday, mealId: 'm-2', eatenAt: noon, mealType: 'lunch' })),

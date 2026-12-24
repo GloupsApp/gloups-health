@@ -8,7 +8,7 @@ export const LanguageChoice = Schema.Literals(["system", ...Language.literals]);
 export type LanguageChoice = typeof LanguageChoice.Type;
 
 /** One of the phone's languages, as `ExpoLocalization` lists them. */
-export interface PhoneLocale {
+interface PhoneLocale {
   readonly languageCode: string | null;
   readonly languageTag: string;
 }

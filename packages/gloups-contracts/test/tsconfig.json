@@ -5,6 +5,5 @@
     "rootDir": "..",
     "types": ["bun"]
   },
-  "include": ["**/*.ts"],
-  "exclude": []
+  "include": ["**/*.ts"]
 }

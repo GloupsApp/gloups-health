@@ -13,7 +13,6 @@ import { Gloups, GloupsHandlers } from '../src/Gloups.model.ts';
 import { GloupsApi } from '../src/GloupsApi.api.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import { PersonId } from '../src/Person.id.ts';
-import { DEFAULT_KITCHEN } from '../src/rules/kitchen.ts';
 import { FREE_ANALYSES_PER_DAY } from '../src/rules/quota.ts';
 import { Session, Unauthorized } from '../src/Session.middleware.ts';
 import { Throttle } from '../src/Throttle.middleware.ts';
@@ -136,7 +135,7 @@ describe('what the Api serves', () => {
   it('leaves out the views only the server reads', () => {
     const served = Arr.map(GloupsApi.serves, named);
     const names = Arr.map(Gloups.views, ({ viewName }): string => viewName);
-    expect(Arr.difference(names, served)).toEqual(['CoachExchange']);
+    expect(Arr.difference(names, served)).toEqual(['WeekPlan', 'CoachExchange']);
   });
 
   it.each(Arr.map(GloupsApi.serves, (entry) => [named(entry), entry] as const))(
@@ -147,6 +146,14 @@ describe('what the Api serves', () => {
       if (!Arr.contains(ABOUT_WHOEVER_ASKS, name)) expect(rejects).toContain(NotYours);
     },
   );
+});
+
+it.each(
+  Arr.flatMap(GloupsApi.serves, (entry) => (entry.kind === 'View' ? [] : [[named(entry), entry] as const])),
+)('%s is counted against whoever asks too often', (_, entry) => {
+  const { middleware = [] } = entry.kind === 'Command' ? entry : entry.definition;
+  // After `Session`, which says who asks.
+  expect(middleware).toEqual([Session, Throttle]);
 });
 
 describe('a person, over the Api', () => {
@@ -203,7 +210,7 @@ describe('a person, over the Api', () => {
       yield* phone.LogMeal(riceBowl, strongly(sam));
       const refusals = yield* Effect.all(
         [
-          phone.SetKitchen({ person: sam, kitchen: DEFAULT_KITCHEN }, as(alex)).pipe(Effect.flip),
+          phone.ChangeKitchen({ person: sam, change: { household: 2 } }, as(alex)).pipe(Effect.flip),
           phone.WeighIn({ person: sam, at: noon, kg: 72 }, as(alex)).pipe(Effect.flip),
           phone.RemoveMeal({ day: monday, mealId: 'm-1' }, as(alex)).pipe(Effect.flip),
           phone.AskEstimate(plate(1), as(alex)).pipe(Effect.flip),

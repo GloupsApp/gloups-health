@@ -15,17 +15,16 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { Card } from "#catalogue/components/Rows";
+import { SourcesLink } from "#cards/SourcesLink";
 import { ReadProduct } from "#catalogue/queries/ReadProduct";
 import { ShownProduct } from "#catalogue/ShownProduct";
-import { NUTRIENT_SCALE } from "#format/nutrients";
+import { scaleOf } from "#format/nutrients";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
-import { Icon } from "#kit/Icon";
+import { Group } from "#kit/Group";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
-import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 
@@ -33,7 +32,6 @@ import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
   PressedClose: {},
-  PressedScale: {},
 });
 
 const THUMB = 22;
@@ -81,9 +79,18 @@ interface Band {
 /** Below the low mark, between the marks, and past the high one. */
 const bandsOf = (
   key: NutrientKey,
-  { language, span }: { readonly language: Language; readonly span: number }
+  {
+    high,
+    language,
+    low,
+    span,
+  }: {
+    readonly high: number;
+    readonly language: Language;
+    readonly low: number;
+    readonly span: number;
+  }
 ): readonly Band[] => {
-  const { high, low } = NUTRIENT_SCALE[key];
   const beneficial = isBeneficial(key);
   const shares = [low / span, (high - low) / span, 1 - high / span];
   const fills: readonly Tone[] = beneficial
@@ -110,9 +117,13 @@ const placeOf = (
   { key, value }: NutrientFinding,
   { kcalPer100 }: Pick<ProductView, "kcalPer100">
 ): number =>
-  NUTRIENT_SCALE[key].unit === "energyShare" && kcalPer100 > 0
+  key === "protein" && kcalPer100 > 0
     ? ((value * KCAL_PER_G_PROTEIN) / kcalPer100) * 100
     : value;
+
+/** The catalogue on the phone keeps no shelf: a drink there passes for a food. */
+const isShelfUnknown = ({ beverage, categories }: ProductView): boolean =>
+  !beverage && Arr.isReadonlyArrayEmpty(categories);
 
 /** The figure, its level, and where it falls between the marks. */
 const Scale = <Msg>(
@@ -125,19 +136,24 @@ const Scale = <Msg>(
   const { hairline, language, scheme } = h.reads.app;
   const { color, radius, space } = theme(scheme);
   const { key } = finding;
-  const { high, low, unit: scaleUnit } = NUTRIENT_SCALE[key];
+  const {
+    high,
+    low,
+    unit: scaleUnit,
+  } = scaleOf({ beverage: product.beverage, key });
   const isEnergy = key === "energy";
   const word = t(language, `details.nutrient.level.${levelOf(finding)}`);
-  const value = formatDecimal(Num.round(finding.value, 1), language);
+  const count = Num.round(finding.value, 1);
+  const value = formatDecimal(count, language);
   // Half again the upper mark, so that a product past it still shows.
   const span = high * 1.5;
   const at = Math.min(1, placeOf(finding, product) / span);
-  const bands = bandsOf(key, { language, span });
+  const bands = bandsOf(key, { high, language, low, span });
   const mark = (figure: number) =>
     `${formatDecimal(figure, language)}\u00A0${scaleUnit === "energyShare" ? "%" : scaleUnit}`;
   const small = Text(h, "caption", "inkSecondary").style({ fontSize: 12 });
 
-  return Card(h)
+  return Group(h)
     .props({
       accessibilityLabel: t(language, "details.nutrient.summaryLabel", {
         high: formatDecimal(high, language),
@@ -149,7 +165,8 @@ const Scale = <Msg>(
             : scaleUnit,
         unit: t(
           language,
-          isEnergy ? "details.nutrient.calories" : "details.nutrient.grams"
+          isEnergy ? "details.nutrient.calories" : "details.nutrient.grams",
+          { count }
         ),
         value,
       }),
@@ -250,7 +267,7 @@ const Scale = <Msg>(
 export const NutrientPage = Native.component({
   name: "NutrientPage",
   props: Schema.Struct(AppRoute.routes.Nutrient.params),
-  model: Schema.Struct({ explained: Schema.Boolean }),
+  model: Schema.Null,
   message: Message,
   reads: { app: Ambient, barcode: ShownProduct },
   queries: {
@@ -263,14 +280,13 @@ export const NutrientPage = Native.component({
     },
   },
 }).make({
-  init: () => ({ explained: false }),
+  init: () => null,
   update: {
     PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
-    PressedScale: ($) => $.evolve({ explained: (was) => !was }),
   },
-  view: (h, { explained }) => {
+  view: (h) => {
     const { language, scheme } = h.reads.app;
-    const { color, font, space } = theme(scheme);
+    const { color, space } = theme(scheme);
     const onClose = Message.PressedClose();
     const shown = Option.gen(function* () {
       const product = yield* AsyncResult.value(h.queries.product);
@@ -308,13 +324,6 @@ export const NutrientPage = Native.component({
 
     const { finding, product } = shown.value;
     const { key } = finding;
-    const question = t(
-      language,
-      isBeneficial(key)
-        ? "details.nutrient.officialThresholds"
-        : "details.nutrient.scale"
-    );
-
     return Sheet(h, {
       children: Scroll(h, { sheet: true }).children(
         h.view
@@ -330,7 +339,17 @@ export const NutrientPage = Native.component({
         Scale(h, shown.value),
         Text(h, "caption", "inkSecondary")
           .style({ marginHorizontal: space.lg, marginTop: 6 })
-          .children(t(language, "details.nutrient.source")),
+          .children(
+            `${t(language, "details.nutrient.source")} ${t(language, thresholdsOf(key))}`
+          ),
+        !isBeneficial(key) &&
+          isShelfUnknown(product) &&
+          Text(h, "caption", "inkSecondary")
+            .style({ marginHorizontal: space.lg, marginTop: 6 })
+            .children(t(language, "details.nutrient.maybeDrink")),
+        Group(h)
+          .style({ marginTop: space.md, paddingHorizontal: space.lg })
+          .children(SourcesLink(h, { props: { look: "row" } })),
         Eyebrow(h)
           .style({
             marginBottom: 6,
@@ -338,48 +357,12 @@ export const NutrientPage = Native.component({
             marginTop: space.xl,
           })
           .children(t(language, "details.nutrient.why")),
-        Card(h)
+        Group(h)
           .style({ padding: space.lg })
           .children(
             Text(h, "body").children(
               t(language, `details.nutrients.what.${key}`)
             )
-          ),
-        Card(h)
-          .style({ marginTop: space.md, paddingHorizontal: space.lg })
-          .children(
-            Tap(h, {
-              dim: false,
-              id: "scale",
-              onPress: Message.PressedScale(),
-              state: { expanded: explained },
-            })
-              .prop("accessibilityLabel", question)
-              .style({
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 10,
-                minHeight: 48,
-              })
-              .children(
-                Text(h, "body").style({ flex: 1 }).children(question),
-                h.view
-                  .style({
-                    transform: [{ rotate: explained ? "90deg" : "0deg" }],
-                  })
-                  .children(
-                    Icon({
-                      color: color.inkTertiary,
-                      name: "chevron",
-                      size: 14,
-                      weight: "bold",
-                    })
-                  )
-              ),
-            explained &&
-              Text(h, "label", "inkSecondary")
-                .style({ ...font.body, paddingBottom: 14 })
-                .children(t(language, thresholdsOf(key)))
           )
       ),
       onClose,

@@ -131,6 +131,7 @@ describe("a meal asked about", () => {
     });
     expect(failedBy("unreadable")).toMatchObject({ kind: "unreadable" });
     expect(failedBy("unavailable")).toMatchObject({ kind: "unavailable" });
+    expect(failedBy("used_up")).toMatchObject({ kind: "usedUp" });
   });
 
   it("is unknown when neither the day nor the outbox has it", () => {
@@ -165,6 +166,16 @@ describe("a question about a meal that is there", () => {
       readingId: "r2",
       says: "smaller",
       state: "failed",
+    });
+    const usedUp = { ...failed, failed: "used_up" as const };
+    expect(rereadOf(seen({ day: { reading: [usedUp] } }))).toMatchObject({
+      readingId: "r2",
+      state: "usedUp",
+    });
+    const changed = { ...failed, failed: "changed" as const };
+    expect(rereadOf(seen({ day: { reading: [changed] } }))).toMatchObject({
+      readingId: "r2",
+      state: "changed",
     });
     expect(
       rereadOf(seen({ entries: [entry({ waitsUntil: now + 1 }, correction)] }))

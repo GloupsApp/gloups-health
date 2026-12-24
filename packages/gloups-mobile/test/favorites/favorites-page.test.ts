@@ -9,6 +9,7 @@ import { totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
+import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import type { Look } from "../../src/kit/theme.ts";
@@ -117,6 +118,28 @@ layer(phone, { buildPerTest: true })("the favourites", (it) => {
 
   it.effect("tells someone with none where they come from", () =>
     onPage(page, {}, ({ shows }) => shows(Locator.text("No favorites yet")))
+  );
+
+  it.effect("says that it waits when one is logged with no network", () =>
+    Effect.gen(function* () {
+      const on = yield* makePhone;
+      yield* onPage(page, { on, seed: pinned }, ({ shows }) =>
+        Effect.gen(function* () {
+          yield* shows(labelled("Log Rice bowl today"));
+          // Long enough for what was read to be kept.
+          yield* TestClock.adjust("3 seconds");
+        })
+      );
+      on.network.up = false;
+      yield* onPage(page, { on }, ({ shows, tap }) =>
+        Effect.gen(function* () {
+          yield* tap("Log Rice bowl today");
+          yield* shows(
+            Locator.text("Saved: it will go out as soon as you’re back online.")
+          );
+        })
+      );
+    })
   );
 
   it.effect("logs one now, on the day and once, and leaves", () =>

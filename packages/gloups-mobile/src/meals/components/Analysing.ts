@@ -7,12 +7,13 @@ import * as Num from "effect/Number";
 import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { arrive, spring } from "#kit/motion";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 
 import { Beat } from "./Beat.ts";
-import { Card, rule } from "./look.ts";
+import { rule } from "./look.ts";
 import { PlatePicture } from "./PlatePicture.ts";
 
 /** How many lines are sketched before anything has come back. */
@@ -299,7 +300,7 @@ const InWords = <Msg>(
       Text(h, "body", "inkSecondary")
         .style({ paddingHorizontal: space.xs })
         .children(t(language, "logging.analysingSheet.quoted", { what: says })),
-    Card(h)
+    Group(h)
       .style({ paddingLeft: space.lg })
       .children(
         Arr.map(foods, (food, index) => FoodLine(h, { food, index })),
@@ -351,7 +352,10 @@ export const Analysing = <Msg>(
       accessibilityState: { busy: true },
       accessible: true,
     })
-    .style({ paddingHorizontal: space.screen, paddingTop: space.sm })
+    .style({
+      paddingHorizontal: space.screen,
+      paddingTop: photo === null ? space.lg : space.sm,
+    })
     .children(
       photo === null
         ? InWords(h, { foods, says })

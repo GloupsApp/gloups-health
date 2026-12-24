@@ -11,7 +11,7 @@ import { Body } from '../Body/Body.aggregate.ts';
 import type { EstimateAsked } from '../Day/AskEstimate.command.ts';
 import { Day } from '../Day/Day.aggregate.ts';
 import { dateOf, type DayId } from '../Day/Day.id.ts';
-import type { DayMeal } from '../Day/Meal.ts';
+import { type DayMeal, type Plate as Corrected, plateOf } from '../Day/Meal.ts';
 import { type Evidence, type ReadingFailure, runOf } from '../Day/Reading.ts';
 import type { RecordEstimate } from '../Day/RecordEstimate.command.ts';
 import { noHabits, type PastDayMeal } from '../Journal/Habits.state.ts';
@@ -67,7 +67,10 @@ export const makeReadPlate = Effect.gen(function* () {
     return { meals: past.meals, record: personalRecord(past, timeZoneOf(body)) };
   });
 
-  const answered = ({ estimation, model }: Estimated, { eatenAt, said }: { readonly eatenAt: number; readonly said: Said }) => {
+  const answered = (
+    { estimation, model }: Estimated,
+    { corrects = null, eatenAt, said }: Pick<Plate, 'said'> & { readonly eatenAt: number; readonly corrects?: Corrected | null },
+  ) => {
     const { items, mealType, notFood, scale, title, uncertainty } = estimation;
     if (notFood) return said.failed('no_food');
     return said.read({
@@ -78,6 +81,7 @@ export const makeReadPlate = Effect.gen(function* () {
       scale: scale === '' ? null : scale,
       model,
       items: Arr.map(items, foodOf),
+      corrects,
     });
   };
 
@@ -106,7 +110,7 @@ export const makeReadPlate = Effect.gen(function* () {
       const remembered = yield* reader.remembered(asking);
       if (Option.isSome(remembered)) {
         // Nothing is asked of the model. Given back first: a run that dies in between would keep it.
-        yield* accounts.send(ReturnAllowance.make({ person, runId: runOf({ day, readingId: event.readingId }) }));
+        yield* accounts.send(ReturnAllowance.make({ person, runId: runOf({ day, readingId: event.readingId }), wasted: false }));
         return yield* landed(remembered.value, plate, mine);
       }
       const estimated = yield* reader.text(asking);
@@ -135,7 +139,7 @@ export const makeReadPlate = Effect.gen(function* () {
     const items = Option.match(found, { onNone: () => [], onSome: Arr.map(declared) });
     if (!Arr.isArrayNonEmpty(items)) return yield* said.failed('no_food');
     // The foods alone are kept: the rest stays as the meal has it.
-    yield* said.read({ title: items[0].name, mealType, eatenAt, spread, scale: null, model: '', items });
+    yield* said.read({ title: items[0].name, mealType, eatenAt, spread, scale: null, model: '', items, corrects: null });
   });
 
   const correction = Effect.fnUntraced(function* (text: string, meal: DayMeal, { day, event, said }: Plate) {
@@ -154,7 +158,7 @@ export const makeReadPlate = Effect.gen(function* () {
       timeZone: timeZoneOf(body),
       ...(image === null ? {} : { image }),
     });
-    yield* answered(estimated, { eatenAt, said });
+    yield* answered(estimated, { eatenAt, said, corrects: plateOf(meal) });
   });
 
   return (plate: Plate) => {

@@ -30,6 +30,7 @@ import { WritingKitchen, WritingKitchenLive } from '../src/Kitchen/WritingKitche
 import type { BatchPlan, BatchRecipe } from '../src/rules/batch.ts';
 import { sam } from './Day.fixtures.ts';
 import { besides, dishes, KitchenModel, now, profile, request, weekMeal, writer } from './Kitchen.fixtures.ts';
+import { settled } from './turns.ts';
 
 /*
  * What a story cannot show: a story waits for its policies, so a model that
@@ -122,7 +123,7 @@ const ask = (wish: typeof week | typeof session) =>
 
 /** What there is once everything asked for so far has been done. */
 const shown = Effect.gen(function* () {
-  yield* Effect.repeat(Effect.yieldNow, { times: 1000 });
+  yield* settled;
   const { attempt, failure, parts, status } = yield* (yield* KitchenRun).get(run);
   const { questions } = yield* (yield* Account).get(sam);
   const { plans } = yield* (yield* Day).get(dayOf(sam, tuesday));

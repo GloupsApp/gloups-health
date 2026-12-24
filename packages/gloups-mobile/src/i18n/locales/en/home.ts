@@ -13,7 +13,7 @@ export const home = {
     slowHint: "Opens your profile to aim for a gentler pace",
     strainedBody: "You were hungry {{hungry}} evenings, slow down a little.",
     unchangedTitle: "Daily goal unchanged: {{kcal}}",
-    underFloorBody: "You're losing {{kg}} kg a week, too fast for your muscle.",
+    underFloorBody: "You're losing {{kg}} kg a week, faster than planned.",
     underFloorTitle: "You can eat up to {{kcal}}",
     undoHint: "Puts back your previous daily goal",
     why: "Why",
@@ -140,7 +140,8 @@ export const home = {
   },
   headline: {
     approx: "cal, roughly",
-    macro: "{{label}} {{grams}} grams",
+    macro_one: "{{label}} {{count}} gram",
+    macro_other: "{{label}} {{count}} grams",
     photo: "See the photo full size",
     photos: "See the {{n}} photos",
   },
@@ -187,7 +188,7 @@ export const home = {
         title: "No weigh-in yet",
       },
       plateau: {
-        line: "That's normal, water often hides the loss.",
+        line: "Your weight has not moved much lately. Water can hide a small change.",
         title: "A plateau, for now",
       },
       reached: {
@@ -358,10 +359,11 @@ export const home = {
   },
   ring: {
     agoHours: "read {{n}} h ago",
-    agoMinutes: "read {{n}} min ago",
     alcohol: {
-      label:
-        "Alcohol, {{grams}} grams, {{kcal}} calories counted in what you ate, outside the macros",
+      label_one:
+        "Alcohol, {{count}} gram, {{kcal}} calories counted in what you ate, outside the macros",
+      label_other:
+        "Alcohol, {{count}} grams, {{kcal}} calories counted in what you ate, outside the macros",
       outside: "outside macros",
       title: "Alcohol",
     },
@@ -398,8 +400,10 @@ export const home = {
       pastSpent: "{{kcal}} calories over your burn",
       until: ". {{until}} more calories and your daily goal goes up",
     },
-    macroLabel: "{{label}}, {{consumed}} grams of {{target}}",
-    macroLabelOver: "{{label}}, {{consumed}} grams of {{target}}, over",
+    macroLabel_one: "{{label}}, {{count}} gram of {{target}}",
+    macroLabel_other: "{{label}}, {{count}} grams of {{target}}",
+    macroLabelOver_one: "{{label}}, {{count}} gram of {{target}}, over",
+    macroLabelOver_other: "{{label}}, {{count}} grams of {{target}}, over",
     moved: "Moved",
     movedRaisedLabel:
       "{{moved}} calories moved, {{bonus}} more calories to eat",
@@ -436,21 +440,26 @@ export const home = {
         label: "Offline scanner",
       },
       profile: { hint: "Body, activity, target weight", label: "Your profile" },
+      sources: {
+        hint: "What each figure of Gloups stands on",
+        label: "Calculations and sources",
+      },
     },
     export: {
-      hint: "Your whole journal, in a file to keep",
+      hint: "Your journal, to keep or take elsewhere",
       label: "Export my data",
     },
     exportFailed: {
       message: "Your data couldn't be prepared. Try again in a moment.",
       title: "Export failed",
+      tooLong:
+        "Your journal is too long for this phone to share. Write to {{email}} and we'll send it to you.",
     },
     forget: {
       confirm: "Delete everything",
-      failed: "The deletion stopped partway. Try again in a moment.",
       failedTitle: "Couldn't delete",
       message:
-        "Your profile, your meals, your photos and your weight history. Nothing can be recovered.",
+        "Your profile, your meals, your photos and your weight history. You can't get them back.",
       title: "Delete everything?",
     },
     forgetAll: "Delete all my data",
@@ -483,7 +492,6 @@ export const home = {
     restoreAlert: {
       back: "Your subscription is back.",
       none: "No subscription found on your {{store}} account.",
-      unavailable: "Subscriptions aren't available in this version yet.",
       unreachableApple: "Couldn't reach the App Store. Try again in a moment.",
       unreachableGoogle: "Couldn't reach Google Play. Try again in a moment.",
     },

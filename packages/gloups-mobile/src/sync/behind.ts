@@ -1,7 +1,14 @@
 import { Outbox, type OutboxState } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
-import { SavedBody, SavedDay, SavedMe } from "@gloups/client/saved";
+import {
+  SavedBody,
+  SavedCooking,
+  SavedDay,
+  SavedMe,
+  stateOf,
+} from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
+import { SetTimeZone } from "@gloups/domain/Body/SetTimeZone.command";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import type { PersonId } from "@gloups/domain/Person.id";
@@ -19,16 +26,23 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { phoneZone } from "#native/phone-zone";
 import { Widget } from "#native/services/Widget";
+import { keepAlertsOf } from "#plans/timer-alerts";
 import { Reminders } from "#reminders/Reminders";
 
-import { HealthMeals } from "./HealthMeals.ts";
-import { HealthReadAt, HealthSync, ReadHealth } from "./HealthSync.ts";
+import { HealthMeals, healthMealsLive } from "./HealthMeals.ts";
 import {
-  ForgetLostMeals,
-  LegacyMeals,
+  HealthReadAtLive,
+  healthSyncLive,
+  ReadHealthLive,
+} from "./HealthSync.ts";
+import {
+  ForgetLostMealsLive,
+  LegacyMealsLive,
   LegacyQueue,
-  LostMeals,
+  legacyQueueLive,
+  LostMealsLive,
 } from "./LegacyQueue.ts";
 import { returns, today } from "./moments.ts";
 import { widgetDay } from "./widget-day.ts";
@@ -76,6 +90,43 @@ const subscribing = Effect.fnUntraced(function* (person: PersonId) {
     Stream.drop(1),
     Stream.filter(identity),
     Stream.runForEach(() => outbox.retry)
+  );
+});
+
+/**
+ * Says which clock the person lives by when it is no longer the one their
+ * profile has. The server, the coach and an agent cut the days by the profile:
+ * abroad, they would log a meal on another day than the phone shows.
+ */
+const travelling = Effect.fnUntraced(function* (person: PersonId) {
+  const outbox = yield* Outbox;
+
+  yield* returns.pipe(
+    Stream.switchMap(() =>
+      SavedBody.changes({ person }).pipe(
+        Stream.filter(AsyncResult.isSuccess),
+        // Once with what was saved, then once with what the server says. No
+        // more: two phones in two places would answer each other for ever.
+        Stream.takeUntil(({ waiting }) => !waiting)
+      )
+    ),
+    Stream.runForEach(
+      Effect.fnUntraced(function* ({ value }) {
+        const { entries } = yield* outbox.current;
+        const { profile } = shownBody({
+          entries,
+          person,
+          sheet: Option.some(value),
+        });
+        const timeZone = yield* phoneZone;
+
+        if (profile !== null && profile.timeZone !== timeZone) {
+          yield* Effect.ignore(
+            outbox.add({ write: SetTimeZone.make({ person, timeZone }) })
+          );
+        }
+      })
+    )
   );
 });
 
@@ -182,14 +233,35 @@ const telling = Effect.fnUntraced(function* <R>({
         const body = shownBody({ entries, person, sheet: bodySheet });
         const now = yield* Clock.currentTimeMillis;
 
-        yield* widget.showDay(
-          widgetDay({ date, day: daySummary({ body, date, day, now }) })
-        );
+        // Without a profile, the goal would not be theirs.
+        if (body.profile !== null) {
+          yield* widget.showDay(
+            widgetDay({ date, day: daySummary({ body, date, day, now }) })
+          );
+        }
+
         yield* reminders.sync({ date, day, shopping: items });
       })
     )
   );
 });
+
+/**
+ * Has the phone ring for the timers of the session that cooks, whatever became
+ * of its alarms, and for none that is gone, whichever screen or phone called it
+ * off or began another, and even while this app was closed.
+ */
+const ringing = (person: PersonId) =>
+  SavedCooking.changes({ person }).pipe(
+    Stream.map((cooking) => ({
+      isFresh: AsyncResult.isSuccess(cooking) && !cooking.waiting,
+      session: stateOf(cooking).pipe(Option.getOrNull)?.current ?? null,
+    })),
+    Stream.changes,
+    Stream.runForEach(({ isFresh, session }) =>
+      keepAlertsOf({ isFresh, person, session })
+    )
+  );
 
 /**
  * Everything that goes on behind the screens of whoever is signed in. It lives
@@ -203,22 +275,24 @@ export const behindTheScreens = <R>(options: Options<R>) => {
     sending(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     subscribing(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
-    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
+    travelling(person).pipe(Effect.forkScoped, Layer.effectDiscard),
+    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard),
+    ringing(person).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        HealthReadAt.layer,
-        ReadHealth.layer,
-        LegacyMeals.layer,
-        LostMeals.layer,
-        ForgetLostMeals.layer
+        HealthReadAtLive,
+        ReadHealthLive,
+        LegacyMealsLive,
+        LostMealsLive,
+        ForgetLostMealsLive
       )
     ),
     Layer.provideMerge(
       Layer.mergeAll(
-        HealthMeals.layer(person),
-        HealthSync.layer(person),
-        LegacyQueue.layer(person)
+        healthMealsLive(person),
+        healthSyncLive(person),
+        legacyQueueLive(person)
       )
     )
   );

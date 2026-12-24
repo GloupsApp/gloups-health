@@ -6,6 +6,7 @@ import {
   computeDailyBudget,
   KCAL_PER_KG,
   macroTargets,
+  safeGainKgPerWeek,
   safeRateKgPerWeek,
 } from '../../src/rules/nutrition.ts';
 
@@ -159,6 +160,18 @@ describe('safeRateKgPerWeek', () => {
 
   it('never suggests standing still', () => {
     expect(safeRateKgPerWeek(900)).toBe(0.25);
+  });
+});
+
+describe('safeGainKgPerWeek', () => {
+  it('holds a gain inside half a percent of the weight a week', () => {
+    expect(safeGainKgPerWeek(60)).toBe(0.25);
+    expect(safeGainKgPerWeek(100)).toBe(0.5);
+    expect(safeGainKgPerWeek(150)).toBe(0.75);
+  });
+
+  it('never suggests standing still', () => {
+    expect(safeGainKgPerWeek(45)).toBe(0.25);
   });
 });
 

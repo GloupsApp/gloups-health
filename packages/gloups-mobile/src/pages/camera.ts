@@ -16,15 +16,20 @@ import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import {
+  AskForCamera,
+  CameraOff,
+  CameraPermission,
+  ReadCamera,
+} from "#cards/CameraOff";
 import { ReadProduct } from "#catalogue/queries/ReadProduct";
 import { t } from "#i18n/index";
-import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
 import { Icon, type IconName } from "#kit/Icon";
 import { coveredBelow } from "#kit/keyboard";
 import { arrive, makeRoom } from "#kit/motion";
 import { Tap } from "#kit/Tap";
-import { Heading, Text } from "#kit/Text";
+import { Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 import { Toasts, ToastsMessage } from "#kit/Toasts";
 import * as Meals from "#meals/commands";
@@ -33,12 +38,14 @@ import { FILL, OverPicture } from "#meals/components/look";
 import { PhotoConfirmation } from "#meals/components/PhotoConfirmation";
 import { UsualMeals } from "#meals/components/UsualMeals";
 import { Writing } from "#meals/components/Writing";
-import { Moment, onMinute } from "#meals/moment";
+import { Told } from "#meals/log-known";
 import { quotaLabel } from "#meals/quota";
 import { analysesOf } from "#meals/saved";
+import { SentSentence } from "#meals/SentSentence";
 import * as Camera from "#native/PlateCamera";
 import { Photos } from "#native/services/Photos";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 import { returns } from "#sync/moments";
 
 import { AppRoute } from "../routes.ts";
@@ -66,18 +73,12 @@ const BANDS = {
   ok: { says: "logging.camera.distance.ok", tone: "positive" },
 } as const satisfies Record<Band, { says: string; tone: Tone | null }>;
 
-const Permission = Schema.Struct({
-  granted: Schema.Boolean,
-  /** Once false, only the system's settings can allow the camera. */
-  canAskAgain: Schema.Boolean,
-});
-
 const Message = UiSchema.TaggedEnum({
-  Ticked: { at: Moment },
+  Ticked: { at: PhoneTime },
   /** The app is back, maybe from the settings that allow the camera. */
   Returned: {},
-  ReadPermission: { permission: Permission },
-  PressedAllow: {},
+  ReadPermission: { permission: CameraPermission },
+  PressedAsk: {},
   PressedSettings: {},
   PressedShoot: {},
   TookShot: { shot: Schema.NullOr(Camera.Shot) },
@@ -95,7 +96,7 @@ const Message = UiSchema.TaggedEnum({
   PressedWrite: {},
   PressedUsuals: {},
   PressedSearch: {},
-  LoggedUsual: { told: Meals.Told },
+  LoggedUsual: { told: Told },
   Wrote: { text: Schema.String },
   /** To log the meal by hand, from what was written so far. */
   WroteByHand: { text: Schema.String },
@@ -108,24 +109,10 @@ type Message = typeof Message.Type;
 
 const plate = Native.ref("plate");
 
-const reading = (
-  permission: Effect.Effect<typeof Permission.Type, Native.DeviceError>
-) =>
-  permission.pipe(
-    // A phone that cannot say is asked again by the person.
-    Effect.orElseSucceed(() => ({ canAskAgain: true, granted: false })),
-    Effect.map(({ canAskAgain, granted }) =>
-      Message.ReadPermission({ permission: { canAskAgain, granted } })
-    )
-  );
+const readPermission = (permission: CameraPermission) =>
+  Message.ReadPermission({ permission });
 
-const ReadPermission = Command.make("camera.readPermission", {}, () =>
-  reading(Camera.permission)
-);
-
-const AskPermission = Command.make("camera.askPermission", {}, () =>
-  reading(Camera.requestPermission)
-);
+const ask = AskForCamera.make({}).pipe(Command.map(readPermission));
 
 const Shoot = Command.make("camera.shoot", {}, () =>
   Camera.takePicture(plate).pipe(
@@ -138,23 +125,23 @@ const Shoot = Command.make("camera.shoot", {}, () =>
 
 class PickPhoto extends Command.Service<PickPhoto>()("camera/PickPhoto", {
   success: Message,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Photos,
-      ({ pick }) =>
-        () =>
-          pick.pipe(
-            Effect.orElseSucceed(() => null),
-            Effect.map((uri) =>
-              Message.TookShot({
-                shot: uri === null ? null : { depth: null, uri },
-              })
-            )
+}) {}
+
+const PickPhotoLive = PickPhoto.toLayer(
+  Effect.map(
+    Photos,
+    ({ pick }) =>
+      () =>
+        pick.pipe(
+          Effect.orElseSucceed(() => null),
+          Effect.map((uri) =>
+            Message.TookShot({
+              shot: uri === null ? null : { depth: null, uri },
+            })
           )
-    )
-  );
-}
+        )
+  )
+);
 
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
@@ -183,87 +170,6 @@ const Distance = (h: Look<Message>, band: Band) => {
       Text(h, "meta")
         .style({ color: overlay.onGlass })
         .children(t(language, says))
-    );
-};
-
-/** What stands where the camera would, until the person allows it. */
-const Refused = (h: Look<Message>, canAskAgain: boolean) => {
-  const { insets, language, scheme } = h.reads.app;
-  const { color, space } = theme(scheme);
-
-  return h.view
-    .style({
-      alignItems: "center",
-      backgroundColor: color.background,
-      flex: 1,
-      justifyContent: "center",
-      paddingHorizontal: 32,
-    })
-    .children(
-      h.view
-        .style({
-          alignItems: "center",
-          backgroundColor: color.surface,
-          borderRadius: 26,
-          height: 52,
-          justifyContent: "center",
-          width: 52,
-        })
-        .children(Icon({ color: color.accentText, name: "camera", size: 24 })),
-      Heading(h, "heading")
-        .style({ marginTop: space.md, textAlign: "center" })
-        .children(t(language, "logging.camera.permissionTitle")),
-      Text(h, "body", "inkSecondary")
-        .style({ marginTop: space.sm, textAlign: "center" })
-        .children(t(language, "logging.camera.permissionBody")),
-      h.view
-        .style({ alignSelf: "stretch", gap: space.sm, marginTop: space.xl })
-        .children(
-          // Refused for good, the system no longer asks: only its settings can.
-          canAskAgain
-            ? Button(h, {
-                id: "allow",
-                label: t(language, "logging.scanner.allow"),
-                onPress: Message.PressedAllow(),
-              })
-            : Button(h, {
-                id: "settings",
-                label: t(language, "common.openSettings"),
-                onPress: Message.PressedSettings(),
-              }),
-          Button(h, {
-            icon: "keyboard",
-            id: "describe",
-            label: t(language, "logging.camera.writeInstead"),
-            onPress: Message.PressedDescribe(),
-            variant: "secondary",
-          })
-        ),
-      Tap(h, { id: "close", onPress: Message.PressedClose() })
-        .prop("accessibilityLabel", t(language, "common.close"))
-        .style({
-          left: space.screen,
-          position: "absolute",
-          top: insets.top + space.sm,
-        })
-        .children(
-          Glass(h, { interactive: true })
-            .style({
-              alignItems: "center",
-              borderRadius: 22,
-              height: 44,
-              justifyContent: "center",
-              width: 44,
-            })
-            .children(
-              Icon({
-                color: color.ink,
-                name: "close",
-                size: 17,
-                weight: "bold",
-              })
-            )
-        )
     );
 };
 
@@ -362,8 +268,8 @@ const Page = Native.component({
   name: "CameraPage",
   props: Schema.Struct(AppRoute.routes.Camera.search),
   model: Schema.Struct({
-    at: Schema.NullOr(Moment),
-    permission: Schema.NullOr(Permission),
+    at: Schema.NullOr(PhoneTime),
+    permission: Schema.NullOr(CameraPermission),
     /** Whether a picture is being taken. */
     busy: Schema.Boolean,
     /** The shot they are still looking at: only their word has it read. */
@@ -416,9 +322,9 @@ const Page = Native.component({
       shot: null,
       usuals: false,
       writing: false,
-    }).run(ReadPermission.make({})),
+    }).run(ask),
   subscriptions: ({ model }) => [
-    onMinute((at) => Message.Ticked({ at })),
+    ticking((at) => Message.Ticked({ at })),
     model.writing &&
       Keyboard.onChange((keyboard) =>
         Message.ChangedKeyboard({ height: keyboard?.height ?? 0 })
@@ -479,7 +385,7 @@ const Page = Native.component({
       $.run(
         AppRoute.Product.push({ search: { barcode } }).pipe(Command.asNoop)
       ),
-    PressedAllow: ($) => $.run(AskPermission.make({})),
+    PressedAsk: ($) => $.run(ask),
     PressedClose: ($) => $.run(back),
     PressedDescribe: ($) =>
       $.run(
@@ -505,7 +411,8 @@ const Page = Native.component({
         sending: false,
         shot: () => null,
       }),
-    Returned: ($) => $.run(ReadPermission.make({})),
+    Returned: ($) =>
+      $.run(ReadCamera.make({}).pipe(Command.map(readPermission))),
     // The camera says a code for as long as it sees it. A product logs now: a
     // past day keeps to the photo and the words.
     SawBarcode: ($, { barcode }) =>
@@ -521,9 +428,10 @@ const Page = Native.component({
     TookShot: ($, { shot }) => $.evolve({ busy: false, shot: () => shot }),
     Wrote: ($, { text }) =>
       $.run(
-        AppRoute.Log.replace({
-          search: { date: $.props.date, q: text },
-        }).pipe(Command.asNoop)
+        SentSentence.set(text),
+        AppRoute.Log.replace({ search: { date: $.props.date } }).pipe(
+          Command.asNoop
+        )
       ),
     WroteByHand: ($, { text }) =>
       $.run(
@@ -572,7 +480,15 @@ const Page = Native.component({
     }
 
     if (!permission.granted) {
-      return Refused(h, permission.canAskAgain);
+      return CameraOff(h, {
+        canAskAgain: permission.canAskAgain,
+        onAsk: Message.PressedAsk(),
+        onClose: Message.PressedClose(),
+        onSettings: Message.PressedSettings(),
+        onWithout: Message.PressedDescribe(),
+        why: t(language, "logging.cameraOff.photo"),
+        without: t(language, "logging.camera.writeInstead"),
+      });
     }
 
     const found = AsyncResult.matchWithError(h.queries.product, {
@@ -759,5 +675,5 @@ const Page = Native.component({
 });
 
 export const CameraPage = Page.pipe(
-  Component.provide([Meals.layer, PickPhoto.layer])
+  Component.provide([Meals.layer, PickPhotoLive])
 );

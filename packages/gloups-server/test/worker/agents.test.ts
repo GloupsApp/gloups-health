@@ -8,6 +8,7 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { monthIdOf } from '@gloups/domain/Journal/Month.id';
 import { PersonId } from '@gloups/domain/Person.id';
 import { dayKey } from '@gloups/domain/rules/calendar';
+import { planOf } from '@gloups/domain/rules/planned';
 import * as Alchemy from 'alchemy';
 import { Array as Arr, Clock, ConfigProvider, Effect, Layer, Record as Rec, Schedule, Schema, type Scope, String as Str } from 'effect';
 import { Cookies, FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
@@ -267,8 +268,24 @@ const givesAlso = <A, E, R>(answer: Effect.Effect<A, E, R>, expected: Record<str
 const statusOf = <E, R>(answer: Effect.Effect<HttpClientResponse.HttpClientResponse, E, R>) =>
   Effect.map(answer, ({ status }) => status);
 
+/**
+ * What the first agents let in are answered, four at once: they wake the
+ * server, which serves everyone after them. They may do little and name a
+ * session, whose opening leaves no trace. None of that may stay behind, or the
+ * tests below would fail.
+ */
+const woken = beforeAll(
+  Effect.gen(function* () {
+    const { token } = yield* Effect.flatMap(signUp('first'), (someone) => connect(someone, 'meals:read'));
+    const headers = { 'mcp-protocol-version': '2025-11-25', 'mcp-session-id': 'opened-elsewhere' };
+    const list = (id: number) => statusOf(rpc(token, { id, method: 'tools/list' }, headers));
+    return yield* Effect.forEach([1, 2, 3, 4], list, { concurrency: 'unbounded' });
+  }),
+  { timeout: 60_000 },
+);
+
 const run = <A, E>(name: string, effect: () => Effect.Effect<A, E, Scope.Scope>) =>
-  test(name, Effect.scoped(Effect.suspend(effect)), { timeout: 60_000 });
+  test(name, Effect.andThen(woken, Effect.suspend(effect)).pipe(Effect.scoped), { timeout: 60_000 });
 
 describe('an agent finding its way in', () => {
   run('reads what the API told it before the rebuild, to the byte', () =>
@@ -320,6 +337,10 @@ describe('an agent finding its way in', () => {
 });
 
 describe('a connected agent', () => {
+  run('is answered when it asks several things at once of an API no agent has woken', () =>
+    gives(woken, [200, 200, 200, 200]),
+  );
+
   run('finds the tools it was built on, whichever protocol it speaks', () =>
     Effect.gen(function* () {
       const { token } = yield* Effect.flatMap(signUp('tools'), (someone) => connect(someone, 'meals:read'));
@@ -332,6 +353,30 @@ describe('a connected agent', () => {
         const { result } = yield* mcp.ask('tools/list');
         expect(result?.tools).toEqual(before.tools);
       }
+    }),
+  );
+
+  run('is answered wherever its request lands, though only one place opened its session', () =>
+    Effect.gen(function* () {
+      const { token } = yield* Effect.flatMap(signUp('elsewhere'), (someone) => connect(someone, ALL));
+      // Cloudflare sends a request to any of its isolates: this one never heard of the session.
+      const elsewhere = (protocolVersion: string) => ({
+        'mcp-protocol-version': protocolVersion,
+        'mcp-session-id': `opened-elsewhere-${protocolVersion}`,
+      });
+      for (const version of ['2025-11-25', '2025-06-18']) {
+        const headers = elsewhere(version);
+        const ready = yield* rpc(token, { method: 'notifications/initialized' }, headers);
+        expect(ready.status).toBe(202);
+        const listed = yield* rpc(token, { id: 2, method: 'tools/list' }, headers);
+        expect([listed.status, listed.headers['mcp-protocol-version']]).toEqual([200, version]);
+        yield* givesAlso(bodyOf(Answer)(listed), { result: { tools: before.tools } });
+        const params = { name: 'log_meal', arguments: { items: EGGS, eatenAt: '2026-11-09T12:30:00Z' } };
+        const logged = yield* rpc(token, { id: 3, method: 'tools/call', params }, headers);
+        yield* givesAlso(bodyOf(Answer)(logged), { result: { isError: false } });
+      }
+      const unknown = yield* rpc(token, { id: 2, method: 'tools/list' }, elsewhere('2020-01-01'));
+      expect(unknown.status).toBe(400);
     }),
   );
 
@@ -349,7 +394,8 @@ describe('a connected agent', () => {
       expect(logged).toMatchObject({ isError: false, structuredContent: { meal: named(before.meal) } });
       const day = yield* mcp.call('get_day', { date: '2026-11-09' });
       expect(day).toMatchObject({ isError: false });
-      expect(day?.structuredContent).toEqual({ ...before.day, meals: Arr.map(before.day.meals, named) });
+      // But the watch, and how the target is worked out: no permission names them.
+      expect(day?.structuredContent).toEqual({ ...before.day, restingKcal: 0, recentActivity: [], meals: Arr.map(before.day.meals, named) });
       // A day nothing was written on is a day all the same.
       yield* givesAlso(mcp.getDay('2020-02-29'), { meals: [] });
     }),
@@ -416,6 +462,33 @@ describe('a connected agent', () => {
       yield* givesAlso(writer.call('get_day', { date: '2026-11-09' }), refusal('meals:read'));
       const meal = yield* writer.logMeal({ eatenAt: '2026-11-09T12:30:00Z' });
       yield* givesAlso(reader.getDay('2026-11-09'), { meals: [meal] });
+    }),
+  );
+
+  run('reads of a day only what the person allowed', () =>
+    Effect.gen(function* () {
+      const someone = yield* signUp('reads');
+      const { headers, person } = someone;
+      const api = yield* phone;
+      const date = yield* Effect.map(Clock.currentTimeMillis, dayKey(PROFILE.timeZone));
+      const day = dayOf(person, date);
+      const now = { headers, consistency: 'strong' } as const;
+      yield* api.SaveProfile({ person, profile: PROFILE }, now);
+      yield* api.SyncHealth({ person, activity: [{ date, activeKcal: 1500, steps: 5000 }], weights: [] }, now);
+      yield* api.PlanMeal({ day, mealType: 'dinner', plan: planOf({ title: 'Leek soup', totalKcal: 400 }) }, now);
+      yield* api.NoteHunger({ day, level: 'hungry' }, now);
+      yield* api.NoteFast({ day, mealType: 'breakfast', fasted: true }, now);
+
+      const nothingElse = {
+        planned: [], plannedKcal: 0, hunger: null, fasted: [], steps: 0, activeKcal: 0, activeDoneKcal: 0, recentActivity: [],
+        adjustment: null,
+      };
+      const reader = yield* openAs(someone, 'meals:read');
+      yield* givesAlso(reader.call('get_day', { date }), { isError: false, structuredContent: nothingElse });
+      const planner = yield* openAs(someone, 'meals:read plan:read');
+      yield* givesAlso(planner.call('get_day', { date }), {
+        structuredContent: { ...nothingElse, planned: [{ title: 'Leek soup' }], plannedKcal: 400 },
+      });
     }),
   );
 

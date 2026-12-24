@@ -61,7 +61,7 @@ const read = (readingId = 'coach_one_plate_0', day = today) => {
   return [
     Story.when(RestartReading.make({ day: day.id, readingId, attempt: 1 })),
     Story.then(day, ReadingRestarted.make({ readingId, attempt: 1 })),
-    Story.when(RecordEstimate.make({ day: day.id, readingId, attempt: 1, ...answer, items: [rice] })),
+    Story.when(RecordEstimate.make({ day: day.id, readingId, attempt: 1, ...answer, items: [rice], corrects: null })),
     Story.then(
       day,
       MealLogged.make({ meal: newMeal({ ...rest, title, id: mealId, source: 'text', photos: [], foods: [rice] }) }),

@@ -2,8 +2,7 @@ import * as Schema from 'effect/Schema';
 
 import { integerAtLeast, list, nonNegative, text } from './limits.ts';
 
-export const TipKind = Schema.Literals(['resize', 'remove', 'swap']);
-export type TipKind = typeof TipKind.Type;
+const TipKind = Schema.Literals(['resize', 'remove', 'swap']);
 
 /**
  * What the model proposes for a meal just logged. Flat rather than a union,

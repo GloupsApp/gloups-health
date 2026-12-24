@@ -8,7 +8,6 @@ import { COOKING_LEVELS, DIETS } from "#format/kitchen";
 import type { Written } from "#i18n/format";
 import { t } from "#i18n/index";
 
-import type { AskFailure } from "./runs.ts";
 import { type Asked, isTooMuch, MAX_SLOTS } from "./week.ts";
 
 const labelsOf = <Key>(
@@ -78,11 +77,16 @@ export const askLabel = ({
     : t(language, "planning.week.mixedLabel", { boxes, meals });
 };
 
+const WEEK_TROUBLES = {
+  error: "planning.week.error",
+  full: "planning.week.full",
+  quota: "planning.quotaWeek",
+  usedUp: "common.usedUp",
+} as const;
+
 /** Why the last week asked for came back empty. */
-export const weekTrouble: Written<AskFailure | "full"> = dual(
+export const weekTrouble: Written<keyof typeof WEEK_TROUBLES> = dual(
   2,
-  (failure: AskFailure | "full", language: Language) =>
-    failure === "quota"
-      ? t(language, "planning.quotaWeek")
-      : t(language, `planning.week.${failure}`)
+  (failure: keyof typeof WEEK_TROUBLES, language: Language) =>
+    t(language, WEEK_TROUBLES[failure])
 );

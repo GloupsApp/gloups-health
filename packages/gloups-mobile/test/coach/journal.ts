@@ -8,21 +8,20 @@ import {
   CoachVoice,
 } from "@gloups/domain/Ai/CoachVoice";
 import type { Estimated } from "@gloups/domain/Ai/Estimation";
-import { AiFailure } from "@gloups/domain/Ai/Failure";
+import { type AiCode, AiFailure } from "@gloups/domain/Ai/Failure";
 import { MealReader } from "@gloups/domain/Ai/MealReader";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Gloups, GloupsHandlers } from "@gloups/domain/Gloups.model";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import * as Turns from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import type { Locator } from "effect/ui/testing";
 
@@ -37,7 +36,10 @@ type Gesture = (
 ) => Effect.Effect<unknown, unknown>;
 
 /** What the coach does next: a word, a gesture, or a breakdown. */
-type Next = CoachEvent | { readonly does: Gesture } | { readonly fails: true };
+type Next =
+  | CoachEvent
+  | { readonly does: Gesture }
+  | { readonly fails: AiCode };
 
 const newRun = () => ({
   asked: [] as CoachRequest[],
@@ -97,7 +99,7 @@ export class Coach {
             isOver = "fails" in next || Predicate.isTagged(next, "Answered");
 
             return "fails" in next
-              ? AiFailure.make({ code: "ai_failed" })
+              ? AiFailure.make({ code: next.fails })
               : Effect.succeed([next]);
           }),
           Stream.flattenIterable,
@@ -208,25 +210,9 @@ export const world = (coach: Coach) =>
     )
   ).pipe(Layer.provideMerge(device));
 
-/** What a step looked for is not there. */
-class NotYet extends Schema.TaggedError<
-  NotYet,
-  { readonly brand: unique symbol }
->()("NotYet", {
-  cause: Schema.Defect(),
-}) {}
-
-/** The journal answers when it can. What is not there yet is a defect. */
+/** The journal answers when it can. */
 export const sees = <E, R>(step: Effect.Effect<void, E, R>) =>
-  step.pipe(
-    Effect.catchDefect((cause) => NotYet.make({ cause })),
-    Effect.retry({
-      times: 300,
-      while: () =>
-        Effect.sleep("10 millis").pipe(TestClock.withLive, Effect.as(true)),
-    }),
-    Effect.orDie
-  );
+  step.pipe(Turns.eventually, Effect.orDie);
 
 /** Opens the page as Sam. */
 export const open = Effect.fnUntraced(function* (

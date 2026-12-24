@@ -5,6 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Language } from '../rules/language.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { BatchNotFound } from './BatchNotFound.rejection.ts';
 import { CookingSession } from './CookingSession.ts';
 
@@ -16,7 +17,7 @@ export class BatchConfirmed extends Domain.Event('BatchConfirmed', {
 }) {}
 
 export class ConfirmBatch extends Domain.Command('ConfirmBatch', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { person: PersonId, batchId: Id, language: Language },
   events: [BatchConfirmed],
   rejects: [NotYours, BatchNotFound],

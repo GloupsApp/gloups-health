@@ -1,4 +1,5 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
+import { aiProvider } from '@gloups/ai/provider';
 import { RuntimeContext, Stage } from 'alchemy';
 import {
   Array as Arr,
@@ -55,8 +56,6 @@ const authSecret = Config.schema(
 
 /** Production needs all of these. Elsewhere, a missing one turns its feature off. */
 const features = Config.all({
-  /** Read by `@gloups/ai` itself: here only so that a deploy without it stops. */
-  ANTHROPIC_API_KEY: secret('ANTHROPIC_API_KEY'),
   /** Every Google client the app signs in with: the web's first, then iOS and Android. */
   GOOGLE_CLIENT_IDS: list('GOOGLE_CLIENT_IDS'),
   /** Of the web's client. */
@@ -69,6 +68,12 @@ const features = Config.all({
   APPLE_KEY_ID: text('APPLE_KEY_ID'),
   APPLE_PRIVATE_KEY: secret('APPLE_PRIVATE_KEY'),
   REVENUECAT_WEBHOOK_SECRET: secret('REVENUECAT_WEBHOOK_SECRET'),
+});
+
+/** Where the store tells until when someone paid. Production's own: a preview must not hold its key. */
+const storeReader = Config.all({
+  REVENUECAT_API_KEY: secret('REVENUECAT_API_KEY'),
+  REVENUECAT_PROJECT_ID: text('REVENUECAT_PROJECT_ID'),
 });
 
 /** Outside production, a test or a local run may move the API and the web, and collect its telemetry. */
@@ -91,10 +96,17 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
   // Read only while importing, so the Worker holds no import secret at any other time.
   const importing = moving === 'importing';
   const importSecret = importing ? yield* secret('GLOUPS_IMPORT_SECRET') : Option.none<Redacted.Redacted>();
+  const reader = prod ? yield* storeReader : { REVENUECAT_API_KEY: Option.none(), REVENUECAT_PROJECT_ID: Option.none() };
+  // `@gloups/ai` reads this key itself: here only so that a deploy without it
+  // stops. What is read is given to the Worker, and Gemma needs none.
+  const claude = prod && (yield* aiProvider) === 'anthropic';
+  const claudeKey = claude ? yield* secret('ANTHROPIC_API_KEY') : Option.none<Redacted.Redacted>();
+  const ownerSecret = yield* secret('GLOUPS_OWNER_SECRET');
 
   const needed: Record<string, Option.Option<unknown>> = {
     BETTER_AUTH_SECRET: signing,
-    ...(prod ? found : {}),
+    ...(prod ? { ...found, ...reader } : {}),
+    ...(claude ? { ANTHROPIC_API_KEY: claudeKey } : {}),
     ...(importing ? { GLOUPS_IMPORT_SECRET: importSecret } : {}),
   };
   // An unset GitHub secret arrives as empty text, which counts as unset.
@@ -139,8 +151,12 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
     })),
     /** What the store sends with each event. None, every event is refused. */
     storeSecret: found.REVENUECAT_WEBHOOK_SECRET,
+    /** None outside production. */
+    storeApi: Option.all({ key: reader.REVENUECAT_API_KEY, project: reader.REVENUECAT_PROJECT_ID }),
     /** None unless the stage is importing. */
     importSecret,
+    /** What `scripts/list-named-photos.ts` sends. Set for as long as it runs; none, nobody is let in. */
+    ownerSecret,
     /** A collector for a test or a local run. Production's comes from the stack. */
     telemetryUrl: given.telemetry,
   };
@@ -152,14 +168,14 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
  */
 export class Settings extends Context.Service<Settings, Effect.Success<ReturnType<typeof readSettings>>>()(
   '@gloups/server/Settings',
-) {
-  static readonly layer = Layer.effect(
-    Settings,
-    Effect.gen(function* () {
-      const stage = yield* Stage;
-      // Unknown while planning: the Worker has no address yet.
-      const ownUrl: string | undefined = yield* Effect.flatten(Cloudflare.Worker.URL);
-      return yield* readSettings(stage, ownUrl);
-    }),
-  ).pipe(Layer.provide(RuntimeContext.phantom));
-}
+) {}
+
+export const SettingsLive = Layer.effect(
+  Settings,
+  Effect.gen(function* () {
+    const stage = yield* Stage;
+    // Unknown while planning: the Worker has no address yet.
+    const ownUrl: string | undefined = yield* Effect.flatten(Cloudflare.Worker.URL);
+    return yield* readSettings(stage, ownUrl);
+  }),
+).pipe(Layer.provide(RuntimeContext.phantom));

@@ -9,15 +9,16 @@ const ENTITLING = new Set([
 ]);
 
 /**
- * A purchase that never renews. The store sends it for an entitlement granted
- * by hand (store PROMOTIONAL), such as the App Review account's. It only pays
- * with an end date: one without could unlock the app for good.
+ * What only pays with an end date: one without could unlock the app for good.
+ * A purchase that never renews is an entitlement granted by hand (store
+ * PROMOTIONAL), such as the App Review account's. A transfer brings a
+ * subscription from another account, over or not.
  */
-const BOUNDED = 'NON_RENEWING_PURCHASE';
+const BOUNDED = new Set(['NON_RENEWING_PURCHASE', 'TRANSFER']);
 
 const REVOKING = new Set(['EXPIRATION', 'REFUND', 'SUBSCRIPTION_PAUSED']);
 
-export type BillingAction = 'grant' | 'revoke' | 'none';
+type BillingAction = 'grant' | 'revoke' | 'none';
 
 /** What a store event of this type does to a plan. A cancellation does nothing: the paid period runs to its end. */
 export const billingAction: {
@@ -25,7 +26,7 @@ export const billingAction: {
   (type: string, paidUntil: number | null): BillingAction;
 } = dual(2, (type: string, paidUntil: number | null): BillingAction => {
   if (ENTITLING.has(type)) return 'grant';
-  if (type === BOUNDED) return paidUntil === null ? 'none' : 'grant';
+  if (BOUNDED.has(type)) return paidUntil === null ? 'none' : 'grant';
   if (REVOKING.has(type)) return 'revoke';
   return 'none';
 });

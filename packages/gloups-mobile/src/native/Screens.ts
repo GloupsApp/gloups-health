@@ -14,7 +14,7 @@ import { nativeView } from "./view.ts";
 const fill = { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 };
 
 /** How a screen arrives: `modal` is the page sheet, which a swipe closes. */
-export type Presentation = "push" | "modal" | "fullScreenModal";
+type Presentation = "push" | "modal" | "fullScreenModal";
 
 export interface ScreenOptions {
   readonly presentation: Presentation;
@@ -245,7 +245,7 @@ const accessoryContent = nativeView()("rnsAccessoryContent", {
   defaults: { ...fill, collapsable: false },
 });
 
-export interface TabItem<Msg, R = never> {
+interface TabItem<Msg, R = never> {
   readonly key: string;
   readonly title: string;
   /** A picture from a static `import`, shown in its own colours. */
@@ -305,6 +305,8 @@ export const Tabs = <Msg, R = never, RA = never>(
             icon: item.icon,
             screenKey: item.key,
             selectedIcon: item.selectedIcon,
+            // Without it, iOS goes on reading the title the tab first had.
+            tabBarItemAccessibilityLabel: item.title,
             tabBarItemTestID: `tab-${item.key}`,
             title: item.title,
           })

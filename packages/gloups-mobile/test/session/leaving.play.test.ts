@@ -273,7 +273,7 @@ layer(phone({ home: used, os: "ios" }), { buildPerTest: true })(
         yield* sam.answers("home.settings.forget.confirm");
         yield* sam.answers("common.ok");
 
-        yield* TestClock.adjust("20 days");
+        yield* TestClock.adjust("3 minutes");
         sam.home.refused.add("sam");
         yield* leaves(sam);
         expect(sam.home.healthMeals.size).toBe(1);

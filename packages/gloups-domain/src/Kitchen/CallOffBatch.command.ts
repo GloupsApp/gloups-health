@@ -5,6 +5,7 @@ import { Id } from '../Day/limits.ts';
 import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { BatchNotFound } from './BatchNotFound.rejection.ts';
 
 export class BatchCalledOff extends Domain.Event('BatchCalledOff', {
@@ -15,7 +16,7 @@ export class BatchCalledOff extends Domain.Event('BatchCalledOff', {
 
 /** Throws a proposal away, or calls a session off: the boxes not yet eaten leave the days, the shopping stays. */
 export class CallOffBatch extends Domain.Command('CallOffBatch', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { person: PersonId, batchId: Id },
   events: [BatchCalledOff],
   rejects: [NotYours, BatchNotFound],

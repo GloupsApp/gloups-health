@@ -10,7 +10,12 @@ import { StockUp } from "@gloups/domain/Kitchen/StockUp.command";
 import type { Idea } from "@gloups/domain/Kitchen/Wish";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { totalsOf } from "@gloups/domain/rules/meal";
-import { type Plan, planFromMeal, planOf } from "@gloups/domain/rules/planned";
+import {
+  dishOf,
+  type Plan,
+  planFromMeal,
+  planOf,
+} from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
 
 interface Place extends Slot {
@@ -69,6 +74,18 @@ export const planHabit = ({
   },
 ];
 
-export const unplan = ({ date, mealType, person }: Place): readonly Draft[] => [
-  { write: RemovePlan.make({ day: dayOf(person, date), mealType }) },
+/** Takes off the dish on the screen: another put there since stays. */
+export const unplan = ({
+  date,
+  mealType,
+  person,
+  plan,
+}: Place & { readonly plan: Plan }): readonly Draft[] => [
+  {
+    write: RemovePlan.make({
+      day: dayOf(person, date),
+      dish: dishOf(plan),
+      mealType,
+    }),
+  },
 ];

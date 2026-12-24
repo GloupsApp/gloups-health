@@ -56,7 +56,7 @@ const Details = <Msg>(
           .key(key)
           .props({
             accessibilityLabel: t(language, "planning.macroA11y", {
-              grams: Math.round(dish[`${key}G`]),
+              count: Math.round(dish[`${key}G`]),
               macro: label(language),
             }),
             accessible: true,

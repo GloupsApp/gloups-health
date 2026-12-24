@@ -3,7 +3,7 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import { type MobileEvent, mobileEventBatchSchema } from '@gloups/contracts';
 import { RuntimeContext } from 'alchemy';
 import { Array as Arr, Effect, Layer, Metric, Option, Schema } from 'effect';
-import { MobileEvents } from './MobileEvents.ts';
+import { MobileEvents, MobileEventsLive } from './MobileEvents.ts';
 
 const written: Cloudflare.AnalyticsEngine.DataPoint[] = [];
 let failing = false;
@@ -39,7 +39,7 @@ const report = (events: readonly unknown[]) =>
     yield* mobile.record(batch.events as readonly MobileEvent[]);
     return yield* Metric.snapshot;
   }).pipe(
-    Effect.provide(MobileEvents.layer.pipe(Layer.provide([Rows, Runtime]))),
+    Effect.provide(MobileEventsLive.pipe(Layer.provide([Rows, Runtime]))),
     Effect.provideService(Metric.MetricRegistry, new Map()),
   );
 

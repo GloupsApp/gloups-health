@@ -9,6 +9,7 @@ import { AppRoute } from "../routes.ts";
 
 /** The only places a reminder may open, by the `href` it carries. */
 const PLACES = new Map<string, AppRoute>([
+  ["/batch/session", AppRoute.BatchSession()],
   ["/camera", AppRoute.Camera({ search: {} })],
   ["/courses", AppRoute.Courses()],
 ]);

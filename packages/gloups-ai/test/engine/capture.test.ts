@@ -12,6 +12,6 @@ describe('capturedEngine', () => {
       const kept = yield* capturedEngine.pipe(Effect.withSpan('building'), Effect.provide(layer));
       expect(Context.get(kept, Models).words).toBe(HAIKU);
       expect(Arr.fromIterable(kept.mapUnsafe.keys())).not.toContain(Tracer.ParentSpan.key);
-      expect(kept.mapUnsafe.size).toBe(3);
+      expect(kept.mapUnsafe.size).toBe(2);
     }).pipe(scoped));
 });

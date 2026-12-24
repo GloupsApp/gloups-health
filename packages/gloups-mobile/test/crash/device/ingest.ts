@@ -111,6 +111,7 @@ const receive = (folder: string) =>
     ).toString("utf-8");
 
     const at = yield* Clock.currentTimeMillis;
+    yield* fs.makeDirectory(folder, { recursive: true });
     yield* fs.writeFileString(`${folder}/${at}.envelope`, body);
     const found = yield* problems(body);
     yield* Console.log(

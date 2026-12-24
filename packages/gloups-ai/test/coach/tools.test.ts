@@ -2,12 +2,11 @@ import { describe, expect, it } from 'bun:test';
 import { Array as Arr, Effect, String as Str } from 'effect';
 
 import { scoped } from '../engine/engine.ts';
-import type { ActionResult } from '../golden/golden.ts';
 import { calls, says } from '../provider-stub.ts';
-import { answered, toldAfterTools } from './coach.ts';
+import { answered, type JournalResult, toldAfterTools } from './coach.ts';
 
 /** What the model is told of one call, and what the journal was asked. */
-const told = Effect.fnUntraced(function* (name: string, input: object, result?: ActionResult) {
+const told = Effect.fnUntraced(function* (name: string, input: object, result?: JournalResult) {
   const { asked, bodies, events } = yield* answered({
     replies: [calls({ id: 'toolu_1', name, input }), says('Fini.')],
     results: result === undefined ? [] : [result],
@@ -121,6 +120,7 @@ describe('a gesture that is refused', () => {
       const reasons = [
         ['quota_exhausted', noAnalysis],
         ['meal_not_found', missing],
+        ['meal_changed', "La personne a modifié ce repas entre-temps, il est resté comme elle l'a laissé."],
         ['no_food', 'Erreur: not_food'],
         ['failed', 'Erreur: '],
       ] as const;

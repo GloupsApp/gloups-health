@@ -17,10 +17,18 @@ const camera = Locator.tag("expo:ExpoCamera");
 const scanner = AppRoute.Scanner({ search: {} });
 const shopping = AppRoute.Scanner({ search: { mode: "shop" } });
 
+/** A product nobody gave a grade. */
+const unrated: typeof ham = {
+  ...ham,
+  barcode: "3017620422027",
+  grade: null,
+  name: "Sel fin",
+};
+
 /** The scanner, with what the camera sees. */
 const scanning = Effect.fnUntraced(function* (route: AppRoute = scanner) {
   const aisle = yield* makeAisle();
-  yield* aisle.shelf.holdFrench({ rows: [ham] });
+  yield* aisle.shelf.holdFrench({ rows: [ham, unrated] });
   const shown = yield* aisle.open(route);
   yield* soon(shown.play.expect(camera).toExist());
 
@@ -104,7 +112,7 @@ layer(aislePhone, { buildPerTest: true })("the scanner", (it) => {
   it.effect("takes a code typed by hand, digits alone", () =>
     Effect.gen(function* () {
       const { camera: allowed, open } = yield* makeAisle();
-      allowed.granted = false;
+      Object.assign(allowed, { answer: false, granted: false });
       const { play } = yield* open(scanner);
       yield* soon(play.expect(labelled("Type the code")).toExist());
       yield* press(play)("Type the code");
@@ -130,15 +138,27 @@ layer(aislePhone, { buildPerTest: true })("the scanner", (it) => {
 });
 
 layer(aislePhone, { buildPerTest: true })("a camera not allowed", (it) => {
-  it.effect("is asked for in our words first, then by the system", () =>
+  it.effect("is asked for by the system at once, and shows once allowed", () =>
     Effect.gen(function* () {
       const { camera: allowed, open } = yield* makeAisle();
-      allowed.granted = false;
+      Object.assign(allowed, { answer: true, granted: false });
       const { play } = yield* open(scanner);
-      yield* soon(play.expect(words("Gloups needs the camera")).toExist());
-      yield* play.expect(camera).toBeAbsent();
+      yield* soon(play.expect(camera).toExist());
+      expect(allowed.asked).toBe(1);
+    })
+  );
 
-      yield* press(play)("Allow");
+  it.effect("is asked for again from a press, where the system still can", () =>
+    Effect.gen(function* () {
+      const { camera: allowed, open } = yield* makeAisle();
+      Object.assign(allowed, { answer: false, granted: false });
+      const { play } = yield* open(scanner);
+      yield* soon(play.expect(words("The camera is off for Gloups")).toExist());
+      yield* play.expect(camera).toBeAbsent();
+      expect(allowed.asked).toBe(1);
+
+      allowed.answer = true;
+      yield* press(play)("Continue");
       yield* soon(play.expect(camera).toExist());
     })
   );
@@ -147,7 +167,11 @@ layer(aislePhone, { buildPerTest: true })("a camera not allowed", (it) => {
     Effect.gen(function* () {
       const device = yield* TestDevice.TestDevice;
       const { camera: allowed, open } = yield* makeAisle();
-      Object.assign(allowed, { canAskAgain: false, granted: false });
+      Object.assign(allowed, {
+        answer: false,
+        canAskAgain: false,
+        granted: false,
+      });
       const { play } = yield* open(scanner);
       yield* soon(play.expect(labelled("Open settings")).toExist());
       yield* press(play)("Open settings");
@@ -173,7 +197,10 @@ layer(aislePhone, { buildPerTest: true })("the scanner in a shop", (it) => {
       yield* see(skyr.barcode);
       yield* soon(play.expect(words("Not on your list")).toExist());
 
-      yield* press(play)("Add to the list");
+      // The second press comes before the line is on the list.
+      const add = play.root.get(labelled("Add to the list"));
+      add.fire("press", { x: 0, y: 0 });
+      add.fire("press", { x: 0, y: 0 });
       yield* soon(play.expect(words("Added to your list")).toExist());
       yield* soon(play.expect(words("On your list: Plain skyr")).toExist());
       yield* play.expect(words("1 of 1 left to get")).toExist();
@@ -205,10 +232,12 @@ layer(aislePhone, { buildPerTest: true })("the products compared", (it) => {
   it.effect("are ranked by their mark, and cleared at once", () =>
     Effect.gen(function* () {
       const { play, see } = yield* scanning();
-      yield* see(ham.barcode);
+      yield* see(unrated.barcode);
       yield* soon(play.expect(words("1 product")).toExist());
-      yield* see(skyr.barcode);
+      yield* see(ham.barcode);
       yield* soon(play.expect(words("2 products")).toExist());
+      yield* see(skyr.barcode);
+      yield* soon(play.expect(words("3 products")).toExist());
       yield* press(play)("Compare the scanned products");
 
       const labels = Arr.filter(
@@ -218,7 +247,11 @@ layer(aislePhone, { buildPerTest: true })("the products compared", (it) => {
         ),
         (label) => Str.startsWith("View")(String(label))
       );
-      expect(labels).toStrictEqual(["View Plain skyr", "View Jambon cuit"]);
+      expect(labels).toStrictEqual([
+        "View Plain skyr",
+        "View Jambon cuit",
+        "View Sel fin",
+      ]);
       yield* play
         .expect(words(/^The best of the bunch is Plain skyr, excellent at 90/u))
         .toExist();

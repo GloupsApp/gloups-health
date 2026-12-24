@@ -30,7 +30,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const MealItemRowEvents = UiSchema.TaggedEnum({
+const MealItemRowEvents = UiSchema.TaggedEnum({
   Edited: { edit: MealEdit },
   /** Keep it as a favourite, or stop. */
   PressedPin: {},

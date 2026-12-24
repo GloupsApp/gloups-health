@@ -10,9 +10,9 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
 import { personal, readDay, sheetOf } from "#days/day";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { partOf } from "#days/ring";
 import { formatGrams, formatKcal, formatMealType } from "#format/format";
 import { type Macro, MACROS } from "#format/macros";
@@ -24,6 +24,7 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
@@ -62,7 +63,7 @@ const Figure = (
   return Card(h)
     .props({
       accessibilityLabel: t(language, "details.macro.summaryLabel", {
-        consumed: Math.round(consumedG),
+        count: Math.round(consumedG),
         label,
         target: Math.round(targetG),
       }),
@@ -163,7 +164,7 @@ const Sources = (
                 .prop(
                   "accessibilityLabel",
                   t(language, "details.macro.mealLabel", {
-                    grams: Math.round(meal[field]),
+                    count: Math.round(meal[field]),
                     mealType,
                     title: meal.title,
                   })
@@ -229,7 +230,7 @@ export const MacroPage = Native.component({
     Toggled: ($, { told }) =>
       $.evolve({ opened: (opened) => (opened === told ? null : told) }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { opened, time }) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;
@@ -294,7 +295,10 @@ export const MacroPage = Native.component({
                         .style({ ...font.body, paddingBottom: 14 })
                         .children(macro[told](language))
                   )
-              )
+              ),
+              h.view
+                .style(lineStyle(h, { isFirst: false }))
+                .children(SourcesLink(h, { props: { look: "row" } }))
             ),
           Sources(h, { macro, summary: shown.summary })
         ),

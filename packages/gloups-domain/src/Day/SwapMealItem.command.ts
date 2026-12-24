@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ItemNotFound } from './ItemNotFound.rejection.ts';
 import { Id, Name } from './limits.ts';
@@ -26,7 +27,7 @@ export class MealItemSwapped extends Domain.Event('MealItemSwapped', {
  * values, and the food it replaces becomes the way back.
  */
 export class SwapMealItem extends Domain.Command('SwapMealItem', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     day: DayId,
     mealId: Id,

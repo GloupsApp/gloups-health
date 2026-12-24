@@ -1,4 +1,5 @@
 import * as Native from "@effect/ui-native/Native";
+import { Instant } from "@gloups/domain/rules/calendar";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -11,32 +12,57 @@ import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 
 import { AnswerOffer, ReadOffer } from "../commands.ts";
+import { reminderTimes } from "../hours.ts";
 
 const Message = UiSchema.TaggedEnum({
   Read: { offers: Schema.Boolean },
-  Answered: { yes: Schema.Boolean },
+  PressedContinue: {},
+  /** For another tab, or a screen over this one. */
+  Left: {},
+  Returned: {},
 });
+
+const look = ReadOffer.make({}).pipe(
+  Command.map((offers) => Message.Read({ offers }))
+);
 
 /**
  * Offers the reminders once, after the first meal, in our words before the
- * system's: a system question that is refused cannot be asked again.
+ * system's: a system question that is refused cannot be asked again. Its one
+ * button leads there, as Apple wants, and it goes away with the tab.
  */
 export const RemindersOffer = Native.component({
   name: "RemindersOffer",
+  props: Schema.Struct({
+    now: Instant,
+    /** Someone may choose in the settings, and come back. */
+    onScreen: Schema.Boolean,
+  }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: Message,
   reads: { app: Ambient },
 }).make({
-  init: ($) =>
-    $.set({ open: false }).run(
-      ReadOffer.make({}).pipe(Command.map((offers) => Message.Read({ offers })))
-    ),
+  init: ($) => $.set({ open: false }).run(look),
+  onPropsChange: ({ onScreen }, before) => {
+    if (onScreen === before.onScreen) {
+      return undefined;
+    }
+
+    return onScreen ? Message.Returned() : Message.Left();
+  },
   update: {
-    Answered: ($, { yes }) =>
+    Left: ($) =>
+      $.model.open
+        ? $.evolve({ open: false }).run(
+            AnswerOffer.make({ yes: false }).pipe(Command.asNoop)
+          )
+        : $.model,
+    PressedContinue: ($) =>
       $.evolve({ open: false }).run(
-        AnswerOffer.make({ yes }).pipe(Command.asNoop)
+        AnswerOffer.make({ yes: true }).pipe(Command.asNoop)
       ),
     Read: ($, { offers }) => $.evolve({ open: offers }),
+    Returned: ($) => $.run(look),
   },
   view: (h, { open }) => {
     const { language, scheme } = h.reads.app;
@@ -62,23 +88,20 @@ export const RemindersOffer = Native.component({
               .children(t(language, "planning.reminders.offer.title"))
           ),
         Text(h, "caption", "inkSecondary").children(
-          t(language, "planning.reminders.offer.detail")
+          t(
+            language,
+            "planning.reminders.offer.detail",
+            reminderTimes({ now: h.props.now, speech: h.reads.app })
+          )
         ),
         h.view
           .style({ flexDirection: "row", gap: space.sm, marginTop: space.sm })
           .children(
             Button(h, {
-              id: "yes",
-              label: t(language, "planning.reminders.offer.yes"),
-              onPress: Message.Answered({ yes: true }),
+              id: "continue",
+              label: t(language, "common.continue"),
+              onPress: Message.PressedContinue(),
               size: "compact",
-            }).style({ flex: 1, minHeight: 40 }),
-            Button(h, {
-              id: "later",
-              label: t(language, "common.later"),
-              onPress: Message.Answered({ yes: false }),
-              size: "compact",
-              variant: "secondary",
             }).style({ flex: 1, minHeight: 40 })
           )
       );

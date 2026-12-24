@@ -6,6 +6,30 @@ import { DEFAULT_LANGUAGE } from "./language.ts";
 import { en } from "./locales/en";
 import { fr } from "./locales/fr";
 
+// The Hermes build the app ships has no `Intl.PluralRules`. i18next would then
+// count as English does in every language, and French says "0 gramme".
+Reflect.set(
+  Intl,
+  "PluralRules",
+  class {
+    readonly #isFrench: boolean;
+
+    constructor(language: string) {
+      this.#isFrench = language === "fr";
+    }
+
+    resolvedOptions() {
+      return { pluralCategories: ["one", "other"] };
+    }
+
+    select(count: number) {
+      return count === 1 || (this.#isFrench && Math.abs(count) < 2)
+        ? "one"
+        : "other";
+    }
+  }
+);
+
 const i18n = createInstance();
 
 // Synchronous with `initAsync: false`: the first screen already has its words.

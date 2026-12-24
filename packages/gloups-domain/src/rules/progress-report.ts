@@ -49,7 +49,7 @@ const TREND_POINTS_NEEDED = 3;
 /** Ten corrections is where a pattern starts to show through the noise. */
 const MIN_CORRECTIONS = 10;
 
-export interface JournalInput {
+interface JournalInput {
   /** The days the report reads, in any order; what it does not find counts as not logged. */
   readonly days: readonly JournalDay[];
   readonly body: BodyFacts;

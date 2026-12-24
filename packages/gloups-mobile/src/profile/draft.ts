@@ -7,6 +7,8 @@ import {
   Goal,
   lowestHealthyKg,
   MAX_SAFE_DEFICIT_RATIO,
+  safeGainKgPerWeek,
+  safeRateKgPerWeek,
   Sex,
 } from "@gloups/domain/rules/nutrition";
 import { Profile, profileBudget } from "@gloups/domain/rules/profile";
@@ -14,6 +16,7 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Num from "effect/Number";
+import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -35,10 +38,19 @@ export const draftOf = (profile: Profile): ProfileDraft => ({
   skippedMoments: Arr.filter(profile.skippedMoments, Schema.is(Moment)),
 });
 
+/** What they changed, and nothing else. */
+export const changesIn = ({
+  draft,
+  from,
+}: {
+  readonly draft: ProfileDraft;
+  readonly from: ProfileDraft;
+}): Partial<ProfileDraft> =>
+  Rec.filter(draft, (value, field) => !Equal.equals(value, from[field]));
+
 /**
  * A draft over what the server holds now: they keep what they changed, and the
- * rest follows. A weight read from Health meanwhile would otherwise be saved
- * back as it was, as a weigh-in of its own.
+ * rest follows.
  */
 export const rebased = ({
   draft,
@@ -50,12 +62,13 @@ export const rebased = ({
   readonly onto: ProfileDraft;
 }): ProfileDraft => ({
   ...onto,
-  ...Rec.filter(draft, (value, field) => !Equal.equals(value, from[field])),
+  ...changesIn({ draft, from }),
 });
 
 export const RATES = [0.25, 0.5, 0.75] as const;
+export const FASTEST_RATE = Arr.max(RATES, Order.Number);
 
-/** The pace each goal starts with, in kilos a week. */
+/** The pace each goal starts with at the most, in kilos a week. */
 export const GOAL_RATES: Readonly<Record<Goal, number>> = {
   gain: 0.25,
   lose: 0.5,
@@ -146,7 +159,7 @@ export const changed = ({
           ? Math.round(value)
           : value,
     }),
-    Goal: ({ goal, keepsTarget, safeRateKgPerWeek }) => {
+    Goal: ({ goal, keepsTarget, safeRateKgPerWeek: gentle }) => {
       const suggested = suggestedTarget({ ...draft, goal });
 
       return {
@@ -154,7 +167,7 @@ export const changed = ({
         goal,
         rateKgPerWeek:
           goal === "lose"
-            ? Math.min(GOAL_RATES.lose, safeRateKgPerWeek)
+            ? Math.min(GOAL_RATES.lose, gentle)
             : GOAL_RATES[goal],
         targetWeightKg:
           keepsTarget && goal !== "maintain"
@@ -186,7 +199,7 @@ export const changed = ({
   });
 
 /** A draft, and what Health and the reviews measured beside it. */
-export interface Measured {
+interface Measured {
   readonly draft: ProfileDraft;
   readonly adjustKcal: number;
   readonly now: number;
@@ -206,18 +219,53 @@ export const budgetOf = ({
     : null;
 };
 
-/** Whether the weekly loss takes too much of what this person spends a day. */
-export const isTooFast = ({
-  draft: { goal, rateKgPerWeek },
-  maintenanceKcal,
-}: {
+/** A draft, and what this body spends on an ordinary day. */
+interface Paced {
   readonly draft: ProfileDraft;
   readonly maintenanceKcal: number;
-}): boolean =>
-  goal === "lose" &&
-  maintenanceKcal > 0 &&
-  Math.abs(dailyDeltaKcal(goal, rateKgPerWeek)) / maintenanceKcal >
-    MAX_SAFE_DEFICIT_RATIO;
+}
+
+/**
+ * Whether a loss takes too much of what this person spends a day, or a gain is
+ * too much for their weight.
+ */
+export const isTooFast = ({
+  draft: { goal, rateKgPerWeek, weightKg },
+  maintenanceKcal,
+}: Paced): boolean =>
+  goal === "gain"
+    ? rateKgPerWeek > safeGainKgPerWeek(weightKg)
+    : maintenanceKcal > 0 &&
+      -dailyDeltaKcal(goal, rateKgPerWeek) / maintenanceKcal >
+        MAX_SAFE_DEFICIT_RATIO;
+
+/** The fastest pace to suggest, among those there are to pick from. */
+export const gentlePace = ({
+  draft: { goal, weightKg },
+  maintenanceKcal,
+}: Paced): number =>
+  Math.min(
+    FASTEST_RATE,
+    goal === "gain"
+      ? safeGainKgPerWeek(weightKg)
+      : safeRateKgPerWeek(maintenanceKcal)
+  );
+
+/**
+ * The pace to start their goal with: the fastest there is to pick from that
+ * does not warn, and never faster than the goal's own.
+ */
+export const startingPace = ({
+  draft,
+  now,
+}: Pick<Measured, "draft" | "now">): number => {
+  const budget = budgetOf({ adjustKcal: 0, draft, now, usualMovingKcal: null });
+
+  return Math.min(
+    GOAL_RATES[draft.goal],
+    gentlePace({ draft, maintenanceKcal: budget?.maintenanceKcal ?? 0 })
+  );
+};
 
 /** What stands between a draft and the server. */
 export interface Limits {

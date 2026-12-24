@@ -10,8 +10,8 @@ import { Locator } from "effect/ui/testing";
 import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { LogPage } from "../../src/pages/log.ts";
 import { AppRoute } from "../../src/routes.ts";
-import { labelled } from "../kit/bench.ts";
-import { date, eventually, sam } from "../sync/journal.ts";
+import { labelled, withProp } from "../kit/bench.ts";
+import { date, eventually, profiled, sam } from "../sync/journal.ts";
 import { chicken, rice } from "./foods.ts";
 import {
   elsewhere,
@@ -32,9 +32,9 @@ const page = (search: Parameters<typeof LogPage>[1]["props"] = {}) =>
   open((h) => LogPage(h, { props: search }));
 
 /** A sentence written and sent. */
-const described = (words: string) =>
+const described = (words: string, search?: Parameters<typeof page>[0]) =>
   Effect.gen(function* () {
-    const drawn = yield* page();
+    const drawn = yield* page(search);
     yield* drawn.play.fire(field, "input", { value: words });
     yield* drawn.press("Analyze");
 
@@ -82,6 +82,7 @@ const mealIds = Effect.map(today, ({ meals }) =>
 it.effect("a sentence is read, and becomes a meal that can be put right", () =>
   onPhone(({ model, visited }) =>
     Effect.gen(function* () {
+      yield* profiled();
       model.tips = [
         {
           kind: "resize",
@@ -99,7 +100,7 @@ it.effect("a sentence is read, and becomes a meal that can be put right", () =>
       yield* model.ends({ foods: [rice, chicken], title: "Chicken curry" });
       yield* shows(text("Chicken curry"));
       yield* play.expect(text("438")).toExist();
-      yield* play.expect(text("You have 1,562\u00A0cal left today")).toExist();
+      yield* play.expect(text("You have 1,968\u00A0cal left today")).toExist();
 
       // The tip is a choice: taken, the others on that food go with it.
       yield* shows(labelled("Half the rice"));
@@ -128,15 +129,36 @@ it.effect("a sentence is read, and becomes a meal that can be put right", () =>
   )
 );
 
-it.effect("a sentence that came with the route is asked about once", () =>
+it.effect("a sentence that came with a link waits to be sent", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, shows } = yield* page({ q: " soup " });
+      const { play, press, props, shows } = yield* page({ q: "soup" });
+      yield* TestClock.adjust("1 minute");
+      expect(props(field)).toMatchObject({ value: "soup" });
+      yield* play.expect(busy).toBeAbsent();
+      yield* waits.pipe(Effect.map((count) => expect(count).toBe(0)));
+      expect(model.asked).toStrictEqual([]);
+
+      yield* press("Analyze");
       yield* shows(text("“soup”"));
       yield* model.ends({ foods: [rice], title: "Soup" });
       yield* shows(text("Soup"));
-      yield* play.expect(field).toBeAbsent();
       expect(model.asked).toStrictEqual(["soup"]);
+    })
+  )
+);
+
+it.effect("makes room for the keyboard once, under the meal it read", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      const { play, shows } = yield* described("soup");
+      yield* shows(text("“soup”"));
+      yield* model.ends({ foods: [rice], title: "Soup" });
+      yield* shows(text("Soup"));
+      // The sheet ends above the keyboard, so what scrolls in it must not make room too.
+      yield* play
+        .expect(withProp("automaticallyAdjustKeyboardInsets")(true))
+        .toBeAbsent();
     })
   )
 );
@@ -144,7 +166,9 @@ it.effect("a sentence that came with the route is asked about once", () =>
 it.effect("a past day is written to, and says nothing of today", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, shows } = yield* page({ date: "2026-12-19", q: "soup" });
+      const { play, shows } = yield* described("soup", {
+        date: "2026-12-19",
+      });
       yield* shows(text("“soup”"));
       yield* model.ends({ foods: [rice], title: "Soup" });
       yield* shows(text("Soup"));
@@ -247,6 +271,30 @@ it.effect("a model that fails is asked again for the same meal", () =>
       expect(model.asked).toStrictEqual(["chicken curry", "chicken curry"]);
     })
   )
+);
+
+it.effect(
+  "with no free AI left today, it is logged by hand or asked again",
+  () =>
+    onPhone(({ model, visited }) =>
+      Effect.gen(function* () {
+        const { press, shows } = yield* described("chicken curry");
+        yield* model.fails("ai_used_up");
+        yield* shows(text("The free AI is used up for today"));
+        yield* press("Try again");
+        yield* shows(text("“chicken curry”"));
+        yield* model.fails("ai_used_up");
+        yield* shows(text("The free AI is used up for today"));
+        yield* press("Log by hand");
+        expect(visited).toStrictEqual([
+          { instead: AppRoute.Manual({ search: { date: undefined } }) },
+        ]);
+        yield* eventually(
+          Effect.map(today, ({ reading }) => reading.length),
+          0
+        );
+      })
+    )
 );
 
 it.effect("nothing to eat: the sentence comes back, and the reading goes", () =>
@@ -461,6 +509,12 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       );
 
       yield* correct;
+      yield* press("No sauce");
+      yield* model.fails("ai_used_up");
+      yield* shows(text(/^The free AI is used up for today\./u));
+      yield* play.expect(text("438")).toExist();
+
+      yield* correct;
       yield* play.fire(labelled("Your correction"), "input", {
         value: " only rice ",
       });
@@ -470,6 +524,7 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       yield* play.expect(text(/didn’t go through/u)).toBeAbsent();
       expect(model.asked).toStrictEqual([
         "chicken curry",
+        "correct: no sauce",
         "correct: no sauce",
         "correct: only rice",
       ]);

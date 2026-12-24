@@ -3,6 +3,7 @@ import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
+import * as Option from 'effect/Option';
 
 import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
 import { QuestionReturned } from '../src/Account/ReturnAllowance.command.ts';
@@ -27,9 +28,9 @@ import { RunFailed } from '../src/Kitchen/FailRun.command.ts';
 import { KitchenRun } from '../src/Kitchen/KitchenRun.aggregate.ts';
 import { KitchenRunId } from '../src/Kitchen/KitchenRun.id.ts';
 import { PlacingBoxes, PlacingBoxesLive } from '../src/Kitchen/PlacingBoxes.policy.ts';
-import { ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItem.command.ts';
+import { ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItems.command.ts';
 import { RunRestarted } from '../src/Kitchen/RestartRun.command.ts';
-import { PantrySet } from '../src/Kitchen/SetPantry.command.ts';
+import { PantrySet } from '../src/Kitchen/ChangePantry.command.ts';
 import { ShoppingList } from '../src/Kitchen/ShoppingList.aggregate.ts';
 import { StartOver } from '../src/Kitchen/StartOver.command.ts';
 import { ShoppingItemsAdded } from '../src/Kitchen/StockUp.command.ts';
@@ -37,6 +38,7 @@ import { PartWritten } from '../src/Kitchen/WritePart.command.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import { type BatchBox, boxPlan, CURRENT_MS, dealBoxes, DRAFT_MS, replaceDish } from '../src/rules/batch.ts';
 import { DAY_MS } from '../src/rules/calendar.ts';
+import { dishOf } from '../src/rules/planned.ts';
 import { alex, asAlex, asSam, sam, tuesday } from './Day.fixtures.ts';
 import {
   account,
@@ -394,7 +396,7 @@ describe('another dish', () => {
         RunFailed.make({ reason: 'batch_not_found' }),
       ),
       Story.then(cooking, KitchenRunStarted.make({ run: swapId }), confirmed),
-      Story.then(account, asked('b-2'), QuestionReturned.make({ runId: 'kitchen/b-2' })),
+      Story.then(account, asked('b-2'), QuestionReturned.make({ runId: 'kitchen/b-2', wasted: true })),
       Story.then(Day.ref(tuesday), ...boxesOn(tuesday)),
       Story.then(Day.ref(wednesday), ...boxesOn(wednesday)),
       Story.then(
@@ -449,7 +451,10 @@ describe('starting a week over', () => {
   );
 
   it.effect('ends a session whose boxes were taken off by hand, some or all', () => {
-    const byHand = (day: DayId, mealType: 'lunch' | 'dinner') => Story.when(RemovePlan.make({ day, mealType }));
+    const byHand = (day: DayId, mealType: 'lunch' | 'dinner') => {
+      const box = Option.getOrThrow(Arr.findFirst(boxesOn(day), ({ plan }) => plan.mealType === mealType));
+      return Story.when(RemovePlan.make({ day, mealType, dish: dishOf(box.plan) }));
+    };
     const ends = (...removed: ReturnType<typeof byHand>[]) =>
       story(
         asSam,

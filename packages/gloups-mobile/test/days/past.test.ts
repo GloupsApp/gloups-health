@@ -14,7 +14,11 @@ import { logged, rice, sam } from "../sync/journal.ts";
 import { at, date, timeZone } from "./fixtures.ts";
 
 const label = (day: string, language: Language = "fr") =>
-  dayLabel({ date: day, language, time: { date, now: at(12), timeZone } });
+  dayLabel({
+    date: day,
+    language,
+    time: { date, now: at(12), zone: timeZone },
+  });
 
 it("names the last two days, and dates the ones before", () => {
   expect(label("2026-12-21")).toBe("Aujourd'hui");

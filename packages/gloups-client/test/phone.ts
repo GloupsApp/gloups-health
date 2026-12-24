@@ -12,11 +12,11 @@ import { ReadingPlate } from '@gloups/domain/Reading/ReadingPlate.policy';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
 import { Silence } from '@gloups/domain/testing/silence';
+import * as Turns from '@gloups/domain/testing/turns';
 import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
 import { expect } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Equal from 'effect/Equal';
 import { dual } from 'effect/Function';
 import * as Latch from 'effect/Latch';
 import * as Layer from 'effect/Layer';
@@ -26,9 +26,8 @@ import * as Rec from 'effect/Record';
 import * as RpcClientError from 'effect/rpc/RpcClientError';
 import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
-import * as TestClock from 'effect/testing/TestClock';
 
-import { Outbox } from '../src/Outbox.ts';
+import { Outbox, OutboxLive } from '../src/Outbox.ts';
 import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
 import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
@@ -65,7 +64,7 @@ export const subscribed = Effect.gen(function* () {
   );
 });
 
-export const away = RpcClientError.RpcClientError.make({
+const away = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({ message: 'away', cause: 'away' }),
 });
 
@@ -81,7 +80,7 @@ interface View {
 }
 
 /** The network between the phone and the server, as a test bends it. */
-export class Network {
+class Network {
   /** Every command that left the phone, by its id. */
   readonly sent: string[] = [];
   /** Asked before each command. A read, which has no name here, only goes when nothing is wrong. */
@@ -134,7 +133,7 @@ export class Network {
 }
 
 /** The files of the phone, and the photos the server has. */
-export class Photos {
+class Photos {
   readonly files = new Map<string, Uint8Array>();
   readonly kept = new Set<string>();
   /** How long an upload is on its way, before the server has the photo. */
@@ -208,7 +207,7 @@ export const makePhone = Effect.gen(function* () {
     <A, E, R>(use: (outbox: Outbox['Service']) => Effect.Effect<A, E, R>) =>
       Effect.flatMap(Outbox, use).pipe(
         Effect.provide(
-          Outbox.layer.pipe(
+          OutboxLive.pipe(
             Layer.provideMerge(network.layer),
             Layer.provide(photos.layer),
             Layer.provide(personStore(sam)),
@@ -268,11 +267,9 @@ export const resembles: {
  * Waits for what the outbox does by itself. Its waits are on the test's clock,
  * but the server in this process answers when it can.
  */
-export const eventually = Effect.fnUntraced(function* <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown) {
-  for (let turn = 0; turn < 500; turn += 1) {
-    const found = yield* read;
-    if (Equal.equals(found, expected)) return;
-    yield* TestClock.withLive(Effect.sleep('10 millis'));
-  }
-  yield* answers(read, expected);
-});
+export const eventually: {
+  (expected: unknown): <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<void, E, R>;
+  <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown): Effect.Effect<void, E, R>;
+} = dual(2, <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown) =>
+  read.pipe(answers(expected), Turns.eventually),
+);

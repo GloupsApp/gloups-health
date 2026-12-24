@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { PhotoWidth } from '@gloups/contracts';
-import { RuntimeContext } from 'alchemy';
 import { Array as Arr, Context, Effect, Layer, Schema, Stream } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { personPrefix, thumbnailKey, thumbnailKeys } from './photo-key.ts';
 import { PhotosBucket } from './PhotosBucket.ts';
 
@@ -16,7 +16,7 @@ class ResizeFailed extends Schema.TaggedError<ResizeFailed, { readonly brand: un
 }) {}
 
 /** Bytes on their way to someone. */
-export interface OpenPhoto {
+interface OpenPhoto {
   readonly body: Stream.Stream<Uint8Array, Cloudflare.R2.R2Error>;
   readonly size: number;
 }
@@ -44,20 +44,20 @@ export class Photos extends Context.Service<
     /** Everything this person ever photographed. */
     removeAll(personId: string): Effect.Effect<void>;
   }
->()('@gloups/server/Photos/Photos') {
-  static readonly layer = Layer.effect(
-    Photos,
-    Effect.gen(function* () {
-      const bucket = yield* Cloudflare.R2.ReadWriteBucket(PhotosBucket);
-      const images = yield* Cloudflare.Images.Images('IMAGES');
-      return yield* photosIn({ bucket, images });
-    }),
-  );
-}
+>()('@gloups/server/Photos/Photos') {}
+
+export const PhotosLive = Layer.effect(
+  Photos,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(PhotosBucket);
+    const images = yield* Cloudflare.Images.Images('IMAGES');
+    return yield* photosIn({ bucket, images });
+  }),
+);
 
 export const photosIn = Effect.fnUntraced(function* ({ bucket, images }: PhotosParts) {
   // Bindings ask for the runtime in their types alone.
-  const runtime = yield* Layer.build(RuntimeContext.phantom);
+  const runtime = yield* bindingContext;
 
   const discard = (keys: ReadonlyArray<string>) =>
     Effect.forEach(Arr.chunksOf(keys, DELETE_MAX), (chunk) => bucket.delete(chunk), { concurrency: 1, discard: true });

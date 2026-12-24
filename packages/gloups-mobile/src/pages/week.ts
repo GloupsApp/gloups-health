@@ -6,6 +6,7 @@ import {
   SavedDay,
   SavedMe,
   SavedShopping,
+  stateOf,
 } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -18,6 +19,7 @@ import {
 } from "@gloups/domain/Kitchen/KitchenRun.state";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import type { PlannedMeal } from "@gloups/domain/rules/planned";
+import { mealTypeAt } from "@gloups/domain/rules/slot";
 import * as Arr from "effect/Array";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -39,6 +41,7 @@ import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
 import { arrive } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -48,7 +51,6 @@ import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -57,16 +59,16 @@ import {
   Tick,
 } from "#plans/components/parts";
 import * as Kept from "#plans/kept";
-import { Now, onNow } from "#plans/now";
 import {
   AskedInTurn,
   AskFailure,
   AskInTurn,
+  breakdownOf,
   KitchenRuns,
   KitchenWish,
   NamedQuestion,
 } from "#plans/runs";
-import { accountOf, daysOf, shoppingOf, stateOf, toBuy } from "#plans/sheets";
+import { accountOf, daysOf, shoppingOf, toBuy } from "#plans/sheets";
 import {
   type Asked,
   BoxedMoment,
@@ -86,6 +88,7 @@ import {
 } from "#plans/week";
 import { askLabel, kitchenLine, weekTrouble } from "#plans/words";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
@@ -100,7 +103,7 @@ const MODES: Readonly<Record<Mode, IconName>> = {
 };
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   ReadChoices: { choices: Choices },
   PressedMode: { mode: Mode },
   PressedBoxed: { moment: BoxedMoment },
@@ -211,7 +214,9 @@ const ChoiceRow = (
 };
 
 /** A group under its small title. */
-const Group = <const C extends readonly Native.NoTextInput<Message, unknown>[]>(
+const Section = <
+  const C extends readonly Native.NoTextInput<Message, unknown>[],
+>(
   h: Look<Message>,
   { children, title }: { readonly title: string; readonly children: C }
 ) =>
@@ -225,7 +230,7 @@ const Group = <const C extends readonly Native.NoTextInput<Message, unknown>[]>(
 const Modes = (h: Look<Message>, chosen: Mode) => {
   const { language } = h.reads.app;
 
-  return Card(h)
+  return Group(h)
     .prop("role", "radiogroup")
     .children(
       Arr.map(["daily", "batch", "mixed"] as const, (mode, index) =>
@@ -261,7 +266,7 @@ const CookingDay = (
   const initial = dateFormat({ timeZone: "UTC", weekday: "narrow" }, locale);
   const inBoxLabel = t(language, "planning.week.inBox");
 
-  const days = Card(h)
+  const days = Group(h)
     .prop("role", "radiogroup")
     .style({
       flexDirection: "row",
@@ -307,10 +312,10 @@ const CookingDay = (
       })
     );
 
-  return Group(h, {
+  return Section(h, {
     children: [
       days,
-      Card(h)
+      Group(h)
         .style({
           alignItems: "center",
           flexDirection: "row",
@@ -324,7 +329,10 @@ const CookingDay = (
           Switch(h, {
             onToggle: ({ checked }) => Message.ToggledInBox({ inBox: checked }),
             props: { checked: inBox, trackColor: { true: color.primaryFill } },
-          }).prop("accessibilityLabel", inBoxLabel)
+          })
+            .prop("accessibilityLabel", inBoxLabel)
+            // The kit puts it at the top of its row.
+            .style({ alignSelf: "center" })
         ),
       Footnote(h).children(t(language, "planning.week.inBoxNote")),
     ],
@@ -411,7 +419,7 @@ const Table = (
   const days = weekFrom(today);
   const isBoxed = Schema.is(Schema.Literals(boxed));
 
-  return Card(h)
+  return Group(h)
     .style({
       flexDirection: "row",
       gap: space.xs,
@@ -479,7 +487,7 @@ const Done = (
     { items }
   );
 
-  return Card(h)
+  return Group(h)
     .style({
       alignItems: "center",
       flexDirection: "row",
@@ -570,7 +578,8 @@ const Meal = (h: Look<Message>, meal: PlannedMeal) => {
 };
 
 /** What came of a week asked for: every moment, its meal once written. */
-const weekOf = (slots: readonly Slot[], { parts, status }: RunState) => {
+const weekOf = (slots: readonly Slot[], run: RunState) => {
+  const { parts, status } = run;
   const meals = Arr.flatMap(parts, (part) =>
     isTagged(part, "Meal") ? [{ date: part.date, meal: part.plan }] : []
   );
@@ -590,13 +599,13 @@ const weekOf = (slots: readonly Slot[], { parts, status }: RunState) => {
   return {
     count: meals.length,
     places,
-    /** Why nothing came of it, once it ended. */
+    /** Why nothing came of it, or only some of its meals, once it ended. */
     trouble:
-      writing || meals.length > 0
-        ? null
-        : status === "full"
+      status === "failed" || (meals.length === 0 && !writing)
+        ? status === "full"
           ? ("full" as const)
-          : ("error" as const),
+          : breakdownOf(run)
+        : null,
     writing,
   };
 };
@@ -632,9 +641,9 @@ const Written = (
         },
       }),
     ...Arr.map(dates, (date) =>
-      Group(h, {
+      Section(h, {
         children: [
-          Card(h).children(
+          Group(h).children(
             Arr.map(
               Arr.filter(week.places, (place) => place.date === date),
               ({ meal, mealType }, index) =>
@@ -664,11 +673,11 @@ const Written = (
  * its day. Day by day, the meals are planned as they are written; a session is
  * read over first, on the batch page.
  */
-export const WeekPageNoDeps = Native.component({
+const WeekPageNoDeps = Native.component({
   name: "WeekPage",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     choices: Choices,
     /** The cooking day chosen, instead of Sunday. */
     cookDate: Schema.NullOr(Schema.String),
@@ -732,7 +741,7 @@ export const WeekPageNoDeps = Native.component({
         Command.map((choices) => Message.ReadChoices({ choices }))
       )
     ),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     Asked: ($, { began, refused }) => {
       const week = Arr.findFirst(
@@ -850,15 +859,19 @@ export const WeekPageNoDeps = Native.component({
             )
           );
     const isBusy = asking || session !== null;
-    const isWritten = week !== null && week.trouble === null && !isBusy;
+    const isWritten =
+      week !== null && (week.trouble === null || week.count > 0) && !isBusy;
     const trouble = failure ?? week?.trouble ?? null;
     const notice =
       trouble !== null &&
       !isBusy &&
       Notice(h).children(
-        // The meals of the week are on their way: only its boxes are missing.
         isWritten && trouble === "error"
-          ? t(language, "planning.batch.error")
+          ? // Its boxes were not asked for, or its meals stopped coming.
+            t(
+              language,
+              failure === null ? "planning.week.cut" : "planning.batch.error"
+            )
           : weekTrouble(trouble, language)
       );
 
@@ -909,7 +922,7 @@ export const WeekPageNoDeps = Native.component({
       cookDate,
       mixed,
       mode,
-      moment: now.moment,
+      moment: mealTypeAt(now.now, now.zone),
       planned: Arr.flatMap(daysOf({ days, outbox }), ({ date, day }) =>
         Arr.map(day.plans, ({ mealType }) => ({ date, mealType }))
       ),
@@ -964,9 +977,9 @@ export const WeekPageNoDeps = Native.component({
       Modes(h, mode),
       mode !== "daily" && CookingDay(h, { cookDate, inBox, today }),
       mode === "mixed" &&
-        Group(h, {
+        Section(h, {
           children: [
-            Card(h).children(
+            Group(h).children(
               Arr.map(BoxedMoment.literals, (moment, index) =>
                 ChoiceRow(h, {
                   id: `box ${moment}`,
@@ -981,14 +994,14 @@ export const WeekPageNoDeps = Native.component({
           ],
           title: t(language, "planning.week.boxed"),
         }),
-      Group(h, {
+      Section(h, {
         children: [Table(h, { boxed, cell, today })],
         title: t(language, "planning.week.toPlan"),
       }),
       Tap(h, { id: "kitchen", onPress: Message.PressedKitchen() })
         .prop("accessibilityLabel", t(language, "planning.week.kitchen.a11y"))
         .children(
-          Card(h)
+          Group(h)
             .style({
               alignItems: "center",
               flexDirection: "row",

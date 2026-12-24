@@ -7,7 +7,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
-import { AskTurn } from "../../src/coach/AskTurn.ts";
+import { AskTurn, AskTurnLive } from "../../src/coach/AskTurn.ts";
 import { sam } from "../sync/journal.ts";
 
 const question = {
@@ -31,7 +31,7 @@ const askWhen = Effect.fnUntraced(function* (free: number) {
     () => AskTurn.make(question).effect
   ).pipe(
     Effect.provide(
-      AskTurn.layer.pipe(
+      AskTurnLive.pipe(
         Layer.provide(Layer.succeed(GloupsApi.Client, client as never))
       )
     ),

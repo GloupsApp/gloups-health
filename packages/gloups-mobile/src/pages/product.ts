@@ -1,5 +1,7 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
+import { SavedMe } from "@gloups/client/saved";
 import { Language } from "@gloups/domain/rules/language";
 import { NutrientKey } from "@gloups/domain/rules/nutrient-levels";
 import { productPortion, type ProductView } from "@gloups/domain/rules/product";
@@ -14,7 +16,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { CloseAll, Eaten, Feel, LogProduct } from "#catalogue/commands";
+import { CloseAll } from "#catalogue/commands";
 import { Alternatives } from "#catalogue/components/Alternatives";
 import { Figures, HowMuch, macrosOf } from "#catalogue/components/Amount";
 import { Packaging } from "#catalogue/components/Packaging";
@@ -35,6 +37,9 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { Toasts, ToastsMessage } from "#kit/Toasts";
+import { LogKnown, Told } from "#meals/log-known";
+import { answers } from "#meals/saved";
+import { ofProduct } from "#meals/usual";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { AppRoute } from "../routes.ts";
@@ -49,10 +54,12 @@ const Message = UiSchema.TaggedEnum({
   PressedDescribe: {},
   PressedLog: {},
   PressedNutrient: { key: NutrientKey },
+  PressedOpinion: { url: Schema.String },
   PressedOther: { barcode: Schema.String },
   PressedPhoto: {},
   PressedRetry: {},
-  Logged: { eaten: Schema.NullOr(Eaten) },
+  Logged: { told: Told },
+  NotLogged: {},
 });
 
 /** Asks again for a product nobody could be asked about. */
@@ -187,8 +194,8 @@ export const ProductPage = Native.component({
   model: Schema.Struct({
     /** Null while it is the portion the packaging declares. */
     grams: Schema.NullOr(Schema.Finite),
-    /** The phone could not keep the meal. */
-    failed: Schema.Boolean,
+    /** The meal on its way, or the phone that could not keep it. */
+    logging: Schema.Literals(["no", "now", "failed"]),
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -202,10 +209,11 @@ export const ProductPage = Native.component({
       dropPrevious: true,
       query: ReadProduct,
     },
+    me: { query: SavedMe, args: ({ reads }) => ({ person: reads.person }) },
   },
 }).make({
   init: ($) =>
-    $.set({ failed: false, grams: null }).run(
+    $.set({ grams: null, logging: "no" }).run(
       ShownProduct.set($.props.barcode)
     ),
   onPropsChange: ({ barcode }, before) =>
@@ -218,48 +226,46 @@ export const ProductPage = Native.component({
 
     return Message.match(message, {
       ChangedProduct: () =>
-        $.set({ failed: false, grams: null }).run(ShownProduct.set(barcode)),
+        $.set({ grams: null, logging: "no" }).run(ShownProduct.set(barcode)),
       Chose: ({ grams }) =>
         $.evolve({ grams: () => Math.max(STEP, Math.round(grams)) }),
-      Logged: ({ eaten }) =>
-        eaten === null
-          ? $.evolve({ failed: true })
-          : $.send(
-              Toasts,
-              ToastsMessage.Shown({
-                toast: {
-                  action: {
-                    label: t(language, "logging.logged.undo"),
-                    run: eaten.undo,
-                  },
-                  message: t(
-                    language,
-                    `logging.logged.added.${eaten.mealType}`,
-                    { calories: formatCalories(eaten.kcal, language) }
-                  ),
-                },
-              })
-            ).run(
-              Feel.make({ how: "success" }).pipe(Command.asNoop),
-              // An open sheet hides the toast.
-              CloseAll.make({}).pipe(Command.asNoop)
-            ),
+      Logged: ({ told }) =>
+        $.send(Toasts, ToastsMessage.Shown({ toast: told })).run(
+          // An open sheet hides the toast.
+          CloseAll.make({}).pipe(Command.asNoop)
+        ),
+      NotLogged: () => $.evolve({ logging: "failed" }),
       PressedClose: () => $.run(Router.Back.make({}).pipe(Command.asNoop)),
       PressedDescribe: () => $.run(AppRoute.Log.replace().pipe(Command.asNoop)),
+      // A second press comes before the button is drawn as busy.
       PressedLog: () =>
-        Option.match(shown, {
-          onNone: () => $.model,
-          onSome: (product) =>
-            $.evolve({ failed: false }).run(
-              LogProduct.make({
-                grams: $.model.grams ?? firstPortion(product.portions),
-                person,
-                product,
-              }).pipe(Command.map((eaten) => Message.Logged({ eaten })))
-            ),
-        }),
+        $.model.logging === "now"
+          ? $.model
+          : Option.match(shown, {
+              onNone: () => $.model,
+              onSome: (product) =>
+                $.evolve({ logging: "now" }).run(
+                  LogKnown.make({
+                    ...(pictureOf(product) === null ? {} : { barcode }),
+                    known: ofProduct({
+                      grams: $.model.grams ?? firstPortion(product.portions),
+                      product,
+                    }),
+                    language,
+                    online: answers($.queries.me),
+                    person,
+                  }).pipe(
+                    Command.match({
+                      onFailure: () => Message.NotLogged(),
+                      onSuccess: (told) => Message.Logged({ told }),
+                    })
+                  )
+                ),
+            }),
       PressedNutrient: ({ key }) =>
         $.run(AppRoute.Nutrient.push({ params: { key } }).pipe(Command.asNoop)),
+      PressedOpinion: ({ url }) =>
+        $.run(Linking.Open.make({ url }).pipe(Command.asNoop)),
       PressedOther: ({ barcode: other }) =>
         $.run(
           AppRoute.Product.replace({ search: { barcode: other } }).pipe(
@@ -277,7 +283,8 @@ export const ProductPage = Native.component({
         $.run(LookAgain.make({ barcode, language }).pipe(Command.asNoop)),
     });
   },
-  view: (h, { failed, grams: chosen }) => {
+  view: (h, { grams: chosen, logging }) => {
+    const failed = logging === "failed";
     const { app } = h.reads;
     const { language, scheme } = app;
     const { color, space } = theme(scheme);
@@ -338,6 +345,7 @@ export const ProductPage = Native.component({
               .children(
                 Verdict(h, {
                   onNutrient: (key) => Message.PressedNutrient({ key }),
+                  onOpinion: (url) => Message.PressedOpinion({ url }),
                   product,
                 }),
                 Alternatives(h, {
@@ -408,7 +416,7 @@ export const ProductPage = Native.component({
                 language,
                 failed ? "common.retry" : "logging.addFoodSheet.add"
               ),
-              loading: h.isRunning(LogProduct),
+              loading: logging === "now",
               onPress: Message.PressedLog(),
             })
           ),

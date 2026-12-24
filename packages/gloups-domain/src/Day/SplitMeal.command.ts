@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ItemNotFound } from './ItemNotFound.rejection.ts';
 import { Id, LineId } from './limits.ts';
@@ -22,7 +23,7 @@ export class MealSplit extends Domain.Event('MealSplit', {
 
 /** Pulls foods out into a meal of their own: what was added was really another moment. */
 export class SplitMeal extends Domain.Command('SplitMeal', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     day: DayId,
     mealId: Id,

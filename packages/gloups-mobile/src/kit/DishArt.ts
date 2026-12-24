@@ -1,10 +1,10 @@
 import type * as Native from "@effect/ui-native/Native";
-import { type DishVisual, dishVisual } from "@gloups/contracts";
 import type { MealType } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 
 import * as Svg from "#native/Svg";
 
+import { type DishVisual, dishVisual } from "./dish-visual.ts";
 import { type Look, theme } from "./theme.ts";
 
 const C = {

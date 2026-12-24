@@ -1,7 +1,4 @@
-import { GloupsUI } from "@gloups/client/GloupsUI";
-import type { PersonId } from "@gloups/domain/Person.id";
 import { Sex } from "@gloups/domain/rules/nutrition";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -11,38 +8,12 @@ import { HealthStore } from "#native/services/HealthStore";
 import type { PhoneSession } from "#session/services/KeptSession";
 import { overServices } from "#session/services/over-services";
 import { connectHealth, isHealthConnected } from "#sync/health-settings";
-import { phoneZone } from "#sync/moments";
 
-import type { ProfileDraft } from "./draft.ts";
-import { ExportJournal } from "./export.ts";
+import { exportJournalLive } from "./export.ts";
 import * as HealthCommands from "./health.ts";
 import * as KitchenCommands from "./kitchen.ts";
 import * as LanguageCommands from "./language.ts";
-
-/** The time, and the clock their days are cut by. */
-export const PhoneMoment = Schema.Struct({
-  now: Schema.Int,
-  timeZone: Schema.String,
-});
-
-export const ReadMoment = Command.make("profile.readMoment", {}, () =>
-  Effect.all(
-    { now: Clock.currentTimeMillis, timeZone: phoneZone },
-    { concurrency: "unbounded" }
-  )
-);
-
-export const saveProfile = (options: {
-  readonly draft: ProfileDraft;
-  readonly person: PersonId;
-  readonly timeZone: string;
-}) =>
-  GloupsUI.SaveProfile.make({
-    input: {
-      person: options.person,
-      profile: { ...options.draft, timeZone: options.timeZone },
-    },
-  });
+import * as SaveCommands from "./save.ts";
 
 /** What Health holds of a body, each part null when it does not say. */
 export const KnownBody = Schema.Struct({
@@ -75,31 +46,32 @@ const readBody = Effect.gen(function* () {
 /** What need not be asked twice, or whether to offer Health for it. */
 export class ReadBody extends Command.Service<ReadBody>()("profile/ReadBody", {
   success: BodyRead,
-}) {
-  static readonly layer = this.toLayer(overServices(() => readBody));
-}
+}) {}
+
+const ReadBodyLive = ReadBody.toLayer(overServices(() => readBody));
 
 /** Shows Health's sheet, which only a press may do, then reads the body. */
 export class ConnectBody extends Command.Service<ConnectBody>()(
   "profile/ConnectBody",
   { success: BodyRead }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.flatMap(connectHealth, (granted) =>
-        granted ? readBody : Effect.succeed({ body: null, offered: false })
-      )
+) {}
+
+const ConnectBodyLive = ConnectBody.toLayer(
+  overServices(() =>
+    Effect.flatMap(connectHealth, (granted) =>
+      granted ? readBody : Effect.succeed({ body: null, offered: false })
     )
-  );
-}
+  )
+);
 
 /** What the settings of one session run. */
 export const layer = (session: PhoneSession) =>
   Layer.mergeAll(
-    ConnectBody.layer,
-    ExportJournal.layer(session),
+    ConnectBodyLive,
+    exportJournalLive(session),
     HealthCommands.layer,
     KitchenCommands.layer(session.person),
     LanguageCommands.layer,
-    ReadBody.layer
+    ReadBodyLive,
+    SaveCommands.layer(session.person)
   );

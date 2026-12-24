@@ -16,8 +16,8 @@ import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
-import { LegacyQueue } from "../../src/sync/LegacyQueue.ts";
-import { phoneZone } from "../../src/sync/moments.ts";
+import { phoneZone } from "../../src/native/phone-zone.ts";
+import { LegacyQueue, legacyQueueLive } from "../../src/sync/LegacyQueue.ts";
 import {
   answers,
   date,
@@ -96,7 +96,7 @@ const phoneWith = Effect.fnUntraced(function* (
   return {
     ...phone,
     queue,
-    launch: LegacyQueue.layer(sam).pipe(Layer.provideMerge(phone.app())),
+    launch: legacyQueueLive(sam).pipe(Layer.provideMerge(phone.app())),
   };
 });
 
@@ -210,6 +210,46 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         // The outbox frees the photo once it was sent.
         expect(files.size).toBe(0);
       })
+    );
+
+    it.effect(
+      "is sent though a food says nothing of what it does not know",
+      () =>
+        Effect.gen(function* () {
+          const { launch } = yield* phoneWith([
+            typed("m-1", {
+              items: [
+                {
+                  name: "Omelette",
+                  quantity: 2,
+                  unit: "eggs",
+                  kcal: 180,
+                  proteinG: 13,
+                  carbG: 1,
+                  fatG: 14,
+                },
+              ],
+            }),
+          ]);
+          const written = yield* convertsTo(["m-1"]).pipe(
+            Effect.andThen(Outbox.use(({ current }) => current)),
+            Effect.provide(launch)
+          );
+          expect(written.entries).toMatchObject([
+            {
+              draft: {
+                write: {
+                  items: [
+                    {
+                      hidden: false,
+                      portion: { grams: null, fiberG: 0, alcoholG: 0 },
+                    },
+                  ],
+                },
+              },
+            },
+          ]);
+        })
     );
 
     it.effect("is sent once, whatever happens after", () =>
@@ -346,7 +386,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         );
         yield* convertsTo(["t-1", "t-2"]).pipe(
           Effect.provide(
-            LegacyQueue.layer(sam).pipe(
+            legacyQueueLive(sam).pipe(
               Layer.provide(quick),
               Layer.provideMerge(app())
             )

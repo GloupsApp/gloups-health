@@ -30,8 +30,11 @@ interface Asked {
   readonly callId?: string;
 }
 
+/** What the journal answers: what it could before the rebuild, or that a gesture is refused for a reason of today. */
+export type JournalResult = ActionResult | { readonly refused: ActionRefused['reason'] };
+
 /** Answers each gesture and each reading with the next result. */
-export function journal(results: readonly ActionResult[]) {
+export function journal(results: readonly JournalResult[]) {
   const asked: Asked[] = [];
   let next = 0;
   const answer = (one: Asked) =>
@@ -87,7 +90,7 @@ export const toldAfterTools = Effect.fnUntraced(function* (bodies: readonly stri
 /** The events of one turn, and what it asked of the provider and of the journal. */
 export const answered = Effect.fnUntraced(function* (input: {
   readonly replies: readonly Reply[];
-  readonly results?: readonly ActionResult[];
+  readonly results?: readonly JournalResult[];
   readonly request?: Partial<CoachRequest>;
 }) {
   const { bodies, layer, spent } = yield* engine(input.replies);

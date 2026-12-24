@@ -1,4 +1,5 @@
 import { DayId } from '@gloups/domain/Day/Day.id';
+import { MonthId } from '@gloups/domain/Journal/Month.id';
 import { PersonId } from '@gloups/domain/Person.id';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
@@ -12,6 +13,15 @@ import { GloupsUI } from './GloupsUI.ts';
 import { Outbox } from './Outbox.ts';
 import { SAVED_WITHIN } from './storage.ts';
 import { bodyStream, dayStream, favoritesStream, shoppingStream } from './Write.ts';
+
+/** What a sheet last said: none before the phone ever saw it, nor while nothing was said of it yet. */
+export const stateOf = <State>(
+  sheet: AsyncResult.AsyncResult<{ readonly state: Option.Option<State> }, unknown>,
+): Option.Option<State> =>
+  sheet.pipe(
+    AsyncResult.value,
+    Option.flatMap(({ state }) => state),
+  );
 
 /** The entry's values, ending as it fails. A failure still being looked into again is not one yet. */
 const valuesOf = <A, E, R>(changes: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>) =>
@@ -67,15 +77,15 @@ export class SavedDay extends Query.StreamService<SavedDay>()('gloups/SavedDay',
   success: GloupsUI.DaySheet.SnapshotSchema,
   error: GloupsUI.DaySheet.error,
   persist: true,
-}) {
-  static readonly layer = SavedDay.toLayer(
-    Effect.map(Outbox, (outbox) => ({ day }: { readonly day: DayId }) =>
-      followed(GloupsUI.DaySheet.changes({ key: day }), SavedDay.peek({ day })).pipe(
-        tellingOutbox(outbox, dayStream(day)),
-      ),
+}) {}
+
+export const SavedDayLive = SavedDay.toLayer(
+  Effect.map(Outbox, (outbox) => ({ day }: { readonly day: DayId }) =>
+    followed(GloupsUI.DaySheet.changes({ key: day }), SavedDay.peek({ day })).pipe(
+      tellingOutbox(outbox, dayStream(day)),
     ),
-  );
-}
+  ),
+);
 
 /** The body: weights, activity, the goal and the reviews of the budget. */
 export class SavedBody extends Query.StreamService<SavedBody>()('gloups/SavedBody', {
@@ -83,15 +93,15 @@ export class SavedBody extends Query.StreamService<SavedBody>()('gloups/SavedBod
   success: GloupsUI.BodySheet.SnapshotSchema,
   error: GloupsUI.BodySheet.error,
   persist: true,
-}) {
-  static readonly layer = SavedBody.toLayer(
-    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
-      followed(GloupsUI.BodySheet.changes({ key: person }), SavedBody.peek({ person })).pipe(
-        tellingOutbox(outbox, bodyStream(person)),
-      ),
+}) {}
+
+export const SavedBodyLive = SavedBody.toLayer(
+  Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+    followed(GloupsUI.BodySheet.changes({ key: person }), SavedBody.peek({ person })).pipe(
+      tellingOutbox(outbox, bodyStream(person)),
     ),
-  );
-}
+  ),
+);
 
 /** The account: what was agreed to, the kitchen, the plan, and what the free plan has left. */
 export class SavedMe extends Query.StreamService<SavedMe>()('gloups/SavedMe', {
@@ -99,11 +109,11 @@ export class SavedMe extends Query.StreamService<SavedMe>()('gloups/SavedMe', {
   success: GloupsUI.Me.SnapshotSchema,
   error: GloupsUI.Me.error,
   persist: true,
-}) {
-  static readonly layer = SavedMe.toLayer(({ person }) =>
-    followed(GloupsUI.Me.changes({ key: person }), SavedMe.peek({ person })),
-  );
-}
+}) {}
+
+export const SavedMeLive = SavedMe.toLayer(({ person }) =>
+  followed(GloupsUI.Me.changes({ key: person }), SavedMe.peek({ person })),
+);
 
 /** The shopping list, and what is always at home. */
 export class SavedShopping extends Query.StreamService<SavedShopping>()('gloups/SavedShopping', {
@@ -111,15 +121,15 @@ export class SavedShopping extends Query.StreamService<SavedShopping>()('gloups/
   success: GloupsUI.ShoppingSheet.SnapshotSchema,
   error: GloupsUI.ShoppingSheet.error,
   persist: true,
-}) {
-  static readonly layer = SavedShopping.toLayer(
-    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
-      followed(GloupsUI.ShoppingSheet.changes({ key: person }), SavedShopping.peek({ person })).pipe(
-        tellingOutbox(outbox, shoppingStream(person)),
-      ),
+}) {}
+
+export const SavedShoppingLive = SavedShopping.toLayer(
+  Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+    followed(GloupsUI.ShoppingSheet.changes({ key: person }), SavedShopping.peek({ person })).pipe(
+      tellingOutbox(outbox, shoppingStream(person)),
     ),
-  );
-}
+  ),
+);
 
 /** What the person pinned. */
 export class SavedFavorites extends Query.StreamService<SavedFavorites>()('gloups/SavedFavorites', {
@@ -127,15 +137,15 @@ export class SavedFavorites extends Query.StreamService<SavedFavorites>()('gloup
   success: GloupsUI.FavoriteList.SnapshotSchema,
   error: GloupsUI.FavoriteList.error,
   persist: true,
-}) {
-  static readonly layer = SavedFavorites.toLayer(
-    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
-      followed(GloupsUI.FavoriteList.changes({ key: person }), SavedFavorites.peek({ person })).pipe(
-        tellingOutbox(outbox, favoritesStream(person)),
-      ),
+}) {}
+
+export const SavedFavoritesLive = SavedFavorites.toLayer(
+  Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+    followed(GloupsUI.FavoriteList.changes({ key: person }), SavedFavorites.peek({ person })).pipe(
+      tellingOutbox(outbox, favoritesStream(person)),
     ),
-  );
-}
+  ),
+);
 
 /** The cooking sessions, for whoever cooks with no network. `draftAt` and `currentAt` say what still counts. */
 export class SavedCooking extends Query.StreamService<SavedCooking>()('gloups/SavedCooking', {
@@ -143,11 +153,11 @@ export class SavedCooking extends Query.StreamService<SavedCooking>()('gloups/Sa
   success: GloupsUI.CookingSheet.SnapshotSchema,
   error: GloupsUI.CookingSheet.error,
   persist: true,
-}) {
-  static readonly layer = SavedCooking.toLayer(({ person }) =>
-    followed(GloupsUI.CookingSheet.changes({ key: person }), SavedCooking.peek({ person })),
-  );
-}
+}) {}
+
+export const SavedCookingLive = SavedCooking.toLayer(({ person }) =>
+  followed(GloupsUI.CookingSheet.changes({ key: person }), SavedCooking.peek({ person })),
+);
 
 /**
  * What the person eats again and again, with all that a repeat needs. It says
@@ -158,8 +168,24 @@ export class SavedHabits extends Query.StreamService<SavedHabits>()('gloups/Save
   success: GloupsUI.Habits.SnapshotSchema,
   error: GloupsUI.Habits.error,
   persist: true,
-}) {
-  static readonly layer = SavedHabits.toLayer(({ person }) =>
-    followed(GloupsUI.Habits.changes({ key: person }), SavedHabits.peek({ person })),
-  );
-}
+}) {}
+
+export const SavedHabitsLive = SavedHabits.toLayer(({ person }) =>
+  followed(GloupsUI.Habits.changes({ key: person }), SavedHabits.peek({ person })),
+);
+
+/**
+ * A month of the journal. Unlike the others it ends with its failure, what was
+ * last seen still there: the progress page, which alone reads it, asks for it
+ * again by itself, and says whether the network or the server is late.
+ */
+export class SavedMonth extends Query.StreamService<SavedMonth>()('gloups/SavedMonth', {
+  args: { month: MonthId },
+  success: GloupsUI.MonthBook.SnapshotSchema,
+  error: GloupsUI.MonthBook.error,
+  persist: true,
+}) {}
+
+export const SavedMonthLive = SavedMonth.toLayer(({ month }) =>
+  valuesOf(GloupsUI.MonthBook.changes({ key: month })),
+);

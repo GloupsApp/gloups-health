@@ -1,14 +1,9 @@
 import { Array as Arr, Function, pipe } from "effect";
 import type { Html } from "effect/ui/html";
 
-export type ButtonVariant =
-  | "default"
-  | "destructive"
-  | "ghost"
-  | "link"
-  | "outline";
+type ButtonVariant = "default" | "destructive" | "ghost" | "link" | "outline";
 
-export type ButtonSize = "default" | "inline" | "sm";
+type ButtonSize = "default" | "inline" | "sm";
 
 const BUTTON_BASE =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 cursor-pointer";

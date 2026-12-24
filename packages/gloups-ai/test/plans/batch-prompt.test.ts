@@ -25,9 +25,9 @@ describe('batchMessage', () => {
     const each =
       'Chaque boîte vise 600 calories, 35 g de protéines, 60 g de glucides, 20 g de lipides et au moins 9 g de fibres.';
     expect(message).toContain(`Boîtes à remplir:
-- Déjeuners (lunch): 3 boîtes, dont 2 mangées dans les trois jours, en 2 plats. ${each}
-- Dîners (dinner): 3 boîtes, dont 2 mangées dans les trois jours, en 1 plat. ${each}
-- Desserts (snack): 3 boîtes, dont 2 mangées dans les trois jours, en 2 plats. ${each}
+- Déjeuners (lunch): 3 boîtes, dont 2 mangées dans les deux jours, en 2 plats. ${each}
+- Dîners (dinner): 3 boîtes, dont 2 mangées dans les deux jours, en 1 plat. ${each}
+- Desserts (snack): 3 boîtes, dont 2 mangées dans les deux jours, en 2 plats. ${each}
 `);
   });
 });

@@ -1,32 +1,16 @@
-import type { CoachVoice } from '@gloups/domain/Ai/CoachVoice';
-import type { EstimateCache } from '@gloups/domain/Ai/EstimateCache';
-import type { MacroWriter } from '@gloups/domain/Ai/MacroWriter';
-import type { MealReader } from '@gloups/domain/Ai/MealReader';
-import type { PlanWriter } from '@gloups/domain/Ai/PlanWriter';
-import type { SpendLedger } from '@gloups/domain/Ai/SpendLedger';
-import type { TipWriter } from '@gloups/domain/Ai/TipWriter';
+import type { LanguageModelClient } from '@alchemy.run/cloudflare/AI/LanguageModel';
 import * as Config from 'effect/Config';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Redacted from 'effect/Redacted';
-import type { HttpClient } from 'effect/http';
 
-import { CoachVoiceLive } from './coach/voice.ts';
-import { providerLayer } from './engine/models.ts';
-import { MacroWriterLive } from './macros/writer.ts';
-import { MealReaderLive } from './meals/reader.ts';
-import { PlanWriterLive } from './plans/writer.ts';
-import { TipWriterLive } from './tips/writer.ts';
+import { onDemand } from './on-demand.ts';
+import { aiProvider } from './provider.ts';
 
-/** Every port of the model, whoever answers: the provider (`AiLive`) or a script (`AiScripted`). */
-export type AiLayer = Layer.Layer<
-  CoachVoice | MacroWriter | MealReader | PlanWriter | TipWriter,
-  Config.ConfigError,
-  EstimateCache | HttpClient.HttpClient | SpendLedger
->;
+export type { AiLayer } from './on-demand.ts';
 
 /** Read as the Layer is built, so a deploy finds these settings and binds them to its Worker. */
-const provider = Config.all({
+const anthropic = Config.all({
   apiKey: Config.Redacted('ANTHROPIC_API_KEY').pipe(Config.withDefault(Redacted.make(''))),
   apiUrl: Config.String('ANTHROPIC_API_URL').pipe(Config.withDefault('https://api.anthropic.com')),
   models: Config.all({
@@ -35,11 +19,21 @@ const provider = Config.all({
   }),
 });
 
-/** The model behind every port. Without a key, each call ends in `ai_credential_invalid` and none leaves. */
-export const AiLive: AiLayer = Layer.mergeAll(
-  CoachVoiceLive,
-  MacroWriterLive,
-  MealReaderLive,
-  PlanWriterLive,
-  TipWriterLive,
-).pipe(Layer.provide(provider.pipe(Effect.map(providerLayer), Layer.unwrap)));
+/** Claude's client is loaded only where Claude answers. */
+const claude = Effect.map(anthropic, (settings) =>
+  onDemand(() => import('./engine/anthropic.ts').then(({ anthropicLayer }) => anthropicLayer(settings))),
+);
+
+const gemma = (client: LanguageModelClient) =>
+  onDemand(() => import('./engine/workers-ai.ts').then(({ workersAiLayer }) => workersAiLayer(client)));
+
+/**
+ * The model behind every port: Gemma, or Claude when `GLOUPS_AI_PROVIDER` says
+ * so. `workersAi` is asked for only by the first, as nothing imitates that
+ * binding: a local Worker that has it asks the real account. Claude without a
+ * key ends each call in `ai_credential_invalid`, and none leaves.
+ */
+export const aiLive = <R>(workersAi: Effect.Effect<LanguageModelClient, Config.ConfigError, R>) =>
+  Effect.flatMap(aiProvider, (provider) => (provider === 'anthropic' ? claude : Effect.map(workersAi, gemma))).pipe(
+    Layer.unwrap,
+  );

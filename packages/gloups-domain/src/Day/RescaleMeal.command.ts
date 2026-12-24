@@ -4,6 +4,7 @@ import * as Schema from 'effect/Schema';
 import { NotYours } from '../NotYours.rejection.ts';
 import { ScaleSize } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { Id } from './limits.ts';
 import { DayLine } from './Meal.ts';
@@ -24,7 +25,7 @@ export class MealRescaled extends Domain.Event('MealRescaled', {
  * changes nothing.
  */
 export class RescaleMeal extends Domain.Command('RescaleMeal', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { day: DayId, mealId: Id, size: ScaleSize },
   events: [MealRescaled],
   rejects: [NotYours, MealNotFound, NothingMeasured],

@@ -11,12 +11,12 @@ import type { Written } from "../i18n/format.ts";
 import { t } from "../i18n/index.ts";
 
 /** One answer a person can tick, and how the app says it. */
-export interface Choice<Key> {
+interface Choice<Key> {
   readonly key: Key;
   readonly label: (language: Language) => string;
 }
 
-export interface LevelChoice extends Choice<CookingLevel> {
+interface LevelChoice extends Choice<CookingLevel> {
   readonly detail: (language: Language) => string;
 }
 

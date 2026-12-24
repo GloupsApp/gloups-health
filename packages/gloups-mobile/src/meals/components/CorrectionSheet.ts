@@ -6,7 +6,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
+import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
+import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
@@ -20,7 +22,7 @@ const Message = UiSchema.TaggedEnum({
   PressedCancel: {},
 });
 
-export const CorrectionSheetEvents = UiSchema.TaggedEnum({
+const CorrectionSheetEvents = UiSchema.TaggedEnum({
   Corrected: { text: Schema.String },
   Cancelled: {},
 });
@@ -29,8 +31,8 @@ export const CorrectionSheetEvents = UiSchema.TaggedEnum({
 const SHORTCUTS = ["bigger", "smaller", "noSauce", "twoServings"] as const;
 
 /**
- * The sentence correction, drawn as a sheet over the meal. It stays in the
- * page's flow, so the keyboard pushes it up like any other field.
+ * The sentence correction, in the place of the meal. Its page ends above the
+ * keyboard, and the button with it: only what is over it scrolls.
  */
 export const CorrectionSheet = Native.component({
   name: "CorrectionSheet",
@@ -83,7 +85,7 @@ export const CorrectionSheet = Native.component({
         })
       );
 
-    return h.view
+    const card = h.view
       .style({
         backgroundColor: color.card,
         borderCurve: "continuous",
@@ -112,15 +114,23 @@ export const CorrectionSheet = Native.component({
         })
           .style({ backgroundColor: color.surface, borderRadius: radius.tile })
           .on("input", ({ value }) => Message.Typed({ text: value })),
+        Text(h, "caption", "inkSecondary")
+          .style({ textAlign: "center" })
+          .children(t(language, "logging.correctionSheet.footer"))
+      );
+
+    return h.view.style({ flex: 1 }).children(
+      Scroll(h, { sheet: true })
+        .contentContainerStyle({ paddingBottom: 24, paddingHorizontal: 0 })
+        .children(card),
+      BottomBar(h).children(
         Button(h, {
           disabled: written.length < 2,
           id: "submit",
           label: t(language, "logging.correctionSheet.submit"),
           onPress: Message.Submitted({ text: written }),
-        }),
-        Text(h, "caption", "inkSecondary")
-          .style({ textAlign: "center" })
-          .children(t(language, "logging.correctionSheet.footer"))
-      );
+        })
+      )
+    );
   },
 });

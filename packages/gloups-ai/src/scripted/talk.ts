@@ -9,7 +9,7 @@ import * as Option from 'effect/Option';
 import { replyOf } from '../coach/reply.ts';
 
 /** What one answer of the coach comes to. */
-export interface Turn {
+interface Turn {
   readonly text: string;
   readonly meals: readonly CoachMeal[];
   readonly lever: Lever | null;

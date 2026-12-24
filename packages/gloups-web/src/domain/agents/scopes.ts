@@ -21,7 +21,7 @@ export const SCOPE_COPY: Record<AgentScope, ScopeCopy> = {
     writes: true,
   },
   "meals:read": {
-    detail: "Meals, calories and macros, day by day.",
+    detail: "Meals, calories and macros, with each day's totals and targets.",
     title: "Read your meals",
     writes: false,
   },
@@ -62,8 +62,41 @@ export const grantedScope: {
   }
 );
 
-/** Where an agent says it lives, as a bare host so a look-alike name cannot hide it. */
+/** Where an agent says it lives, as a bare host. It is the agent's own word, like its name. */
 export const hostOf = (uri: string | null | undefined) =>
   uri !== null && uri !== undefined && URL.canParse(uri)
     ? new URL(uri).host
     : null;
+
+/** Whose addresses stay on the computer that asks. */
+const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * Where the access goes once it is allowed: a site, by its host, or an app on
+ * this device, which has none. The API checked the address against the agent's
+ * registration and signed it, so unlike the rest of what an agent says, this
+ * is a fact. Null when it is no address.
+ */
+export const destinationOf = (redirectUri: string | null) => {
+  if (redirectUri === null || !URL.canParse(redirectUri)) {
+    return null;
+  }
+
+  const { host, hostname, protocol } = new URL(redirectUri);
+  const isSite =
+    (protocol === "https:" || protocol === "http:") &&
+    !Arr.contains(LOOPBACK, hostname);
+
+  return { host: isSite ? host : null };
+};
+
+const bare = Str.replace(/^www\./u, "");
+
+/** Whether the access goes to another site than the one the agent says it is. */
+export const goesElsewhere = ({
+  claimed,
+  sentTo,
+}: {
+  readonly claimed: string | null;
+  readonly sentTo: string | null;
+}) => sentTo !== null && claimed !== null && bare(sentTo) !== bare(claimed);

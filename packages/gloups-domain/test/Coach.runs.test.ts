@@ -25,6 +25,7 @@ import { Day } from '../src/Day/Day.aggregate.ts';
 import { PhotoStore } from '../src/PhotoStore.external.ts';
 import { answered, besides, cafe, Coaching, one, question, scripted, type Script, two, wrote } from './Coach.fixtures.ts';
 import { monday, noon, sam } from './Day.fixtures.ts';
+import { settled } from './turns.ts';
 
 /*
  * What a story cannot show: a story waits for its policies, so a coach that
@@ -77,7 +78,7 @@ const ask = (turn: TurnId) => Effect.flatMap(AskingCoach, (asking) => asking.sen
 
 /** What the turn, the account and the thread hold once everything asked for so far was done. */
 const shown = Effect.gen(function* () {
-  yield* Effect.repeat(Effect.yieldNow, { times: 1000 });
+  yield* settled;
   const sheet = yield* (yield* CoachTurnSheet).get(CoachTurn.ref(one)).pipe(Effect.orDie);
   const { analyses, questions } = yield* (yield* Account).get(sam);
   const { open } = yield* (yield* CoachThread).get(sam);

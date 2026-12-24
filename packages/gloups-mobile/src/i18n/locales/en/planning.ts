@@ -42,7 +42,7 @@ export const planning = {
     restart: "Start over",
     restartA11y: "Start over with other choices",
     span: "{{from}} to {{to}}",
-    storageNote: "In the fridge 3 days, the rest in the freezer.",
+    storageNote: "In the fridge {{days}} days, the rest in the freezer.",
     summary: "{{boxes}} boxes in {{duration}}, {{day}}",
     takeOut: "{{days}}, take out the day before",
     title: "Batch cooking",
@@ -60,6 +60,7 @@ export const planning = {
     closeA11y: "Close the coach",
     composer: {
       a11y: "Your message to the coach",
+      byAi: "An AI writes these answers. They are not medical advice.",
       placeholder: "Write to your coach",
       remaining_one: "{{count}} request left this week",
       remaining_other: "{{count}} requests left this week",
@@ -97,7 +98,8 @@ export const planning = {
       title: "No network",
     },
     plate: {
-      a11y: "{{title}}, {{kcal}} calories, {{protein}} grams of protein",
+      a11y_one: "{{title}}, {{kcal}} calories, {{count}} gram of protein",
+      a11y_other: "{{title}}, {{kcal}} calories, {{count}} grams of protein",
       figures: "{{kcal}} cal · {{protein}} g protein",
       note: "Add to your journal",
       preparing: "Plate being prepared",
@@ -138,6 +140,11 @@ export const planning = {
       stillHungry: "I'm still a bit hungry, what light thing can I have?",
     },
     title: "Your coach",
+    usedUp: {
+      message:
+        "It’s back after midnight UTC. Your question is waiting in the field, nothing was counted.",
+      title: "The free AI is used up for today",
+    },
   },
   cookingLoader: {
     lines: {
@@ -323,14 +330,14 @@ export const planning = {
       vegetarian: "Vegetarian",
     },
   },
-  macroA11y: "{{macro}}, {{grams}} grams",
+  macroA11y_one: "{{macro}}, {{count}} gram",
+  macroA11y_other: "{{macro}}, {{count}} grams",
   planned: {
     /** A planned meal, the word agreeing with the meal in French. */
     meal: "Planned {{mealLower}}",
     snack: "Planned {{mealLower}}",
   },
   plannedCard: {
-    around: "around {{hour}}",
     batchBox: "batch box",
     plannedA11y: "{{planned}}, {{title}}, {{kcal}} calories",
     usual: {
@@ -368,9 +375,9 @@ export const planning = {
       title: "Your day is empty",
     },
     offer: {
-      detail: "5:40 PM: groceries for dinner. 8:30 PM: if nothing is logged.",
+      detail:
+        "{{shopping}}: groceries for dinner. {{nothing}}: if nothing is logged.",
       title: "Two reminders, only when they help?",
-      yes: "Yes",
     },
     shopping: {
       missingMany: "You're missing {{items}} and {{last}}, if you pass a shop.",
@@ -379,6 +386,7 @@ export const planning = {
     },
   },
   session: {
+    alert: "Time's up: {{what}}",
     boxing: "Boxing up · {{boxes}} boxes",
     cancel: "Cancel this batch",
     cancelAlert: {
@@ -392,6 +400,12 @@ export const planning = {
     cook: "Let's cook",
     cool: "Let it cool for under 2 h, then refrigerate.",
     dessert: "dessert",
+    exactAlert: {
+      message:
+        "Android keeps alarms on a screen of its own, where you can turn them on for Gloups.",
+      no: "Not now",
+      title: "Ring on time?",
+    },
     gotEverything: "Got everything, let's cook",
     inCart:
       "{{bought}} of {{total}} in the cart · everything is also on your grocery list",
@@ -433,6 +447,7 @@ export const planning = {
     compose_one: "Make {{count}} box",
     compose_other: "Make {{count}} boxes",
     cookOn: "I cook on",
+    cut: "Some meals couldn't be prepared. Ask for them again, nothing was counted.",
     doneTitle: "Your groceries are on your list.",
     error: "Your week couldn't be prepared. Try again, nothing was counted.",
     full: "These days are already full: there is not enough left for a meal.",

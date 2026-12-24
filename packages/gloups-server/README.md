@@ -48,6 +48,28 @@ declared with `jurisdiction: 'eu'`. [`pins.test.ts`](test/worker/pins.test.ts)
 fixes that, and the names of what holds people's data: under another name,
 production would start empty.
 
+## Start in under a second
+
+Cloudflare refuses a deploy whose Worker takes more than a second of CPU to load,
+and counts it on machines whose speed varies. Reading code is most of that, so
+[`start.test.ts`](test/worker/start.test.ts) fails, in the `worker` job of CI,
+when what loads at the start grows past 2.45 million characters. What few requests
+need comes with `import()` when one asks: the model's prompts and food table, and
+the agents' server. The OAuth provider comes with the first request. The rest of
+Better Auth stays at the start: nearly every request checks a session, and the
+free plan gives a request 10 ms.
+
+What is no longer loaded at the start is paid by the first request of an isolate
+that needs it. Measured in local workerd, on a fast Mac: 22 ms for an agent, 20
+for a meal to read, 4 for a tip or the macros of a product. A meal is read in a
+Durable Object, which has 30 seconds. Past the limit Cloudflare answers with error
+1102, so look for it in the Worker's metrics ("Exceeded CPU limit") after a
+change here.
+
+`FAST_START`, in [`GloupsWorker.ts`](src/GloupsWorker.ts), changes how the bundle
+is made, and `new_module_registry` keeps the files of an `import()` from being
+compiled at the start.
+
 ## Answer a request
 
 | Address | Answered by |
@@ -73,20 +95,35 @@ What the domain asks of the outside (`AccountDirectory`, `PhotoStore`,
 ## Model provider
 
 [`@gloups/ai`](../gloups-ai/README.md) makes the calls. Production and `staging`
-ask [Anthropic's API](https://platform.claude.com/docs): Claude Haiku 5.5 for
-words, and Claude Sonnet 5.5 for any request that carries a photo. Previews and
-local runs answer from a script, with no key and at no cost. If the provider or
-the model changes, update the
-[privacy policy](../gloups-front/src/data/privacy.ts) and the app's consent
-screen in the same pull request.
+ask Gemma 4 on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/),
+for words and for photos, through the Worker's `AI` binding: no key and no
+address. Previews and local runs answer from a script, at no cost, and have no
+binding: nothing imitates it, so a local Worker that had it would ask the real
+account.
 
-The account is billed per token, from its credit balance. When it is spent, or a
-rate limit is reached, the person is told that the answer cannot come now. Calls
-ask for inference in the United States (`inference_geo`), which the privacy
-policy states and which costs 1.1 times the list price.
+The account is on the free plan: 10,000 neurons a day, which start again at
+midnight UTC. Everybody shares them, with `staging` and the evaluations. A typed
+meal takes 50 to 70, so a day holds about 150. Past them every call fails until
+the next day with `ai_used_up`: the person is told so, may log by hand, and gets
+the analysis or the question back. Nothing is billed. To see what is left, open
+Workers AI in the Cloudflare dashboard.
 
-Each call writes its tokens and price in `ai_spend`. To read what the last 30
-days cost, by purpose and by person:
+`GLOUPS_AI_PROVIDER=anthropic` asks [Claude](https://platform.claude.com/docs)
+instead, with `ANTHROPIC_API_KEY`: Haiku 5.5 for words and Sonnet 5.5 for photos.
+The deploy workflow sets who answers. To change it, change these in the same pull
+request:
+
+- `GLOUPS_AI_PROVIDER` in [`deploy.yml`](../../.github/workflows/deploy.yml);
+- the [privacy policy](../gloups-front/src/data/privacy.ts);
+- the app's consent screen and its notice of a new policy, in both languages
+  (`consent.points.ai` and `policy.body`).
+
+Claude is billed per token, from a credit balance. Calls to it ask for inference
+in the United States (`inference_geo`), which costs 1.1 times the list price.
+
+Each call writes its tokens and list price in `ai_spend`. For Gemma that is what
+it would cost on the paid plan, and divided by 0.000011 it is the neurons it took.
+To read the last 30 days, by purpose and by person:
 
 ```sh
 bun packages/gloups-server/scripts/spend-report.ts --database <id of AccountsDb>
@@ -129,10 +166,15 @@ not have yet. Until then, Better Auth refuses an Apple or Google sign-in with th
 address of a password account rather than joining the two: someone could have
 signed up with an address that isn't theirs.
 
-[`RateLimits.ts`](src/Edge/RateLimits.ts) counts calls per minute with
-Cloudflare's counters, by address, or by person once signed in. Passwords get
-five tries a minute, by address and by account. Better Auth's own limiter stays
-off, because it would store IP addresses.
+[`RateLimits.ts`](src/Edge/RateLimits.ts) counts calls per minute, by address, or
+by person once signed in. Passwords get five tries a minute, by address and by
+account. Limits of ten or fewer are counted strictly, by one Durable Object for
+each caller ([`StrictCounter.ts`](src/Edge/StrictCounter.ts)), named after a
+digest. It stores the count and when its minute ends, because Cloudflare drops an
+object from memory after ten seconds without a call, and erases both when the
+minute is over. The others use Cloudflare's counters, which are only about right:
+on a preview, 90 calls in three seconds passed a limit of 60. Better Auth's own
+limiter stays off, because it would store IP addresses.
 
 ## Connect agents
 
@@ -167,10 +209,22 @@ request, so disconnecting an agent ends its access at once. Better Auth's own
 `/oauth2/delete-consent` and `/oauth2/update-consent` leave the tokens working,
 so the API answers them, and the plugin's `/admin/` endpoints, with `404`.
 
+An agent opens an MCP session, then sends each call apart. Cloudflare may hand
+every one to another isolate, while the MCP server keeps sessions in memory, so
+[`Mcp.ts`](src/Agents/Mcp.ts) opens a session again for each call. Keep nothing
+about an agent between two calls.
+
 The tools are in [`Tools.ts`](src/Agents/Tools.ts): `get_day`, `log_meal` and
 `record_weight`. Each one checks its scope and runs as the person who granted the
 token. A refused scope comes back as a tool error, not a protocol error. Tool
 arguments never reach logs, metrics or span attributes.
+
+`get_day` keeps the shape agents were built on, and
+[`Answers.ts`](src/Agents/Answers.ts) empties what the grant does not cover:
+planned meals need `plan:read`, the weight review needs `body:read`, and
+activity, hunger and skipped meals have no scope, so no agent gets them. The
+consent page and the privacy policy say what each scope opens: change all three
+together.
 
 To try it, run the stack and add the server to an MCP client, for example:
 
@@ -256,7 +310,9 @@ bun run nx run @gloups/server:typecheck
 Most rules are tested in memory, in the domain. A test goes in `test/worker` when
 memory cannot show it: D1, R2, cookies, WebSockets, OAuth, telemetry.
 `test:worker` gives Alchemy an empty Cloudflare identity, so a mistake cannot
-reach the real account. Run it through that script.
+reach the real account. Run it through that script. The script also loads
+[`storage-owner.ts`](test/storage-owner.ts), without which a deploy can lose its
+local databases halfway.
 
 Bun's own compiler is not enough here: installing patches TypeScript with
 `@effect/tsgo`, which `typecheck` and the type-aware Effect rules of `lint` use.

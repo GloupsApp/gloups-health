@@ -1,7 +1,6 @@
 import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 
-import { ClearPlans } from '../src/Day/ClearPlans.command.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
 import { DayId } from '../src/Day/Day.id.ts';
 import { DaySheet } from '../src/Day/DaySheet.view.ts';
@@ -17,7 +16,7 @@ import { MealRemoved, RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
 import { PlanRemoved, RemovePlan } from '../src/Day/RemovePlan.command.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import type { MealType } from '../src/rules/meal.ts';
-import { foodFromPlan, type Plan, planOf } from '../src/rules/planned.ts';
+import { dishOf, foodFromPlan, type Plan, planOf } from '../src/rules/planned.ts';
 import { asAlex, asSam, day, monday, noon, story, tuesday } from './Day.fixtures.ts';
 
 const lentils = planOf({
@@ -32,7 +31,7 @@ const planned = (mealType: MealType, plan: Partial<Plan> = {}) =>
   MealPlanned.make({ plan: { ...lentils, ...plan, mealType } });
 const plan = { day: monday, mealType: 'dinner', plan: input(lentils) } as const;
 
-const eat = { from: monday, to: monday, mealType: 'dinner', mealId: 'm-1', eatenAt: noon } as const;
+const eat = { from: monday, to: monday, mealType: 'dinner', dish: dishOf(lentils), mealId: 'm-1', eatenAt: noon } as const;
 const eaten = PlanEaten.make({ mealType: 'dinner', mealId: 'm-1' });
 const dinner = MealLogged.make({
   meal: newMeal({
@@ -65,23 +64,21 @@ describe('plans', () => {
           { mealType: 'lunch', title: 'Lentils' },
         ]);
       }),
-      Story.when(RemovePlan.make({ day: monday, mealType: 'lunch' })),
+      Story.when(RemovePlan.make({ day: monday, mealType: 'lunch', dish: dishOf(lentils) })),
       Story.then(day, PlanRemoved.make({ mealType: 'lunch' })),
-      Story.when(RemovePlan.make({ day: monday, mealType: 'lunch' })),
+      Story.when(RemovePlan.make({ day: monday, mealType: 'lunch', dish: dishOf(lentils) })),
       Story.then(day),
     ),
   );
 
-  it.effect('are cleared, but for what was eaten', () =>
+  it.effect('are taken off by the dish on the screen: another put there since stays', () =>
     story(
       asSam,
-      Story.given(day, planned('lunch'), planned('snack'), planned('dinner'), eaten),
-      Story.when(ClearPlans.make({ day: monday })),
-      Story.then(day, PlanRemoved.make({ mealType: 'lunch' }), PlanRemoved.make({ mealType: 'snack' })),
-      Story.view(DaySheet, day, (sheet) => {
-        expect(sheet.plans).toMatchObject([{ mealType: 'dinner', doneMealId: 'm-1' }]);
-      }),
-      Story.when(ClearPlans.make({ day: monday })),
+      Story.given(day, planned('dinner', { title: 'Pizza' })),
+      Story.when(RemovePlan.make({ day: monday, mealType: 'dinner', dish: dishOf(lentils) })),
+      Story.then(day),
+      Story.given(day, planned('dinner', { batchId: 'b-1' })),
+      Story.when(RemovePlan.make({ day: monday, mealType: 'dinner', dish: dishOf(lentils) })),
       Story.then(day),
     ),
   );
@@ -152,6 +149,15 @@ describe('EatPlanned', () => {
     ),
   );
 
+  it.effect('never eats another dish than the one meant', () =>
+    story(
+      asSam,
+      Story.given(day, planned('dinner', { title: 'Pizza' })),
+      Story.when(EatPlanned.make(eat)),
+      Story.rejected(PlanNotFound.make()),
+    ),
+  );
+
   it.effect('puts the plan back when its meal is removed, and not when it only changes day', () =>
     story(
       asSam,
@@ -200,9 +206,7 @@ it.effect('nobody plans or answers for someone else', () =>
     asAlex,
     Story.when(PlanMeal.make(plan)),
     Story.rejected(NotYours.make()),
-    Story.when(RemovePlan.make({ day: monday, mealType: 'lunch' })),
-    Story.rejected(NotYours.make()),
-    Story.when(ClearPlans.make({ day: monday })),
+    Story.when(RemovePlan.make({ day: monday, mealType: 'lunch', dish: dishOf(lentils) })),
     Story.rejected(NotYours.make()),
     Story.when(NoteHunger.make({ day: monday, level: 'ok' })),
     Story.rejected(NotYours.make()),

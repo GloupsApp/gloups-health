@@ -16,6 +16,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
 import { BottomSheet } from "#kit/BottomSheet";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
@@ -49,7 +50,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const CompassEvents = UiSchema.TaggedEnum({
+const CompassEvents = UiSchema.TaggedEnum({
   Asked: { text: Schema.String },
 });
 
@@ -185,36 +186,40 @@ const Facts = <Msg>(
 
 const Questions = (
   h: Look<Message>,
-  questions: readonly { readonly label: string; readonly text: string }[]
+  {
+    blocked,
+    questions,
+  }: {
+    readonly blocked: boolean;
+    readonly questions: readonly {
+      readonly label: string;
+      readonly text: string;
+    }[];
+  }
 ) => {
   const { hairline, scheme } = h.reads.app;
-  const { color, radius, space } = theme(scheme);
+  const { color, space } = theme(scheme);
 
-  return h.view
-    .style({
-      backgroundColor: color.card,
-      borderRadius: radius.card,
-      overflow: "hidden",
-    })
-    .children(
-      Arr.map(questions, ({ label, text }, index) =>
-        Tap(h, {
-          id: `ask-${index}`,
-          onPress: Message.PressedAsk({ text }),
+  return Group(h).children(
+    Arr.map(questions, ({ label, text }, index) =>
+      Tap(h, {
+        disabled: blocked,
+        id: `ask-${index}`,
+        onPress: Message.PressedAsk({ text }),
+      })
+        .key(label)
+        .prop("accessibilityLabel", label)
+        .style({
+          borderTopColor: color.line,
+          borderTopWidth: index === 0 ? 0 : hairline,
+          justifyContent: "center",
+          marginLeft: space.lg,
+          minHeight: 46,
+          paddingRight: space.lg,
         })
-          .key(label)
-          .prop("accessibilityLabel", label)
-          .style({
-            borderTopColor: color.line,
-            borderTopWidth: index === 0 ? 0 : hairline,
-            justifyContent: "center",
-            marginLeft: space.lg,
-            minHeight: 46,
-            paddingRight: space.lg,
-          })
-          .children(Text(h, "body", "accentText").children(label))
-      )
-    );
+        .children(Text(h, "body", "accentText").children(label))
+    )
+  );
 };
 
 /**
@@ -228,6 +233,8 @@ export const Compass = Native.component({
     person: PersonId,
     today: IsoDate,
     now: Instant,
+    /** The coach is at another question, and takes none. */
+    blocked: Schema.Boolean,
     /** The latest, this week's or an older one. */
     lever: Schema.NullOr(Lever),
   }),
@@ -254,7 +261,7 @@ export const Compass = Native.component({
   view: (h, { open }) => {
     const { language, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
-    const { lever, now, today } = h.props;
+    const { blocked, lever, now, today } = h.props;
 
     const progress = Option.all({
       books: Option.all(daysOf(h.queries.books)),
@@ -343,13 +350,16 @@ export const Compass = Native.component({
             facts !== null &&
               (facts.tiles.length > 0 || facts.weekendGap !== null) &&
               Facts(h, facts),
-            Questions(h, [
-              askAbout({ language, lever, week }),
-              {
-                label: t(language, "home.compass.ask.onTrack.label"),
-                text: t(language, "home.compass.ask.onTrack.text"),
-              },
-            ]),
+            Questions(h, {
+              blocked,
+              questions: [
+                askAbout({ language, lever, week }),
+                {
+                  label: t(language, "home.compass.ask.onTrack.label"),
+                  text: t(language, "home.compass.ask.onTrack.text"),
+                },
+              ],
+            }),
           ],
           onClose: Message.PressedClose(),
           title: t(language, "home.compass.title"),

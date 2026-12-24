@@ -19,13 +19,13 @@ export class Connection extends Context.Service<
       HttpClient.HttpClient
     >;
   }
->()("@gloups/mobile/session/services/Connection") {
-  static readonly layer = ({ origin }: { readonly origin: string }) =>
-    Layer.succeed(
-      this,
-      Connection.of({
-        open: ({ token }) => nativeConnection({ origin, token }),
-        origin,
-      })
-    );
-}
+>()("@gloups/mobile/session/services/Connection") {}
+
+export const connectionLive = ({ origin }: { readonly origin: string }) =>
+  Layer.succeed(
+    Connection,
+    Connection.of({
+      open: ({ token }) => nativeConnection({ origin, token }),
+      origin,
+    })
+  );

@@ -114,20 +114,10 @@ describe('the days as clients reach them', () => {
     }).pipe(Effect.scoped, Effect.provide(inMemory)),
   );
 
-  it.live('limit how often the model is asked, and nothing that costs nothing', () =>
+  it.live('limit how often a person writes, in what the write can be refused with', () =>
     Effect.gen(function* () {
       const asSam = yield* signedIn('sam', () => Throttled.make());
-      yield* asSam.LogMeal(typed);
-      const refused = yield* asSam
-        .AskEstimate({
-          day: monday,
-          readingId: 'r-1',
-          mealId: 'm-1',
-          aim: { _tag: 'MoreFoods', text: 'a flan' },
-          eatenAt: noon,
-          language: 'en',
-        })
-        .pipe(Effect.flip);
+      const refused = yield* asSam.LogMeal(typed).pipe(Effect.flip);
       expect(refused).toEqual(Throttled.make());
     }).pipe(Effect.scoped, Effect.provide(inMemory)),
   );
@@ -196,7 +186,7 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
     cook: ConfirmCooking.make({ day, mealId, fat: false }),
     move: MoveMeal.make({ from: day, to: line === 0 ? day : elsewhere, mealId, eatenAt: noon, mealType: moment }),
     plan: PlanMeal.make({ day, mealType: moment, plan: lentils }),
-    eat: EatPlanned.make({ from: day, to: line % 2 === 0 ? day : elsewhere, mealType: moment, mealId, eatenAt: noon }),
+    eat: EatPlanned.make({ from: day, to: line % 2 === 0 ? day : elsewhere, mealType: moment, dish: { title: lentils.title, batchId: null }, mealId, eatenAt: noon }),
     ask: AskEstimate.make({
       ...asked,
       aim: { _tag: 'NewMeal', evidence: { _tag: 'Photo', key: `sam/${mealId}/${line}.jpg`, note: null, depth: null } },
@@ -212,6 +202,7 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
       scale: 'a fork',
       model: 'a-model',
       items: [rice],
+      corrects: null,
     }),
     fail: FailEstimate.make({ ...run, reason: 'no_food' }),
     dismiss: DismissReading.make({ day, readingId }),
@@ -253,7 +244,7 @@ it.effect('takes what is resized, added or read later as it counts by then, so a
       const run = { day: monday, readingId, attempt: 1 };
       yield* send(RestartReading.make(run));
       const said = { title: 'Read', mealType: 'lunch', eatenAt: noon, spread: 0.1, model: 'a-model' } as const;
-      yield* send(RecordEstimate.make({ ...run, ...said, scale: 'a fork', items }));
+      yield* send(RecordEstimate.make({ ...run, ...said, scale: 'a fork', items, corrects: null }));
     });
     const counts = (...kcals: readonly number[]) =>
       Effect.map(days.get(monday), ({ meals }) => {

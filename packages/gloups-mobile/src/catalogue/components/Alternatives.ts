@@ -11,19 +11,20 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Eyebrow, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 
 import { perHundred } from "../product.ts";
 import { Packaging } from "./Packaging.ts";
-import { Card, Row } from "./Rows.ts";
+import { Row } from "./Rows.ts";
 import { Badge } from "./Score.ts";
 
 const Message = UiSchema.TaggedEnum({
   Pressed: { barcode: Schema.String },
 });
 
-export const AlternativesEvents = UiSchema.TaggedEnum({
+const AlternativesEvents = UiSchema.TaggedEnum({
   Picked: { barcode: Schema.String },
 });
 
@@ -78,7 +79,7 @@ export const Alternatives = Native.component({
             t(language, "logging.productVerdict.sameAisle")
           )
         ),
-      Card(h).children(
+      Group(h).children(
         Arr.map(better, (product, at) =>
           Row(h, {
             caption: perHundred(product, language),

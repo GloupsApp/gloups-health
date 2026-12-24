@@ -19,3 +19,14 @@ export const coveredBelow = ({
 
   return os === "android" ? keyboard + insets.bottom : keyboard;
 };
+
+/**
+ * The `offset` of a `KeyboardAvoidingView` in a page sheet. iOS starts the
+ * sheet under the clock, and the kit measures from the top of the sheet: it
+ * would leave the last points of the page behind the keyboard.
+ */
+export const keyboardOffset = ({
+  insets,
+  os,
+}: Pick<Surroundings, "insets" | "os">): number =>
+  os === "ios" ? insets.top : 0;

@@ -5,8 +5,11 @@ import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
+import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
@@ -16,27 +19,11 @@ import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { Shot } from "#native/PlateCamera";
+import { Files } from "#native/services/Files";
 import { Photos } from "#native/services/Photos";
 
+import { keeping } from "../shots.ts";
 import { FILL, OverPicture } from "./look.ts";
-
-/** Makes a picture small enough to send. Null when it cannot be read. */
-export class ShrinkShot extends Command.Service<ShrinkShot>()(
-  "meals/ShrinkShot",
-  {
-    args: { uri: Schema.String },
-    success: Schema.NullOr(Schema.String),
-  }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Photos,
-      ({ shrink }) =>
-        ({ uri }) =>
-          Effect.orElseSucceed(shrink(uri), () => null)
-    )
-  );
-}
 
 const Message = UiSchema.TaggedEnum({
   /** The picture is ready to be sent, or it cannot be. */
@@ -47,6 +34,30 @@ const Message = UiSchema.TaggedEnum({
   PressedRetake: {},
   PressedClose: {},
 });
+
+/**
+ * Makes the picture small enough to send, and holds both files: they go with
+ * the page, however it is left, for the camera leaves megabytes and a plate is
+ * personal. One being kept for its meal has moved by the time this looks.
+ */
+const heldOnce = Effect.fnUntraced(function* (uri: string) {
+  const { remove } = yield* Files;
+  const { shrink } = yield* Photos;
+  yield* Effect.addFinalizer(() => Effect.ignore(remove(uri)));
+  // Left while it is being written, the page waits for it to forget it.
+  const small = yield* Effect.acquireRelease(
+    Effect.orElseSucceed(shrink(uri), () => null),
+    (made) =>
+      made === null
+        ? Effect.void
+        : remove(made).pipe(Effect.ignore, Semaphore.withPermit(keeping))
+  );
+
+  return Stream.concat(
+    Stream.succeed(Message.Shrunk({ uri: small })),
+    Stream.never
+  );
+}, Stream.unwrap);
 
 export const PhotoConfirmationEvents = UiSchema.TaggedEnum({
   Confirmed: {
@@ -93,11 +104,7 @@ export const PhotoConfirmation = Native.component({
       note: "",
       small: null,
       waiting: false,
-    }).run(
-      ShrinkShot.make({ uri: $.props.shot.uri }).pipe(
-        Command.map((uri) => Message.Shrunk({ uri }))
-      )
-    ),
+    }),
   update: {
     Measured: ($, { landscape }) => $.evolve({ landscape }),
     PressedAnalyse: ($) => {
@@ -140,6 +147,9 @@ export const PhotoConfirmation = Native.component({
     },
     Typed: ($, { note }) => $.evolve({ note }),
   },
+  subscriptions: ({ props }) => [
+    Subscription.make("shot", props.shot.uri, heldOnce),
+  ],
   view: (h, model) => {
     const { insets, language, scheme } = h.reads.app;
     const { color, font, overlay, radius, space, text } = theme(scheme);

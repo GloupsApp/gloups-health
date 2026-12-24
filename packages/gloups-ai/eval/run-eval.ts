@@ -2,8 +2,8 @@
  * Scores the prompt for a typed meal against the reference dataset, on the
  * path a meal takes in production, with nothing known of the person.
  *
- * Every run spends real money, so it is never part of the CI suite. From this
- * package, with ANTHROPIC_API_KEY set:
+ * Every run spends the free answers that people share for the day, so it is never
+ * part of the CI suite. The README says what to set first. From this package:
  *
  *   bun eval/run-eval.ts
  *   bun eval/run-eval.ts --scripted     (free, to try the script itself)

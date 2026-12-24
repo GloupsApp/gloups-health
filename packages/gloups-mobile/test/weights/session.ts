@@ -5,6 +5,7 @@ import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { ProfileSaved } from "@gloups/domain/Body/SaveProfile.command";
 import { WeighedIn } from "@gloups/domain/Body/WeighIn.command";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
+import { turn } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -27,13 +28,14 @@ import { Toasts } from "../../src/kit/Toasts.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
-import { HealthMeals } from "../../src/sync/HealthMeals.ts";
-import { HealthSync } from "../../src/sync/HealthSync.ts";
+import { healthMealsLive } from "../../src/sync/HealthMeals.ts";
+import { healthSyncLive } from "../../src/sync/HealthSync.ts";
 import { benchIn, labelled, phone as benchPhone } from "../kit/bench.ts";
 import {
   agree,
   inFront,
   journal,
+  logging,
   makePhone,
   now,
   sam,
@@ -63,6 +65,17 @@ export const phone = Layer.mergeAll(
   )
 );
 
+/** Sam said who they are that long ago. */
+const described = (since: number) => ({
+  at: DateTime.makeUnsafe(since),
+  event: ProfileSaved.make({ profile }),
+});
+
+/** Sam said who they are, and never weighed in. */
+export const unweighed = Body.use((bodies) =>
+  bodies.import(sam, [described(now)], { commandId: "import:sam" })
+);
+
 /** Sam has weighed in each morning for `days` days, down to 73 kg or so. */
 export const weighed = Effect.fnUntraced(function* (days: number) {
   const bodies = yield* Body;
@@ -70,10 +83,7 @@ export const weighed = Effect.fnUntraced(function* (days: number) {
   yield* bodies.import(
     sam,
     [
-      {
-        at: DateTime.makeUnsafe(since),
-        event: ProfileSaved.make({ profile }),
-      },
+      described(since),
       ...Arr.map(readings({ days }), ({ at, kg }) => ({
         at: DateTime.makeUnsafe(at),
         event: WeighedIn.make({ at, kg }),
@@ -94,7 +104,7 @@ export const breaks = (store: KeyValueStore.KeyValueStore) => {
 /** Lets go on what runs by itself: the journal answers when it can. */
 const pass = Effect.gen(function* () {
   yield* TestClock.adjust("100 millis");
-  yield* TestClock.withLive(Effect.sleep("10 millis"));
+  yield* turn;
   yield* TestHost.settle;
 });
 
@@ -102,7 +112,7 @@ const pass = Effect.gen(function* () {
 const patiently = Effect.fnUntraced(function* <A, E, R>(
   check: Effect.Effect<A, E, R>
 ) {
-  for (let turn = 0; turn < 200; turn += 1) {
+  for (let tries = 0; tries < 200; tries += 1) {
     const exit = yield* Effect.exit(check);
 
     if (Exit.isSuccess(exit)) {
@@ -188,7 +198,7 @@ export const onPage = Effect.fnUntraced(function* <
 
   // Built once, for the page and for what the test itself asks of it.
   const session = yield* Layer.build(
-    Layer.mergeAll(HealthMeals.layer(sam), HealthSync.layer(sam)).pipe(
+    Layer.mergeAll(healthMealsLive(sam), healthSyncLive(sam), logging).pipe(
       Layer.provideMerge(held.app(HealthStore.layerTest({ weights })))
     )
   );

@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 
 import { Account } from '../Account/Account.aggregate.ts';
 import { ReturnAllowance } from '../Account/ReturnAllowance.command.ts';
+import { wasAnswered } from '../Ai/Failure.ts';
 import { personOf } from '../owned.ts';
 import { TurnCancelled } from './CancelTurn.command.ts';
 import { CoachThread } from './CoachThread.aggregate.ts';
@@ -23,8 +24,9 @@ export const SettlingTurnLive = SettlingTurn.toLayer(
     const threads = yield* CoachThread;
     return Effect.fn(function* ({ event, source }) {
       const person = personOf(source.id);
+      const wasted = event._tag !== 'TurnFailed' || wasAnswered(event.code);
       // Before the thread is free: the next question may need the one given back.
-      yield* Effect.forEach(event.unspent, (runId) => accounts.send(ReturnAllowance.make({ person, runId })), {
+      yield* Effect.forEach(event.unspent, (runId) => accounts.send(ReturnAllowance.make({ person, runId, wasted })), {
         concurrency: 1,
         discard: true,
       });

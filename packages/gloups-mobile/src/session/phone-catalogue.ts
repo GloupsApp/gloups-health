@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { OfflineCatalogue } from "#catalogue/services/OfflineCatalogue";
+import { offlineCatalogueLive } from "#catalogue/services/OfflineCatalogue";
 
 import { Connection } from "./services/Connection.ts";
 import { KeptSession } from "./services/KeptSession.ts";
@@ -14,7 +14,7 @@ export const phoneCatalogue = Effect.gen(function* () {
   const { origin } = yield* Connection;
   const { read } = yield* KeptSession;
 
-  return OfflineCatalogue.layer({
+  return offlineCatalogueLive({
     baseUrl: origin,
     token: read.pipe(
       Effect.map((session) => session?.token ?? null),

@@ -37,9 +37,9 @@ export const account: Messages<typeof en> = {
       title: "Effacement impossible",
     },
     intro:
-      "Pour fonctionner, Gloups traite des données de santé: ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+      "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
     points: {
-      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Claude, un modèle d'IA exploité par Anthropic aux États-Unis. Anthropic ne s'en sert pas pour entraîner ses modèles.",
+      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
       neverSold:
         "Elles ne sont jamais vendues, ni utilisées pour la publicité.",
       storage: "Elles sont stockées dans l’Union européenne.",
@@ -95,6 +95,8 @@ export const account: Messages<typeof en> = {
     intro: "Bouger plus que d'habitude fait monter ton objectif du jour.",
     reading: "Lecture en cours...",
     reads: "Gloups lit",
+    nothing:
+      "Rien n'est arrivé ? Vérifie ce que Gloups peut lire dans l'app Santé.",
     rows: {
       activity: "Calories dépensées",
       steps: "Pas et séances",
@@ -214,13 +216,15 @@ export const account: Messages<typeof en> = {
       targetWeightKilos: "Poids visé en kilos",
       title: "Où tu veux aller ?",
       tooFast:
-        "Trop rapide pour tenir. {{rate}} kg par semaine tiendrait mieux.",
+        "C'est plus d'un quart de ta dépense. {{rate}} kg par semaine est plus doux.",
+      tooFastGain:
+        "C'est plus de {{percent}} % de ton poids par semaine, au-delà de ce qui est conseillé pour prendre du muscle. {{rate}} kg par semaine suffisent.",
       underFloor:
         "Sous {{floor}} kg, tu passerais sous le seuil de santé. Vise {{floor}} kg au moins.",
     },
     goals: {
       gain: {
-        detail: "Surplus léger, protéines relevées",
+        detail: "Surplus léger, avec un entraînement de force",
         label: "Prendre du muscle",
       },
       lose: { detail: "Environ 0,5 kg par semaine", label: "Perdre du poids" },
@@ -228,7 +232,7 @@ export const account: Messages<typeof en> = {
     },
     healthCard: {
       body: "Tu n'auras plus qu'à vérifier.",
-      connect: "Connecter",
+      connect: "Remplir depuis Santé",
       title: "Gloups peut lire ta taille et ton poids dans {{store}}",
     },
     hints: {
@@ -267,7 +271,6 @@ export const account: Messages<typeof en> = {
       terms: "Conditions",
     },
     noneFound: "Aucun abonnement trouvé sur ton compte {{store}}.",
-    notAvailable: "L'abonnement n'est pas encore disponible sur cette version.",
     offerUnavailable: "L'offre n'est pas disponible pour le moment.",
     paid: {
       body: "Analyses et coach sans limite. L'abonnement se gère dans ton compte {{store}}.",
@@ -282,32 +285,26 @@ export const account: Messages<typeof en> = {
     reasons: {
       coach: {
         body: "Tes demandes reviennent lundi. Abonné, tu lui écris quand tu veux.",
-        closed: "Tes demandes reviennent lundi. L'illimité arrive bientôt.",
         stay: "Attendre lundi",
         title: "Ton coach, quand tu veux",
       },
       low: {
         body: "Abonné, tu photographies sans compter.",
-        closed:
-          "Tes 3 analyses reviennent demain matin. L'illimité arrive bientôt.",
         stay: "Garder ma dernière analyse",
         title: "Plus qu'une analyse aujourd'hui",
       },
       quota: {
         body: "Elles reviennent demain matin. Abonné, tu photographies sans compter.",
-        closed: "Elles reviennent demain matin. L'illimité arrive bientôt.",
         stay: "Continuer avec 3 analyses par jour",
         title: "Tes 3 analyses du jour sont utilisées",
       },
       settings: {
         body: "Gratuit, 3 analyses par jour. Abonné, tout est illimité.",
-        closed: "Gratuit, 3 analyses par jour. L'illimité arrive bientôt.",
         stay: "Rester en gratuit",
         title: "Gloups illimité",
       },
     },
     restored: "Ton abonnement est de retour.",
-    soon: "Bientôt",
     subscribe: "S'abonner",
     unreachable: {
       appStore: "Impossible de joindre l'App Store. Réessaie dans un instant.",
@@ -316,7 +313,7 @@ export const account: Messages<typeof en> = {
     },
   },
   policy: {
-    body: "Elle dit maintenant où ton journal est conservé, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
+    body: "Elle dit maintenant où ton journal est conservé, quelle IA lit tes repas et qui l’exploite, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
     read: "La lire",
     title: "Notre politique de confidentialité a changé",
   },
@@ -364,8 +361,10 @@ export const account: Messages<typeof en> = {
     inUnit: "{{label}}, en {{unit}}",
     keepPace: "Si tu gardes ce rythme",
     linkHealth: "Relier Santé",
+    maxGain:
+      "Gloups te conseille {{rate}} kg par semaine au plus. Au-delà d'environ {{percent}} % de ton poids par semaine, tu risques de prendre plus de gras.",
     maxPace:
-      "Maximum tenable : {{rate}} kg par semaine. Au-delà, le poids revient vite.",
+      "Gloups te conseille {{rate}} kg par semaine au plus, pour rester sous un quart de ta dépense.",
     meals: "Tes repas",
     minor: "Gloups calcule pour les adultes, à partir de 18 ans.",
     no: "Non",

@@ -39,10 +39,10 @@ export interface ScoreInput {
  * how far the food is from the kitchen, then organic. Every part is shown to
  * the person, so a figure they disagree with can be traced back.
  */
-const MAX_NUTRITION = 55;
-const MAX_ADDITIVES = 25;
-const MAX_PROCESSING = 10;
-const MAX_ORGANIC = 10;
+export const MAX_NUTRITION = 55;
+export const MAX_ADDITIVES = 25;
+export const MAX_PROCESSING = 10;
+export const MAX_ORGANIC = 10;
 
 const NUTRITION_POINTS = new Map([
   ['a', MAX_NUTRITION],
@@ -53,7 +53,7 @@ const NUTRITION_POINTS = new Map([
 ]);
 
 /** One additive the EFSA flags for overexposure keeps the product out of "good". */
-const HIGH_RISK_CEILING = 49;
+export const HIGH_RISK_CEILING = 49;
 const MODERATE_PENALTY = 8;
 const UNKNOWN_PENALTY = 2;
 const UNKNOWN_PENALTY_FLOOR = 6;

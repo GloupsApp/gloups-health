@@ -13,7 +13,7 @@ import { keepLanguageChoice } from "../../src/i18n/choice.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Storage from "../../src/native/services/Storage.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { Reminders, RemindersLive } from "../../src/reminders/Reminders.ts";
 import { answers, date, now, rice } from "../sync/journal.ts";
 
 const item = (
@@ -56,7 +56,10 @@ const today = (
 
 /** A phone, with what it holds and each reminder it was given. */
 const phone = (options: Notifications.TestNotifications = {}) => {
-  const scheduled = new Map<string, Notifications.Reminder>();
+  const scheduled = new Map<
+    string,
+    Notifications.Alert | Notifications.Reminder
+  >();
   const given: string[] = [];
   const notifications = Layer.effect(
     Notifications.Notifications,
@@ -80,7 +83,7 @@ const phone = (options: Notifications.TestNotifications = {}) => {
   return {
     bodies: () => Arr.map([...scheduled.values()], ({ body }) => body),
     given,
-    launch: Reminders.layer.pipe(
+    launch: RemindersLive.pipe(
       Layer.provide(notifications),
       Layer.provide(
         Locales.layerTest([
@@ -101,6 +104,30 @@ const turnedOn = KeyValueStore.KeyValueStore.use((store) =>
 
 layer(Storage.layerMemory, { buildPerTest: true })("the reminders", (it) => {
   describe("written for the day", () => {
+    it.effect("leave a timer of the kitchen alone, until they sign out", () => {
+      const { launch, scheduled } = phone();
+      const id = Notifications.timerId(0);
+
+      return Effect.gen(function* () {
+        yield* turnedOn;
+        scheduled.set(id, {
+          at: now + 60_000,
+          body: "Roast the chicken",
+          href: "/batch/session",
+          id,
+          title: "Roast chicken: time's up",
+        });
+        const { clear, sync, turnOff } = yield* Reminders;
+        yield* sync(today());
+        expect([...scheduled.keys()]).toContain(id);
+        expect(scheduled.size).toBe(2);
+        yield* turnOff;
+        expect([...scheduled.keys()]).toStrictEqual([id]);
+        yield* clear;
+        expect(scheduled.size).toBe(0);
+      }).pipe(Effect.provide(launch));
+    });
+
     it.effect(
       "say what dinner still needs, and that nothing was logged",
       () => {

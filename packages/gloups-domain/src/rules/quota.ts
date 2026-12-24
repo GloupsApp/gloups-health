@@ -6,6 +6,11 @@ import { addDays, dayWindow, mondayOf, utcDay } from './calendar.ts';
 /** What the free plan gives: analyses a day, and questions to the coach a week. */
 export const FREE_ANALYSES_PER_DAY = 3;
 export const FREE_QUESTIONS_PER_WEEK = 10;
+/**
+ * How many wasted analyses come back in a day, and wasted questions in a week.
+ * Each was paid to the model, so this bounds what a free account can cost.
+ */
+export const MAX_WASTED = 5;
 
 /** What an account reserved, by the id of the run it went to. */
 export interface AllowanceFacts {

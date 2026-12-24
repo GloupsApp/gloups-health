@@ -37,7 +37,13 @@ export const DayTotals = <Msg>(h: Look<Msg>, summary: DaySummary) => {
     })
     .children(
       h.view
-        .style({ alignItems: "baseline", flexDirection: "row", gap: space.sm })
+        // What does not fit goes under, rather than breaking a word.
+        .style({
+          alignItems: "baseline",
+          columnGap: space.sm,
+          flexDirection: "row",
+          flexWrap: "wrap",
+        })
         .children(
           h.text
             .props({
@@ -54,7 +60,7 @@ export const DayTotals = <Msg>(h: Look<Msg>, summary: DaySummary) => {
             })
             .children(eaten),
           Text(h, "body", "inkSecondary")
-            .style({ flex: 1 })
+            .style({ flexGrow: 1 })
             .children(t(language, "details.day.eaten")),
           Text(h, "caption", "inkSecondary").children(
             isOver

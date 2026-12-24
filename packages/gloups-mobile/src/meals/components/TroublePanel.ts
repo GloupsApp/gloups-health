@@ -14,10 +14,11 @@ const ICONS: Readonly<Record<Trouble, IconName>> = {
   tomorrow: "hourglass",
   unavailable: "clock",
   unreadable: "eyeSlash",
+  usedUp: "hourglass",
 };
 
 /** What each way on from here does. */
-export interface WaysOn<Msg> {
+interface WaysOn<Msg> {
   readonly onClose: Msg;
   /** To the sentence, from the start. */
   readonly onDescribe: Msg;
@@ -42,14 +43,22 @@ export const TroublePanel = <Msg>(
     onPress: ways.onRetake,
   });
 
+  const manual = Button(h, {
+    icon: "pencil",
+    id: "manual",
+    label: t(language, "logging.log.manualShort"),
+    onPress: ways.onManual,
+  });
+  // The same question under the same name: nothing to do again.
+  const retry = ways.onRetry !== null && {
+    id: "retry",
+    label: t(language, "common.retry"),
+    onPress: ways.onRetry,
+  };
+
   // What waits is let go of as they write it by hand, or it would land twice.
   const spent = [
-    Button(h, {
-      icon: "pencil",
-      id: "manual",
-      label: t(language, "logging.log.manualShort"),
-      onPress: ways.onManual,
-    }),
+    manual,
     Button(h, {
       id: "plans",
       label: t(language, "logging.log.options"),
@@ -58,16 +67,7 @@ export const TroublePanel = <Msg>(
     }),
   ];
   const buttons = {
-    error:
-      ways.onRetry === null
-        ? [retake]
-        : [
-            Button(h, {
-              id: "retry",
-              label: t(language, "common.retry"),
-              onPress: ways.onRetry,
-            }),
-          ],
+    error: [retry === false ? retake : Button(h, retry)],
     nofood: [
       Button(h, {
         id: "restart",
@@ -94,6 +94,10 @@ export const TroublePanel = <Msg>(
         variant: "secondary",
       }),
     ],
+    usedUp: [
+      manual,
+      retry !== false && Button(h, { ...retry, variant: "secondary" }),
+    ],
   };
 
   return h.view.style({ alignItems: "center", paddingHorizontal: 32 }).children(
@@ -115,7 +119,6 @@ export const TroublePanel = <Msg>(
       .children(t(language, `logging.log.trouble.${kind}.body`)),
     h.view
       .style({ alignSelf: "stretch", gap: space.sm, marginTop: space.xl })
-      // The same question under the same name: nothing to do again.
       .children(buttons[kind === "unavailable" ? "error" : kind])
   );
 };

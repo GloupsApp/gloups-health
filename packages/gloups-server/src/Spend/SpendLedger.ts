@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { SpendLedger } from '@gloups/domain/Ai/SpendLedger';
-import { RuntimeContext } from 'alchemy';
 import { Cause, Clock, Effect, Layer } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { AccountsDb } from '../Identity/AccountsDb.ts';
 import { recordFailure } from '../Telemetry/Metrics.ts';
 
@@ -11,7 +11,7 @@ export const SpendLedgerLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Cloudflare.D1.QueryDatabase(AccountsDb);
     // Bindings ask for the runtime in their types alone.
-    const runtime = yield* Layer.build(RuntimeContext.phantom);
+    const runtime = yield* bindingContext;
     // The account may have gone while the model answered: its spending still counts, as nobody's.
     const insert = db.prepare(
       `INSERT INTO ai_spend

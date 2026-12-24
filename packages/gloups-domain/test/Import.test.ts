@@ -366,7 +366,9 @@ describe('ada, brought in', () => {
         const api = yield* GloupsApi.Client;
         const day = dayOf(ada, '2026-12-08');
         const eatenAt = Date.parse('2026-12-08T11:30:00.000Z');
-        yield* api.EatPlanned({ from: day, to: day, mealId: 'again', eatenAt, mealType: 'lunch' });
+        const [plan] = (yield* (yield* Day).get(day)).plans;
+        const dish = { title: plan?.title ?? '', batchId: plan?.batchId ?? null };
+        yield* api.EatPlanned({ from: day, to: day, mealId: 'again', eatenAt, mealType: 'lunch', dish });
         const days = yield* Day;
         const eaten = yield* days.get(day);
         expect(eaten).toMatchObject({

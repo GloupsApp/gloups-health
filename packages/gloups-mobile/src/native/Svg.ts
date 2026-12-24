@@ -7,11 +7,11 @@ import * as Predicate from "effect/Predicate";
 import * as Str from "effect/String";
 
 /** Something a `Defs` holds, by its `id`. */
-export type Reference = `url(#${string})`;
+type Reference = `url(#${string})`;
 /** A colour, `none`, or a {@link Reference}. */
-export type Paint = Native.Color;
+type Paint = Native.Color;
 
-export interface ShapeProps {
+interface ShapeProps {
   readonly fill?: Paint | undefined;
   readonly fillOpacity?: number | undefined;
   readonly fillRule?: "evenodd" | "nonzero" | undefined;
@@ -29,7 +29,6 @@ export interface ShapeProps {
   readonly rotate?:
     | readonly [degrees: number, x: number, y: number]
     | undefined;
-  readonly clipPath?: Reference | undefined;
   readonly mask?: Reference | undefined;
 }
 
@@ -100,7 +99,6 @@ const rotation = ([degrees, x, y]: readonly [number, number, number]) => {
 };
 
 const shapeProps: NonNullable<Native.ViewKind["props"]> = {
-  clipPath: as("clipPath", idOf),
   fill: inherited("fill", brush),
   fillOpacity: inherited("fillOpacity", itself),
   fillRule: inherited("fillRule", enumerated({ evenodd: 0, nonzero: 1 })),
@@ -155,7 +153,7 @@ const shape = <Props extends object>(
     props: shapeProps,
   });
 
-/** Hands its paint, rotation, clip and mask to what it holds. */
+/** Hands its paint, rotation and mask to what it holds. */
 export const G = shape("svgG", "RNSVGGroup");
 
 export const Path = shape<{ readonly d: string }>("svgPath", "RNSVGPath");
@@ -190,12 +188,6 @@ export const Line = shape<{
 
 /** Holds what a drawing refers to by `id`, and draws none of it. */
 export const Defs = element("svgDefs", { viewName: "RNSVGDefs" });
-
-/** Cuts what names it to the shapes it holds. */
-export const ClipPath = shape<{ readonly id: string }>(
-  "svgClipPath",
-  "RNSVGClipPath"
-);
 
 /** Shows what names it where the shapes it holds are white. */
 export const Mask = shape<{

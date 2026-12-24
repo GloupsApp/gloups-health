@@ -6,12 +6,11 @@ import * as Arr from "effect/Array";
 import { formatKcal } from "#format/format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
-
-import { Card } from "./Rows.ts";
 
 const Half = <Msg>(
   h: Look<Msg>,
@@ -66,7 +65,7 @@ export const HowMuch = <Msg>(
   const { hairline, language, scheme } = h.reads.app;
   const { color, font, radius, space } = theme(scheme);
 
-  return Card(h)
+  return Group(h)
     .style({ gap: space.md, padding: space.lg })
     .children(
       h.view
@@ -201,7 +200,7 @@ export const Figures = <Msg>(
           grams: formatDecimal(grams, language),
         })
       ),
-    Card(h)
+    Group(h)
       .style({ paddingLeft: space.lg })
       .children(
         h.view

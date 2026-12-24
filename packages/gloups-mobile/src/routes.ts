@@ -1,4 +1,6 @@
+import * as NativeRouter from "@effect/ui-native/NativeRouter";
 import { IsoDate } from "@gloups/domain/rules/calendar";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Route from "effect/ui/Route";
 import * as Router from "effect/ui/Router";
@@ -31,7 +33,10 @@ export const AppRoute = Router.navigable(
     Health: Route.make("/settings/health"),
     History: Route.make("/history"),
     Kitchen: Route.make("/settings/kitchen"),
-    /** `q` is a sentence to read, `meal` a reading already under way. */
+    /**
+     * `q` is written in the field, for the person to send: a link can say
+     * anything. `meal` is a reading already under way.
+     */
     Log: Route.make("/log", { search: { date, meal: text, q: text } }),
     Macro: Route.make("/macro/:key", { params: { key: Schema.String } }),
     Manual: Route.make("/manual", { search: { date, q: text } }),
@@ -71,12 +76,26 @@ export const AppRoute = Router.navigable(
         mode: Schema.optional(Schema.Literals(["sign-up", "sign-in"])),
       },
     }),
+    /** What each figure stands on. */
+    Sources: Route.make("/sources"),
     Week: Route.make("/week"),
     Weight: Route.make("/weight"),
     Welcome: Route.make("/welcome"),
   })
 );
 export type AppRoute = typeof AppRoute.Type;
+
+const isTabs = AppRoute.isAnyOf(["Tabs"]);
+
+/**
+ * The path a link opens. One to the tabs only brings the app forward: pushed,
+ * the tabs would open a second time, over whatever page is open.
+ */
+export const linkedPath = (url: string): string | undefined =>
+  NativeRouter.pathOf(["gloups://"], url).pipe(
+    Option.filter((path) => !Option.exists(AppRoute.parse(path), isTabs)),
+    Option.getOrUndefined
+  );
 
 const pushed: ScreenOptions = { presentation: "push" };
 /** Between the screens of an account, which are steps and not places. */

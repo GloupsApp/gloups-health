@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ItemNotFound } from './ItemNotFound.rejection.ts';
 import { Id, Quantity, Unit } from './limits.ts';
@@ -20,7 +21,7 @@ export class MealItemResized extends Domain.Event('MealItemResized', {
 
 /** Says how much of a food was eaten. A rule of three, never a question to the model. */
 export class ResizeMealItem extends Domain.Command('ResizeMealItem', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     day: DayId,
     mealId: Id,

@@ -12,7 +12,7 @@ import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
 import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
 import { PlanStarted } from '../src/Account/RecordStoreEvent.command.ts';
 import { QuestionReturned } from '../src/Account/ReturnAllowance.command.ts';
-import { KitchenSet } from '../src/Account/SetKitchen.command.ts';
+import { KitchenSet } from '../src/Account/ChangeKitchen.command.ts';
 import type { CoachRequest } from '../src/Ai/CoachVoice.ts';
 import { AiFailure } from '../src/Ai/Failure.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';
@@ -137,16 +137,16 @@ describe('AskCoach', () => {
     ),
   );
 
-  it.effect('gives the question back when no answer came, and says why', () =>
-    coach({ voice: () => Stream.fail(AiFailure.make({ code: 'ai_rate_limited' })) })(
+  it.effect.each(['ai_rate_limited', 'ai_used_up'] as const)('gives the question back when no answer came, and says why: %s', (code) =>
+    coach({ voice: () => Stream.fail(AiFailure.make({ code })) })(
       ...start,
       ask(one),
-      Story.then(turn, asked(), began(), TurnFailed.make({ code: 'ai_rate_limited', unspent: [one] })),
-      Story.then(account, reserved(one), QuestionReturned.make({ runId: one })),
+      Story.then(turn, asked(), began(), TurnFailed.make({ code, unspent: [one] })),
+      Story.then(account, reserved(one), QuestionReturned.make({ runId: one, wasted: false })),
       Story.then(thread, ...wentBy(one)),
-      Story.view(CoachTurnSheet, turn, { status: 'failed', code: 'ai_rate_limited' }),
+      Story.view(CoachTurnSheet, turn, { status: 'failed', code }),
       Story.view(Conversation, sam, ({ turns }) =>
-        expect(turns).toMatchObject([{ status: 'failed', code: 'ai_rate_limited', text: '' }]),
+        expect(turns).toMatchObject([{ status: 'failed', code, text: '' }]),
       ),
     ),
   );
@@ -507,7 +507,7 @@ describe('ClearThread', () => {
       Story.given(thread, TurnOpened.make({ turn: one })),
       Story.when(ClearThread.make({ person: sam })),
       Story.then(thread, ThreadCleared.make({ turns: [one] }), TurnsStruck.make({ turns: [one] })),
-      Story.then(account, QuestionReturned.make({ runId: one })),
+      Story.then(account, QuestionReturned.make({ runId: one, wasted: true })),
       Story.state(turn, { _tag: 'New' }),
     ),
   );

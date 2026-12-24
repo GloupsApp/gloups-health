@@ -8,7 +8,6 @@ import * as Native from "@effect/ui-native/Native";
 import { SavedMe } from "@gloups/client/saved";
 import { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
-import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -23,23 +22,22 @@ import {
   RestorePurchases,
 } from "#billing/commands";
 import { analysesLeft, paysNow, storeOf } from "#billing/plan";
-import { CoachButton } from "#cards/CoachButton";
-import { formatTime } from "#format/format";
+import { TabTitle } from "#cards/TabTitle";
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL, WriteTo } from "#format/links";
 import { t } from "#i18n/index";
 import { LanguageChoice } from "#i18n/language";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
+import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
-import { Heading, Text } from "#kit/Text";
+import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { installed } from "#native/view";
-import { PhoneMoment, ReadMoment } from "#profile/commands";
-import { SettingsRow } from "#profile/components/SettingsRow";
-import { ExportJournal } from "#profile/export";
+import { ExportFailure, ExportJournal } from "#profile/export";
 import { ChooseLanguage, ReadLanguages } from "#profile/language";
 import { ReadReminders, SetReminders } from "#reminders/commands";
+import { reminderTimes } from "#reminders/hours";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
 import {
@@ -49,12 +47,14 @@ import {
   SignOut,
   Unsent,
 } from "#session/leaving";
+import { PhoneTime, ReadTime } from "#sync/clock";
 
 import { expo } from "../../../app.json";
 import { AppRoute } from "../../routes.ts";
 
 const Entry = Schema.Literals([
   "profile",
+  "sources",
   "kitchen",
   "favorites",
   "offline",
@@ -65,7 +65,7 @@ const Entry = Schema.Literals([
 const Message = UiSchema.TaggedEnum({
   /** The person comes to the tab, or back to the app. */
   Shown: {},
-  Started: { moment: PhoneMoment },
+  Started: { moment: PhoneTime },
   ReadReminders: { isOn: Schema.Boolean },
   ReadLanguages: { choice: LanguageChoice, system: Language },
   ToggledReminders: { isOn: Schema.Boolean },
@@ -86,7 +86,7 @@ const Message = UiSchema.TaggedEnum({
   /** The store's page of the subscription opened, or did not. */
   Managed: { opened: Schema.Boolean },
   PressedExport: {},
-  Exported: { failed: Schema.Boolean },
+  Exported: { failure: Schema.NullOr(ExportFailure) },
   PressedSignOut: {},
   CountedUnsent: { unsent: Unsent },
   AnsweredSignOut: { leaves: Schema.Boolean },
@@ -122,14 +122,8 @@ const ENTRIES = {
     tint: "inkSecondary",
   },
   profile: { icon: "person", open: AppRoute.Profile.push, tint: "accent" },
+  sources: { icon: "book", open: AppRoute.Sources.push, tint: "accent" },
 } as const;
-
-/** An hour of today on the phone's clock, which is when a reminder goes off. */
-const hour = (now: number, hours: number, minutes: number): number =>
-  DateTime.makeZonedUnsafe(now, { timeZone: DateTime.zoneMakeLocal() }).pipe(
-    DateTime.setParts({ hour: hours, minute: minutes }),
-    DateTime.toEpochMillis
-  );
 
 /** The build's number is only known to native, and tells testers' builds apart. */
 const version = (): string => {
@@ -146,7 +140,7 @@ const openPaywall = AppRoute.Paywall.push({
 
 /** What another screen, or another day, may have changed meanwhile. */
 const look = [
-  ReadMoment.make().pipe(Command.map((moment) => Message.Started({ moment }))),
+  ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment }))),
   ReadReminders.make().pipe(
     Command.map(({ on }) => Message.ReadReminders({ isOn: on }))
   ),
@@ -157,14 +151,6 @@ const cancel = (language: Language) => ({
   style: "cancel" as const,
   text: t(language, "common.cancel"),
 });
-
-const chevronOf = (h: Look<Message>) =>
-  Icon({
-    color: theme(h.reads.app.scheme).color.inkTertiary,
-    name: "chevron",
-    size: 14,
-    weight: "bold",
-  });
 
 const spinnerOf = (h: Look<Message>) =>
   ActivityIndicator(h, {
@@ -179,8 +165,7 @@ const RemindersGroup = (
   const { app } = h.reads;
   const { language, scheme } = app;
   const { color } = theme(scheme);
-  const shopping = formatTime(hour(now, 17, 40), app);
-  const nothing = formatTime(hour(now, 20, 30), app);
+  const { nothing, shopping } = reminderTimes({ now, speech: app });
   const label = t(language, "home.settings.reminders.label");
 
   return Group(h)
@@ -231,7 +216,7 @@ const EntriesGroup = (h: Look<Message>) => {
     .children(
       Arr.map(entries, (entry, index) =>
         SettingsRow(h, {
-          control: chevronOf(h),
+          control: Chevron(h),
           hint: t(language, `home.settings.entries.${entry}.hint`),
           icon: ENTRIES[entry].icon,
           label: t(language, `home.settings.entries.${entry}.label`),
@@ -429,18 +414,23 @@ export const SettingsTab = Native.component({
       );
     },
     Erased: ($) => $.send(Session, SessionMessage.Left({ why: "erased" })),
-    Exported: ($, { failed }) => {
+    Exported: ($, { failure }) => {
       const { language } = $.reads.app;
       const done = $.evolve({ busy: null });
 
-      return failed
-        ? done.run(
+      return failure === null
+        ? done
+        : done.run(
             Alert.Alert.make({
-              message: t(language, "home.settings.exportFailed.message"),
+              message:
+                failure === "tooLong"
+                  ? t(language, "home.settings.exportFailed.tooLong", {
+                      email: CONTACT_EMAIL,
+                    })
+                  : t(language, "home.settings.exportFailed.message"),
               title: t(language, "home.settings.exportFailed.title"),
             }).pipe(Command.asNoop)
-          )
-        : done;
+          );
     },
     Managed: ($, { opened }) => (opened ? $.model : $.run(openPaywall)),
     NotErased: ($, { why }) => {
@@ -501,8 +491,8 @@ export const SettingsTab = Native.component({
       $.evolve({ busy: "export" }).run(
         ExportJournal.make().pipe(
           Command.match({
-            onFailure: () => Message.Exported({ failed: true }),
-            onSuccess: () => Message.Exported({ failed: false }),
+            onFailure: (failure) => Message.Exported({ failure }),
+            onSuccess: () => Message.Exported({ failure: null }),
           })
         )
       ),
@@ -647,25 +637,13 @@ export const SettingsTab = Native.component({
       : "";
 
     return Scroll(h).children(
-      h.view
-        .style({ alignItems: "center", flexDirection: "row", gap: space.sm })
-        .children(
-          Heading(h, "title")
-            .props({
-              adjustsFontSizeToFit: true,
-              minimumFontScale: 0.6,
-              numberOfLines: 1,
-            })
-            .style({ flex: 1 })
-            .children(t(language, "home.settings.title")),
-          CoachButton(h, {})
-        ),
+      TabTitle(h, { title: t(language, "home.settings.title") }),
       RemindersGroup(h, { isOn: reminders, now }),
       Group(h)
         .style({ marginTop: 20 })
         .children(
           SettingsRow(h, {
-            control: chevronOf(h),
+            control: Chevron(h),
             hint: t(language, "home.settings.language.hint"),
             icon: "globe",
             label: t(language, "home.settings.language.label"),
@@ -709,7 +687,7 @@ export const SettingsTab = Native.component({
         .children(
           SettingsRow(h, {
             busy: busy === "export",
-            control: busy === "export" ? spinnerOf(h) : chevronOf(h),
+            control: busy === "export" ? spinnerOf(h) : Chevron(h),
             disabled: busy !== null,
             hint: t(language, "home.settings.export.hint"),
             icon: "share",
@@ -719,7 +697,7 @@ export const SettingsTab = Native.component({
           }),
           SettingsRow(h, {
             busy: busy === "signOut",
-            control: busy === "signOut" ? spinnerOf(h) : chevronOf(h),
+            control: busy === "signOut" ? spinnerOf(h) : Chevron(h),
             detail: email === "" ? undefined : email,
             disabled: busy !== null,
             hint: t(language, "home.settings.signOut.hint"),

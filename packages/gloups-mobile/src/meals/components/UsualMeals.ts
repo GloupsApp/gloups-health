@@ -1,7 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import { SavedFavorites, SavedHabits, SavedMe } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -10,14 +10,14 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { HabitRow } from "#cards/HabitRow";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Eyebrow, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
-import { LogKnown, Told } from "../commands.ts";
-import { answers, entriesOf, mealsOf, sheetOf } from "../saved.ts";
+import { LogKnown, Told } from "../log-known.ts";
+import { answers, mealsOf, sheetOf } from "../saved.ts";
 import { Known, usuals } from "../usual.ts";
-import { Card } from "./look.ts";
 
 const Message = UiSchema.TaggedEnum({
   Pressed: { id: Schema.String, known: Known },
@@ -25,7 +25,7 @@ const Message = UiSchema.TaggedEnum({
   Failed: {},
 });
 
-export const UsualMealsEvents = UiSchema.TaggedEnum({
+const UsualMealsEvents = UiSchema.TaggedEnum({
   /** One is logged: `told` is for a toast, once the page is gone. */
   Logged: { told: Told },
 });
@@ -128,14 +128,15 @@ export const UsualMeals = Native.component({
     }
 
     return Arr.isReadonlyArrayEmpty(rows)
-      ? h.view
+      ? // Out of the layout, or the page would leave a gap on each side of it.
+        h.view.style({ display: "none" })
       : h.view
           .style({ gap: space.sm })
           .children(
             Eyebrow(h)
               .style({ marginLeft: space.lg })
               .children(t(language, "logging.log.habits")),
-            Card(h).style({ paddingLeft: space.lg }).children(rows),
+            Group(h).style({ paddingLeft: space.lg }).children(rows),
             failed && trouble.style({ marginLeft: space.lg })
           );
   },

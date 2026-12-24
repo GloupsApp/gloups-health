@@ -3,11 +3,13 @@ import { Account } from '@gloups/domain/Account/Account.aggregate';
 import { RecordStoreEvent } from '@gloups/domain/Account/RecordStoreEvent.command';
 import { AccountDirectory } from '@gloups/domain/AccountDirectory.external';
 import { PersonId } from '@gloups/domain/Person.id';
-import { Clock, Effect, Layer, Option, Redacted } from 'effect';
+import { isPaid } from '@gloups/domain/rules/billing';
+import { Array as Arr, Clock, Effect, Layer, Option, Redacted } from 'effect';
 import { Mac } from 'effect/crypto';
 import { HttpServerRequest } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { Settings } from '../Settings.ts';
+import { Subscriptions } from './Subscriptions.ts';
 
 const utf8 = new TextEncoder();
 
@@ -32,26 +34,61 @@ export const StoreEvents = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const accounts = yield* Account;
     const directory = yield* AccountDirectory;
+    const subscriptions = yield* Subscriptions;
+
+    const record = (said: Omit<RecordStoreEvent, '_tag'>, commandId: string) =>
+      accounts.send(RecordStoreEvent.make(said), { commandId }).pipe(
+        Effect.map(({ events }) => events.length > 0),
+        // Said before, in other words or at a time the store did not give: the first time counts.
+        Effect.catchTag('CommandIdReused', () => Effect.succeed(false)),
+      );
+
+    /** Whom of these we know. Someone who left, or a purchase made before signing in, is no error on the store's side. */
+    const known = (names: readonly string[]) =>
+      Effect.filter(Arr.map(names, (name) => PersonId.make(name)), (person) => directory.exists({ person }), {
+        concurrency: 1,
+      });
+
+    /**
+     * A subscription restored on another account goes there with what is left
+     * of it. The event does not say until when: the account it leaves knows,
+     * or the store does, when that account is gone.
+     */
+    const transfer = Effect.fnUntraced(function* (
+      event: { readonly id: string; readonly from: readonly string[]; readonly to: readonly string[] },
+      saidAt: number,
+    ) {
+      const [to] = yield* known(event.to);
+      const from = yield* known(Arr.difference(event.from, event.to));
+      const left = yield* Effect.forEach(from, (person) => accounts.get(person), { concurrency: 1 });
+      const paid = Arr.findFirst(left, ({ plan }) => isPaid(plan, saidAt) && plan.paidUntil !== null);
+
+      const said = { product: null, saidAt };
+      let handled = false;
+      // First, and then the rest: told again after a failure between the two, the plan is still there to be read.
+      if (to !== undefined) {
+        const paidUntil = Option.isSome(paid) ? paid.value.plan.paidUntil : yield* subscriptions.paidUntil(to);
+        handled = yield* record({ ...said, person: to, type: 'TRANSFER', paidUntil }, `${event.id}:${to}`);
+      }
+      for (const person of from) {
+        handled = (yield* record({ ...said, person, type: 'EXPIRATION', paidUntil: null }, `${event.id}:${person}`)) || handled;
+      }
+      return handled;
+    });
+
     return handlers.handle(
       'webhook',
       Effect.fnUntraced(function* ({ payload: { event } }) {
+        const saidAt = event.event_timestamp_ms ?? (yield* Clock.currentTimeMillis);
+        const { transferred_from: from, transferred_to: to } = event;
+        if (from !== undefined && to !== undefined) {
+          return { handled: yield* transfer({ id: event.id, from, to }, saidAt) };
+        }
         if (event.app_user_id === undefined) return { handled: false };
-        const person = PersonId.make(event.app_user_id);
-        // Someone who left, or a purchase made before signing in, is no error on the store's side.
-        if (!(yield* directory.exists({ person }))) return { handled: false };
-
-        const said = RecordStoreEvent.make({
-          person,
-          type: event.type,
-          product: event.product_id ?? null,
-          paidUntil: event.expiration_at_ms ?? null,
-          saidAt: event.event_timestamp_ms ?? (yield* Clock.currentTimeMillis),
-        });
-        return yield* accounts.send(said, { commandId: event.id }).pipe(
-          Effect.map(({ events }) => ({ handled: events.length > 0 })),
-          // Said before, in other words or at a time the store did not give: the first time counts.
-          Effect.catchTag('CommandIdReused', () => Effect.succeed({ handled: false })),
-        );
+        const [person] = yield* known([event.app_user_id]);
+        if (person === undefined) return { handled: false };
+        const { expiration_at_ms: paidUntil = null, product_id: product = null, type } = event;
+        return { handled: yield* record({ person, type, product, paidUntil, saidAt }, event.id) };
       }),
     );
   }),

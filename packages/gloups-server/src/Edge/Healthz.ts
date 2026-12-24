@@ -1,7 +1,8 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Alchemy from 'alchemy';
-import { Context, Effect, Layer } from 'effect';
+import { Effect, Layer } from 'effect';
 import { HttpMiddleware, HttpRouter, HttpServerResponse } from 'effect/http';
+import { bindingContext } from '../binding-context.ts';
 import { AccountsDb } from '../Identity/AccountsDb.ts';
 import { recordDatabaseReady } from '../Telemetry/Metrics.ts';
 
@@ -10,7 +11,7 @@ const HEALTHZ = '/healthz';
 /** Probes call it every few seconds, so it has no limit, and says nothing but whether the API can work. */
 export const Healthz = Effect.gen(function* () {
   const accounts = yield* Cloudflare.D1.QueryDatabase(AccountsDb);
-  const host = yield* Effect.context<Alchemy.RuntimeContext>().pipe(Effect.map(Context.pick(Alchemy.RuntimeContext)));
+  const host = yield* bindingContext;
   return HttpRouter.add(
     'GET',
     HEALTHZ,
@@ -24,7 +25,7 @@ export const Healthz = Effect.gen(function* () {
       return HttpServerResponse.jsonUnsafe({ status: ready ? 'ok' : 'unavailable' }, { status: ready ? 200 : 503 });
     }),
   );
-}).pipe(Layer.unwrap, Layer.provide(Alchemy.RuntimeContext.phantom));
+}).pipe(Layer.unwrap);
 
 /**
  * A probe's request is no news. The span of a request starts before any route,

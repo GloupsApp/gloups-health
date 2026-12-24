@@ -3,25 +3,31 @@
 // on: a level nobody can check is a level nobody should trust.
 import type { NutrientKey } from "@gloups/domain/rules/nutrient-levels";
 import type { ProductView } from "@gloups/domain/rules/product";
+import { HIGH_RISK_CEILING } from "@gloups/domain/rules/product-score";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
-import { productRows, type Row as Reason } from "#format/nutrients";
+import { SourcesLink } from "#cards/SourcesLink";
+import { opinionsOn, productRows, type Row as Reason } from "#format/nutrients";
+import { siteOf } from "#format/sources";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
+import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 
 import { BAND_TEXT } from "../product.ts";
-import { Card, Row } from "./Rows.ts";
+import { Row } from "./Rows.ts";
 import { ScoreRing } from "./Score.ts";
 
-/** Red against, amber to watch, green in favour: as a dot, and as words. */
+/** Red against, amber to watch, green in favour, grey for no verdict: as a dot, and as words. */
 const TONES: Readonly<
   Record<Reason["tone"], { readonly dot: Tone; readonly ink: Tone }>
 > = {
   bad: { dot: "danger", ink: "danger" },
   good: { dot: "positive", ink: "positiveText" },
+  neutral: { dot: "inkSecondary", ink: "inkSecondary" },
   watch: { dot: "accent", ink: "accentText" },
 };
 
@@ -42,7 +48,7 @@ const Reasons = <Msg>(
 
   return h.view.style({ gap: 6 }).children(
     Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
-    Card(h).children(
+    Group(h).children(
       Arr.map(
         rows,
         ({ detail, key, level, nutrient, title: name, tone }, at) => {
@@ -105,7 +111,7 @@ const NoScore = <Msg>(h: Look<Msg>) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
 
-  return Card(h)
+  return Group(h)
     .style({ gap: 4, padding: space.lg })
     .children(
       Text(h, "bodyStrong").children(
@@ -133,7 +139,7 @@ const Mark = <Msg>(
   const { space } = theme(scheme);
 
   return h.view.style({ gap: space.sm }).children(
-    Card(h)
+    Group(h)
       .style({
         alignItems: "center",
         flexDirection: "row",
@@ -168,8 +174,45 @@ const Mark = <Msg>(
         .children(
           t(language, "logging.productVerdict.capped", {
             additive: Str.toUpperCase(score.cappedBy),
+            ceiling: HIGH_RISK_CEILING,
           })
         )
+  );
+};
+
+/** The opinions behind the additives named above, each in the browser. */
+const Opinions = <Msg>(
+  h: Look<Msg>,
+  {
+    onOpinion,
+    product,
+  }: {
+    readonly product: ProductView;
+    readonly onOpinion: (url: string) => Msg;
+  }
+) => {
+  const { language, scheme } = h.reads.app;
+  const { space } = theme(scheme);
+
+  return h.view.style({ marginTop: -14, paddingHorizontal: space.lg }).children(
+    Arr.map(opinionsOn(product, language), ({ name, url }) =>
+      Tap(h, { id: url, onPress: onOpinion(url) })
+        .key(name)
+        .props({
+          accessibilityHint: t(language, "details.sources.linkHint"),
+          accessibilityLabel: t(language, "details.sources.link", {
+            name,
+            site: siteOf(url),
+          }),
+          role: "link",
+        })
+        .style({ justifyContent: "center", minHeight: 44 })
+        .children(
+          Text(h, "caption", "accentText")
+            .style({ textDecorationLine: "underline" })
+            .children(name)
+        )
+    )
   );
 };
 
@@ -177,17 +220,23 @@ export const Verdict = <Msg>(
   h: Look<Msg>,
   {
     onNutrient,
+    onOpinion,
     product,
   }: {
     readonly product: ProductView;
     readonly onNutrient: (key: NutrientKey) => Msg;
+    readonly onOpinion: (url: string) => Msg;
   }
 ) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
   const rows = productRows(product, language);
-  const against = Arr.filter(rows, ({ tone }) => tone !== "good");
+  const against = Arr.filter(
+    rows,
+    ({ tone }) => tone === "bad" || tone === "watch"
+  );
   const inFavour = Arr.filter(rows, ({ tone }) => tone === "good");
+  const unknown = Arr.filter(rows, ({ tone }) => tone === "neutral");
   const { ingredients, score } = product;
 
   return h.view.style({ gap: 22 }).children(
@@ -198,24 +247,36 @@ export const Verdict = <Msg>(
           inFavour: inFavour.length,
           score,
         }),
+    // Its processing and its additives open nothing of their own.
+    h.view
+      .style({ marginTop: -14, paddingHorizontal: space.lg })
+      .children(SourcesLink(h, { props: { look: "line" } })),
     Arr.isArrayNonEmpty(against) &&
       Reasons(h, {
         onNutrient,
         rows: against,
         title: t(language, "logging.productVerdict.negatives"),
       }),
+    Arr.isArrayNonEmpty(opinionsOn(product, language)) &&
+      Opinions(h, { onOpinion, product }),
     Arr.isArrayNonEmpty(inFavour) &&
       Reasons(h, {
         onNutrient,
         rows: inFavour,
         title: t(language, "logging.productVerdict.positives"),
       }),
+    Arr.isArrayNonEmpty(unknown) &&
+      Reasons(h, {
+        onNutrient,
+        rows: unknown,
+        title: t(language, "logging.productVerdict.unknown"),
+      }),
     ingredients !== null &&
       h.view.style({ gap: 6 }).children(
         Eyebrow(h)
           .style({ paddingHorizontal: space.lg })
           .children(t(language, "logging.productVerdict.ingredients")),
-        Card(h)
+        Group(h)
           .style({ padding: space.lg })
           .children(Text(h, "caption", "inkSecondary").children(ingredients))
       )

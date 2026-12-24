@@ -8,14 +8,15 @@ import { isPersonId, mustOwn } from '../owned.ts';
 import { PersonId } from '../Person.id.ts';
 import { pendingReview } from '../rules/body.ts';
 import { MAX_ADJUST_KCAL } from '../rules/budget-review.ts';
-import { goalRefusal, tidyProfile } from '../rules/profile.ts';
+import { goalRefusal, savedProfile } from '../rules/profile.ts';
 import { AcknowledgeReview, ReviewAcknowledged } from './AcknowledgeReview.command.ts';
 import { budgetReview, healthNews, isAdult } from './body-rules.ts';
 import { BodyState, foldBody, unknownBody } from './Body.state.ts';
 import { CorrectWeighIn, WeighInCorrected } from './CorrectWeighIn.command.ts';
 import { DeleteWeighIn, WeighInDeleted } from './DeleteWeighIn.command.ts';
 import { ReviewBudget } from './ReviewBudget.command.ts';
-import { GoalRefused, NotAnAdult, ProfileSaved, SaveProfile } from './SaveProfile.command.ts';
+import { GoalRefused, NotAnAdult, ProfileIncomplete, ProfileSaved, SaveProfile } from './SaveProfile.command.ts';
+import { SetTimeZone } from './SetTimeZone.command.ts';
 import { HealthSynced, SyncHealth } from './SyncHealth.command.ts';
 import { NothingToUndo, ReviewUndone, UndoReview } from './UndoReview.command.ts';
 import { WeighedIn, WeighIn } from './WeighIn.command.ts';
@@ -28,6 +29,7 @@ export class Body extends Domain.Aggregate('Body', {
   initial: unknownBody,
   commands: [
     SaveProfile,
+    SetTimeZone,
     WeighIn,
     CorrectWeighIn,
     DeleteWeighIn,
@@ -56,7 +58,8 @@ export class Body extends Domain.Aggregate('Body', {
     SaveProfile: Effect.fn(function* (body, command, { now }) {
       yield* mustOwn(command.person, isPersonId);
       const at = DateTime.toEpochMillis(now);
-      const profile = tidyProfile(command.profile);
+      const profile = savedProfile({ known: body.profile, said: command.profile });
+      if (profile === null) return yield* ProfileIncomplete.make();
       if (!isAdult({ birthYear: profile.birthYear, now: at })) return yield* NotAnAdult.make();
       const reason = goalRefusal(profile);
       if (reason !== null) return yield* GoalRefused.make({ reason });
@@ -64,6 +67,11 @@ export class Body extends Domain.Aggregate('Body', {
       return body.profile?.weightKg === profile.weightKg
         ? [saved]
         : [saved, WeighedIn.make({ at, kg: profile.weightKg })];
+    }),
+    SetTimeZone: Effect.fn(function* ({ profile }, { person, timeZone }) {
+      yield* mustOwn(person, isPersonId);
+      if (profile === null || profile.timeZone === timeZone) return [];
+      return [ProfileSaved.make({ profile: { ...profile, timeZone } })];
     }),
     WeighIn: Effect.fn(function* (_, { at, kg, person }) {
       yield* mustOwn(person, isPersonId);
@@ -76,8 +84,9 @@ export class Body extends Domain.Aggregate('Body', {
     }),
     DeleteWeighIn: Effect.fn(function* (body, { at, person }) {
       yield* mustOwn(person, isPersonId);
-      if (!Arr.some(body.weighIns, (one) => one.at === at)) return yield* WeighInNotFound.make();
-      return [WeighInDeleted.make({ at })];
+      // Gone from another phone is the outcome wanted. Its instant is still remembered, for a sync that would bring it back.
+      const isGone = Arr.contains(body.deleted, at) && !Arr.some(body.weighIns, (one) => one.at === at);
+      return isGone ? [] : [WeighInDeleted.make({ at })];
     }),
     SyncHealth: Effect.fn(function* (body, command) {
       yield* mustOwn(command.person, isPersonId);

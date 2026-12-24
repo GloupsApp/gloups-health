@@ -5,7 +5,7 @@ import { HealthConsentGiven } from '../Account/GiveHealthConsent.command.ts';
 import { QuestionReserved } from '../Account/QuestionReserved.event.ts';
 import { PlanEnded, PlanStarted } from '../Account/RecordStoreEvent.command.ts';
 import { AnalysisReserved } from '../Account/ReserveAnalysis.command.ts';
-import { KitchenSet } from '../Account/SetKitchen.command.ts';
+import { KitchenSet } from '../Account/ChangeKitchen.command.ts';
 import type { PersonId } from '../Person.id.ts';
 import { dayWindow } from '../rules/calendar.ts';
 import type { Person } from './PersonRows.ts';

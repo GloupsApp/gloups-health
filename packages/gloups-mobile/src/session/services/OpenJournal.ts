@@ -17,22 +17,22 @@ export class OpenJournal extends Context.Service<
     readonly hold: Effect.Effect<void, never, Scope.Scope>;
     readonly closed: Effect.Effect<void>;
   }
->()("@gloups/mobile/session/services/OpenJournal") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.gen(function* () {
-      const held = yield* SubscriptionRef.make(0);
+>()("@gloups/mobile/session/services/OpenJournal") {}
 
-      return OpenJournal.of({
-        closed: SubscriptionRef.changes(held).pipe(
-          Stream.takeUntil((count) => count === 0),
-          Stream.runDrain
-        ),
-        hold: Effect.acquireRelease(
-          SubscriptionRef.update(held, Num.increment),
-          () => SubscriptionRef.update(held, Num.decrement)
-        ),
-      });
-    })
-  );
-}
+export const OpenJournalLive = Layer.effect(
+  OpenJournal,
+  Effect.gen(function* () {
+    const held = yield* SubscriptionRef.make(0);
+
+    return OpenJournal.of({
+      closed: SubscriptionRef.changes(held).pipe(
+        Stream.takeUntil((count) => count === 0),
+        Stream.runDrain
+      ),
+      hold: Effect.acquireRelease(
+        SubscriptionRef.update(held, Num.increment),
+        () => SubscriptionRef.update(held, Num.decrement)
+      ),
+    });
+  })
+);

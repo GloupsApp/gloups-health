@@ -4,7 +4,6 @@ import * as Arr from 'effect/Array';
 import * as Rec from 'effect/Record';
 import * as Schema from 'effect/Schema';
 
-import { ClearPlans } from '../src/Day/ClearPlans.command.ts';
 import { DismissReading } from '../src/Day/DismissReading.command.ts';
 import { ExpireEstimate } from '../src/Day/ExpireEstimate.command.ts';
 import { FailEstimate } from '../src/Day/FailEstimate.command.ts';
@@ -34,7 +33,7 @@ import { Plan } from '../src/rules/planned.ts';
  */
 
 /** The commands that touch the plans of a day. */
-const ofPlans = [RemoveMeal, DismissReading, PlanMeal, RemovePlan, ClearPlans, RemoveBoxes] as const;
+const ofPlans = [RemoveMeal, DismissReading, PlanMeal, RemovePlan, RemoveBoxes] as const;
 /** Those that make a meal or take one away, or touch what is being read. */
 const ofReadings = [
   LogMeal,

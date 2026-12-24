@@ -8,6 +8,8 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
+import { failureOf } from "#days/day";
 import { t } from "#i18n/index";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -72,11 +74,9 @@ export const WeightPage = Native.component({
         children:
           told === null
             ? Unread(h, {
-                failed:
-                  progress !== null ||
-                  AsyncResult.isFailure(h.queries.progress),
                 onRetry: Message.PressedRetry(),
                 retrying,
+                trouble: progress?.trouble ?? failureOf(h.queries.progress),
               })
             : Scroll(h, { sheet: true })
                 .contentContainerStyle({ gap: 12 })
@@ -95,7 +95,10 @@ export const WeightPage = Native.component({
                       onProfile: Message.PressedProfile(),
                       report: told.report,
                       target: told.report.target,
-                    })
+                    }),
+                  h.view
+                    .style({ paddingHorizontal: space.lg })
+                    .children(SourcesLink(h, { props: { look: "line" } }))
                 ),
         onClose: Message.PressedClose(),
       });

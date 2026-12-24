@@ -7,11 +7,11 @@
       "dependsOn": ["^build"],
       "cache": false
     },
-    "test:e2e": {
+    "test:worker": {
       "dependsOn": ["^build"],
       "cache": false
     },
-    "test:worker": {
+    "test:import": {
       "dependsOn": ["^build"],
       "cache": false
     }

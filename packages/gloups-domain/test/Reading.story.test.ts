@@ -8,13 +8,14 @@ import * as Stream from 'effect/Stream';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
 import { PlanStarted } from '../src/Account/RecordStoreEvent.command.ts';
+import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
 import { AnalysisReserved } from '../src/Account/ReserveAnalysis.command.ts';
 import { AnalysisReturned } from '../src/Account/ReturnAllowance.command.ts';
 import { type AiCode, AiFailure } from '../src/Ai/Failure.ts';
 import type { MealReader } from '../src/Ai/MealReader.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';
 import { ProfileSaved } from '../src/Body/SaveProfile.command.ts';
-import { FoodsAdded } from '../src/Day/AddFoods.command.ts';
+import { AddFoods, FoodsAdded } from '../src/Day/AddFoods.command.ts';
 import { AskEstimate, EstimateAsked } from '../src/Day/AskEstimate.command.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
 import { dayOf } from '../src/Day/Day.id.ts';
@@ -22,11 +23,12 @@ import { DaySheet } from '../src/Day/DaySheet.view.ts';
 import { DismissReading, ReadingDismissed } from '../src/Day/DismissReading.command.ts';
 import { EstimateFailed } from '../src/Day/FailEstimate.command.ts';
 import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
-import { newMeal } from '../src/Day/Meal.ts';
+import { newMeal, saidOf } from '../src/Day/Meal.ts';
 import { MealMovedAway, MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { type Aim, runOf } from '../src/Day/Reading.ts';
 import { MealCorrected } from '../src/Day/RecordEstimate.command.ts';
 import { MealRemoved, RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
+import { MealItemRemoved, RemoveMealItem } from '../src/Day/RemoveMealItem.command.ts';
 import { ReadingRestarted } from '../src/Day/RestartReading.command.ts';
 import { FoodSpotted } from '../src/Day/SpotFood.command.ts';
 import { PhotoStore } from '../src/PhotoStore.external.ts';
@@ -76,7 +78,9 @@ const asked = (said: Asked) => EstimateAsked.make(asking(said));
 
 const runId = (readingId = 'r-1') => runOf({ day: monday, readingId });
 const reserved = (readingId?: string) => AnalysisReserved.make({ runId: runId(readingId), on: '2026-12-21' });
-const returned = (readingId?: string) => AnalysisReturned.make({ runId: runId(readingId) });
+const returned = (readingId?: string, wasted = false) => AnalysisReturned.make({ runId: runId(readingId), wasted });
+/** The model was paid for it, or may have been. */
+const wasted = (readingId?: string) => returned(readingId, true);
 const begun = (readingId = 'r-1') => ReadingRestarted.make({ readingId, attempt: 1 });
 const spotted = (one: Food, readingId = 'r-1') => FoodSpotted.make({ readingId, food: one });
 const failed = (reason: EstimateFailed['reason'], readingId = 'r-1') => EstimateFailed.make({ readingId, reason });
@@ -339,7 +343,7 @@ describe('ReadingPlate, on a meal that is there', () => {
       Story.given(day, lunchLogged),
       ask({ aim: more }),
       Story.then(day, asked({ aim: more }), begun(), failed('no_food')),
-      Story.then(account, reserved(), returned()),
+      Story.then(account, reserved(), wasted()),
     );
   });
 
@@ -385,6 +389,52 @@ describe('ReadingPlate, on a meal that is there', () => {
     );
   });
 
+  it.effect('keeps what was done to the meal while the model was reading it, and says so', () => {
+    const { story } = reading({ correction: () => Effect.succeed(estimated({ title: 'Twice the rice' })) });
+    const wine = food({ name: 'Wine', kcal: 120, confidence: 1 });
+    return story(
+      ...start,
+      Story.given(day, lunchLogged),
+      ask({ aim: correction }),
+      Story.call(PhotoStore.read, { key: 'sam/m-1/0.jpg' }),
+      // The writes that waited behind the question arrive a moment after it.
+      Story.when(RemoveMealItem.make({ day: monday, mealId: 'm-1', itemId: 'm-1.1' })),
+      Story.when(AddFoods.make({ day: monday, mealId: 'm-1', items: [{ name: 'Wine', hidden: false, portion: wine.portion }] })),
+      Story.succeed(PhotoStore.read, plate),
+      Story.then(
+        day,
+        asked({ aim: correction }),
+        begun(),
+        MealItemRemoved.make({ mealId: 'm-1', itemId: 'm-1.1', said: saidOf(chicken), choice: false }),
+        FoodsAdded.make({ mealId: 'm-1', readingId: null, items: [{ ...wine, id: 'm-1.2', unscaled: null }], nextLine: 3 }),
+        failed('changed'),
+      ),
+      Story.then(account, reserved(), wasted()),
+      // Asked again, it reads the meal as it is now.
+      ask({ aim: correction, readingId: 'r-2' }),
+      ...photoArrives(),
+      Story.then(
+        day,
+        asked({ aim: correction, readingId: 'r-2' }),
+        begun('r-2'),
+        MealCorrected.make({
+          mealId: 'm-1',
+          readingId: 'r-2',
+          words: 'it was a bigger plate',
+          title: 'Twice the rice',
+          mealType: 'lunch',
+          spread: 0.2,
+          items: [
+            { ...rice, id: 'm-1.3', unscaled: null },
+            { ...chicken, id: 'm-1.4', unscaled: null },
+          ],
+          nextLine: 5,
+        }),
+      ),
+      Story.then(account, reserved('r-2')),
+    );
+  });
+
   it.effect('puts right a meal without a photo, or whose photo is gone', () => {
     const { corrections, story } = reading({ correction: () => Effect.succeed(estimated({ notFood: true })) });
     const typed = MealLogged.make({ meal: { ...lunchLogged.meal, photos: [] } });
@@ -400,7 +450,7 @@ describe('ReadingPlate, on a meal that is there', () => {
         Story.call(PhotoStore.read, { key: 'sam/lost/0.jpg' }),
         Story.succeed(PhotoStore.read, null),
         Story.then(day, asked({ aim: correction, readingId: 'r-2', mealId: 'lost' }), begun('r-2'), failed('no_food', 'r-2')),
-        Story.then(account, reserved(), returned(), reserved('r-2'), returned('r-2')),
+        Story.then(account, reserved(), wasted(), reserved('r-2'), wasted('r-2')),
         Story.view(DaySheet, day, (sheet) => expect(sheet.meals).toEqual([typed.meal, lost.meal])),
       ),
       () => {
@@ -420,12 +470,35 @@ describe('an analysis nothing came of', () => {
       ask({ aim }),
       ...photoArrives(),
       Story.then(day, asked({ aim }), begun(), spotted(rice), failed('no_food')),
-      Story.then(account, reserved(), returned()),
+      Story.then(account, reserved(), wasted()),
       Story.when(DismissReading.make({ day: monday, readingId: 'r-1' })),
       Story.then(day, MealRemoved.make({ mealId: 'm-1', photos: ['sam/m-1/0.jpg'], unread: [] })),
       Story.advance('5 minutes'),
       Story.then(day),
       Story.then(account),
+    );
+  });
+
+  it.effect('is given back five times a day, not without end: each one was paid to the model', () => {
+    const { story, texts } = reading({ text: () => Effect.succeed(estimated({ notFood: true })) });
+    const name = (at: number) => ({ readingId: `r-${at}`, mealId: `m-${at}` });
+    const read = (at: number, ...returnedTo: readonly AnalysisReturned[]) => [
+      ask({ aim: words, ...name(at) }),
+      Story.then(day, asked({ aim: words, ...name(at) }), begun(`r-${at}`), failed('no_food', `r-${at}`)),
+      Story.then(account, reserved(`r-${at}`), ...returnedTo),
+    ];
+    const refused = (at: number) => [
+      ask({ aim: words, ...name(at) }),
+      Story.rejected(QuotaExhausted.make({ resetsAt: Date.UTC(2026, 11, 22) })),
+    ];
+    return thenSee(
+      story(
+        ...start,
+        ...Arr.flatMap([1, 2, 3, 4, 5], (at) => read(at, wasted(`r-${at}`))),
+        ...Arr.flatMap([6, 7, 8], (at) => read(at)),
+        ...Arr.flatMap([9, 10], refused),
+      ),
+      () => expect(texts).toHaveLength(8),
     );
   });
 
@@ -446,6 +519,7 @@ describe('an analysis nothing came of', () => {
     { code: 'ai_credential_invalid', reason: 'unavailable' },
     { code: 'ai_overloaded', reason: 'unavailable' },
     { code: 'ai_failed', reason: 'unavailable' },
+    { code: 'ai_used_up', reason: 'used_up' },
   ];
   it.effect.each(codes)('is given back on $code, even after a food was shown', ({ code, reason }) => {
     const { story } = reading({
@@ -457,7 +531,7 @@ describe('an analysis nothing came of', () => {
       ask({ aim }),
       ...photoArrives(),
       Story.then(day, asked({ aim }), begun(), spotted(rice), failed(reason)),
-      Story.then(account, reserved(), returned()),
+      Story.then(account, reserved(), returned(undefined, code === 'ai_unreadable')),
       Story.view(DaySheet, day, (sheet) => {
         expect(sheet.meals).toEqual([]);
         expect(sheet.reading).toMatchObject([{ id: 'r-1', failed: reason }]);
@@ -475,7 +549,7 @@ describe('an analysis nothing came of', () => {
         Story.call(PhotoStore.read, { key: 'sam/m-1/0.jpg' }),
         Story.succeed(PhotoStore.read, null),
         Story.then(day, asked({ aim }), begun(), failed('unreadable')),
-        Story.then(account, reserved(), returned()),
+        Story.then(account, reserved(), wasted()),
       ),
       () => expect(photos).toEqual([]),
     );
@@ -510,7 +584,7 @@ describe('an analysis nothing came of', () => {
       Story.call(PhotoStore.read, { key: 'sam/m-1/0.jpg' }),
       Story.when(RemoveMeal.make({ day: monday, mealId: 'm-1' })),
       Story.then(day, MealRemoved.make({ mealId: 'm-1', photos: ['sam/m-1/0.jpg'], unread: ['r-1'] })),
-      Story.then(account, reserved(), returned()),
+      Story.then(account, reserved(), wasted()),
       Story.succeed(PhotoStore.read, plate),
       Story.then(day),
       Story.view(DaySheet, day, { meals: [], reading: [] }),
@@ -546,7 +620,7 @@ describe('an analysis nothing came of', () => {
             }),
           }),
         ),
-        Story.then(account, ...(unread ? [returned()] : [])),
+        Story.then(account, ...(unread ? [wasted()] : [])),
       );
     return Effect.andThen(overtaken(true), overtaken(false, spotted(rice)));
   });
@@ -562,14 +636,14 @@ describe('an analysis nothing came of', () => {
       Story.call('first', PhotoStore.read, {}),
       Story.when(DismissReading.make({ day: monday, readingId: 'r-1' })),
       Story.then(day, ReadingDismissed.make({ readingId: 'r-1', unread: true })),
-      Story.then(account, reserved(), returned()),
+      Story.then(account, reserved(), wasted()),
       ask({ aim, readingId: 'r-2' }),
       Story.then(day, asked({ aim, readingId: 'r-2' }), begun('r-2')),
       Story.call('second', PhotoStore.read, {}),
       Story.when(MoveMeal.make({ from: monday, to: tuesday, mealId: 'm-1', eatenAt: noon + DAY_MS, mealType: 'lunch' })),
       Story.then(day, MealMovedAway.make({ mealId: 'm-1', to: tuesday, unread: ['r-2'] })),
       Story.then(Day.ref(tuesday), MealLogged.make({ meal: { ...lunchLogged.meal, eatenAt: noon + DAY_MS } })),
-      Story.then(account, reserved('r-2'), returned('r-2')),
+      Story.then(account, reserved('r-2'), wasted('r-2')),
       Story.succeed('first', PhotoStore.read, plate),
       Story.succeed('second', PhotoStore.read, plate),
       Story.then(day),

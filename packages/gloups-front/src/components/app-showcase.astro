@@ -16,7 +16,7 @@ const { chapters } = Astro.props;
       Gloups
     </h2>
     <div class="preview-pattern" aria-hidden="true"></div>
-    <ul class="preview-scene">
+    <ul class="preview-scene" aria-labelledby="preview-title" tabindex="0">
       {chapters.map((chapter, index) => (
         <li
           class="preview-card"

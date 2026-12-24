@@ -1,3 +1,4 @@
+import { stateOf } from "@gloups/client/saved";
 import type { SavedBody, SavedMe } from "@gloups/client/saved";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -23,19 +24,11 @@ const isFresh = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
 
 /** What they agreed to, and when. */
 export const consentOf = (me: Sheets["me"]) =>
-  me.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
-    Option.flatMapNullishOr(({ consent }) => consent)
-  );
+  stateOf(me).pipe(Option.flatMapNullishOr(({ consent }) => consent));
 
 /** Whether they ever said who they are, so there is a journal to go back to. */
 export const hasProfile = (body: Sheets["body"]): boolean =>
-  body.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
-    Option.exists(({ profile }) => profile !== null)
-  );
+  stateOf(body).pipe(Option.exists(({ profile }) => profile !== null));
 
 /**
  * Where someone who is signed in belongs: `consent` until they agreed to what

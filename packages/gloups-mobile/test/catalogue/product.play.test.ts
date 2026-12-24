@@ -71,8 +71,25 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
           labelled("0.1 grams per 100\u00A0g, Low. Marks at 0.3 and 1.5 g.")
         )
         .toExist();
-      yield* press(play)("The scale");
       yield* play.expect(words(/UK FSA scale/u)).toExist();
+      yield* play.expect(words(/^We do not know if/u)).toBeAbsent();
+
+      const link = Locator.make("the link of the sheet", (root) =>
+        Arr.flatMap(
+          Locator.all(root, Locator.testId("/nutrient/salt")),
+          (sheet) => Locator.all(sheet, labelled("Calculations and sources"))
+        )
+      );
+      yield* play.fire(link, "press", { x: 0, y: 0 });
+      yield* play.expect(Locator.testId("/sources")).toExist();
+    })
+  );
+
+  it.effect("says under its mark where that comes from", () =>
+    Effect.gen(function* () {
+      const { play } = yield* opened();
+      yield* press(play)("Calculations and sources");
+      yield* play.expect(Locator.testId("/sources")).toExist();
     })
   );
 
@@ -131,13 +148,26 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
 
   it.effect("reads the catalogue on the phone before the network", () =>
     Effect.gen(function* () {
-      const { open, shelf, shop } = yield* makeAisle();
+      const { device, open, shelf, shop } = yield* makeAisle();
       yield* shelf.holdFrench({ rows: [ham] });
       shop.away = true;
       const { play } = yield* open(page(ham.barcode));
       yield* soon(play.expect(words("Jambon cuit")).toExist());
 
       yield* play.expect(labelled("Score 14 out of 100, Bad")).toExist();
+
+      // This catalogue does not say what is a drink.
+      yield* press(play)("Salt, learn more");
+      yield* play.expect(words(/^We do not know if/u)).toExist();
+
+      // The authority that judged an additive is one press away.
+      yield* press(play)("EFSA opinion on E250, on efsa.example.test");
+      expect(device.log()).toContainEqual(
+        expect.objectContaining({
+          _tag: "OpenURL",
+          url: "https://efsa.example.test/e250",
+        })
+      );
     })
   );
 });
@@ -220,6 +250,38 @@ layer(aislePhone, { buildPerTest: true })("a product eaten", (it) => {
       yield* play.expect(words(/^Added to \w+, 96\u00A0cal$/u)).toExist();
       yield* press(play)("Undo");
       yield* soon(eaten.pipe(resembles({ meals: [] })));
+    })
+  );
+
+  it.effect("is one meal, even pressed again before the button is busy", () =>
+    Effect.gen(function* () {
+      const { eaten, play } = yield* opened();
+      const add = play.root.get(labelled("Add"));
+      add.fire("press", { x: 0, y: 0 });
+      add.fire("press", { x: 0, y: 0 });
+      yield* soon(play.expect(screen).toBeAbsent());
+      yield* eaten.pipe(resembles({ meals: [{ title: "Plain skyr" }] }));
+    })
+  );
+
+  it.effect("says so when it cannot be undone", () =>
+    Effect.gen(function* () {
+      const { device, eaten, phone, play } = yield* opened();
+      yield* press(play)("Add");
+      yield* soon(play.expect(words("Undo")).toExist());
+      Object.assign(phone.store, { set: () => Effect.fail("full") });
+      yield* press(play)("Undo");
+      yield* soon(
+        Effect.sync(() =>
+          expect(device.log()).toContainEqual(
+            expect.objectContaining({
+              _tag: "Alert",
+              title: "The meal is still there, the undo didn’t go through.",
+            })
+          )
+        )
+      );
+      yield* eaten.pipe(resembles({ meals: [{ title: "Plain skyr" }] }));
     })
   );
 

@@ -1,4 +1,5 @@
 import * as Arr from 'effect/Array';
+import * as Option from 'effect/Option';
 import * as Rec from 'effect/Record';
 import * as Schema from 'effect/Schema';
 
@@ -41,6 +42,31 @@ export type Plan = typeof Plan.Type;
 /** A plan in its place: a day holds one per moment at most. */
 export const PlannedMeal = Schema.Struct({ mealType: MealType, ...Plan.fields });
 export type PlannedMeal = typeof PlannedMeal.Type;
+
+/**
+ * Which plan someone means: the dish on their screen. A moment alone would name
+ * whatever another phone has planned there since.
+ */
+const Dish = Schema.Struct({ title: Schema.String, batchId: Schema.NullOr(Schema.String) });
+type Dish = typeof Dish.Type;
+
+export function dishOf({ batchId, title }: Plan): Dish {
+  return { title, batchId };
+}
+
+/** What is planned for a moment, if it is still this dish. */
+export function plannedDish({ dish, mealType, plans }: {
+  readonly plans: readonly PlannedMeal[];
+  readonly mealType: MealType;
+  readonly dish: Dish;
+}): PlannedMeal | null {
+  return Option.getOrNull(
+    Arr.findFirst(
+      plans,
+      (plan) => plan.mealType === mealType && plan.title === dish.title && plan.batchId === dish.batchId,
+    ),
+  );
+}
 
 /** A plan with nothing said but its title and calories, for what a request leaves out. */
 export function planOf(said: Pick<Plan, 'title' | 'totalKcal'> & Partial<Plan>): Plan {

@@ -2,12 +2,11 @@ import * as Native from "@effect/ui-native/Native";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { formatDecimal } from "#i18n/format";
+import { formatDecimal, readDecimal } from "#i18n/format";
 
 import { theme } from "./theme.ts";
 
@@ -18,7 +17,7 @@ const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
 });
 
-export const NumberFieldEvents = UiSchema.TaggedEnum({
+const NumberFieldEvents = UiSchema.TaggedEnum({
   Changed: { value: Schema.Finite },
 });
 
@@ -28,9 +27,6 @@ const Settle = Command.make(
   ({ figure }) =>
     Effect.as(Effect.sleep("500 millis"), Message.Settled({ figure }))
 );
-
-/** People type a comma or a point, whichever their keyboard has. */
-const read = (text: string): number => Number(Str.replace(",", ".")(text));
 
 const write = (value: number | null, language: Language): string =>
   value === null ? "" : formatDecimal(value, language);
@@ -70,11 +66,11 @@ export const NumberField = Native.component({
     // place of the letters, and of the figure they were about to be. Set from
     // here, the letters already say it.
     ChangedValue: ($) =>
-      $.model.text !== null && read($.model.text) === $.props.value
+      $.model.text !== null && readDecimal($.model.text) === $.props.value
         ? $.model
         : $.evolve({ text: null }).run(Command.interrupt(Settle)),
     Left: ($, { text }) => {
-      const figure = read(text);
+      const figure = readDecimal(text);
       const left = $.run(Command.interrupt(Settle));
 
       return figure > 0 && figure !== $.props.value
@@ -86,7 +82,7 @@ export const NumberField = Native.component({
     Settled: ($, { figure }) =>
       $.emit(NumberFieldEvents.Changed({ value: figure })),
     Typed: ($, { text }) => {
-      const figure = read(text);
+      const figure = readDecimal(text);
 
       return $.evolve({ text }).run(
         figure > 0 && figure !== $.props.value

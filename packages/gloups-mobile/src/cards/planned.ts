@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { formatMealType } from "#format/format";
-import { dateFormat, type Written } from "#i18n/format";
+import { dateFormat, readDecimal, withRank, type Written } from "#i18n/format";
 import { t } from "#i18n/index";
 import type { Speech } from "#i18n/language";
 
@@ -34,8 +34,7 @@ const gramsIn = (quantity: string | null): Option.Option<number> => {
   return amount === undefined || unit === undefined
     ? Option.none()
     : Option.some(
-        Number(Str.replace(amount, ",", ".")) *
-          (TO_GRAMS.get(Str.toLowerCase(unit)) ?? 1)
+        readDecimal(amount) * (TO_GRAMS.get(Str.toLowerCase(unit)) ?? 1)
       );
 };
 
@@ -69,7 +68,7 @@ export const plannedLabel: Written<MealType> = dual(
 );
 
 /** How a calendar day is named: `short` for a narrow column. */
-export interface DayReader extends Speech {
+interface DayReader extends Speech {
   readonly weekday?: "long" | "short" | undefined;
 }
 
@@ -84,7 +83,7 @@ export const dayName: Written<string, DayReader> = dual(
     const day = DateTime.toDateUtc(DateTime.makeUnsafe(date));
 
     return t(language, "planning.days.weekdayDay", {
-      day: day.getUTCDate(),
+      day: withRank(String(day.getUTCDate()), language),
       weekday: dateFormat({ timeZone: "UTC", weekday }, locale).format(day),
     });
   }

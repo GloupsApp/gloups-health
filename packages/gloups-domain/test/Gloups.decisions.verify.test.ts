@@ -3,6 +3,7 @@ import { expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
@@ -20,6 +21,7 @@ import { NotingPlate } from '../src/Coach/NotingPlate.decision.ts';
 import { coachMealId, plateMealId, plateReadingId, turnOf } from '../src/Coach/Turn.id.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
+import { plateOf } from '../src/Day/Meal.ts';
 import { runOf } from '../src/Day/Reading.ts';
 import { AskingKitchen } from '../src/Kitchen/AskingKitchen.decision.ts';
 import { AskKitchen, KitchenAsked, KitchenRunStarted } from '../src/Kitchen/AskKitchen.command.ts';
@@ -109,8 +111,9 @@ it.effect.prop(
     callId: Call,
     gesture: Schema.Literals(['Log', 'Fix', 'Remove']),
     mealId: CoachMealId,
+    isChanged: Schema.Boolean,
   },
-  ({ attempt, began, callId, day, gesture, mealId, state, touched }) =>
+  ({ attempt, isChanged, began, callId, day, gesture, mealId, state, touched }) =>
     Effect.gen(function* () {
       const days = yield* Day;
       const turns = yield* CoachTurn;
@@ -126,9 +129,15 @@ it.effect.prop(
       const histories = { New: [], Open: open, Closed: [...open, closed] };
       yield* turns.import(turn, histories[state], held);
 
+      // What the model read is what is there, or a meal changed since.
+      const { meals } = yield* days.get(monday);
+      const corrects = Option.match(Arr.findFirst(meals, ({ id }) => id === mealId && !isChanged), {
+        onNone: () => ({ title: 'Changed', mealType: 'lunch' as const, items: [] }),
+        onSome: plateOf,
+      });
       const gestures: Record<typeof gesture, Gesture> = {
         Log: { _tag: 'Log', ...read, eatenAt: noon, scale: null, model: 'a-model' },
-        Fix: { _tag: 'Fix', ...read, mealId, words: 'only rice' },
+        Fix: { _tag: 'Fix', ...read, mealId, words: 'only rice', corrects },
         Remove: { _tag: 'Remove', mealId },
       };
       const command = KeepCoachGesture.make({ turn, attempt, callId, day: monday, gesture: gestures[gesture] });

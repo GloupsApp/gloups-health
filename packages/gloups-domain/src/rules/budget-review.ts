@@ -26,7 +26,7 @@ const GAIN = 0.5;
 /** Smaller than this and the correction is noise wearing a number. */
 const MIN_STEP_KCAL = 150;
 /** Bigger than this and the loop hunts instead of settling. */
-const MAX_STEP_KCAL = 200;
+export const MAX_STEP_KCAL = 200;
 /** If the formula were out by more than this, something else is wrong. */
 export const MAX_ADJUST_KCAL = 600;
 /** Evenings answered for, below which hunger has nothing to say. */
@@ -34,7 +34,7 @@ const MIN_HUNGER_ANSWERS = 8;
 /** Hungry more often than this and the day is not liveable as it stands. */
 const STRAINED_SHARE = 0.5;
 
-export interface ReviewSchedule {
+interface ReviewSchedule {
   /** When the next verdict is due. */
   readonly due: number;
   /** Where the window it reads starts. */
@@ -56,7 +56,7 @@ export function reviewSchedule(input: { readonly body: Reviewed; readonly now: n
   };
 }
 
-export interface ReviewOutcome {
+interface ReviewOutcome {
   /** When to look again. */
   readonly reviewAfter: number;
   /** Null when there is nothing to say. */
@@ -95,6 +95,8 @@ export function reviewBudget(input: {
   // says nothing either: look again tomorrow.
   const tomorrow = { reviewAfter: now + DAY_MS, verdict: null, adjustKcal: body.adjustKcal };
   if (profile === null) return tomorrow;
+  // Pregnant or breastfeeding, a weight moves for reasons an energy balance does not know.
+  if (profile.expecting) return { ...tomorrow, reviewAfter: now + REVIEW_DAYS * DAY_MS };
 
   // The same arithmetic as the day screen, floor included, so a notice never
   // announces a figure the day does not show.

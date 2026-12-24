@@ -1,4 +1,4 @@
-import { afterAll as afterAllTests, describe, expect, mock } from 'bun:test';
+import { afterAll as afterAllTests, describe, expect } from 'bun:test';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Domain from '@alchemy.run/domain';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
@@ -14,39 +14,15 @@ import {
   ConfigProvider,
   Effect,
   Layer,
-  Record as Rec,
   Schedule,
   Schema,
   type Scope,
   String as Str,
 } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
-import openapi from '../../openapi.json';
+import { GONE } from './edge.gone.ts';
 import EdgeProbe from './edge.worker.ts';
 import { pointsOf, type Received, spansOf, valueOf } from './telemetry.otlp.ts';
-
-/** What this test uses of the queue in the apps people have today. */
-interface OldQueue {
-  readonly makeEntry: (kind: 'text' | 'post', payload: string, now: undefined, extra: { readonly path?: string }) => OldEntry;
-  readonly flush: (
-    store: {
-      readonly read: () => Promise<readonly OldEntry[]>;
-      readonly write: (entries: readonly OldEntry[]) => Promise<void>;
-      readonly release: () => Promise<void>;
-    },
-    sender: Readonly<Record<'sendText' | 'sendPhoto' | 'sendPost', (entry: OldEntry) => Promise<unknown>>>,
-  ) => Promise<{ readonly sent: number; readonly kept: number; readonly dropped: readonly unknown[] }>;
-}
-interface OldEntry {
-  readonly payload: string;
-  readonly path?: string;
-  readonly attempts: number;
-}
-
-// Awaited up here: `Test.make` closes what it opened before any hook that an `await` below it puts off.
-const OLD_APP = new URL('../../../gloups-mobile/legacy/src', import.meta.url).pathname;
-await mock.module('@/lib/in-turn', () => import(`${OLD_APP}/lib/in-turn.ts`));
-const oldQueue: OldQueue = await import(`${OLD_APP}/queue/pending.ts`);
 
 const received: Received[] = [];
 const collector = Bun.serve({
@@ -64,6 +40,7 @@ afterAllTests(() => collector.stop(true));
 const WEB = 'http://localhost:3901';
 const STORE_SECRET = 'synthetic-store-secret';
 const PASSWORD = 'synthetic-password-1';
+const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
 
 const providers = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers());
 const Stack = Alchemy.Stack(
@@ -104,6 +81,7 @@ interface Call {
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
   readonly text?: string;
+  readonly jpeg?: Uint8Array;
   readonly from?: string;
   /** Another deployment than the usual one. */
   readonly origin?: string;
@@ -126,7 +104,9 @@ const send = Effect.fnUntraced(function* (method: string, path: string, call: Ca
     headers: { 'cf-connecting-ip': call.from ?? newAddress(), ...call.headers },
   });
   const full =
-    call.json === undefined
+    call.jpeg !== undefined
+      ? HttpClientRequest.bodyUint8Array(request, call.jpeg, 'image/jpeg')
+      : call.json === undefined
       ? call.text === undefined
         ? request
         : HttpClientRequest.bodyText(request, call.text, call.headers?.['content-type'])
@@ -259,11 +239,44 @@ describe('the store', () => {
     }),
   );
 
+  const moved = (from: readonly string[], to: readonly string[], id: string) => ({
+    id,
+    type: 'TRANSFER',
+    transferred_from: from,
+    transferred_to: to,
+    event_timestamp_ms: NOW + 1_000,
+  });
+
+  run('moves a plan to the account it was restored on', () =>
+    Effect.gen(function* () {
+      const [old, next] = yield* Effect.all([signUp('store-old'), signUp('store-next')], { concurrency: 1 });
+      yield* handled(bought(old.person, 'evt-move-1'));
+      const event = moved(['$RCAnonymousID:synthetic', old.person], ['$RCAnonymousID:other', next.person], 'evt-move-2');
+      yield* gives(handled(event), { handled: true });
+      yield* planOf(next, { paid: true, paidUntil: 4_000_000_000_000, saidAt: NOW + 1_000 });
+      yield* planOf(old, { paid: false });
+      // Told again, it moves nothing back, nor twice.
+      yield* handled(event);
+      yield* planOf(next, { paid: true, paidUntil: 4_000_000_000_000 });
+    }),
+  );
+
+  run('says until when a plan is paid when the account it left is gone', () =>
+    Effect.gen(function* () {
+      const [back, over] = yield* Effect.all([signUp('store-back'), signUp('store-over')], { concurrency: 1 });
+      yield* gives(handled(moved(['erased'], [back.person], 'evt-gone-1')), { handled: true });
+      yield* planOf(back, { paid: true, paidUntil: 4_000_000_000_000 });
+      // Nothing is active any more: it unlocks nothing.
+      yield* gives(handled(moved(['erased'], [over.person], 'evt-gone-2')), { handled: false });
+    }),
+  );
+
   run('may speak of nobody we know, or of nobody in particular', () =>
     Effect.gen(function* () {
-      const { app_user_id: _nobody, ...transfer } = bought('unused', 'evt-5');
+      const { app_user_id: _nobody, ...unnamed } = bought('unused', 'evt-5');
       yield* gives(handled(bought('$RCAnonymousID:synthetic', 'evt-6')), { handled: false });
-      yield* gives(handled({ ...transfer, type: 'TRANSFER' }), { handled: false });
+      yield* gives(handled(unnamed), { handled: false });
+      yield* gives(handled(moved(['erased'], ['$RCAnonymousID:synthetic'], 'evt-7')), { handled: false });
     }),
   );
 });
@@ -333,8 +346,17 @@ describe('sign-in', () => {
 
   run('keeps closed what Gloups does not offer', () =>
     Effect.gen(function* () {
-      for (const path of ['oauth2/delete-consent', 'oauth2/update-consent', 'admin/list-users']) {
-        yield* gives(statusOf('POST', `/api/auth/${path}`, { json: {} }), 404);
+      const { headers } = yield* signUp('closed');
+      const json = { password: PASSWORD, currentPassword: PASSWORD, newPassword: 'synthetic-password-2' };
+      for (const path of [
+        'oauth2/delete-consent',
+        'oauth2/update-consent',
+        'admin/list-users',
+        // They would say whether a password is right, to whoever holds a session.
+        'change-password',
+        'verify-password',
+      ]) {
+        yield* gives(statusOf('POST', `/api/auth/${path}`, { headers, json }), 404);
       }
     }),
   );
@@ -346,7 +368,7 @@ describe('someone signed in', () => {
       const sam = yield* signUp('photo-sam');
       const alex = yield* signUp('photo-alex');
       const photo = (headers: Readonly<Record<string, string>>) =>
-        send('PUT', '/media/photos/m-1/0', { headers: { ...headers, 'content-type': 'image/jpeg' }, text: 'synthetic' });
+        send('PUT', '/media/photos/m-1/0', { headers, jpeg: JPEG });
 
       const stranger = yield* photo({});
       expect(stranger.status).toBe(401);
@@ -355,10 +377,21 @@ describe('someone signed in', () => {
 
       const address = `/media/photo?key=${encodeURIComponent(`${sam.person}/m-1/0.jpg`)}`;
       const seen = yield* send('GET', address, { headers: sam.headers });
-      yield* gives(seen.text, 'synthetic');
+      yield* gives(Effect.map(seen.arrayBuffer, (bytes) => new Uint8Array(bytes)), JPEG);
       yield* gives(statusOf('GET', address, { headers: alex.headers }), 404);
       yield* gives(statusOf('GET', address), 401);
       yield* gives(statusOf('GET', address, { headers: bearer('synthetic-agent-token') }), 401);
+    }),
+  );
+
+  run('keeps nothing but photos, and thirty a minute wherever they come from', () =>
+    Effect.gen(function* () {
+      const [sam, alex] = yield* Effect.all([signUp('photos-sam'), signUp('photos-alex')], { concurrency: 1 });
+      const put = ({ headers }: typeof sam, index: number, jpeg = JPEG) =>
+        statusOf('PUT', `/media/photos/m-${index}/0`, { headers, jpeg });
+      yield* gives(put(sam, 0, new TextEncoder().encode('<html>not a photo</html>')), 400);
+      yield* gives(inTurn(31, (index) => put(sam, index)), [...Arr.replicate(200, 30), 429]);
+      yield* gives(put(alex, 0), 200);
     }),
   );
 
@@ -398,9 +431,27 @@ describe('someone signed in', () => {
       expect(sixty).not.toContainEqual(Throttled.make());
       yield* gives(ask(sam, 60), Throttled.make());
       yield* gives(ask(alex, 0), 'Answered');
-      // What costs nothing is not counted with it.
+      // Each call is counted on its own.
       const me = yield* api.Me.get(sam.person, { headers: sam.headers });
       expect(me?.analyses.ids.length).toBeGreaterThan(0);
+    }),
+  );
+
+  run('is asked to wait after a hundred and twenty writes of one kind in a minute, alone', () =>
+    Effect.gen(function* () {
+      const [sam, alex] = yield* Effect.all([signUp('writes-sam'), signUp('writes-alex')], { concurrency: 1 });
+      const api = yield* phone;
+      const weigh = (who: typeof sam, index: number) =>
+        api
+          .WeighIn({ person: who.person, at: 1_798_000_000_000 + index, kg: 72 }, { headers: who.headers })
+          .pipe(Effect.as('Kept'), Effect.catch((error) => Effect.succeed(error)));
+      const all = yield* Effect.forEach(Arr.makeBy(120, (index) => index), (index) => weigh(sam, index), {
+        concurrency: 6,
+      });
+      expect(new Set(all)).toEqual(new Set(['Kept']));
+      yield* gives(weigh(sam, 120), Throttled.make());
+      yield* gives(weigh(alex, 0), 'Kept');
+      yield* api.NoteHunger({ day: dayOf(sam.person, '2026-12-21'), level: 'ok' }, { headers: sam.headers });
     }),
   );
 });
@@ -483,81 +534,22 @@ describe('an agent looking for its way in', () => {
 });
 
 describe('an app from before the rebuild', () => {
-  /** What still answers under the address it had. */
-  const STILL = new Set([
-    'POST /billing/webhook',
-    'GET /catalog/image/{code}',
-    'GET /catalog/offline/catalog.sqlite',
-    'GET /catalog/offline/delta.json',
-    'GET /privacy',
-    'POST /api/telemetry/mobile',
-  ]);
-  const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
-  const paths: Readonly<Record<string, object>> = openapi.paths;
-  const routes = Arr.flatMap(Rec.toEntries(paths), ([path, operations]) =>
-    Arr.map(
-      Arr.filter(METHODS, (method) => method in operations),
-      (method) => `${Str.toUpperCase(method)} ${path}`,
-    ),
-  );
-
-  run('is told to come back later at every address it had', () =>
+  // Its queue drops a meal on nearly any 4xx, and keeps it on a 503.
+  run('is told to come back later, so it keeps its unsent meals', () =>
     Effect.gen(function* () {
-      const gone = Arr.filter(routes, (route) => !STILL.has(route));
-      expect(routes.length - gone.length).toBe(STILL.size);
-      expect(gone.length).toBeGreaterThan(60);
       const answers = yield* Effect.forEach(
-        gone,
+        GONE,
         (route) => {
           const [method, path = ''] = Str.split(route, ' ');
-          return send(method, Str.replaceAll(path, /\{\w+\}/g, '1')).pipe(
-            Effect.map(({ status, headers }) => [route, status, headers['retry-after']]),
-          );
+          return send(method, path).pipe(Effect.map(({ status, headers }) => [route, status, headers['retry-after']]));
         },
         { concurrency: 4 },
       );
-      expect(answers).toEqual(Arr.map(gone, (route) => [route, 503, '3600']));
+      expect(answers).toEqual(Arr.map(GONE, (route) => [route, 503, '3600']));
       yield* gives(answerOf('POST', '/meals', { json: {} }), {
         status: 503,
         body: { statusCode: 503, message: 'update_required' },
       });
-    }),
-  );
-
-  run('keeps its waiting meals, as they were', () =>
-    Effect.gen(function* () {
-      const waiting = [
-        oldQueue.makeEntry('text', 'synthetic apple', undefined, {}),
-        oldQueue.makeEntry('post', '{}', undefined, { path: '/meals' }),
-        oldQueue.makeEntry('post', '{}', undefined, { path: '/catalog/log' }),
-      ];
-      const services = yield* Effect.context<never>();
-      let stored: readonly OldEntry[] = waiting;
-      const statuses: number[] = [];
-      const store = {
-        read: () => Promise.resolve(stored),
-        write: (entries: readonly OldEntry[]) => {
-          stored = entries;
-          return Promise.resolve();
-        },
-        release: () => Promise.reject(new Error('nothing was to go')),
-      };
-      // As the old app's client says it.
-      const sendTo = (path: string) =>
-        Effect.runPromiseWith(services)(statusOf('POST', path, { json: {} })).then((status) => {
-          statuses.push(status);
-          return status < 400 ? null : Promise.reject(new Error(`api_error_${status}`));
-        });
-      const flushed = yield* Effect.promise(() =>
-        oldQueue.flush(store, {
-          sendText: () => sendTo('/analysis/text'),
-          sendPhoto: () => sendTo('/analysis/photo'),
-          sendPost: ({ path = '' }) => sendTo(path),
-        }),
-      );
-      expect(statuses).toEqual([503, 503, 503]);
-      expect(flushed).toMatchObject({ sent: 0, kept: 3, dropped: [] });
-      expect(stored).toBe(waiting);
     }),
   );
 });

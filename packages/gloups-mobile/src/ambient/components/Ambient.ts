@@ -1,5 +1,6 @@
 import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
 import * as Appearance from "@effect/ui-native/kit/Appearance";
+import * as AppState from "@effect/ui-native/kit/AppState";
 import * as Dimensions from "@effect/ui-native/kit/Dimensions";
 import * as StatusBar from "@effect/ui-native/kit/StatusBar";
 import * as Native from "@effect/ui-native/Native";
@@ -7,8 +8,10 @@ import { Language } from "@gloups/domain/rules/language";
 import { app as colors } from "@gloups/ui/tokens";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
+import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { languageChoice } from "#i18n/choice";
@@ -60,21 +63,32 @@ export const initial = Effect.gen(function* () {
 });
 
 /** The window shows behind every transition: in the dark it must not flash. */
-export class PaintWindow extends Command.Service<PaintWindow>()(
+class PaintWindow extends Command.Service<PaintWindow>()(
   "ambient/PaintWindow",
   { args: { scheme: Scheme } }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      SystemBackground,
-      (background) =>
-        ({ scheme }) =>
-          background.set(colors[scheme].background)
-    )
-  );
-}
+) {}
+
+export const PaintWindowLive = PaintWindow.toLayer(
+  Effect.map(
+    SystemBackground,
+    (background) =>
+      ({ scheme }) =>
+        background.set(colors[scheme].background)
+  )
+);
+
+/** The window, and the clock that is drawn over it. */
+const paint = (scheme: Scheme) =>
+  [
+    PaintWindow.make({ scheme }),
+    StatusBar.SetStyle.make({
+      style: scheme === "dark" ? "light-content" : "dark-content",
+    }).pipe(Command.asNoop),
+  ] as const;
 
 export const AmbientMessage = UiSchema.TaggedEnum({
+  /** Once Back has left the app, Android gives it a new window. */
+  CameBack: {},
   ChangedInsets: { insets: Insets.Insets },
   ChangedMotion: { reduceMotion: Schema.Boolean },
   ChangedScheme: { scheme: Scheme },
@@ -97,23 +111,28 @@ export const Ambient = Component.define({
     receives: ["ChangedInsets", "ChangedSpeech"],
   },
 }).make({
-  init: ($) =>
-    $.set($.props.initial).run(
-      PaintWindow.make({ scheme: $.props.initial.scheme })
-    ),
+  init: ($) => $.set($.props.initial).run(...paint($.props.initial.scheme)),
   update: {
+    CameBack: ($) => $.run(...paint($.model.scheme)),
     ChangedInsets: ($, { insets }) => $.evolve({ insets: () => insets }),
     ChangedMotion: ($, { reduceMotion }) => $.evolve({ reduceMotion }),
     ChangedScheme: ($, { scheme }) =>
       scheme === $.model.scheme
         ? $.model
-        : $.evolve({ scheme: () => scheme }).run(PaintWindow.make({ scheme })),
+        : $.evolve({ scheme: () => scheme }).run(...paint(scheme)),
     ChangedSpeech: ($, { language, locale }) =>
       $.evolve({ language: () => language, locale }),
     ChangedTransparency: ($, { reduceTransparency }) =>
       $.evolve({ reduceTransparency }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: () => [
+    Subscription.make(
+      "ambient/cameBack",
+      AppState.changes.pipe(
+        Stream.filter((state) => state === "active"),
+        Stream.map(() => AmbientMessage.CameBack())
+      )
+    ),
     Appearance.onChange((scheme) => AmbientMessage.ChangedScheme({ scheme })),
     AccessibilityInfo.onChange("reduceMotion", (reduceMotion) =>
       AmbientMessage.ChangedMotion({ reduceMotion })
@@ -121,8 +140,5 @@ export const Ambient = Component.define({
     AccessibilityInfo.onChange("reduceTransparency", (reduceTransparency) =>
       AmbientMessage.ChangedTransparency({ reduceTransparency })
     ),
-    StatusBar.configure({
-      style: model.scheme === "dark" ? "light-content" : "dark-content",
-    }),
   ],
 });

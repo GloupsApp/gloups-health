@@ -2,27 +2,22 @@
 // how it follows it.
 import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { TurnId } from "@gloups/domain/Coach/Turn.id";
-import { Instant, IsoDate } from "@gloups/domain/rules/calendar";
+import { Instant } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { PhoneTime } from "#sync/clock";
+
 import { Refused } from "./AskTurn.ts";
 import { Errand } from "./errands.ts";
 import { isPlateRead, isUnanswered } from "./thread.ts";
 
-/** The time on the phone, and the day it makes. */
-export const Moment = Schema.Struct({
-  now: Instant,
-  today: IsoDate,
-  zone: Schema.String,
-});
-
 export const Talk = Schema.Struct({
   /** Null until the clock is read. */
-  moment: Schema.NullOr(Moment),
+  moment: Schema.NullOr(PhoneTime),
   draft: Schema.String,
   /** The question on its way, shown before the conversation has it. */
   asking: Schema.NullOr(
@@ -40,7 +35,7 @@ export const Talk = Schema.Struct({
   /** A question that got no answer. Its words went back in the field. */
   failed: Schema.NullOr(
     Schema.Struct({
-      reason: Refused.fields.reason,
+      reason: Schema.Literals([...Refused.fields.reason.literals, "usedUp"]),
       text: Schema.String,
       /** Its name when the server may have it all the same: asked again under it, it counts once. */
       turn: Schema.NullOr(TurnId),
@@ -197,7 +192,11 @@ const ended = (
           ? {
               ...settled,
               draft: latest.question,
-              failed: { reason: "error", text: latest.question, turn: null },
+              failed: {
+                reason: latest.code === "ai_used_up" ? "usedUp" : "error",
+                text: latest.question,
+                turn: null,
+              },
             }
           : settled,
     };

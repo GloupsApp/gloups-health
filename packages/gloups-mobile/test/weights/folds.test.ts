@@ -101,6 +101,7 @@ layer(phone(), { buildPerTest: true })("the week", (it) => {
       const { play, words } = yield* week({ ...wednesday, recap });
       yield* play.fire(Locator.text("Week summary"), "press", { x: 0, y: 0 });
       const read = words();
+      yield* play.expect(labelled("Calculations and sources")).toExist();
       yield* play.fire(Locator.text("This week"), "press", { x: 0, y: 0 });
 
       expect(read).toContain("Your week of Dec 146 days out of 7");

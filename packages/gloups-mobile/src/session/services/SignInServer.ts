@@ -55,13 +55,13 @@ const Account = Schema.Struct({
   user: Schema.Struct({ createdAt: Schema.DateTimeUtcFromString }),
 });
 
-export interface Credentials {
+interface Credentials {
   readonly email: string;
   readonly password: Redacted.Redacted;
 }
 
 /** What Apple's or Google's own sheet gave, for the server to check. */
-export interface ProviderToken {
+interface ProviderToken {
   readonly provider: "apple" | "google";
   readonly token: string;
   /** Apple signed its hash into the token. */
@@ -128,70 +128,67 @@ export class SignInServer extends Context.Service<
       token: Redacted.Redacted
     ) => Effect.Effect<number, SignInRefused>;
   }
->()("@gloups/mobile/session/services/SignInServer") {
-  static readonly layer = ({
-    origin,
-  }: {
-    /** `https://api.gloups.app`, with no path. */
-    readonly origin: string;
-  }) =>
-    Layer.effect(
-      this,
-      Effect.gen(function* () {
-        const client = (yield* HttpClient.HttpClient).pipe(
-          HttpClient.mapRequest(
-            HttpClientRequest.prependUrl(`${origin}/api/auth`)
-          )
+>()("@gloups/mobile/session/services/SignInServer") {}
+
+export const signInServerLive = ({
+  origin,
+}: {
+  /** `https://api.gloups.app`, with no path. */
+  readonly origin: string;
+}) =>
+  Layer.effect(
+    SignInServer,
+    Effect.gen(function* () {
+      const client = (yield* HttpClient.HttpClient).pipe(
+        HttpClient.mapRequest(
+          HttpClientRequest.prependUrl(`${origin}/api/auth`)
+        )
+      );
+      const ask = <A, E, R>(
+        request: HttpClientRequest.HttpClientRequest,
+        read: (
+          response: HttpClientResponse.HttpClientResponse
+        ) => Effect.Effect<A, E, R>
+      ) =>
+        client.execute(request).pipe(
+          Effect.catch(() => refuse("network")),
+          Effect.flatMap(read),
+          Effect.timeoutOrElse({
+            duration: PATIENCE,
+            orElse: () => refuse("network"),
+          })
         );
-        const ask = <A, E, R>(
-          request: HttpClientRequest.HttpClientRequest,
-          read: (
-            response: HttpClientResponse.HttpClientResponse
-          ) => Effect.Effect<A, E, R>
-        ) =>
-          client.execute(request).pipe(
-            Effect.catch(() => refuse("network")),
-            Effect.flatMap(read),
-            Effect.timeoutOrElse({
-              duration: PATIENCE,
-              orElse: () => refuse("network"),
-            })
-          );
-        const enter = (path: string, body: unknown) =>
+      const enter = (path: string, body: unknown) =>
+        ask(
+          HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(path), body),
+          opened
+        );
+      return SignInServer.of({
+        // The address is kept, and nothing else: no name is asked for.
+        signUp: (credentials) =>
+          enter("/sign-up/email", { ...sent(credentials), name: "" }),
+        signIn: (credentials) => enter("/sign-in/email", sent(credentials)),
+        signInWith: ({ provider, ...idToken }) =>
+          enter("/sign-in/social", { idToken, provider }),
+        signOut: (token) =>
+          HttpClientRequest.post("/sign-out").pipe(
+            HttpClientRequest.bodyJsonUnsafe({}),
+            HttpClientRequest.bearerToken(token),
+            client.execute,
+            Effect.timeout("5 seconds"),
+            Effect.ignore
+          ),
+        createdAt: (token) =>
           ask(
-            HttpClientRequest.bodyJsonUnsafe(
-              HttpClientRequest.post(path),
-              body
+            HttpClientRequest.bearerToken(
+              HttpClientRequest.get("/get-session"),
+              token
             ),
-            opened
-          );
-        return SignInServer.of({
-          // The address is kept, and nothing else: no name is asked for.
-          signUp: (credentials) =>
-            enter("/sign-up/email", { ...sent(credentials), name: "" }),
-          signIn: (credentials) => enter("/sign-in/email", sent(credentials)),
-          signInWith: ({ provider, ...idToken }) =>
-            enter("/sign-in/social", { idToken, provider }),
-          signOut: (token) =>
-            HttpClientRequest.post("/sign-out").pipe(
-              HttpClientRequest.bodyJsonUnsafe({}),
-              HttpClientRequest.bearerToken(token),
-              client.execute,
-              Effect.timeout("5 seconds"),
-              Effect.ignore
-            ),
-          createdAt: (token) =>
-            ask(
-              HttpClientRequest.bearerToken(
-                HttpClientRequest.get("/get-session"),
-                token
-              ),
-              HttpClientResponse.schemaBodyJson(Account)
-            ).pipe(
-              Effect.map(({ user }) => DateTime.toEpochMillis(user.createdAt)),
-              Effect.catch(() => refuse("refused"))
-            ),
-        });
-      })
-    );
-}
+            HttpClientResponse.schemaBodyJson(Account)
+          ).pipe(
+            Effect.map(({ user }) => DateTime.toEpochMillis(user.createdAt)),
+            Effect.catch(() => refuse("refused"))
+          ),
+      });
+    })
+  );

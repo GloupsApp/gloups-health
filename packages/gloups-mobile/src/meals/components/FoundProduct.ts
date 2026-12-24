@@ -15,7 +15,7 @@ import { type Look, theme } from "#kit/theme";
  * What became of a barcode: its product, or why there is none to show.
  * `unknown` is one no base has, `unread` one whose page could not be read.
  */
-export type Found = ProductView | "looking" | "unknown" | "unread";
+type Found = ProductView | "looking" | "unknown" | "unread";
 
 const INSTEAD = {
   looking: ["logging.camera.found.detected", "logging.camera.found.looking"],

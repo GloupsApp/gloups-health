@@ -10,8 +10,10 @@ import { Array as Arr, Console, Context, Effect, Layer, Number as Num, Option, S
 import { Flag } from 'effect/cli';
 import { FetchHttpClient } from 'effect/http';
 
-import { type AiLayer, AiLive } from '../src/live.ts';
+import { type AiLayer, aiLive } from '../src/live.ts';
+import { aiProvider } from '../src/provider.ts';
 import { AiScripted } from '../src/scripted.ts';
+import { workersAiOverHttp } from './workers-ai.ts';
 
 const TIME_ZONE = 'Europe/Paris';
 
@@ -26,15 +28,26 @@ export const nobody = {
 export const eatenAt = (hour: number): number => atWallClock('2026-09-10', hour * 60, TIME_ZONE);
 
 /** Every other call would end the same way, and read as a wrong estimate. */
-export class NoKey extends Schema.TaggedError<NoKey, { readonly brand: unique symbol }>()('NoKey', {
+export class NothingLeft extends Schema.TaggedError<NothingLeft, { readonly brand: unique symbol }>()('NothingLeft', {
   message: Schema.String,
 }) {}
 
-/** A refused call counts against the model, and the rest of the set still runs, but not without a key. */
-export const reasonOf = ({ code }: AiFailure): Effect.Effect<AiFailure['code'], NoKey> =>
-  code === 'ai_credential_invalid'
-    ? NoKey.make({ message: 'The provider refuses the key: set ANTHROPIC_API_KEY, or ask for --scripted' })
-    : Effect.succeed(code);
+/** What each provider is asked with. */
+const ACCESS = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  cloudflare: 'CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, a token that may read and edit Workers AI',
+};
+
+/**
+ * A refused call counts against the model, and the rest of the set still runs,
+ * but not without a key, nor once the free answers of the day are spent.
+ */
+export const reasonOf = Effect.fnUntraced(function* ({ code }: AiFailure) {
+  if (code === 'ai_used_up') return yield* NothingLeft.make({ message: 'The free allowance of the day is used up. It is back after midnight UTC' });
+  if (code !== 'ai_credential_invalid') return code;
+  const provider = yield* aiProvider;
+  return yield* NothingLeft.make({ message: `The provider refuses the key: set ${ACCESS[provider]}, or ask for --scripted` });
+});
 
 export const scriptedFlag = Flag.Boolean('scripted').pipe(
   Flag.withDefault(false),
@@ -46,7 +59,7 @@ export class Spent extends Context.Service<Spent, Spend[]>()('@gloups/ai/eval/sc
 
 /** The ports to score. No answer is kept from one run to the next. */
 export const portsOf = ({ scripted }: { readonly scripted: boolean }) => {
-  const ai: AiLayer = scripted ? AiScripted : AiLive;
+  const ai: AiLayer = scripted ? AiScripted : aiLive(workersAiOverHttp);
   const ledger = Layer.effect(
     SpendLedger,
     Spent.pipe(Effect.map((spent) => ({ record: (spend) => Effect.sync(() => void spent.push(spend)) }))),

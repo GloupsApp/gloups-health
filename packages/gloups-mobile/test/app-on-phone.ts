@@ -16,6 +16,7 @@ import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { PersonId } from "@gloups/domain/Person.id";
 import { Session, Unauthorized } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
@@ -25,6 +26,7 @@ import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Rec from "effect/Record";
 import * as RpcClientError from "effect/rpc/RpcClientError";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -45,13 +47,13 @@ import * as Storage from "../src/native/services/Storage.ts";
 import * as SystemBackground from "../src/native/services/SystemBackground.ts";
 import * as Widget from "../src/native/services/Widget.ts";
 import * as ReminderCommands from "../src/reminders/commands.ts";
-import { Reminders } from "../src/reminders/Reminders.ts";
-import { AppRoute } from "../src/routes.ts";
+import { RemindersLive } from "../src/reminders/Reminders.ts";
+import { AppRoute, linkedPath } from "../src/routes.ts";
 import * as SessionCommands from "../src/session/commands.ts";
 import { phoneCatalogue } from "../src/session/phone-catalogue.ts";
 import { Connection } from "../src/session/services/Connection.ts";
-import { KeptSession } from "../src/session/services/KeptSession.ts";
-import { OpenJournal } from "../src/session/services/OpenJournal.ts";
+import { KeptSessionLive } from "../src/session/services/KeptSession.ts";
+import { OpenJournalLive } from "../src/session/services/OpenJournal.ts";
 import { POLICY } from "../src/session/services/policy-notice.ts";
 import { CONSENT_VERSION } from "../src/sync/consent.ts";
 import * as WaitingPhotos from "../src/sync/WaitingPhotos.ts";
@@ -62,7 +64,7 @@ import {
   ORIGIN,
   signInServer,
 } from "./session/server.ts";
-import { now } from "./sync/journal.ts";
+import { makeNetwork, type Network, now, overNetwork } from "./sync/journal.ts";
 
 export const sheets = Locator.tag("rnsModalScreen");
 
@@ -91,8 +93,12 @@ export interface Home {
   readonly refused: Set<string>;
   /** How erasing an account ends: `unheard` when only the answer is lost. */
   readonly erasing: { ends: "well" | "unasked" | "unheard" };
+  /** Between this phone and the journal. */
+  readonly network: Network;
   /** What no network carries. */
-  readonly unasked: Set<"DaySheet" | "SaveProfile" | "SetKitchen">;
+  readonly unasked: Set<"DaySheet" | "SaveProfile" | "ChangeKitchen">;
+  /** The sheets that say nothing new: what is shown of them is from before. */
+  readonly late: Set<"BodySheet" | "Me">;
   /** The photos the server was asked to remove. */
   readonly takenBack: string[];
   /** What the store and Google were told, in order. */
@@ -107,7 +113,9 @@ export const newHome = (): Home => ({
   files: new Map(),
   healthMeals: new Map(),
   keychain: new Map(),
+  late: new Set(),
   lock: { isClosed: false },
+  network: makeNetwork(),
   refused: new Set(),
   scheduled: new Map(),
   signIn: answering(),
@@ -126,7 +134,14 @@ const away = RpcClientError.RpcClientError.make({
 });
 
 /** The journal of everyone, which each session opens as its own person. */
-const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
+const connection = ({
+  erasing,
+  late,
+  network,
+  refused,
+  takenBack,
+  unasked,
+}: Home) =>
   Layer.effect(
     Connection,
     Effect.gen(function* () {
@@ -149,6 +164,14 @@ const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
 
                 return erasing.ends === "unheard" ? yield* away : receipt;
               }),
+              BodySheet: {
+                ...api.BodySheet,
+                watch: (...asked: Parameters<typeof api.BodySheet.watch>) =>
+                  Stream.filter(
+                    api.BodySheet.watch(...asked),
+                    () => !late.has("BodySheet")
+                  ),
+              },
               DaySheet: {
                 ...api.DaySheet,
                 snapshot: (
@@ -158,12 +181,22 @@ const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
                     ? away
                     : api.DaySheet.snapshot(...asked),
               },
+              Me: {
+                ...api.Me,
+                watch: (...asked: Parameters<typeof api.Me.watch>) =>
+                  Stream.filter(api.Me.watch(...asked), () => !late.has("Me")),
+              },
               SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
                 unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
-              SetKitchen: (...asked: Parameters<typeof api.SetKitchen>) =>
-                unasked.has("SetKitchen") ? away : api.SetKitchen(...asked),
+              ChangeKitchen: (
+                ...asked: Parameters<typeof api.ChangeKitchen>
+              ) =>
+                unasked.has("ChangeKitchen")
+                  ? away
+                  : api.ChangeKitchen(...asked),
             })).pipe(
               Layer.effect(GloupsApi.Client),
+              (server) => Layer.provide(overNetwork(network), server),
               Layer.provide(GloupsApi.layerClientInProcess),
               Layer.provide([
                 Layer.succeed(Session, (effect) =>
@@ -363,16 +396,16 @@ export const phone = ({
       ).pipe(
         Layer.provideMerge(phoneCatalogue),
         Layer.provideMerge(
-          NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute })
+          NativeRouter.layer({ prefixes: linkedPath, routes: AppRoute })
         ),
         Layer.provideMerge(
           Layer.mergeAll(
             connection(home).pipe(
               Layer.provideMerge(modelAt(agreed.at ?? now))
             ),
-            KeptSession.layer,
-            OpenJournal.layer,
-            Reminders.layer,
+            KeptSessionLive,
+            OpenJournalLive,
+            RemindersLive,
             signInServer(home.signIn),
             WaitingPhotos.layer
           )
@@ -403,14 +436,4 @@ export const app = Effect.gen(function* () {
 
 /** Waits for what the journal answers when it can. */
 export const soon = <A, E, R>(step: Effect.Effect<A, E, R>) =>
-  TestHost.settle.pipe(
-    Effect.andThen(step),
-    // An expectation that is not met is thrown.
-    Effect.sandbox,
-    Effect.retry({
-      times: 300,
-      while: () =>
-        Effect.sleep("10 millis").pipe(Effect.as(true), TestClock.withLive),
-    }),
-    Effect.catch(Effect.failCause)
-  );
+  TestHost.settle.pipe(Effect.andThen(step), eventually);

@@ -14,6 +14,7 @@ import { QuantityEditor } from "#cards/QuantityEditor";
 import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { keyboardOffset } from "#kit/keyboard";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
@@ -36,7 +37,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const FavoriteEditorEvents = UiSchema.TaggedEnum({
+const FavoriteEditorEvents = UiSchema.TaggedEnum({
   Saved: { title: Schema.String, items: Schema.Array(Serving) },
   Closed: {},
 });
@@ -154,7 +155,7 @@ export const FavoriteEditor = Native.component({
       ),
   },
   view: (h, { lines, title }) => {
-    const { insets, language, os, scheme } = h.reads.app;
+    const { insets, language, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
     const name = t(language, "logging.favoriteEditor.name");
 
@@ -208,7 +209,7 @@ export const FavoriteEditor = Native.component({
       statusBarTranslucent: true,
     }).children(
       KeyboardAvoidingView(h, {
-        props: { enabled: os === "ios" },
+        props: { offset: keyboardOffset(h.reads.app) },
         view: ({ root }) =>
           root(
             h.view.style({ backgroundColor: color.background, flex: 1 })

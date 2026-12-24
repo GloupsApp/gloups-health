@@ -2,20 +2,20 @@ import * as Domain from '@alchemy.run/domain';
 import * as Arr from 'effect/Array';
 import type * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
-import { identity } from 'effect/Function';
 import * as Option from 'effect/Option';
-import * as Schedule from 'effect/Schedule';
 import * as Schema from 'effect/Schema';
 
+import type { AiCode } from '../Ai/Failure.ts';
 import { EstimateAsked } from '../Day/AskEstimate.command.ts';
 import { Day } from '../Day/Day.aggregate.ts';
 import type { DayState } from '../Day/Day.state.ts';
 import { ExpireEstimate } from '../Day/ExpireEstimate.command.ts';
 import { FailEstimate } from '../Day/FailEstimate.command.ts';
-import { runOf } from '../Day/Reading.ts';
+import { type ReadingFailure, runOf } from '../Day/Reading.ts';
 import { RecordEstimate } from '../Day/RecordEstimate.command.ts';
 import { RestartReading } from '../Day/RestartReading.command.ts';
 import { SpotFood } from '../Day/SpotFood.command.ts';
+import { MAX_RUNS, whileOpen } from '../paid-run.ts';
 import { makeReadPlate, type Said } from './read-plate.ts';
 
 /**
@@ -29,11 +29,13 @@ export class ReadingPlate extends Domain.Policy('ReadingPlate', {
   keyOf: { EstimateAsked: ({ event, source }) => runOf({ day: source.id, readingId: event.readingId }) },
 }) {}
 
-/** A run that dies is delivered again without end, and the model is paid each time. */
-const MAX_RUNS = 2;
-
 function openReading(day: DayState, readingId: string) {
   return Option.getOrNull(Arr.findFirst(day.reading, (one) => one.id === readingId && one.failed === null));
+}
+
+function reasonOf(code: AiCode): ReadingFailure {
+  if (code === 'ai_unreadable') return 'unreadable';
+  return code === 'ai_used_up' ? 'used_up' : 'unavailable';
 }
 
 /** The policy, and how long a person waits before a silent model counts as away. */
@@ -75,18 +77,11 @@ export function readingPlate(deadline: Duration.Input) {
 
         yield* said.restarted;
         const meal = Option.getOrNull(Arr.findFirst(before.meals, (one) => one.id === mealId));
-        const read = readPlate({ day, event, meal, said }).pipe(
-          Effect.catchTag('AiFailure', ({ code }) =>
-            said.failed(code === 'ai_unreadable' ? 'unreadable' : 'unavailable'),
-          ),
+        const isOpen = Effect.map(days.get(day), (now) => openReading(now, readingId)?.attempt === attempt);
+        yield* readPlate({ day, event, meal, said }).pipe(
+          Effect.catchTag('AiFailure', ({ code }) => said.failed(reasonOf(code))),
+          whileOpen(isOpen),
         );
-        // A model thinking in silence writes nothing the day could ignore. So the day is looked at too, and
-        // the call ends with the reading: its meal removed, its deadline passed, or another run begun.
-        const overtaken = days.get(day).pipe(
-          Effect.map((now) => openReading(now, readingId)?.attempt === attempt),
-          Effect.repeat({ while: identity<boolean>, schedule: Schedule.spaced('1 second') }),
-        );
-        yield* Effect.raceFirst(read, overtaken);
       });
     }),
   );

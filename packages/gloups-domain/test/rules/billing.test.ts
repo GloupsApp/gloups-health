@@ -8,9 +8,9 @@ describe('billingAction', () => {
     expect(billingAction('INITIAL_PURCHASE', null)).toBe('grant');
   });
 
-  it('grants an entitlement given by hand only until an end date', () => {
-    expect(billingAction('NON_RENEWING_PURCHASE', 2_000)).toBe('grant');
-    expect(billingAction('NON_RENEWING_PURCHASE', null)).toBe('none');
+  it.each(['NON_RENEWING_PURCHASE', 'TRANSFER'])('grants on %s only until an end date', (type) => {
+    expect(billingAction(type, 2_000)).toBe('grant');
+    expect(billingAction(type, null)).toBe('none');
   });
 
   it('revokes on an expiration, a refund and a pause', () => {

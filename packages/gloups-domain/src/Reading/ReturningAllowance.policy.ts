@@ -24,6 +24,10 @@ function endedForNothing(event: EstimateFailed | MealRemoved | MealMovedAway | R
   return event.unread;
 }
 
+/** The model was asked, and could have answered. Being away, or out of its free allowance, costs nobody anything. */
+const isWasted = (event: EstimateFailed | MealRemoved | MealMovedAway | ReadingDismissed) =>
+  event._tag !== 'EstimateFailed' || (event.reason !== 'unavailable' && event.reason !== 'used_up');
+
 export const ReturningAllowanceLive = ReturningAllowance.toLayer(
   Effect.map(
     Account,
@@ -31,7 +35,14 @@ export const ReturningAllowanceLive = ReturningAllowance.toLayer(
       ({ event, source: { id: day } }) =>
         Effect.forEach(
           endedForNothing(event),
-          (readingId) => accounts.send(ReturnAllowance.make({ person: personOf(day), runId: runOf({ day, readingId }) })),
+          (readingId) =>
+            accounts.send(
+              ReturnAllowance.make({
+                person: personOf(day),
+                runId: runOf({ day, readingId }),
+                wasted: isWasted(event),
+              }),
+            ),
           { concurrency: 1, discard: true },
         ),
   ),

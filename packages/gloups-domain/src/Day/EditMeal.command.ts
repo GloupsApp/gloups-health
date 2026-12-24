@@ -5,6 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { GivenInstant, Instant } from '../rules/calendar.ts';
 import { MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { Id, Name } from './limits.ts';
 import { MealNotFound } from './MealNotFound.rejection.ts';
@@ -22,7 +23,7 @@ export class MealEdited extends Domain.Event('MealEdited', {
  * the moment works it out with `placeInSlot` and sends both.
  */
 export class EditMeal extends Domain.Command('EditMeal', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     day: DayId,
     mealId: Id,

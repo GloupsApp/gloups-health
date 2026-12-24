@@ -54,13 +54,13 @@ const { description, path, sections, summary, title, updated } = Astro.props;
             </h2>
             {section.before?.map((text) => <p>{text}</p>)}
             {section.table && (
-              <div class="legal-table" role="region" aria-labelledby={section.id} tabindex="0">
+              <div class="legal-table" role="region" aria-label={`Table: ${section.title}`} tabindex="0">
                 <table>
                   <thead>
                     <tr>
-                      {section.table.head.map((cell) => (
-                        <th scope="col">{cell}</th>
-                      ))}
+                      {section.table.head.map((cell) =>
+                        cell === "" ? <td /> : <th scope="col">{cell}</th>,
+                      )}
                     </tr>
                   </thead>
                   <tbody>

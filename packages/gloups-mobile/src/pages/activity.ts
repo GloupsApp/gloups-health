@@ -14,11 +14,12 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { ExpectingNote } from "#cards/ExpectingNote";
+import { SourcesLink } from "#cards/SourcesLink";
 import { type Parts, partsOf, readText, walkText } from "#days/activity";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
 import { Fortnight } from "#days/components/Fortnight";
 import { personal, readDay, sheetOf } from "#days/day";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { formatKcal, MINUS_SIGN } from "#format/format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
@@ -28,6 +29,7 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 import { HealthReadAt, ReadHealth } from "#sync/HealthSync";
 
 import { AppRoute } from "../routes.ts";
@@ -547,7 +549,7 @@ export const ActivityPage = Native.component({
     Ticked: ($, { time }) => $.evolve({ time: () => time }),
     Undone: ($) => $.evolve({ undoing: false }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { explained, reading, time, undoFailed, undoing }) => {
     const { app, person } = h.reads;
     const { language, os, scheme } = app;
@@ -580,6 +582,7 @@ export const ActivityPage = Native.component({
             })
           ),
         Addition(h, { known, undoFailed, undoing }),
+        ExpectingNote(h, body.profile),
         known.parts.isWatched && Watched(h, { known, summary }),
         !known.parts.isWatched &&
           isOffered &&
@@ -600,6 +603,9 @@ export const ActivityPage = Native.component({
             })
           ),
           explained && Explanation(h, { isOffered, known }),
+          h.view
+            .style(lineStyle(h, { isFirst: false }))
+            .children(SourcesLink(h, { props: { look: "row" } })),
           h.view.style(lineStyle(h, { isFirst: false })).children(
             ArrowRow(h, {
               id: "goal",

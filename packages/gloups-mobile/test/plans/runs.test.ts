@@ -10,7 +10,11 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Query from "effect/ui/Query";
 
-import { KitchenRuns, latestBatchRun } from "../../src/plans/runs.ts";
+import {
+  KitchenRuns,
+  KitchenRunsLive,
+  latestBatchRun,
+} from "../../src/plans/runs.ts";
 import { eventually } from "../sync/journal.ts";
 import { dal } from "./kitchen.ts";
 
@@ -52,7 +56,7 @@ const Breaking = Layer.sync(GloupsApi.Client, () => {
 });
 
 suite(
-  KitchenRuns.layer.pipe(
+  KitchenRunsLive.pipe(
     Layer.provideMerge(Layer.merge(Query.layer(), Breaking))
   ),
   { buildPerTest: true }

@@ -2,13 +2,16 @@ import { Switch } from "@effect/ui-native/kit/Switch";
 import * as Native from "@effect/ui-native/Native";
 import { shownShopping } from "@gloups/client/overlay";
 import { SavedMe, SavedShopping } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Keep, Waiting } from "@gloups/client/waiting";
+import { ChangePantry } from "@gloups/domain/Kitchen/ChangePantry.command";
 import type { PersonId } from "@gloups/domain/Person.id";
 import {
   Allergy,
   Appliance,
+  changedKitchen,
   DEFAULT_KITCHEN,
   Kitchen,
+  KitchenChange,
 } from "@gloups/domain/rules/kitchen";
 import * as Arr from "effect/Array";
 import * as Num from "effect/Number";
@@ -17,6 +20,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import type * as Query from "effect/ui/Query";
 import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -30,6 +34,7 @@ import {
   DIETS,
 } from "#format/kitchen";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Chip } from "#kit/Chip";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -41,7 +46,7 @@ import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import * as Svg from "#native/Svg";
 import { Dislikes } from "#profile/components/Dislikes";
-import { SaveKitchen, SavePantry } from "#profile/kitchen";
+import { ChangeKitchen } from "#profile/kitchen";
 import { SignedIn } from "#session/components/SignedIn";
 import { AskAgain } from "#session/refresh";
 
@@ -71,8 +76,8 @@ const Message = UiSchema.TaggedEnum({
   ToggledAppliance: { appliance: Appliance },
   ToggledAllergy: { allergy: Allergy },
   LeftPantry: { item: Schema.String },
-  Saved: {},
-  NotSaved: {},
+  Saved: { id: Schema.Int, version: Schema.Int },
+  NotSaved: { id: Schema.Int },
 });
 type Message = typeof Message.Type;
 
@@ -81,24 +86,11 @@ const NOVELTY = [
   { key: "new", novelty: true },
 ] as const;
 
-/** The kitchen as the server has it, or null while the phone does not know. */
-const savedKitchen = (me: Query.Result<typeof SavedMe>): Kitchen | null =>
-  me.pipe(
-    AsyncResult.value,
-    Option.map(({ state }) =>
-      Option.match(state, {
-        onNone: () => DEFAULT_KITCHEN,
-        onSome: ({ kitchen }) => kitchen,
-      })
-    ),
-    Option.getOrNull
-  );
-
 /** With it when it was not there, and without it when it was. */
-const toggled = <A>(all: readonly A[], one: A): readonly A[] =>
+const toggled = <A>(all: readonly A[], one: A) =>
   Arr.contains(all, one)
-    ? Arr.filter(all, (other) => other !== one)
-    : Arr.append(all, one);
+    ? { add: [], remove: [one] }
+    : { add: [one], remove: [] };
 
 const Section = <R>(
   h: Look<Message>,
@@ -484,19 +476,44 @@ const Choices = (
 };
 
 const Model = Schema.Struct({
-  /** What was chosen here, shown at once. Null when nothing was. */
-  chosen: Schema.NullOr(Kitchen),
-  /** How many choices are on their way: the last one decides. */
-  sending: Schema.Int,
+  /**
+   * What was chosen here, over what the server says until it shows it. Each
+   * choice alone: what another phone said meanwhile shows through.
+   */
+  chosen: Schema.Array(
+    Schema.Struct({
+      change: KitchenChange,
+      id: Schema.Int,
+      /** From where on the account has it, null while it is on its way. */
+      version: Schema.NullOr(Schema.Int),
+    })
+  ),
+  /** The name of the next choice. */
+  next: Schema.Int,
   failed: Schema.Boolean,
 });
 
-const save = (kitchen: Kitchen) =>
-  SaveKitchen.make({ kitchen }).pipe(
-    Command.match({
-      onFailure: () => Message.NotSaved(),
-      onSuccess: () => Message.Saved(),
-    })
+/** The kitchen as it was left here, or null while the phone does not know it. */
+const kitchenOf = (
+  { chosen }: Pick<typeof Model.Type, "chosen">,
+  me: Query.Result<typeof SavedMe>
+): Kitchen | null =>
+  me.pipe(
+    AsyncResult.value,
+    Option.map(({ cursor, state }) =>
+      Arr.reduce(
+        Arr.filter(
+          chosen,
+          ({ version }) => version === null || version > cursor
+        ),
+        Option.match(state, {
+          onNone: () => DEFAULT_KITCHEN,
+          onSome: ({ kitchen }) => kitchen,
+        }),
+        (kitchen, { change }) => changedKitchen({ change, kitchen })
+      )
+    ),
+    Option.getOrNull
   );
 
 /** What is always at home, what waits for a network included. */
@@ -510,10 +527,7 @@ const pantryOf = ({
   readonly waiting: Query.Result<typeof Waiting>;
 }): readonly string[] =>
   shownShopping({
-    entries: waiting.pipe(
-      AsyncResult.value,
-      Option.match({ onNone: () => [], onSome: ({ entries }) => entries })
-    ),
+    entries: entriesOf(waiting),
     person,
     sheet: AsyncResult.value(shopping),
   }).pantry;
@@ -533,48 +547,62 @@ export const KitchenPage = Native.component({
   },
   reads: { app: Ambient, person: SignedIn },
 }).make({
-  init: () => ({ chosen: null, failed: false, sending: 0 }),
+  init: () => ({ chosen: [], failed: false, next: 0 }),
   update: ($, message) => {
-    const kitchen = $.model.chosen ?? savedKitchen($.queries.me);
-    const choose = (change: Partial<Kitchen>) => {
+    const kitchen = kitchenOf($.model, $.queries.me);
+    const choose = (change: KitchenChange) => {
+      const id = $.model.next;
+
       // Nothing can be chosen before the page shows what there is.
-      if (kitchen === null) {
-        return $.model;
-      }
-
-      const chosen = { ...kitchen, ...change };
-
-      return $.set({
-        chosen,
-        failed: false,
-        sending: $.model.sending + 1,
-      }).run(save(chosen));
+      return kitchen === null
+        ? $.model
+        : $.evolve({
+            chosen: Arr.append({ change, id, version: null }),
+            failed: false,
+            next: id + 1,
+          }).run(
+            ChangeKitchen.make({ change }).pipe(
+              Command.match({
+                onFailure: () => Message.NotSaved({ id }),
+                onSuccess: (version) => Message.Saved({ id, version }),
+              })
+            )
+          );
     };
 
     return Message.match(message, {
       Changed: ({ change }) => choose(change),
-      LeftPantry: ({ item }) => {
-        const { shopping, waiting } = $.queries;
-        const pantry = pantryOf({
-          person: $.reads.person,
-          shopping,
-          waiting,
-        });
-
-        return $.run(
-          SavePantry.make({
-            pantry: Arr.filter(pantry, (other) => other !== item),
-          }).pipe(Command.asNoop)
-        );
-      },
-      // An older choice that failed must not undo a newer one.
-      NotSaved: () =>
-        $.model.sending === 1
-          ? $.set({ chosen: null, failed: true, sending: 0 })
-          : $.evolve({ sending: Num.decrement }),
+      LeftPantry: ({ item }) =>
+        $.run(
+          Keep.make({
+            drafts: [
+              {
+                write: ChangePantry.make({
+                  add: [],
+                  person: $.reads.person,
+                  remove: [item],
+                }),
+              },
+            ],
+          }).pipe(
+            // What waits shows by itself, and the word stays when it was not kept.
+            Command.match({
+              onFailure: () => Component.noop,
+              onSuccess: () => Component.noop,
+            })
+          )
+        ),
+      NotSaved: ({ id }) =>
+        $.evolve({
+          chosen: Arr.filter((one) => one.id !== id),
+          failed: true,
+        }),
       PressedClose: () => $.run(Router.Back.make({}).pipe(Command.asNoop)),
       PressedRetry: () => $.run(AskAgain.make()),
-      Saved: () => $.evolve({ sending: Num.decrement }),
+      Saved: ({ id, version }) =>
+        $.evolve({
+          chosen: Arr.map((one) => (one.id === id ? { ...one, version } : one)),
+        }),
       ToggledAllergy: ({ allergy }) =>
         choose({ allergies: toggled(kitchen?.allergies ?? [], allergy) }),
       ToggledAppliance: ({ appliance }) =>
@@ -583,7 +611,7 @@ export const KitchenPage = Native.component({
   },
   view: (h, { chosen, failed }) => {
     const { me, shopping, waiting } = h.queries;
-    const kitchen = chosen ?? savedKitchen(me);
+    const kitchen = kitchenOf({ chosen }, me);
 
     if (kitchen === null) {
       return AsyncResult.isFailure(me)
@@ -594,7 +622,7 @@ export const KitchenPage = Native.component({
         : Opening(h);
     }
 
-    return Sheet(h, {
+    const page = Sheet(h, {
       children: Scroll(h, { sheet: true })
         .prop("automaticallyAdjustKeyboardInsets", true)
         .children(
@@ -607,5 +635,7 @@ export const KitchenPage = Native.component({
       done: true,
       onClose: Message.PressedClose(),
     });
+
+    return AboveKeyboard(h, page);
   },
 });

@@ -64,6 +64,7 @@ const dish = [
   entry(
     "p-3",
     EatPlanned.make({
+      dish: { batchId: null, title: "Chili" },
       eatenAt: at(19),
       from: monday,
       mealId: "m-9",
@@ -225,6 +226,7 @@ const link = (used: number, paid = false) =>
             analyses: {
               ids: Arr.makeBy(used, String),
               on: utcDay(at(12)),
+              wasted: 0,
             },
             plan: { ...newAccount.plan, paid },
           }),

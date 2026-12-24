@@ -20,10 +20,11 @@ import { BodySheet, BodySheetLive } from '../src/Body/BodySheet.view.ts';
 import { CorrectWeighIn, WeighInCorrected } from '../src/Body/CorrectWeighIn.command.ts';
 import { DeleteWeighIn, WeighInDeleted } from '../src/Body/DeleteWeighIn.command.ts';
 import { BudgetReviewed, ReviewBudget } from '../src/Body/ReviewBudget.command.ts';
-import { GoalRefused, NotAnAdult, ProfileSaved, SaveProfile } from '../src/Body/SaveProfile.command.ts';
+import { GoalRefused, NotAnAdult, ProfileIncomplete, ProfileSaved, SaveProfile } from '../src/Body/SaveProfile.command.ts';
 import { HealthSynced, SyncHealth } from '../src/Body/SyncHealth.command.ts';
 import { NothingToUndo, ReviewUndone, UndoReview } from '../src/Body/UndoReview.command.ts';
 import { WeighedIn, WeighIn } from '../src/Body/WeighIn.command.ts';
+import { SetTimeZone } from '../src/Body/SetTimeZone.command.ts';
 import { WeighInNotFound } from '../src/Body/WeighInNotFound.rejection.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
@@ -34,6 +35,7 @@ import type { WeightReading } from '../src/rules/health.ts';
 import type { JournalDay } from '../src/rules/journal.ts';
 import type { Profile } from '../src/rules/profile.ts';
 import { Session } from '../src/Session.middleware.ts';
+import { Throttle } from '../src/Throttle.middleware.ts';
 
 class Bodies extends Domain.Model('Bodies', { aggregates: [Body], views: [BodySheet] }) {}
 class BodiesApi extends Domain.Api('BodiesApi', { model: Bodies, commands: ['WeighIn'], views: ['BodySheet'] }) {}
@@ -104,6 +106,45 @@ describe('the profile', () => {
       shows({ startedAt: now }),
     ),
   );
+
+  it.effect('keeps what another phone said since of all they did not change', () =>
+    story(
+      today,
+      asSam,
+      Story.given(body, saved(), weighed(yesterday, 72)),
+      Story.when(SaveProfile.make({ person: sam, profile: { goal: 'maintain' } })),
+      Story.then(body, saved({ weightKg: 72, goal: 'maintain', targetWeightKg: null })),
+      weighs(72, 1),
+    ),
+  );
+
+  it.effect('says everything the first time', () =>
+    story(
+      today,
+      asSam,
+      Story.when(SaveProfile.make({ person: sam, profile: { goal: 'maintain' } })),
+      Story.rejected(ProfileIncomplete.make()),
+    ),
+  );
+
+  it.effect('follows the clock of the phone, once there is one', () => {
+    const lives = (timeZone: string) => Story.when(SetTimeZone.make({ person: sam, timeZone }));
+    return story(
+      today,
+      asSam,
+      lives('America/New_York'),
+      nothing,
+      save(),
+      Story.then(body, saved(), weighed(now, 75)),
+      lives('America/New_York'),
+      Story.then(body, saved({ timeZone: 'America/New_York' })),
+      lives('America/New_York'),
+      nothing,
+      asAlex,
+      lives('Europe/Paris'),
+      refused,
+    );
+  });
 
   it.effect('is kept tidied: no target for who only maintains, and each skipped moment once', () =>
     story(
@@ -213,8 +254,12 @@ describe('weigh-ins', () => {
       sync([{ at: yesterday, kg: 70.4 }]),
       nothing,
       shows({ weighIns: [], deleted: [now, yesterday] }),
+      // Deleted on another phone too: gone, as they wanted.
       Story.when(DeleteWeighIn.make({ person: sam, at: now })),
-      Story.rejected(WeighInNotFound.make()),
+      nothing,
+      // One nobody has heard of yet will not come with the next sync either.
+      Story.when(DeleteWeighIn.make({ person: sam, at: now + 1 })),
+      Story.then(body, WeighInDeleted.make({ at: now + 1 })),
     ),
   );
 
@@ -564,6 +609,7 @@ describe('BodySheet', () => {
   const as = (person: PersonId) =>
     BodiesApi.clientInProcess.pipe(
       Effect.provideService(Session, Effect.provideService(CurrentPerson, { personId: person })),
+      Effect.provideService(Throttle, (effect) => effect),
     );
 
   it.live('is for its owner alone', () =>

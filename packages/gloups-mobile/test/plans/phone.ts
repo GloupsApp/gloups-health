@@ -1,15 +1,14 @@
 // A page of the kitchen on a phone Sam is signed in on, over the whole journal.
 import type * as Native from "@effect/ui-native/Native";
 import { TestDevice } from "@effect/ui-native/testing";
-import { expect } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import type { Draft } from "@gloups/client/Write";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
+import { eventually } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import { isTagged } from "effect/Predicate";
 import * as TestClock from "effect/testing/TestClock";
@@ -113,35 +112,12 @@ export const shows = Effect.fnUntraced(function* (
   { play }: Pick<Drawn, "play">,
   locator: Locator.Locator
 ) {
-  for (let turn = 0; turn < 200; turn += 1) {
-    const seen = yield* Effect.exit(play.expect(locator).toExist());
-
-    if (Exit.isSuccess(seen)) {
-      return;
-    }
-
-    yield* TestClock.withLive(Effect.sleep("10 millis"));
-    yield* TestHost.settle;
-  }
-
-  yield* play.expect(locator).toExist();
+  yield* eventually(play.expect(locator).toExist());
 });
 
 /** Waits until it is true: what goes on by itself has no end to wait for. */
-export const holds = Effect.fnUntraced(function* (check: () => void) {
-  for (let turn = 0; turn < 200; turn += 1) {
-    const seen = yield* Effect.exit(Effect.sync(check));
-
-    if (Exit.isSuccess(seen)) {
-      return;
-    }
-
-    yield* TestClock.withLive(Effect.sleep("10 millis"));
-    yield* TestHost.settle;
-  }
-
-  expect(check).not.toThrow();
-});
+export const holds = (check: () => void) =>
+  TestHost.settle.pipe(Effect.andThen(Effect.sync(check)), eventually);
 
 /** What the kitchen was asked for, in order. */
 export const wishes = Effect.gen(function* () {

@@ -162,7 +162,10 @@ it.effect("it is kept as a favourite, with or without its foods", () =>
       yield* press("More actions");
       yield* play.fire(text("Keep as a favorite"), "press", touch);
       yield* press("Show the details of Basmati rice");
-      yield* press("Keep Basmati rice as a favorite");
+      // The second press comes before the star is drawn as kept.
+      const star = play.root.get(labelled("Keep Basmati rice as a favorite"));
+      star.fire("press", touch);
+      star.fire("press", touch);
       yield* shows(labelled("Remove Basmati rice from favorites"));
       yield* eventually(pinned, [
         ["meal", "Chicken curry"],
@@ -249,6 +252,69 @@ it.effect("a sentence corrects it, and the button says so meanwhile", () =>
       yield* play.expect(text("438")).toExist();
       yield* model.ends({ foods: [chicken], title: "Chicken" });
       yield* shows(text("198"));
+    })
+  )
+);
+
+it.effect("a sentence is sent by a button that never scrolls away", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      yield* elsewhere(dinner);
+      const { play, press, shows } = yield* page();
+      yield* shows(text("438"));
+      yield* press("More actions");
+      yield* play.fire(text("Correct in a sentence"), "press", touch);
+      const send = labelled("Recalculate");
+      yield* play.expect(send).toExist();
+      yield* play
+        .expect(Locator.inside(Locator.tag("scroll"), send))
+        .toBeAbsent();
+      // Only what belongs to the sentence is left on the page.
+      yield* play.expect(labelled("More actions")).toBeAbsent();
+
+      yield* play.fire(labelled("Your correction"), "input", {
+        value: "no rice",
+      });
+      yield* press("Recalculate");
+      yield* eventually(
+        Effect.sync(() => model.asked),
+        ["correct: no rice"]
+      );
+      yield* shows(labelled("More actions"));
+    })
+  )
+);
+
+it.effect("a meal changed while a sentence was read keeps the change", () =>
+  onPhone(({ model, network }) =>
+    Effect.gen(function* () {
+      yield* elsewhere(dinner);
+      const { play, press, shows } = yield* page();
+      yield* shows(text("438"));
+      yield* press("More actions");
+      yield* play.fire(text("Correct in a sentence"), "press", touch);
+      yield* press("Smaller");
+      yield* eventually(
+        Effect.sync(() => model.asked),
+        ["correct: smaller"]
+      );
+
+      network.up = false;
+      yield* press("Show the details of Basmati rice");
+      yield* press("Less");
+      yield* shows(text("170 g"));
+      network.up = true;
+      yield* Outbox.use(({ retry }) => retry);
+      yield* eventually(quantities, [170, 120]);
+
+      yield* model.ends({ foods: [chicken], title: "Chicken" });
+      yield* shows(text(/your changes stayed/u));
+      yield* eventually(quantities, [170, 120]);
+      yield* eventually(titles, ["Chicken curry"]);
+      yield* eventually(
+        Effect.map(today, ({ reading }) => reading.length),
+        0
+      );
     })
   )
 );

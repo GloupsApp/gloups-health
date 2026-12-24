@@ -7,6 +7,7 @@ import type { ScannedProduct } from "#ambient/components/ScanSession";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
@@ -14,7 +15,6 @@ import { type Look, theme } from "#kit/theme";
 
 import { BAND_FILL, BAND_ON_FILL } from "../product.ts";
 import { Packaging } from "./Packaging.ts";
-import { Card } from "./Rows.ts";
 import { ScoreRing } from "./Score.ts";
 
 /** The frame is only paint: the camera reads all it sees. */
@@ -200,7 +200,7 @@ export const ShopCard = <Msg>(
   const { space } = theme(scheme);
   const isListed = Option.isSome(line);
 
-  return Card(h)
+  return Group(h)
     .style({ gap: space.md, padding: 14 })
     .children(
       h.view

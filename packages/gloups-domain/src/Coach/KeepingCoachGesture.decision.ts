@@ -6,14 +6,14 @@ import type { CoachMeal } from '../Ai/CoachActions.ts';
 import { Day } from '../Day/Day.aggregate.ts';
 import { photosFor, unreadOf } from '../Day/Day.state.ts';
 import { MealLogged } from '../Day/LogMeal.command.ts';
-import { lineAfter, linesOf, newMeal } from '../Day/Meal.ts';
+import { isStill, lineAfter, linesOf, newMeal } from '../Day/Meal.ts';
 import { MealNotFound } from '../Day/MealNotFound.rejection.ts';
 import { MealCorrected } from '../Day/RecordEstimate.command.ts';
 import { MealRemoved } from '../Day/RemoveMeal.command.ts';
 import { type Meal, totalsOf } from '../rules/meal.ts';
 import { CoachTurn } from './CoachTurn.aggregate.ts';
 import { isWriting } from './CoachTurn.state.ts';
-import { KeepCoachGesture, MealTouched } from './KeepCoachGesture.command.ts';
+import { KeepCoachGesture, MealChanged, MealTouched } from './KeepCoachGesture.command.ts';
 import { coachMealId } from './Turn.id.ts';
 import { TurnClosed } from './TurnClosed.rejection.ts';
 
@@ -47,6 +47,7 @@ export class KeepingCoachGesture extends Domain.Decision(KeepCoachGesture, {
       const unread = unreadOf({ day: day.state, mealId });
       return [day.record(MealRemoved.make({ mealId, photos, unread })), note(touched(meal, 'removed'))];
     }
+    if (!isStill({ meal, read: gesture.corrects })) return MealChanged.make();
     const { mealType, spread, title, words } = gesture;
     const lines = { meal, foods: gesture.items };
     const items = linesOf(lines);

@@ -1,7 +1,7 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
-import { SavedDay } from "@gloups/client/saved";
+import { SavedCooking, SavedDay } from "@gloups/client/saved";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -9,6 +9,10 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
+import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
+import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
+import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
+import { DraftBatch } from "@gloups/domain/Kitchen/DraftBatch.command";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
@@ -17,13 +21,18 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Order from "effect/Order";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
+import { isTimer, timerId } from "../../src/native/services/Notifications.ts";
+import { Progress } from "../../src/plans/kept.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
 import { clearPhone } from "../../src/sync/leaving.ts";
+import { dishes, request } from "../plans/kitchen.ts";
 import {
   agree,
   alex,
@@ -37,6 +46,7 @@ import {
   makePhone,
   monday,
   now,
+  profiled,
   sam,
   setClock,
 } from "./journal.ts";
@@ -83,14 +93,44 @@ const elsewhere = (meal: Parameters<typeof logged>[0]) =>
     Effect.provideService(CurrentPerson, { personId: sam })
   );
 
+/** What is done to their cooking, from anywhere. */
+const kitchen = <E, R>(
+  act: (cooking: Cooking["Service"]) => Effect.Effect<unknown, E, R>
+) =>
+  Cooking.use(act).pipe(
+    Effect.provideService(CurrentPerson, { personId: sam })
+  );
+
 const tick = TestClock.adjust("1 second");
 
 layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
   "behind the screens",
   (it) => {
+    it.effect("the widget waits for a goal that is theirs", () =>
+      Effect.gen(function* () {
+        const { launch, widget } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          yield* tick;
+          yield* aMoment;
+          yield* tick;
+          expect(widget.day).toBeUndefined();
+
+          yield* profiled();
+          yield* eventually(
+            Effect.andThen(
+              tick,
+              Effect.sync(() => widget.day?.budget)
+            ),
+            2406
+          );
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
     it.effect("Health and the widget follow what is eaten today", () =>
       Effect.gen(function* () {
         const { launch, meals, widget } = yield* signedIn;
+        yield* profiled();
         yield* Effect.gen(function* () {
           const eaten = Effect.andThen(
             tick,
@@ -106,9 +146,9 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           );
           expect(widget.day).toStrictEqual({
             date,
-            budget: 2000,
+            budget: 2406,
             eaten: 130,
-            remaining: 1870,
+            remaining: 2276,
             moved: 0,
             usual: 0,
             bonus: 0,
@@ -122,6 +162,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       () =>
         Effect.gen(function* () {
           const { launch, meals, network, widget } = yield* signedIn;
+          yield* profiled();
           yield* Effect.gen(function* () {
             const eaten = Effect.andThen(
               tick,
@@ -268,6 +309,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
     it.effect("all move to the next day at midnight", () =>
       Effect.gen(function* () {
         const { launch, widget } = yield* signedIn;
+        yield* profiled();
         yield* Effect.gen(function* () {
           const day = Effect.andThen(
             tick,
@@ -307,6 +349,126 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
+    /** Sam cooks `batch-1`, with an alert left by the timers of `timed`. */
+    const cooking = Effect.fnUntraced(function* (
+      timed: string,
+      kept: Partial<Pick<Progress, "checked" | "timers">> = {}
+    ) {
+      const phone = yield* signedIn;
+      yield* kitchen(({ send }) =>
+        send(
+          DraftBatch.make({
+            batchId: "batch-1",
+            minutes: 90,
+            person: sam,
+            plan: dishes,
+            request,
+          })
+        )
+      );
+      yield* kitchen(({ send }) =>
+        send(
+          ConfirmBatch.make({ batchId: "batch-1", language: "en", person: sam })
+        )
+      );
+      const progress = yield* Schema.encodeEffect(
+        Schema.fromJsonString(Progress)
+      )({ batchId: timed, checked: [], shopped: true, timers: [], ...kept });
+      yield* phone.store.set(`gloups.p.${sam}.cookingProgress`, progress);
+      const id = timerId(0);
+      phone.scheduled.set(id, {
+        at: now + DAY_MS,
+        body: "Roast the chicken",
+        href: "/batch/session",
+        id,
+        title: "Time's up: Roast chicken",
+      });
+      const rings = Effect.andThen(
+        tick,
+        Effect.sync(() => phone.scheduled.has(id))
+      );
+
+      return { ...phone, rings };
+    });
+
+    it.effect("no timer rings for a session called off anywhere", () =>
+      Effect.gen(function* () {
+        const { launch, rings } = yield* cooking("batch-1");
+
+        yield* Effect.gen(function* () {
+          yield* SavedCooking.changes({ person: sam }).pipe(
+            Stream.filter(AsyncResult.isSuccess),
+            Stream.filter(({ waiting }) => !waiting),
+            Stream.runHead
+          );
+          yield* aMoment;
+          yield* eventually(rings, true);
+
+          yield* kitchen(({ send }) =>
+            send(CallOffBatch.make({ batchId: "batch-1", person: sam }))
+          );
+          yield* eventually(rings, false);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("nor for one replaced by another while the app was closed", () =>
+      Effect.gen(function* () {
+        const { launch, rings } = yield* cooking("batch-0");
+
+        yield* eventually(rings, false).pipe(Effect.provide(launch()));
+      })
+    );
+
+    /** Turning exact alarms off drops them all, and closes the app. */
+    it.effect("a timer whose alarm Android dropped rings again", () =>
+      Effect.gen(function* () {
+        const endsAt = now + 40 * 60_000;
+        const { launch, network, rings, scheduled } = yield* cooking(
+          "batch-1",
+          { timers: [{ endsAt, step: 0 }] }
+        );
+        const id = timerId(0);
+
+        for (const up of [true, false]) {
+          // A kitchen may have no network: what was saved is enough.
+          network.up = up;
+          scheduled.delete(id);
+          yield* eventually(rings, true).pipe(Effect.provide(launch()));
+          expect(scheduled.get(id)).toStrictEqual({
+            at: endsAt,
+            body: "Roast the chicken",
+            href: "/batch/session",
+            id,
+            title: "Time's up: Roast chicken",
+          });
+        }
+      })
+    );
+
+    it.effect("a launch leaves the alert that is late, and adds no other", () =>
+      Effect.gen(function* () {
+        const { launch, scheduled } = yield* cooking("batch-1", {
+          checked: [1],
+          timers: [
+            { endsAt: now - 60_000, step: 0 },
+            { endsAt: now + 60_000, step: 1 },
+          ],
+        });
+        yield* Effect.gen(function* () {
+          yield* SavedCooking.changes({ person: sam }).pipe(
+            Stream.filter(AsyncResult.isSuccess),
+            Stream.filter(({ waiting }) => !waiting),
+            Stream.runHead
+          );
+          yield* aMoment;
+          expect(Arr.filter([...scheduled.keys()], isTimer)).toStrictEqual([
+            timerId(0),
+          ]);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
     it.effect("what waits goes when the app comes back to the front", () =>
       Effect.gen(function* () {
         const { launch, network } = yield* signedIn;
@@ -331,6 +493,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       Effect.gen(function* () {
         const { files, launch, launched, scheduled, store, widget } =
           yield* signedIn;
+        yield* profiled();
         yield* store.set("gloups.language", "fr");
         yield* store.set("gloups.catalog.country", "fr");
         yield* store.set("gloups.ring.celebrated", date);

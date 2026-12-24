@@ -5,12 +5,14 @@
 import type * as WidgetVendor from "@bacons/apple-targets";
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
+import { settled } from "@gloups/domain/testing/turns";
 import type * as HealthVendor from "@kingstinct/react-native-healthkit";
 import type * as AsyncStorageVendor from "@react-native-async-storage/async-storage";
 import type * as GoogleVendor from "@react-native-google-signin/google-signin";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Stream from "effect/Stream";
@@ -87,6 +89,8 @@ const expectSameCalls = Effect.fnUntraced(function* <E, E2>(
 });
 
 const UUID = "ExpoCrypto.randomUUID";
+
+const ANSWER = "ExpoNotificationsHandlerModule.handleNotificationAsync";
 
 const ids: Answers = { [UUID]: () => "a-uuid" };
 
@@ -407,86 +411,208 @@ for (const os of PLATFORMS) {
       );
     });
 
-    it.effect("reminders", () => {
-      phone({
-        os,
-        has: {
-          "ExpoNotificationPermissionsModule.getPermissionsAsync": notYet,
-          "ExpoNotificationPermissionsModule.requestPermissionsAsync": notYet,
-          "ExpoNotificationsEmitter.getLastNotificationResponse": () => null,
-          "ExpoNotificationsEmitter.clearLastNotificationResponse": () => {},
-        },
-      });
-      const BUILD = "expo-notifications/build";
-      const { cancelAllScheduledNotificationsAsync } = vendor<
-        typeof NotificationsVendor
-      >(`${BUILD}/cancelAllScheduledNotificationsAsync.js`);
-      const { cancelScheduledNotificationAsync } = vendor<
-        typeof NotificationsVendor
-      >(`${BUILD}/cancelScheduledNotificationAsync.js`);
-      const { getPermissionsAsync, requestPermissionsAsync } = vendor<
-        typeof NotificationsVendor
-      >(`${BUILD}/NotificationPermissions.js`);
-      const { scheduleNotificationAsync } = vendor<typeof NotificationsVendor>(
-        `${BUILD}/scheduleNotificationAsync.js`
-      );
-      const { SchedulableTriggerInputTypes } = vendor<
-        typeof NotificationsVendor
-      >(`${BUILD}/Notifications.types.js`);
-      const {
-        addNotificationResponseReceivedListener,
-        clearLastNotificationResponse,
-        getLastNotificationResponse,
-      } = vendor<typeof NotificationsVendor>(
-        `${BUILD}/NotificationsEmitter.js`
-      );
+    it.effect("reminders", () =>
+      Effect.gen(function* () {
+        phone({
+          os,
+          has: {
+            "ExpoNotificationPermissionsModule.getPermissionsAsync": notYet,
+            "ExpoNotificationPermissionsModule.requestPermissionsAsync": notYet,
+            "ExpoNotificationPermissionsModule.getExactAlarmPermissionsAsync":
+              notYet,
+            "ExpoNotificationPermissionsModule.requestExactAlarmPermissionsAsync":
+              notYet,
+            "ExpoNotificationScheduler.getAllScheduledNotificationsAsync": () =>
+              Promise.resolve([
+                {
+                  content: {},
+                  identifier: "gloups.reminder.journal",
+                  trigger: null,
+                },
+                { content: {}, identifier: "gloups.timer.2", trigger: null },
+              ]),
+            "ExpoNotificationsEmitter.getLastNotificationResponse": () => null,
+            "ExpoNotificationsEmitter.clearLastNotificationResponse": () => {},
+          },
+        });
+        const BUILD = "expo-notifications/build";
+        const { cancelAllScheduledNotificationsAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/cancelAllScheduledNotificationsAsync.js`);
+        const { getAllScheduledNotificationsAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/getAllScheduledNotificationsAsync.js`);
+        const { cancelScheduledNotificationAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/cancelScheduledNotificationAsync.js`);
+        const { dismissAllNotificationsAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/dismissAllNotificationsAsync.js`);
+        const {
+          getExactAlarmPermissionsAsync,
+          getPermissionsAsync,
+          requestExactAlarmPermissionsAsync,
+          requestPermissionsAsync,
+        } = vendor<typeof NotificationsVendor>(
+          `${BUILD}/NotificationPermissions.js`
+        );
+        const { scheduleNotificationAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/scheduleNotificationAsync.js`);
+        const { SchedulableTriggerInputTypes } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/Notifications.types.js`);
+        const {
+          addNotificationResponseReceivedListener,
+          clearLastNotificationResponse,
+          getLastNotificationResponse,
+        } = vendor<typeof NotificationsVendor>(
+          `${BUILD}/NotificationsEmitter.js`
+        );
 
-      return expectSameCalls(
-        inTurn(
-          () => getPermissionsAsync(),
-          () => requestPermissionsAsync(),
-          () =>
-            scheduleNotificationAsync({
-              content: {
-                body: "Body",
-                data: { href: "/camera" },
-                title: "Title",
-              },
-              identifier: "gloups.reminder.journal",
-              trigger: {
-                hour: 20,
-                minute: 30,
-                type: SchedulableTriggerInputTypes.DAILY,
-              },
-            }),
-          () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
-          () => cancelAllScheduledNotificationsAsync(),
-          () => addNotificationResponseReceivedListener(() => {}),
-          () => getLastNotificationResponse(),
-          () => clearLastNotificationResponse()
-        ),
-        Effect.gen(function* () {
-          const notifications = yield* Notifications.Notifications;
-          yield* notifications.permission;
-          yield* notifications.request;
-          yield* notifications.schedule({
-            body: "Body",
-            hour: 20,
-            href: "/camera",
-            id: "gloups.reminder.journal",
-            minute: 30,
-            title: "Title",
-          });
-          yield* notifications.cancel("gloups.reminder.journal");
-          yield* notifications.cancelAll;
-          // Listens, then leaves.
-          yield* notifications.opened.pipe(
-            Stream.interruptWhen(Effect.yieldNow),
-            Stream.runDrain
-          );
-        }).pipe(Effect.provide(Notifications.layer))
-      );
-    });
+        // What it listens for by itself is the next test's.
+        const ours = yield* Layer.build(Notifications.layer).pipe(
+          Effect.provide(device)
+        );
+
+        yield* expectSameCalls(
+          inTurn(
+            () => getPermissionsAsync(),
+            () => requestPermissionsAsync(),
+            () => getExactAlarmPermissionsAsync(),
+            () => requestExactAlarmPermissionsAsync(),
+            () =>
+              scheduleNotificationAsync({
+                content: {
+                  body: "Body",
+                  data: { href: "/camera" },
+                  title: "Title",
+                },
+                identifier: "gloups.reminder.journal",
+                trigger: {
+                  hour: 20,
+                  minute: 30,
+                  type: SchedulableTriggerInputTypes.DAILY,
+                },
+              }),
+            () =>
+              scheduleNotificationAsync({
+                content: {
+                  body: "Body",
+                  data: { href: "/batch/session" },
+                  sound: "default",
+                  title: "Title",
+                },
+                identifier: "gloups.timer.2",
+                trigger: {
+                  date: 90_000,
+                  delivery: "alarmClock",
+                  type: SchedulableTriggerInputTypes.DATE,
+                },
+              }),
+            () => getAllScheduledNotificationsAsync(),
+            () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
+            () => cancelAllScheduledNotificationsAsync(),
+            () => dismissAllNotificationsAsync(),
+            () => addNotificationResponseReceivedListener(() => {}),
+            () => getLastNotificationResponse(),
+            () => clearLastNotificationResponse()
+          ),
+          Effect.gen(function* () {
+            const notifications = yield* Notifications.Notifications;
+            yield* notifications.permission;
+            yield* notifications.request;
+            yield* notifications.exact;
+            yield* notifications.requestExact;
+            yield* notifications.schedule({
+              body: "Body",
+              hour: 20,
+              href: "/camera",
+              id: "gloups.reminder.journal",
+              minute: 30,
+              title: "Title",
+            });
+            yield* notifications.schedule({
+              at: 90_000,
+              body: "Body",
+              href: "/batch/session",
+              id: "gloups.timer.2",
+              title: "Title",
+            });
+            yield* notifications.cancelWhere(
+              (id) => !Notifications.isTimer(id)
+            );
+            yield* notifications.clear;
+            // Listens, then leaves.
+            yield* notifications.opened.pipe(
+              Stream.interruptWhen(Effect.yieldNow),
+              Stream.runDrain
+            );
+          }).pipe(Effect.provideContext(ours))
+        );
+      })
+    );
+
+    it.effect("a timer that ends while the app is open", () =>
+      Effect.gen(function* () {
+        let answer: ((event: object) => void) | undefined;
+        phone({
+          os,
+          has: {
+            "ExpoNotificationsHandlerModule.addListener": (
+              event: unknown,
+              listener: unknown
+            ) => {
+              if (event === "onHandleNotification") {
+                answer = listener as (event: object) => void;
+              }
+
+              return { remove: () => {} };
+            },
+          },
+        });
+        /** Both come while the app is in front, and each waits for an answer. */
+        const come = Effect.gen(function* () {
+          for (const id of ["gloups.timer.2", "gloups.reminder.journal"]) {
+            answer?.({
+              id,
+              notification: { request: { content: {}, identifier: id } },
+            });
+          }
+
+          yield* settled;
+        });
+        const { setNotificationHandler } = vendor<typeof NotificationsVendor>(
+          "expo-notifications/build/NotificationsHandler.js"
+        );
+        setNotificationHandler({
+          handleNotification: ({ request: { identifier } }) => {
+            const rings = identifier === "gloups.timer.2";
+
+            return Promise.resolve({
+              shouldPlaySound: rings,
+              shouldSetBadge: false,
+              shouldShowBanner: rings,
+              shouldShowList: rings,
+            });
+          },
+        });
+        const expected = yield* callsOf(come);
+        answer = undefined;
+        yield* Notifications.layer.pipe(
+          Layer.build,
+          Effect.provide(device),
+          callsOf
+        );
+        const calls = yield* callsOf(come);
+
+        expect(expected).toMatchObject([
+          [ANSWER, "gloups.timer.2", { shouldShowBanner: true }],
+          [ANSWER, "gloups.reminder.journal", { shouldShowBanner: false }],
+        ]);
+        expect(calls).toStrictEqual(expected);
+      })
+    );
 
     it.effect("a reminder tapped", () =>
       Effect.gen(function* () {

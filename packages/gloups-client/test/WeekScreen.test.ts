@@ -2,13 +2,13 @@ import { dayOf } from '@gloups/domain/Day/Day.id';
 import { PlanMeal } from '@gloups/domain/Day/PlanMeal.command';
 import { addDays } from '@gloups/domain/rules/calendar';
 import { planOf } from '@gloups/domain/rules/planned';
+import { eventually } from '@gloups/domain/testing/turns';
 import { it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import * as Schema from 'effect/Schema';
-import * as TestClock from 'effect/testing/TestClock';
 import * as Command from 'effect/ui/Command';
 import * as Component from 'effect/ui/Component';
 import { Html } from 'effect/ui/html';
@@ -45,7 +45,7 @@ const WeekScreen = Html.component({
   update: {
     ClickedPlan: ($) =>
       $.run(
-        Keep.make({ draft: { write: soup }, commandId: 'c-1' }).pipe(
+        Keep.make({ drafts: [{ write: soup }] }).pipe(
           Command.match({ onSuccess: () => Message.Told(), onFailure: () => Message.Told() }),
         ),
       ),
@@ -86,9 +86,7 @@ it.effect('a week shows what is planned at once with no network, and what is pla
     yield* Effect.scoped(
       Effect.gen(function* () {
         const play = yield* open;
-        const later = TestClock.withLive(Effect.sleep('10 millis'));
-        const isThere = play.expect(plans).toHaveText('Lentils,,,,,,');
-        yield* Effect.retry(isThere, { times: 500, while: () => Effect.as(later, true) });
+        yield* eventually(play.expect(plans).toHaveText('Lentils,,,,,,'));
       }),
     );
 

@@ -1,4 +1,4 @@
-export interface SampleRow {
+interface SampleRow {
   label: string;
   value: string;
 }

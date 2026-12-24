@@ -11,19 +11,21 @@ import type { Estimated } from '../src/Ai/Estimation.ts';
 import { AiFailure } from '../src/Ai/Failure.ts';
 import type { CorrectionRequest, MealReader, TextRequest } from '../src/Ai/MealReader.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';
+import { ProfileSaved } from '../src/Body/SaveProfile.command.ts';
+import { SetTimeZone } from '../src/Body/SetTimeZone.command.ts';
 import { HealthSynced } from '../src/Body/SyncHealth.command.ts';
 import { CoachThread } from '../src/Coach/CoachThread.aggregate.ts';
 import { CoachTurn } from '../src/Coach/CoachTurn.aggregate.ts';
 import { CoachTurnSheet } from '../src/Coach/CoachTurnSheet.view.ts';
 import { Conversation } from '../src/Coach/Conversation.view.ts';
-import { type Gesture, KeepCoachGesture, MealTouched } from '../src/Coach/KeepCoachGesture.command.ts';
+import { type Gesture, KeepCoachGesture, MealChanged, MealTouched } from '../src/Coach/KeepCoachGesture.command.ts';
 import { CoachAnalysisReserved, ReserveCoachAnalysis } from '../src/Coach/ReserveCoachAnalysis.command.ts';
 import { SetLever } from '../src/Coach/SetLever.command.ts';
 import { TurnClosed } from '../src/Coach/TurnClosed.rejection.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
 import { dayOf } from '../src/Day/Day.id.ts';
 import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
-import { linesOf, newMeal } from '../src/Day/Meal.ts';
+import { linesOf, newMeal, plateOf } from '../src/Day/Meal.ts';
 import { MealNotFound } from '../src/Day/MealNotFound.rejection.ts';
 import { MealCorrected } from '../src/Day/RecordEstimate.command.ts';
 import { MealRemoved, RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
@@ -39,6 +41,18 @@ const thread = CoachThread.ref(sam);
 const account = Account.ref(sam);
 const today = Day.ref(dayOf(sam, '2026-12-21'));
 const yesterday = Day.ref(dayOf(sam, '2026-12-20'));
+const anyProfile = {
+  sex: 'female',
+  birthYear: 1990,
+  heightCm: 168,
+  weightKg: 70,
+  activityLevel: 'light',
+  goal: 'maintain',
+  rateKgPerWeek: 0,
+  targetWeightKg: null,
+  expecting: false,
+  skippedMoments: [],
+} as const;
 const start = [Story.clock(noon), asSam] as const;
 
 const milk: Food = {
@@ -69,7 +83,7 @@ const touched = (meal: Partial<CoachMeal> = {}, callId = 'call-1') =>
   MealTouched.make({ callId, meal: { ...coffee, ...meal } });
 const analysis = (callId = 'call-1') => AnalysisReserved.make({ runId: `${one}/${callId}`, on: '2026-12-21' });
 const setAside = (callId = 'call-1') => CoachAnalysisReserved.make({ callId });
-const returned = (callId = 'call-1') => AnalysisReturned.make({ runId: `${one}/${callId}` });
+const returned = (wasted: boolean) => AnalysisReturned.make({ runId: `${one}/call-1`, wasted });
 
 type Actions = CoachActions['Service'];
 /** A gesture, told as the title of the meal it touched, or as why it was refused. */
@@ -134,6 +148,24 @@ describe('logMeal', () => {
     );
   });
 
+  it.effect('files it on the day the phone shows, wherever they travelled since the profile was made', () => {
+    // Half past nine in the evening in New York, and the day after in Paris.
+    const evening = Date.UTC(2026, 11, 22, 2, 30);
+    const profile = { ...anyProfile, timeZone: 'Europe/Paris' };
+    const body = Body.ref(sam);
+    return coach({ voice: logs, reader: reading(cafe) })(
+      Story.clock(evening),
+      asSam,
+      Story.given(body, ProfileSaved.make({ profile })),
+      Story.when(SetTimeZone.make({ person: sam, timeZone: 'America/New_York' })),
+      Story.then(body, ProfileSaved.make({ profile: { ...profile, timeZone: 'America/New_York' } })),
+      ask(one),
+      ...turns('Café au lait logged', setAside(), touched()),
+      Story.then(account, reserved(one), AnalysisReserved.make({ runId: `${one}/call-1`, on: '2026-12-22' })),
+      Story.then(today, logged({ eatenAt: evening })),
+    );
+  });
+
   it.effect('puts a meal told late at the hour it belongs to', () =>
     coach({ voice: logs, reader: reading({ ...cafe, estimation: { ...cafe.estimation, mealType: 'breakfast' } }) })(
       ...start,
@@ -193,17 +225,17 @@ describe('logMeal', () => {
 
   it.effect('gives the analysis back when there was no food in it, or no answer', () =>
     Effect.gen(function* () {
-      const story = (reader: Partial<MealReader['Service']>, reason: string) =>
+      const story = (reader: Partial<MealReader['Service']>, reason: string, wasted: boolean) =>
         coach({ voice: logs, reader })(
           ...start,
           ask(one),
           // The turn gives it back once more when it ends, which changes nothing.
           Story.then(turn, asked(), began(), setAside(), said({ text: reason, unspent: [`${one}/call-1`] })),
           Story.then(thread, ...wentBy(one)),
-          Story.then(account, reserved(one), analysis(), returned()),
+          Story.then(account, reserved(one), analysis(), returned(wasted)),
         );
-      yield* story(reading({ ...cafe, estimation: { ...cafe.estimation, notFood: true } }), 'no_food');
-      yield* story({ text: () => AiFailure.make({ code: 'ai_overloaded' }) }, 'failed');
+      yield* story(reading({ ...cafe, estimation: { ...cafe.estimation, notFood: true } }), 'no_food', true);
+      yield* story({ text: () => AiFailure.make({ code: 'ai_overloaded' }) }, 'failed', false);
     }),
   );
 });
@@ -459,13 +491,32 @@ describe('a gesture', () => {
     coach()(Story.given(turn, asked(), began()), keep(remove), Story.rejected(MealNotFound.make())),
   );
 
+  it.effect('leaves a meal alone that was changed while the model was putting it right', () => {
+    const read = meal({ id: 'm-1', eatenAt: noon, foods: [rice] });
+    return coach()(
+      Story.given(today, MealLogged.make({ meal: { ...read, title: 'Leftovers' } })),
+      Story.given(turn, asked(), began()),
+      keep({
+        _tag: 'Fix',
+        mealId: 'm-1',
+        words: 'du café',
+        title: 'Café',
+        mealType: 'snack',
+        spread: 0,
+        items: [milk],
+        corrects: plateOf(read),
+      }),
+      Story.rejected(MealChanged.make()),
+    );
+  });
+
   it.effect('puts a meal right as it counts now, whatever was said to be left on the plate', () => {
     const half = { ...meal({ id: 'm-1', eatenAt: noon, foods: [rice] }), eatenShare: 0.5 };
     const items = linesOf({ meal: half, foods: [milk] });
     return coach()(
       Story.given(today, MealLogged.make({ meal: half })),
       Story.given(turn, asked(), began()),
-      keep({ _tag: 'Fix', mealId: 'm-1', words: 'du café', title: 'Café', mealType: 'snack', spread: 0, items: [milk] }),
+      keep({ _tag: 'Fix', mealId: 'm-1', words: 'du café', title: 'Café', mealType: 'snack', spread: 0, items: [milk], corrects: plateOf(half) }),
       Story.then(
         today,
         MealCorrected.make({

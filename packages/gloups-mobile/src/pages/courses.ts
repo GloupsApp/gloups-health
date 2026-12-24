@@ -2,12 +2,14 @@ import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Share from "@effect/ui-native/kit/Share";
 import * as Native from "@effect/ui-native/Native";
 import { SavedShopping } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { Keep, Waiting } from "@gloups/client/waiting";
 import type { Draft } from "@gloups/client/Write";
+import { ChangePantry } from "@gloups/domain/Kitchen/ChangePantry.command";
 import { CheckShoppingItem } from "@gloups/domain/Kitchen/CheckShoppingItem.command";
-import { ClearShopping } from "@gloups/domain/Kitchen/ClearShopping.command";
-import { RemoveShoppingItem } from "@gloups/domain/Kitchen/RemoveShoppingItem.command";
-import { SetPantry } from "@gloups/domain/Kitchen/SetPantry.command";
+import {
+  MAX_REMOVED,
+  RemoveShoppingItems,
+} from "@gloups/domain/Kitchen/RemoveShoppingItems.command";
 import type { PersonId } from "@gloups/domain/Person.id";
 import * as Arr from "effect/Array";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -23,6 +25,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { GloupMark } from "#drawings/GloupMark";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -30,7 +33,6 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import {
-  Card,
   confirm,
   Line,
   sayTrouble,
@@ -38,10 +40,9 @@ import {
   Ticked,
   Unreached,
 } from "#plans/components/parts";
-import { Now, onNow } from "#plans/now";
 import { isUnreached, shoppingOf, toBuy } from "#plans/sheets";
 import { SignedIn } from "#session/components/SignedIn";
-import * as Commands from "#shopping/commands";
+import { AddLine, AddLineLive } from "#shopping/commands";
 import { AddField } from "#shopping/components/AddField";
 import {
   aboutLine,
@@ -51,13 +52,14 @@ import {
   sharedText,
   type ShoppingLine,
 } from "#shopping/lines";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
 const ids = Schema.Array(Schema.String);
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   PressedLine: { ids, checked: Schema.Boolean },
   HeldLine: { ids, name: Schema.String },
   AnsweredHeld: {
@@ -68,7 +70,8 @@ const Message = UiSchema.TaggedEnum({
   Added: { name: Schema.String },
   PressedShare: { text: Schema.String },
   PressedClear: {},
-  AnsweredClear: { sure: Schema.Boolean },
+  /** The lines that were on the screen, and not one another phone adds since. */
+  AnsweredClear: { ids, sure: Schema.Boolean },
   PressedPantry: {},
   PressedShop: {},
   PressedRetry: {},
@@ -87,25 +90,22 @@ const kept = Command.match({
   onSuccess: () => Message.Ended({ isKept: true }),
 });
 
-/** What the pantry takes: a word covers every line that has one starting with it. */
+/** The longest word the pantry takes: it covers every line that has one starting with it. */
 const PANTRY_WORD = 40;
-const PANTRY_WORDS = 80;
 
-/** Always at home from now on. A pantry that is full keeps what it was told last. */
-const withPantry = (
-  person: PersonId,
-  pantry: readonly string[],
-  name: string
-): Draft => {
-  const word = Str.trim(Str.slice(0, PANTRY_WORD)(Str.toLowerCase(name)));
+/** Always at home from now on. */
+const atHome = (person: PersonId, name: string): Draft => ({
+  write: ChangePantry.make({
+    add: [Str.slice(0, PANTRY_WORD)(Str.trim(name))],
+    person,
+    remove: [],
+  }),
+});
 
-  return {
-    write: SetPantry.make({
-      pantry: Arr.takeRight(Arr.append(pantry, word), PANTRY_WORDS),
-      person,
-    }),
-  };
-};
+const without = (person: PersonId, itemIds: readonly string[]): Draft[] =>
+  Arr.map(Arr.chunksOf(itemIds, MAX_REMOVED), (some) => ({
+    write: RemoveShoppingItems.make({ itemIds: some, person }),
+  }));
 
 const Row = (
   h: Look<Message>,
@@ -213,10 +213,10 @@ const Actions = (
  * The list, aisle by aisle in the order a shop is walked, what tonight needs
  * tagged. Nothing empties itself: clearing is the person's own gesture.
  */
-export const CoursesPageNoDeps = Native.component({
+const CoursesPageNoDeps = Native.component({
   name: "CoursesPage",
   /** The clock is null until it is read. */
-  model: Schema.Struct({ now: Schema.NullOr(Now) }),
+  model: Schema.Struct({ now: Schema.NullOr(PhoneTime) }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
   queries: {
@@ -228,44 +228,29 @@ export const CoursesPageNoDeps = Native.component({
   },
 }).make({
   init: () => ({ now: null }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     Added: ($, { name }) =>
-      $.run(Commands.AddLine.make({ name, person: $.reads.person }).pipe(kept)),
-    AnsweredClear: ($, { sure }) =>
+      $.run(AddLine.make({ name, person: $.reads.person }).pipe(kept)),
+    AnsweredClear: ($, { ids: items, sure }) =>
       sure
         ? $.run(
-            Commands.KeepAll.make({
-              drafts: [
-                {
-                  write: ClearShopping.make({
-                    onlyChecked: false,
-                    person: $.reads.person,
-                  }),
-                },
-              ],
-            }).pipe(kept)
+            Keep.make({ drafts: without($.reads.person, items) }).pipe(kept)
           )
         : $.model,
     AnsweredHeld: ($, { ids: items, name, wanted }) => {
       const { person } = $.reads;
-      const { outbox, shopping } = $.queries;
 
       if (wanted === null) {
         return $.model;
       }
 
-      const removed = Arr.map(items, (itemId): Draft => ({
-        write: RemoveShoppingItem.make({ itemId, person }),
-      }));
-      const { pantry } = shoppingOf({ outbox, person, shopping });
+      const removed = without(person, items);
 
       return $.run(
-        Commands.KeepAll.make({
+        Keep.make({
           drafts:
-            wanted === "pantry"
-              ? [withPantry(person, pantry, name), ...removed]
-              : removed,
+            wanted === "pantry" ? [atHome(person, name), ...removed] : removed,
         }).pipe(kept)
       );
     },
@@ -310,6 +295,12 @@ export const CoursesPageNoDeps = Native.component({
     },
     PressedClear: ($) => {
       const { language } = $.reads.app;
+      const { outbox, shopping } = $.queries;
+      const { items } = shoppingOf({
+        outbox,
+        person: $.reads.person,
+        shopping,
+      });
 
       return $.run(
         confirm({
@@ -320,6 +311,7 @@ export const CoursesPageNoDeps = Native.component({
         }).pipe(
           Command.map((pressed) =>
             Message.AnsweredClear({
+              ids: Arr.map(items, ({ id }) => id),
               sure: Result.getOrUndefined(pressed) === "confirm",
             })
           )
@@ -329,7 +321,7 @@ export const CoursesPageNoDeps = Native.component({
     PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
     PressedLine: ($, { checked, ids: items }) =>
       $.run(
-        Commands.KeepAll.make({
+        Keep.make({
           drafts: Arr.map(items, (itemId) => ({
             write: CheckShoppingItem.make({
               checked,
@@ -406,7 +398,7 @@ export const CoursesPageNoDeps = Native.component({
               Eyebrow(h)
                 .style({ paddingHorizontal: space.lg })
                 .children(t(language, `planning.courses.aisles.${aisle}`)),
-              Card(h).children(
+              Group(h).children(
                 Arr.map(lines, (line, index) => Row(h, { index, line }))
               )
             )
@@ -462,5 +454,5 @@ export const CoursesPageNoDeps = Native.component({
 });
 
 export const CoursesPage = CoursesPageNoDeps.pipe(
-  Component.provide(Commands.layer)
+  Component.provide(AddLineLive)
 );

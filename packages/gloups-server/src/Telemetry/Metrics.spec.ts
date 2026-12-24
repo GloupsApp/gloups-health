@@ -94,6 +94,9 @@ check(
     const [passed] = yield* Effect.void.pipe(observed, counted);
     const [failed] = yield* SyntheticFailure.make({ text: 'synthetic' }).pipe(Effect.fail, observed, counted);
     expect(passed?.attributes).toEqual({ ...labels, outcome: 'ok' });
+    // Someone who closes the page is not a failure of the food database.
+    const [left] = yield* Effect.interrupt.pipe(observed, counted);
     expect(failed?.attributes).toEqual({ ...labels, outcome: 'error' });
+    expect(left?.attributes).toEqual({ ...labels, outcome: 'cancelled' });
   }),
 );

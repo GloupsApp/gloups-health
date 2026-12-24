@@ -79,129 +79,123 @@ export class HealthMeals extends Context.Service<
     /** Writes a weigh-in typed in Gloups, at the instant the journal keeps. */
     readonly writeWeight: (reading: WeightReading) => Effect.Effect<void>;
   }
->()("@gloups/mobile/sync/HealthMeals") {
-  static readonly layer = (person: PersonId) =>
-    Layer.effect(
-      this,
-      Effect.gen(function* () {
-        const health = yield* HealthStore;
-        const store = yield* KeyValueStore.KeyValueStore;
-        const own = yield* Layer.build(personStore(person)).pipe(
-          Effect.map(Context.get(KeyValueStore.KeyValueStore))
-        );
+>()("@gloups/mobile/sync/HealthMeals") {}
 
-        // Kept across launches, or each would write every day it shows again.
-        let written: Written = yield* own.get(KEY).pipe(
-          Effect.flatMap((stored) =>
-            Schema.decodeEffect(Stored)(stored ?? "{}")
-          ),
-          Effect.orElseSucceed(() => ({}))
-        );
+export const healthMealsLive = (person: PersonId) =>
+  Layer.effect(
+    HealthMeals,
+    Effect.gen(function* () {
+      const health = yield* HealthStore;
+      const store = yield* KeyValueStore.KeyValueStore;
+      const own = yield* Layer.build(personStore(person)).pipe(
+        Effect.map(Context.get(KeyValueStore.KeyValueStore))
+      );
 
-        const wants = (kind: "writeMeals" | "writeWeights") =>
-          Effect.gen(function* () {
-            return (
-              (yield* isHealthConnected) &&
-              (yield* healthPreferences)[kind] &&
-              (yield* health.isAvailable)
-            );
-          }).pipe(Effect.provideService(KeyValueStore.KeyValueStore, store));
+      // Kept across launches, or each would write every day it shows again.
+      let written: Written = yield* own.get(KEY).pipe(
+        Effect.flatMap((stored) => Schema.decodeEffect(Stored)(stored ?? "{}")),
+        Effect.orElseSucceed(() => ({}))
+      );
 
-        const write = Effect.fnUntraced(function* (
-          on: string,
-          meal: MealExport
-        ) {
-          const isWhole = yield* Effect.isSuccess(health.writeMeal(meal));
-          written = Rec.set(written, meal.id, {
-            on,
-            figures: isWhole ? figuresOf(meal) : null,
-          });
-        });
-
-        const forget = (id: string) =>
-          health.forgetMeal(id).pipe(
-            Effect.andThen(
-              Effect.sync(() => {
-                written = Rec.remove(written, id);
-              })
-            ),
-            // Asked again the next time the day shows.
-            Effect.ignore
+      const wants = (kind: "writeMeals" | "writeWeights") =>
+        Effect.gen(function* () {
+          return (
+            (yield* isHealthConnected) &&
+            (yield* healthPreferences)[kind] &&
+            (yield* health.isAvailable)
           );
+        }).pipe(Effect.provideService(KeyValueStore.KeyValueStore, store));
 
-        const remember = Effect.suspend(() =>
-          Schema.encodeEffect(Stored)(written)
-        ).pipe(
-          Effect.flatMap((json) => own.set(KEY, json)),
-          // At worst the next launch writes them again.
+      const write = Effect.fnUntraced(function* (on: string, meal: MealExport) {
+        const isWhole = yield* Effect.isSuccess(health.writeMeal(meal));
+        written = Rec.set(written, meal.id, {
+          on,
+          figures: isWhole ? figuresOf(meal) : null,
+        });
+      });
+
+      const forget = (id: string) =>
+        health.forgetMeal(id).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              written = Rec.remove(written, id);
+            })
+          ),
+          // Asked again the next time the day shows.
           Effect.ignore
         );
 
-        // One day at a time: a write takes a meal out, then puts it back.
-        const turn = yield* Semaphore.make(1);
+      const remember = Effect.suspend(() =>
+        Schema.encodeEffect(Stored)(written)
+      ).pipe(
+        Effect.flatMap((json) => own.set(KEY, json)),
+        // At worst the next launch writes them again.
+        Effect.ignore
+      );
 
-        const mirror = Effect.fn("HealthMeals.mirror")(
-          function* (day: DayId, { meals }: DayState) {
-            if (!(yield* wants("writeMeals"))) {
-              return;
-            }
+      // One day at a time: a write takes a meal out, then puts it back.
+      const turn = yield* Semaphore.make(1);
 
-            const before = written;
-            const on = dateOf(day);
-            const changed = Arr.filter(
-              Arr.map(meals, exportOf),
-              (meal) =>
-                !Equal.equals(before[meal.id], { on, figures: figuresOf(meal) })
-            );
-            // One that moved to another day was written there under that day.
-            const gone = Arr.filter(
-              Rec.keys(before),
-              (id) =>
-                before[id]?.on === on &&
-                !Arr.some(meals, (one) => one.id === id)
-            );
+      const mirror = Effect.fn("HealthMeals.mirror")(
+        function* (day: DayId, { meals }: DayState) {
+          if (!(yield* wants("writeMeals"))) {
+            return;
+          }
 
-            yield* Effect.forEach(gone, forget, {
-              concurrency: 1,
-              discard: true,
+          const before = written;
+          const on = dateOf(day);
+          const changed = Arr.filter(
+            Arr.map(meals, exportOf),
+            (meal) =>
+              !Equal.equals(before[meal.id], { on, figures: figuresOf(meal) })
+          );
+          // One that moved to another day was written there under that day.
+          const gone = Arr.filter(
+            Rec.keys(before),
+            (id) =>
+              before[id]?.on === on && !Arr.some(meals, (one) => one.id === id)
+          );
+
+          yield* Effect.forEach(gone, forget, {
+            concurrency: 1,
+            discard: true,
+          });
+          yield* Effect.forEach(changed, (meal) => write(on, meal), {
+            concurrency: 1,
+            discard: true,
+          });
+
+          if (written !== before) {
+            yield* remember;
+          }
+        },
+        // Native ends a write whoever waits for it: so does what remembers it.
+        (work) => turn.withPermit(Effect.uninterruptible(work))
+      );
+
+      const suspect = Effect.fn("HealthMeals.suspect")(
+        function* (day: DayId, id: string) {
+          if (!Rec.has(written, id) && (yield* wants("writeMeals"))) {
+            written = Rec.set(written, id, {
+              on: dateOf(day),
+              figures: null,
             });
-            yield* Effect.forEach(changed, (meal) => write(on, meal), {
-              concurrency: 1,
-              discard: true,
-            });
+            yield* remember;
+          }
+        },
+        (work) => turn.withPermit(Effect.uninterruptible(work))
+      );
 
-            if (written !== before) {
-              yield* remember;
-            }
-          },
-          // Native ends a write whoever waits for it: so does what remembers it.
-          (work) => turn.withPermit(Effect.uninterruptible(work))
-        );
-
-        const suspect = Effect.fn("HealthMeals.suspect")(
-          function* (day: DayId, id: string) {
-            if (!Rec.has(written, id) && (yield* wants("writeMeals"))) {
-              written = Rec.set(written, id, {
-                on: dateOf(day),
-                figures: null,
-              });
-              yield* remember;
-            }
-          },
-          (work) => turn.withPermit(Effect.uninterruptible(work))
-        );
-
-        return HealthMeals.of({
-          mirror,
-          suspect,
-          writeWeight: Effect.fn("HealthMeals.writeWeight")(function* (
-            reading: WeightReading
-          ) {
-            if (yield* wants("writeWeights")) {
-              yield* Effect.ignore(health.writeWeight(reading));
-            }
-          }),
-        });
-      })
-    );
-}
+      return HealthMeals.of({
+        mirror,
+        suspect,
+        writeWeight: Effect.fn("HealthMeals.writeWeight")(function* (
+          reading: WeightReading
+        ) {
+          if (yield* wants("writeWeights")) {
+            yield* Effect.ignore(health.writeWeight(reading));
+          }
+        }),
+      });
+    })
+  );

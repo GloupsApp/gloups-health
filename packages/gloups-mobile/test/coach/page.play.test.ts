@@ -6,6 +6,7 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { MealLogged } from "@gloups/domain/Day/LogMeal.command";
 import { newMeal } from "@gloups/domain/Day/Meal";
 import { quotaWeek } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -22,6 +23,7 @@ import {
   eventually,
   monday,
   now,
+  profiled,
   rice,
   sam,
 } from "../sync/journal.ts";
@@ -73,6 +75,20 @@ const startsOver = <E, R>(
     Effect.andThen(presses("New conversation")),
     Effect.andThen(presses("Erase"))
   );
+
+const thread = withProp("keyboardDismissMode")("on-drag");
+
+/** Where the conversation was told to go: to a place, or to its end, animated or not. */
+const movesOf = Effect.map(
+  TestDevice.TestDevice,
+  (device) =>
+    (name = "scrollToEnd") =>
+      Arr.flatMap(device.log(), (entry) =>
+        Predicate.isTagged(entry, "Command") && entry.name === name
+          ? [name === "scrollToEnd" ? entry.args[0] : entry.args]
+          : []
+      )
+);
 
 /** Where a scroll of 400 points is, over 1000. */
 const at = (y: number) => ({
@@ -188,11 +204,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* page.ask("Am I on track?");
         // The network answers a moment after the sheet has gone.
         yield* Effect.forkChild(
-          gate.pipe(
-            Deferred.succeed<void>(undefined),
-            Effect.delay("50 millis"),
-            TestClock.withLive
-          )
+          settled.pipe(Effect.andThen(Deferred.succeed(gate, undefined)))
         );
       }).pipe(Effect.scoped, Effect.provide(phone.app()));
       yield* eventually(
@@ -343,7 +355,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
       yield* Effect.gen(function* () {
         const page = yield* open();
         yield* page.ask("What is left today?");
-        yield* coach.plays(wrote("You"), { fails: true });
+        yield* coach.plays(wrote("You"), { fails: "ai_failed" });
         yield* page.shows(Locator.text("Your question didn't go through"));
         yield* page.play
           .expect(labelled("You: What is left today?"))
@@ -361,6 +373,21 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect(
+    "says it when the free AI is used up, and gives the words back",
+    () =>
+      Effect.gen(function* () {
+        const phone = yield* elevenOClock;
+        yield* Effect.gen(function* () {
+          const page = yield* open();
+          yield* page.ask("What is left today?");
+          yield* coach.plays({ fails: "ai_used_up" });
+          yield* page.shows(Locator.text("The free AI is used up for today"));
+          expect(page.field()).toBe("What is left today?");
+        }).pipe(Effect.provide(phone.app()));
+      })
+  );
+
   it.effect("tells of it to whoever is soon back, and not for ever", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
@@ -370,7 +397,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
           Effect.gen(function* () {
             const page = yield* open();
             yield* page.ask("What is left today?");
-            yield* coach.plays(wrote("You"), { fails: true });
+            yield* coach.plays(wrote("You"), { fails: "ai_failed" });
             yield* page.shows(lost);
           })
         );
@@ -586,9 +613,36 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect("takes no question of the card while it answers another", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* profiled();
+      yield* Effect.gen(function* () {
+        const page = yield* open();
+        const card = "Weekly challenge: No challenge this week yet";
+        yield* page.shows(labelled(card));
+        yield* page.ask("What is left today?");
+        yield* coach.plays(wrote("You have"));
+        yield* page.shows(Locator.text("You have"));
+
+        yield* page.press(card);
+        const question = labelled("Am I on track?");
+        yield* page.play.expect(question).toExist();
+        expect(page.props(question)).toMatchObject({
+          accessibilityState: { disabled: true },
+        });
+        yield* coach.plays(answered({ text: "You have plenty." }));
+        yield* page.shows(labelled("Your coach: You have plenty."));
+        yield* page.press("Am I on track?");
+        yield* page.shows(labelled("You: Am I on track for my goal?"));
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
   it.effect("pins the challenge of the week, and asks about it", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
+      yield* profiled();
       const days = yield* Day;
       yield* days.import(monday, [], { commandId: "none" }).pipe(Effect.ignore);
       yield* Effect.gen(function* () {
@@ -609,6 +663,8 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         );
         const card = "Weekly challenge: Log every meal, kept 0 days out of 7";
         yield* page.shows(labelled(card));
+        // The card is there before the coach is done with the question.
+        yield* page.shows(labelled("Your coach: Done."));
         yield* page.press(card);
         yield* page.play.expect(labelled("Monday, to come, today")).toExist();
         yield* page.press("Check in on my challenge");
@@ -674,13 +730,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* coach.plays(answered({ text: "You are." }));
         yield* page.shows(labelled("Your coach: You are."));
 
-        const thread = withProp("keyboardDismissMode")("on-drag");
-        const moves = () =>
-          Arr.flatMap(device.log(), (entry) =>
-            Predicate.isTagged(entry, "Command") && entry.name === "scrollToEnd"
-              ? [entry.args[0]]
-              : []
-          );
+        const moves = yield* movesOf;
         const says = (event: string, payload: object) =>
           page.play.fire(thread, event, payload);
         const before = moves().length;
@@ -703,7 +753,49 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* says("layout", {
           layout: { height: 100, width: 390, x: 0, y: 0 },
         });
-        expect(moves().slice(before)).toStrictEqual([true, false]);
+        // The height is on its way to 100, so native does not know the end yet.
+        expect(moves("scrollTo")).toStrictEqual([[0, 940, true]]);
+        yield* TestClock.adjust("300 millis");
+        yield* TestHost.settle;
+        expect(moves().slice(before)).toStrictEqual([true, true]);
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
+  it.effect("opens again at the end of a conversation still at hand", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const moves = yield* movesOf;
+        yield* Effect.gen(function* () {
+          const page = yield* open();
+          yield* page.ask("Am I on track?");
+          yield* coach.plays(answered({ text: "You are." }));
+          yield* page.shows(labelled("Your coach: You are."));
+        }).pipe(Effect.scoped);
+
+        for (const measuredFirst of [true, false]) {
+          yield* Effect.gen(function* () {
+            const page = yield* open();
+            yield* page.play.expect(labelled("Your coach: You are.")).toExist();
+            const before = moves().length;
+            const laidOut = [
+              ["contentSizeChange", { height: 1000, width: 390 }],
+              ["layout", { layout: { height: 400, width: 390, x: 0, y: 0 } }],
+            ] as const;
+            const told = measuredFirst ? laidOut : Arr.reverse(laidOut);
+            yield* Effect.forEach(
+              told,
+              ([event, payload]) => page.play.fire(thread, event, payload),
+              { concurrency: 1 }
+            );
+            yield* TestHost.settle;
+            // At once, and not from the top down.
+            expect(moves().slice(before)).toStrictEqual([false]);
+            yield* TestClock.adjust("1 second");
+            expect(moves("scrollTo")).toStrictEqual([]);
+          }).pipe(Effect.scoped);
+        }
       }).pipe(Effect.provide(phone.app()));
     })
   );

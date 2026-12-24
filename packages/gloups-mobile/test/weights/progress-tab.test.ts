@@ -21,6 +21,7 @@ import { AppRoute } from "../../src/routes.ts";
 import { HealthSync } from "../../src/sync/HealthSync.ts";
 import { labelled } from "../kit/bench.ts";
 import {
+  aMoment,
   date,
   eventually,
   makePhone,
@@ -29,9 +30,11 @@ import {
   sam,
 } from "../sync/journal.ts";
 import { plain } from "./reports.ts";
-import { breaks, onPage, phone, weighed } from "./session.ts";
+import { breaks, onPage, phone, unweighed, weighed } from "./session.ts";
 
 const page = (h: Look<never>) => ProgressTab(h, {});
+
+type Phone = Effect.Success<typeof makePhone>;
 
 /** The label of what a screen reader finds, whatever its spaces. */
 const heard = (words: RegExp) =>
@@ -94,9 +97,11 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
         yield* play.expect(heard(/^Weight curve/u)).toExist();
         yield* play.fire(heard(/^Weight curve/u), "press", { x: 0, y: 0 });
         yield* tap("Coach");
+        yield* tap("Calculations and sources");
         expect(visited()).toMatchObject([
           AppRoute.Weight(),
           AppRoute.Coach({ search: {} }),
+          AppRoute.Sources(),
         ]);
       })
     )
@@ -114,10 +119,24 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     )
   );
 
-  it.effect("says what is missing to someone who never weighed in", () =>
+  it.effect("counts against no goal while it does not know theirs", () =>
     onPage(page, {}, ({ play, shows }) =>
       Effect.gen(function* () {
-        yield* shows(Locator.text("No weigh-in yet"));
+        yield* Effect.repeat(aMoment, { times: 2 });
+        yield* shows(Locator.tag("activityIndicator"));
+        yield* play.expect(Locator.text("Your week")).toBeAbsent();
+
+        // A spinner for ever would leave them no way out.
+        yield* TestClock.adjust("3 seconds");
+        yield* shows(labelled("Try again"));
+      })
+    )
+  );
+
+  it.effect("says what is missing to someone who never weighed in", () =>
+    onPage(page, { seed: unweighed }, ({ play, shows }) =>
+      Effect.gen(function* () {
+        yield* shows(Locator.text("3 more weigh-ins to draw your path"));
         yield* play.expect(heard(/^Weight curve/u)).toBeAbsent();
         yield* play.expect(heard(/weigh-ins/u)).toBeAbsent();
         yield* play.expect(labelled("Why your weight moves")).toBeAbsent();
@@ -286,7 +305,7 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
   it.effect("leaves a reading of Health to Health", () => {
     const weights: WeightReading[] = [{ at: now, kg: 73.1 }];
 
-    return onPage(page, { weights }, ({ play, shows, tap }) =>
+    return onPage(page, { seed: unweighed, weights }, ({ play, shows, tap }) =>
       Effect.gen(function* () {
         yield* sync;
         yield* tap("Your weigh-ins, 1");
@@ -336,14 +355,27 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     )
   );
 
-  it.effect("says that it cannot be read, and tries again when asked", () =>
+  it.effect.each([
+    {
+      loses: ({ network }: Phone) => {
+        network.up = false;
+      },
+      says: "No network. Your progress comes back with the connection.",
+    },
+    {
+      loses: ({ network }: Phone) => {
+        network.behind = true;
+      },
+      says: "Couldn't load your progress.",
+    },
+  ])("says why it cannot be read, and tries again: $says", ({ loses, says }) =>
     Effect.gen(function* () {
       const on = yield* makePhone;
-      on.network.up = false;
+      loses(on);
       yield* onPage(page, { on, seed: weighed(28) }, ({ shows, tap }) =>
         Effect.gen(function* () {
-          yield* shows(Locator.text("Couldn't load your progress."));
-          on.network.up = true;
+          yield* shows(Locator.text(says));
+          Object.assign(on.network, { behind: false, up: true });
           yield* tap("Try again");
           yield* shows(Locator.text(/^Average weight/u));
         })
@@ -351,7 +383,20 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     })
   );
 
-  it.effect("starts from the last visit with no network, and says so", () =>
+  it.effect.each([
+    {
+      loses: ({ network }: Phone) => {
+        network.up = false;
+      },
+      says: "No network: your progress as of your last visit.",
+    },
+    {
+      loses: ({ network }: Phone) => {
+        network.behind = true;
+      },
+      says: "The server didn't answer: your progress as of your last visit.",
+    },
+  ])("starts from the last visit, and says why: $says", ({ loses, says }) =>
     Effect.gen(function* () {
       const on = yield* makePhone;
       yield* onPage(page, { on, seed: weighed(28) }, ({ play, shows }) =>
@@ -361,11 +406,16 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
           yield* TestClock.adjust("3 seconds");
         })
       );
-      on.network.up = false;
-      yield* onPage(page, { on }, ({ shows }) =>
+      loses(on);
+      yield* onPage(page, { on }, ({ hides, play, shows }) =>
         Effect.gen(function* () {
           yield* shows(heard(/^Weight curve/u));
-          yield* shows(Locator.text(/as of your last visit/u));
+          yield* shows(Locator.text(says));
+          // It asks again every few seconds, and does not change its mind.
+          yield* TestClock.adjust("12 seconds");
+          yield* play.expect(Locator.text(says)).toExist();
+          Object.assign(on.network, { behind: false, up: true });
+          yield* hides(Locator.text(/last visit/u));
         })
       );
     })

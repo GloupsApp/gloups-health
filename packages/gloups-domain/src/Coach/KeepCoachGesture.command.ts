@@ -5,6 +5,7 @@ import { CoachMeal } from '../Ai/CoachActions.ts';
 import { DayId } from '../Day/Day.id.ts';
 import { Attempt, Id, Name, Spread } from '../Day/limits.ts';
 import { MealLogged } from '../Day/LogMeal.command.ts';
+import { Plate } from '../Day/Meal.ts';
 import { MealNotFound } from '../Day/MealNotFound.rejection.ts';
 import { MealCorrected } from '../Day/RecordEstimate.command.ts';
 import { MealRemoved } from '../Day/RemoveMeal.command.ts';
@@ -27,6 +28,9 @@ const read = {
   items: Schema.Array(Food).check(Schema.isMinLength(1)),
 };
 
+/** The person changed the meal while the model was putting it right: the answer would undo that. */
+export class MealChanged extends Domain.Rejection('MealChanged') {}
+
 export const Gesture = Schema.Union([
   Schema.TaggedStruct('Log', {
     ...read,
@@ -40,6 +44,8 @@ export const Gesture = Schema.Union([
     mealId: Id,
     /** What the person said of it, which the next estimates learn from. */
     words: Schema.String,
+    /** The plate the model put right. */
+    corrects: Plate,
   }),
   Schema.TaggedStruct('Remove', { mealId: Id }),
 ]);
@@ -52,5 +58,5 @@ export type Gesture = typeof Gesture.Type;
 export class KeepCoachGesture extends Domain.Command('KeepCoachGesture', {
   input: { turn: TurnId, attempt: Attempt, callId: Schema.String, day: DayId, gesture: Gesture },
   events: [MealTouched, MealLogged, MealCorrected, MealRemoved],
-  rejects: [TurnClosed, MealNotFound],
+  rejects: [TurnClosed, MealNotFound, MealChanged],
 }) {}

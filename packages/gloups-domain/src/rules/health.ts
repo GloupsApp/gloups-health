@@ -4,7 +4,7 @@ import type { WeighIn } from './body.ts';
 
 export type WeightReading = Pick<WeighIn, 'at' | 'kg'>;
 
-export interface WeightPlan {
+interface WeightPlan {
   readonly writes: WeightReading[];
   readonly skipped: number;
 }

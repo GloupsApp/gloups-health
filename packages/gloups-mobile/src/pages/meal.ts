@@ -1,6 +1,7 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Dimensions from "@effect/ui-native/kit/Dimensions";
+import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import {
@@ -9,7 +10,7 @@ import {
   SavedHabits,
   SavedMe,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
 import { DayMeal } from "@gloups/domain/Day/Meal";
 import {
@@ -34,32 +35,36 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { MealPhoto } from "#cards/MealPhoto";
+import { Unpin, UnpinLive } from "#favorites/commands";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
+import { keyboardOffset } from "#kit/keyboard";
 import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { Toasts, ToastsMessage } from "#kit/Toasts";
 import * as Meals from "#meals/commands";
-import { Card, rule } from "#meals/components/look";
+import { rule } from "#meals/components/look";
 import { MealEditor } from "#meals/components/MealEditor";
 import { seek, type Sought } from "#meals/find";
-import { Moment, onMinute } from "#meals/moment";
-import { answers, entriesOf, mealsOf, sheetOf } from "#meals/saved";
+import { LogKnown, Told } from "#meals/log-known";
+import { answers, mealsOf, sheetOf } from "#meals/saved";
 import { again } from "#meals/usual";
 import { type Action, showActionSheet } from "#native/ActionSheet";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { at: Moment },
+  Ticked: { at: PhoneTime },
   ReadHabits: {},
   Resized: { width: Schema.Finite },
   Moving: { date: IsoDate },
@@ -75,7 +80,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedCorrection: {},
   PressedRepeat: {},
   /** `told` is for a toast, once the page is gone. */
-  Left: { told: Meals.Told },
+  Left: { told: Told },
   FailedRepeat: {},
   AnsweredDelete: { deletes: Schema.Boolean },
   FailedDelete: {},
@@ -134,9 +139,7 @@ const toggledPin = (
   const pinned = pinnedFrom(favorites, { itemId, mealId: meal.id });
 
   if (Option.isSome(pinned)) {
-    return Meals.Unpin.make({ favoriteId: pinned.value.id, person }).pipe(
-      toMessage
-    );
+    return Unpin.make({ favoriteId: pinned.value.id, person }).pipe(toMessage);
   }
 
   return favorites.favorites.length < MAX_FAVORITES
@@ -152,7 +155,7 @@ const soughtIn = ({
   props: { id },
   queries: { days, me, outbox },
 }: {
-  readonly model: { readonly at: Moment | null };
+  readonly model: { readonly at: PhoneTime | null };
   readonly props: { readonly id: string };
   readonly queries: Pick<Seeking, "days" | "outbox"> & {
     readonly me: Parameters<typeof answers>[0];
@@ -203,7 +206,7 @@ const repeated = (
   },
   meal: DayMeal
 ) =>
-  Meals.LogKnown.make({
+  LogKnown.make({
     known: again(meal),
     language,
     mealType: meal.mealType,
@@ -223,7 +226,7 @@ const datesOf = ({
   queries: { habits },
 }: {
   readonly model: {
-    readonly at: Moment | null;
+    readonly at: PhoneTime | null;
     readonly dates: readonly string[];
   };
   readonly props: { readonly id: string };
@@ -251,7 +254,7 @@ const actionsOf = ({
   language,
   meal,
 }: {
-  readonly at: Moment | null;
+  readonly at: PhoneTime | null;
   readonly favorites: FavoritesState;
   readonly language: Language;
   readonly meal: DayMeal;
@@ -313,12 +316,14 @@ const Hero = (
         id: "photo",
         onPress: Message.PressedPhoto(),
       })
-        .prop(
-          "accessibilityLabel",
-          count > 1
-            ? t(language, "logging.meal.photosLabel", { count })
-            : t(language, "logging.productScreen.enlarge")
-        )
+        .props({
+          accessibilityLabel:
+            count > 1
+              ? t(language, "logging.meal.photosLabel", { count })
+              : t(language, "logging.productScreen.enlarge"),
+          // A drawing leads nowhere.
+          accessible: photo !== undefined,
+        })
         .children(
           photo === undefined
             ? DishArt(h, { mealType, radius: 0, size: HERO - 40, title })
@@ -401,7 +406,7 @@ const Menu = (h: Look<Message>, actions: readonly Action[]) => {
 
   return BottomSheet(h, {
     background: color.background,
-    children: Card(h)
+    children: Group(h)
       .style({ paddingLeft: space.lg })
       .children(
         Arr.map(actions, ({ destructive, id, label }, index) =>
@@ -476,13 +481,15 @@ const Page = Native.component({
     ...AppRoute.routes.Meal.search,
   }),
   model: Schema.Struct({
-    at: Schema.NullOr(Moment),
+    at: Schema.NullOr(PhoneTime),
     /** The days it may be on: two while it moves. */
     dates: Schema.Array(IsoDate),
     width: Schema.Finite,
     menu: Schema.Boolean,
     correcting: Schema.Boolean,
     repeating: Schema.Boolean,
+    /** Whether a star is on its way: a second press comes before it is drawn. */
+    pinning: Schema.Boolean,
     failed: Schema.Boolean,
     /** The meal being deleted, still shown while its sheet closes. */
     leaving: Schema.NullOr(DayMeal),
@@ -515,11 +522,12 @@ const Page = Native.component({
     failed: false,
     leaving: null,
     menu: false,
+    pinning: false,
     repeating: false,
     width: 0,
   }),
   subscriptions: () => [
-    onMinute((at) => Message.Ticked({ at })),
+    ticking((at) => Message.Ticked({ at })),
     Dimensions.onChange(({ window }) =>
       Message.Resized({ width: window.width })
     ),
@@ -552,7 +560,7 @@ const Page = Native.component({
           t($.reads.app.language, "logging.meal.deleteFailedBody")
         )
       ),
-    FailedPin: ($) => $.evolve({ failed: true }),
+    FailedPin: ($) => $.evolve({ failed: true, pinning: false }),
     FailedRepeat: ($) =>
       $.evolve({ repeating: false }).run(
         alerted(
@@ -579,14 +587,18 @@ const Page = Native.component({
         case "pin": {
           const pin = toggledPin({ ...favoritesIn($), meal }, null);
 
+          if ($.model.pinning) {
+            return closed;
+          }
+
           return pin === null
             ? $.evolve({ failed: true, menu: false })
-            : $.evolve({ failed: false, menu: false }).run(pin);
+            : $.evolve({ failed: false, menu: false, pinning: true }).run(pin);
         }
         case "again":
-          return $.evolve({ menu: false, repeating: true }).run(
-            repeated($, meal)
-          );
+          return $.model.repeating
+            ? closed
+            : $.evolve({ menu: false, repeating: true }).run(repeated($, meal));
         case "correct":
           return $.evolve({ correcting: true, menu: false });
         // The question is written, not sent: one is spent only on send.
@@ -630,7 +642,7 @@ const Page = Native.component({
           return closed;
       }
     },
-    Pinned: ($) => $.model,
+    Pinned: ($) => $.evolve({ pinning: false }),
     PressedClose: ($) => $.run(back),
     PressedMenu: ($) => {
       const { plate } = soughtIn($);
@@ -672,9 +684,13 @@ const Page = Native.component({
         ? toggledPin({ ...favoritesIn($), meal: plate.meal }, itemId)
         : null;
 
+      if ($.model.pinning) {
+        return $.model;
+      }
+
       return pin === null
         ? $.evolve({ failed: true })
-        : $.evolve({ failed: false }).run(pin);
+        : $.evolve({ failed: false, pinning: true }).run(pin);
     },
     PressedRepeat: ($) => {
       const { plate } = soughtIn($);
@@ -711,7 +727,7 @@ const Page = Native.component({
     // The menu holds the sentence correction, so its wait shows on the button.
     const busy = reread?.kind === "whole" && reread.state === "going";
 
-    return h.view
+    const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
         MealEditor(h, {
@@ -756,34 +772,46 @@ const Page = Native.component({
               }),
           },
         }),
-        h.view
-          .style({
-            flexDirection: "row",
-            justifyContent: "space-between",
-            left: space.screen,
-            pointerEvents: "box-none",
-            position: "absolute",
-            right: space.screen,
-            top: sheetTop(app),
-          })
-          .children(
-            Corner(h, {
-              icon: "close",
-              label: t(language, "common.close"),
-              onPress: Message.PressedClose(),
-              size: 17,
-            }),
-            Corner(h, {
-              busy,
-              icon: "more",
-              label: t(language, "logging.meal.more"),
-              onPress: Message.PressedMenu(),
-              size: 18,
+        // The correction has its own way out.
+        !correcting &&
+          h.view
+            .style({
+              flexDirection: "row",
+              justifyContent: "space-between",
+              left: space.screen,
+              pointerEvents: "box-none",
+              position: "absolute",
+              right: space.screen,
+              top: sheetTop(app),
             })
-          ),
+            .children(
+              Corner(h, {
+                icon: "close",
+                label: t(language, "common.close"),
+                onPress: Message.PressedClose(),
+                size: 17,
+              }),
+              Corner(h, {
+                busy,
+                icon: "more",
+                label: t(language, "logging.meal.more"),
+                onPress: Message.PressedMenu(),
+                size: 18,
+              })
+            ),
         menu && Menu(h, actionsOf({ at, favorites, language, meal, person }))
       );
+
+    return KeyboardAvoidingView(h, {
+      props: {
+        // On iOS the meal scrolls clear of the keyboard, and only the button of
+        // a correction has to be lifted over it.
+        enabled: correcting || app.os === "android",
+        offset: keyboardOffset(app),
+      },
+      view: ({ root }) => root(page),
+    });
   },
 });
 
-export const MealPage = Page.pipe(Component.provide(Meals.layer));
+export const MealPage = Page.pipe(Component.provide([Meals.layer, UnpinLive]));

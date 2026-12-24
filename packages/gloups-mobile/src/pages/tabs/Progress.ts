@@ -10,12 +10,16 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { CoachButton } from "#cards/CoachButton";
+import { SourcesLink } from "#cards/SourcesLink";
+import { TabTitle } from "#cards/TabTitle";
+import { Late } from "#days/components/Late";
+import { failureOf, type Trouble } from "#days/day";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
-import { Heading, Text } from "#kit/Text";
+import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { ToastEffect, Toasts, ToastsMessage } from "#kit/Toasts";
 import { SignedIn } from "#session/components/SignedIn";
@@ -99,11 +103,12 @@ const Fold = (
       })
       .children(
         Icon({ color: color.inkSecondary, name: icon, size: 20 }),
-        Text(h, "body")
-          .prop("numberOfLines", 1)
-          .style({ flex: 1 })
-          .children(label),
-        value !== "" && Text(h, "body", "inkSecondary").children(value),
+        Text(h, "body").style({ flex: 1 }).children(label),
+        // Large text goes to the name first.
+        value !== "" &&
+          Text(h, "body", "inkSecondary")
+            .prop("maxFontSizeMultiplier", 1.4)
+            .children(value),
         h.view
           .style({ transform: [{ rotate: open ? "90deg" : "0deg" }] })
           .children(
@@ -211,20 +216,26 @@ export const ProgressTab = Native.component({
     },
     view: (h, { open, refreshing }) => {
       const { language, scheme } = h.reads.app;
-      const { color, radius, space } = theme(scheme);
+      const { color, space } = theme(scheme);
       const progress = h.queries.progress.pipe(
         AsyncResult.value,
         Option.getOrNull
       );
       const told = progress?.told ?? null;
+      const trouble = progress?.trouble ?? failureOf(h.queries.progress);
 
       if (told === null) {
-        return Unread(h, {
-          failed:
-            progress !== null || AsyncResult.isFailure(h.queries.progress),
-          onRetry: Message.Pulled(),
-          retrying: refreshing,
-        });
+        const unread = (why: Trouble | null) =>
+          Unread(h, {
+            onRetry: Message.Pulled(),
+            retrying: refreshing,
+            trouble: why,
+          });
+
+        // All of it was read, and does not say who they are.
+        return progress !== null && trouble === null
+          ? Late(h, { view: ({ late }) => unread(late ? "server" : null) })
+          : unread(trouble);
       }
 
       const { now, report, targets, weighIns } = told;
@@ -238,38 +249,16 @@ export const ProgressTab = Native.component({
             .refreshing(refreshing)
             .style({ tintColor: color.accent })
             .on("refresh", Message.Pulled()),
-          h.view
-            .style({
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.sm,
-            })
-            .children(
-              Heading(h, "title")
-                .props({
-                  adjustsFontSizeToFit: true,
-                  minimumFontScale: 0.6,
-                  numberOfLines: 1,
-                })
-                .style({ flex: 1 })
-                .children(t(language, "home.progress.screen.title")),
-              CoachButton(h, {})
-            ),
-          progress?.stale === true && StaleNote(h, {}),
+          TabTitle(h, { title: t(language, "home.progress.screen.title") }),
+          trouble !== null && StaleNote(h, trouble),
           Summary(h, {
             now,
             onProfile: Message.PressedProfile(),
             person: h.reads.person,
             report,
           }),
-          h.view
-            .style({
-              backgroundColor: color.card,
-              borderCurve: "continuous",
-              borderRadius: radius.card,
-              marginTop: 12,
-              overflow: "hidden",
-            })
+          Group(h)
+            .style({ marginTop: 12 })
             .children(
               Fold(h, {
                 first: true,
@@ -318,7 +307,10 @@ export const ProgressTab = Native.component({
                     props: { weighIns },
                   }),
               ]
-            )
+            ),
+          h.view
+            .style({ paddingHorizontal: space.lg })
+            .children(SourcesLink(h, { props: { look: "line" } }))
         );
     },
   })

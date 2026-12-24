@@ -52,19 +52,19 @@ const outcome = Effect.match({
 export class SignIn extends Command.Service<SignIn>()("session/SignIn", {
   args: { email: Schema.String, mode: Mode, password: Secret },
   success: SignInMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* makeSignIn() {
-      const auth = yield* WebAuth;
+}) {}
 
-      return ({ mode, ...credentials }) =>
-        (mode === "create"
-          ? auth.createAccount(credentials)
-          : auth.signIn(credentials)
-        ).pipe(outcome);
-    })
-  );
-}
+const SignInLive = SignIn.toLayer(
+  Effect.gen(function* makeSignIn() {
+    const auth = yield* WebAuth;
+
+    return ({ mode, ...credentials }) =>
+      (mode === "create"
+        ? auth.createAccount(credentials)
+        : auth.signIn(credentials)
+      ).pipe(outcome);
+  })
+);
 
 /** Leaves for Google or Apple, which send the person back here signed in. */
 export class ContinueWith extends Command.Service<ContinueWith>()(
@@ -73,16 +73,16 @@ export class ContinueWith extends Command.Service<ContinueWith>()(
     args: { fromAgent: Schema.Boolean, provider: SocialProvider },
     success: SignInMessage,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* makeContinueWith() {
-      const auth = yield* WebAuth;
+) {}
 
-      return ({ fromAgent, provider }) =>
-        auth.continueWith(provider, fromAgent).pipe(outcome);
-    })
-  );
-}
+const ContinueWithLive = ContinueWith.toLayer(
+  Effect.gen(function* makeContinueWith() {
+    const auth = yield* WebAuth;
+
+    return ({ fromAgent, provider }) =>
+      auth.continueWith(provider, fromAgent).pipe(outcome);
+  })
+);
 
 export const SignInPageNoDeps = Html.component({
   message: SignInMessage,
@@ -166,8 +166,12 @@ export const SignInPageNoDeps = Html.component({
           ),
           CardDescription(h).children(
             h.props.fromAgent
-              ? "An assistant asked to connect to your Gloups. Sign in first, then choose what it may do."
-              : "Use the account you have in the Gloups app."
+              ? `An assistant asked to connect to your Gloups. ${
+                  create ? "Create your account" : "Sign in"
+                } first, then choose what it may do.`
+              : create
+                ? "It is the same account in the Gloups app."
+                : "Use the account you have in the Gloups app."
           )
         ),
         CardContent(h)
@@ -288,5 +292,5 @@ export const SignInPageNoDeps = Html.component({
 });
 
 export const SignInPage = SignInPageNoDeps.pipe(
-  Component.provide([SignIn.layer, ContinueWith.layer])
+  Component.provide([SignInLive, ContinueWithLive])
 );

@@ -80,6 +80,17 @@ for (const os of ["ios", "android"] as const) {
       })
     );
 
+    it.effect("only comes forward for a link to the tabs", () =>
+      Effect.gen(function* () {
+        const { open, play } = yield* app;
+        yield* open("week");
+        yield* open("");
+
+        yield* play.expect(sheets).toHaveCount(1);
+        yield* play.expect(Locator.tag("rnsTabs")).toHaveCount(1);
+      })
+    );
+
     it.effect("opens a day over another, each with its own page", () =>
       Effect.gen(function* () {
         const { open, play } = yield* app;

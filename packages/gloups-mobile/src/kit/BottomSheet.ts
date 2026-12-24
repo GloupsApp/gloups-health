@@ -1,3 +1,4 @@
+import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import { Modal } from "@effect/ui-native/kit/Modal";
 import type * as Native from "@effect/ui-native/Native";
 import * as Predicate from "effect/Predicate";
@@ -57,6 +58,64 @@ export const BottomSheet = <Msg, R = never, RT = never>(
       })
     );
 
+  const card = h.view.style({ flex: 1, justifyContent: "flex-end" }).children(
+    // It does not give under the finger, and a screen reader has the OK. It
+    // goes under the card too, or the page shows bright around its corners.
+    h.view
+      .props({ importantForAccessibility: "no" })
+      .style({
+        backgroundColor: overlay.backdrop,
+        bottom: 0,
+        left: 0,
+        position: "absolute",
+        right: 0,
+        top: 0,
+      })
+      .on("press", close),
+    h.view
+      .props({ accessibilityViewIsModal: true })
+      .on("accessibilityEscape", close)
+      .style({
+        backgroundColor: background ?? color.card,
+        borderCurve: "continuous",
+        borderRadius: radius.sheet,
+        gap,
+        marginBottom: MARGIN,
+        marginHorizontal: MARGIN,
+        maxHeight,
+        paddingBottom:
+          Math.max(insets.bottom - MARGIN - space.md, 0) + space.md,
+        paddingHorizontal: space.xl,
+        paddingTop: space.sm,
+        shadowColor: "#000000",
+        shadowOffset: { height: 8, width: 0 },
+        shadowOpacity: 0.18,
+        shadowRadius: 24,
+      })
+      .children(
+        grabber,
+        h.view
+          .style({
+            alignItems: "center",
+            flexDirection: "row",
+            gap: space.md,
+            marginTop: space.sm,
+            minHeight: 44,
+          })
+          .children(
+            h.view
+              .style({ flex: 1 })
+              .children(
+                Predicate.isString(title)
+                  ? Heading(h, "heading").children(title)
+                  : title
+              ),
+            OkButton(h, { compact: true, onPress: close })
+          ),
+        children
+      )
+  );
+
   return Modal(h, {
     animationType: "slide",
     navigationBarTranslucent: true,
@@ -64,54 +123,7 @@ export const BottomSheet = <Msg, R = never, RT = never>(
     statusBarTranslucent: true,
     transparent: true,
   }).children(
-    h.view.style({ flex: 1 }).children(
-      // It does not give under the finger, and a screen reader has the OK.
-      h.view
-        .props({ importantForAccessibility: "no" })
-        .style({ backgroundColor: overlay.backdrop, flex: 1 })
-        .on("press", close),
-      h.view
-        .props({ accessibilityViewIsModal: true })
-        .on("accessibilityEscape", close)
-        .style({
-          backgroundColor: background ?? color.card,
-          borderCurve: "continuous",
-          borderRadius: radius.sheet,
-          gap,
-          marginBottom: MARGIN,
-          marginHorizontal: MARGIN,
-          maxHeight,
-          paddingBottom:
-            Math.max(insets.bottom - MARGIN - space.md, 0) + space.md,
-          paddingHorizontal: space.xl,
-          paddingTop: space.sm,
-          shadowColor: "#000000",
-          shadowOffset: { height: 8, width: 0 },
-          shadowOpacity: 0.18,
-          shadowRadius: 24,
-        })
-        .children(
-          grabber,
-          h.view
-            .style({
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              marginTop: space.sm,
-              minHeight: 44,
-            })
-            .children(
-              h.view
-                .style({ flex: 1 })
-                .children(
-                  Predicate.isString(title)
-                    ? Heading(h, "heading").children(title)
-                    : title
-                ),
-              OkButton(h, { compact: true, onPress: close })
-            ),
-          children
-        )
-    )
+    // One that holds a field would be under the keyboard.
+    KeyboardAvoidingView(h, { view: ({ root }) => root(card) })
   );
 };

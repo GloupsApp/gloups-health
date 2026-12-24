@@ -1,18 +1,23 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedCooking, SavedShopping } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { SavedCooking, SavedShopping, stateOf } from "@gloups/client/saved";
+import { Keep, Waiting } from "@gloups/client/waiting";
+import { dayOf } from "@gloups/domain/Day/Day.id";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { CheckShoppingItem } from "@gloups/domain/Kitchen/CheckShoppingItem.command";
 import {
   currentAt,
   nothingCooking,
 } from "@gloups/domain/Kitchen/Cooking.state";
-import type { CookingSession } from "@gloups/domain/Kitchen/CookingSession";
+import {
+  type CookingSession,
+  datesOf,
+} from "@gloups/domain/Kitchen/CookingSession";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
@@ -27,11 +32,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatMealType } from "#format/format";
 import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
@@ -41,7 +48,6 @@ import { KeepAwake } from "#native/services/KeepAwake";
 import { boxCount, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   confirm,
   Footnote,
   Line,
@@ -50,18 +56,25 @@ import {
   Ticked,
   Unreached,
 } from "#plans/components/parts";
+import {
+  AskToRing,
+  AskToRingLive,
+  AskToRingOnTime,
+  AskToRingOnTimeLive,
+  TimerAlerts,
+} from "#plans/components/TimerAlerts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
-import { Now, onNow } from "#plans/now";
-import { isUnreached, shoppingOf, stateOf } from "#plans/sheets";
+import { isUnreached, shoppingOf } from "#plans/sheets";
+import { alertsOf, timersOf } from "#plans/timer-alerts";
 import { SignedIn } from "#session/components/SignedIn";
-import { KeepAll } from "#shopping/commands";
 import { aboutLine, nameAndQuantity, openFirst, usesOf } from "#shopping/lines";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   ReadProgress: { progress: Schema.NullOr(Kept.Progress) },
   PressedStep: { batchId: Schema.String, step: Schema.Int },
   PressedTimer: {
@@ -74,6 +87,8 @@ const Message = UiSchema.TaggedEnum({
     step: Schema.Int,
     endsAt: Schema.Int,
   },
+  AnsweredRing: { asked: Schema.Boolean },
+  AnsweredOnTime: { allowed: Schema.Boolean },
   PressedShopped: { batchId: Schema.String, shopped: Schema.Boolean },
   PressedItem: { itemId: Schema.String, checked: Schema.Boolean },
   PressedCallOff: { batchId: Schema.String },
@@ -114,6 +129,15 @@ const awake = Subscription.make(
   Stream.unwrap(KeepAwake.use(({ hold }) => Effect.as(hold, Stream.never)))
 );
 
+/** The page's scroll, whose first row stands a little below the clock. */
+const Body = (h: Look<Message>) => {
+  const { insets, os } = h.reads.app;
+
+  return Scroll(h).contentContainerStyle({
+    paddingTop: 6 + (os === "ios" ? 0 : insets.top),
+  });
+};
+
 const Back = (h: Look<Message>) => {
   const { language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
@@ -149,11 +173,12 @@ const CallOff = (
 ) => {
   const label = t(h.reads.app.language, "planning.session.cancel");
 
-  return Card(h).children(
+  return Group(h).children(
     Tap(h, {
       disabled,
       id: "callOff",
       onPress: Message.PressedCallOff({ batchId }),
+      state: { busy: disabled },
     })
       .prop("accessibilityLabel", label)
       .style({ alignItems: "center", justifyContent: "center", minHeight: 50 })
@@ -166,7 +191,7 @@ const Shopping = (h: Look<Message>, items: readonly ShoppingItem[]) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
 
-  return Card(h).children(
+  return Group(h).children(
     Arr.map(items, (item, index) => {
       const { alternative, checked, id, name } = item;
       const about = aboutLine({ alternative, language, usedFor: usesOf(item) });
@@ -322,7 +347,7 @@ const Boxes = (h: Look<Message>, session: CookingSession) => {
       .children(
         t(language, "planning.session.boxing", { boxes: boxCount(session) })
       ),
-    Card(h).children(
+    Group(h).children(
       Arr.map(boxes, ({ date, mealType, recipe, storage }, index) => {
         const moment =
           mealType === "snack"
@@ -360,6 +385,10 @@ const Boxes = (h: Look<Message>, session: CookingSession) => {
       })
     ),
     Footnote(h).children(t(language, "planning.session.cool")),
+    h.view
+      .key("sources")
+      .style({ paddingHorizontal: space.lg })
+      .children(SourcesLink(h, { props: { look: "line" } })),
   ];
 };
 
@@ -462,7 +491,7 @@ const Thread = (
         )
   );
 
-  return Scroll(h)
+  return Body(h)
     .contentContainerStyle({
       // The capsule floats over the end of the list.
       paddingBottom: 110 + (os === "ios" ? 0 : insets.bottom),
@@ -478,7 +507,7 @@ const Thread = (
               Eyebrow(h)
                 .style({ paddingHorizontal: space.lg })
                 .children(t(language, "planning.session.whileCooking")),
-            Card(h).children(
+            Group(h).children(
               Arr.map(places, (place, index) =>
                 Step(h, {
                   index,
@@ -520,7 +549,7 @@ const ToBuy = (
   const bought = Arr.filter(items, ({ checked }) => checked).length;
 
   return [
-    Scroll(h)
+    Body(h)
       .contentContainerStyle({ gap: space.xl, paddingBottom: 24 })
       .children(
         h.view.style({ gap: space.xxs }).children(
@@ -557,15 +586,17 @@ const ToBuy = (
  * its time, the boxes come last. What is ticked and the timers are the phone's:
  * leaving the page, or the app, changes none of them.
  */
-export const BatchSessionPageNoDeps = Native.component({
+const BatchSessionPageNoDeps = Native.component({
   name: "BatchSessionPage",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     /** Whether the phone said how far it is. */
     isRead: Schema.Boolean,
     kept: Schema.NullOr(Kept.Progress),
     leaving: Schema.Boolean,
+    /** How often they answered whether the phone may ring. */
+    answers: Schema.Int,
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -581,26 +612,51 @@ export const BatchSessionPageNoDeps = Native.component({
     },
   },
 }).make({
-  init: () => ({ isRead: false, kept: null, leaving: false, now: null }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now })), awake],
+  init: () => ({
+    answers: 0,
+    isRead: false,
+    kept: null,
+    leaving: false,
+    now: null,
+  }),
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now })), awake],
   update: {
-    AnsweredCallOff: ($, { batchId, sure }) =>
-      sure
-        ? $.evolve({ leaving: true }).run(
-            Kitchen.Tell.make({
-              said: CallOffBatch.make({ batchId, person: $.reads.person }),
-            }).pipe(
-              Command.match({
-                // It is gone already, which is what was wanted.
-                onFailure: ({ refused }) =>
-                  refused
-                    ? Message.CalledOff()
-                    : Message.Failed({ trouble: "server" }),
-                onSuccess: () => Message.CalledOff(),
-              })
-            )
-          )
-        : $.model,
+    AnsweredCallOff: ($, { batchId, sure }) => {
+      const { person } = $.reads;
+
+      if (!sure) {
+        return $.model;
+      }
+
+      const { current } = stateOf($.queries.cooking).pipe(
+        Option.getOrElse(() => nothingCooking)
+      );
+      const dates = current?.id === batchId ? datesOf(current) : [];
+
+      return $.evolve({ leaving: true }).run(
+        Kitchen.Tell.make({
+          days: Arr.map(dates, (date) => dayOf(person, date)),
+          said: CallOffBatch.make({ batchId, person }),
+        }).pipe(
+          Command.match({
+            // It is gone already, which is what was wanted.
+            onFailure: ({ refused }) =>
+              refused
+                ? Message.CalledOff()
+                : Message.Failed({ trouble: "server" }),
+            onSuccess: () => Message.CalledOff(),
+          })
+        )
+      );
+    },
+    AnsweredOnTime: ($, { allowed }) =>
+      allowed ? $.evolve({ answers: Num.increment }) : $.model,
+    AnsweredRing: ($, { asked }) =>
+      (asked ? $.evolve({ answers: Num.increment }) : $).run(
+        AskToRingOnTime.make({ language: $.reads.app.language }).pipe(
+          Command.map((allowed) => Message.AnsweredOnTime({ allowed }))
+        )
+      ),
     // Straight back to the choices, so a new session starts from scratch.
     CalledOff: ($) => $.run(AppRoute.Week.replace().pipe(Command.asNoop)),
     Failed: ($, { trouble }) =>
@@ -630,7 +686,7 @@ export const BatchSessionPageNoDeps = Native.component({
     },
     PressedItem: ($, { checked, itemId }) =>
       $.run(
-        KeepAll.make({
+        Keep.make({
           drafts: [
             {
               write: CheckShoppingItem.make({
@@ -685,7 +741,10 @@ export const BatchSessionPageNoDeps = Native.component({
       };
 
       return $.evolve({ kept: () => kept }).run(
-        Kept.KeepProgress.make({ person: $.reads.person, progress: kept })
+        Kept.KeepProgress.make({ person: $.reads.person, progress: kept }),
+        AskToRing.make({}).pipe(
+          Command.map((asked) => Message.AnsweredRing({ asked }))
+        )
       );
     },
     ToldNow: ($, { now }) => {
@@ -700,7 +759,7 @@ export const BatchSessionPageNoDeps = Native.component({
           );
     },
   },
-  view: (h, { isRead, kept, leaving, now }) => {
+  view: (h, { answers, isRead, kept, leaving, now }) => {
     const { person } = h.reads;
     const { insets, language, scheme } = h.reads.app;
     const { color } = theme(scheme);
@@ -708,17 +767,17 @@ export const BatchSessionPageNoDeps = Native.component({
     const page = h.view.style({ backgroundColor: color.background, flex: 1 });
 
     if (now === null || !isRead || AsyncResult.isInitial(cooking)) {
-      return page.children(Scroll(h).children(Back(h)));
+      return page.children(Body(h).children(Back(h)));
     }
 
     const session = currentAt({
       cooking: stateOf(cooking).pipe(Option.getOrElse(() => nothingCooking)),
-      now: now.at,
+      now: now.now,
     });
 
     if (session === null) {
       return page.children(
-        Scroll(h).children(
+        Body(h).children(
           Back(h),
           !leaving &&
             (isUnreached(cooking)
@@ -738,26 +797,17 @@ export const BatchSessionPageNoDeps = Native.component({
       )
     );
 
-    if (!progress.shopped && items.length > 0) {
-      return page.children(ToBuy(h, { items, leaving, session }));
-    }
-
-    const timers = Arr.flatMap(progress.timers, ({ endsAt, step: place }) => {
-      const step = session.steps[place];
-
-      if (step === undefined || Arr.contains(progress.checked, place)) {
-        return [];
-      }
-
-      const { minutes, recipe, text } = step;
-      const dish = recipe === null ? undefined : session.recipes[recipe];
-
-      return [
-        { endsAt, minutes, name: dish?.title ?? text, step: place, text },
-      ];
+    const timers = timersOf({ progress, session });
+    const alerts = TimerAlerts(h, {
+      props: { alerts: alertsOf({ language, timers }), answers },
     });
 
+    if (!progress.shopped && items.length > 0) {
+      return page.children(alerts, ToBuy(h, { items, leaving, session }));
+    }
+
     return page.children(
+      alerts,
       Thread(h, { items, leaving, progress, session }),
       Arr.isArrayNonEmpty(timers) &&
         TimerCapsule(h, {
@@ -772,5 +822,12 @@ export const BatchSessionPageNoDeps = Native.component({
 });
 
 export const BatchSessionPage = BatchSessionPageNoDeps.pipe(
-  Component.provide(Layer.merge(Kitchen.layer, Kept.layer))
+  Component.provide(
+    Layer.mergeAll(
+      AskToRingLive,
+      AskToRingOnTimeLive,
+      Kept.layer,
+      Kitchen.layer
+    )
+  )
 );

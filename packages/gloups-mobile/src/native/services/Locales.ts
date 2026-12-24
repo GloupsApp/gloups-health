@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { expo } from "./Module.ts";
 
 /** One of the phone's languages. */
-export interface Locale {
+interface Locale {
   /** A language of its own, such as `fr`. */
   readonly languageCode: string | null;
   /** The language and its region, such as `fr-CA`. */

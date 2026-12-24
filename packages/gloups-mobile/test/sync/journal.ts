@@ -6,6 +6,8 @@ import { keptFor } from "@gloups/client/phone";
 import { PhotoServer } from "@gloups/client/photos";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
 import { GiveHealthConsent } from "@gloups/domain/Account/GiveHealthConsent.command";
+import { Body } from "@gloups/domain/Body/Body.aggregate";
+import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
@@ -15,10 +17,12 @@ import { PersonId } from "@gloups/domain/Person.id";
 import { declared, type Food } from "@gloups/domain/rules/meal";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import * as Turns from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
@@ -27,12 +31,13 @@ import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { LogKnownLive } from "../../src/meals/log-known.ts";
 import * as Files from "../../src/native/services/Files.ts";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Widget from "../../src/native/services/Widget.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { RemindersLive } from "../../src/reminders/Reminders.ts";
 import { CONSENT_VERSION } from "../../src/sync/consent.ts";
 import * as WaitingPhotos from "../../src/sync/WaitingPhotos.ts";
 
@@ -86,6 +91,30 @@ export const journal = (person: PersonId = sam) =>
     Layer.provide([Domain.InMemory, Silence])
   );
 
+/** Someone of 80 kilos who holds their weight. */
+export const profiled = (said: Partial<SaveProfile["profile"]> = {}) =>
+  Body.use((bodies) =>
+    bodies.send(
+      SaveProfile.make({
+        person: sam,
+        profile: {
+          activityLevel: "light",
+          birthYear: 1990,
+          expecting: false,
+          goal: "maintain",
+          heightCm: 180,
+          rateKgPerWeek: 0,
+          sex: "male",
+          skippedMoments: [],
+          targetWeightKg: null,
+          timeZone: "UTC",
+          weightKg: 80,
+          ...said,
+        },
+      })
+    )
+  ).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
+
 /** The person agreed to have their health data kept. */
 export const agree = Effect.gen(function* () {
   const accounts = yield* Account;
@@ -101,6 +130,13 @@ const away = RpcClientError.RpcClientError.make({
   }),
 });
 
+const late = Domain.ConsistencyTimeout.make({
+  key: sam,
+  stream: "Day",
+  version: 1,
+  view: "DaySheet",
+});
+
 interface Failure {
   readonly _tag: string;
 }
@@ -112,25 +148,23 @@ interface View {
   ) => Stream.Stream<unknown, Failure>;
 }
 
-/** What the phone holds, and what a test reads of it. */
-export const makePhone = Effect.gen(function* () {
-  const storage = yield* Layer.build(KeyValueStore.layerMemory);
-  const store = Context.get(storage, KeyValueStore.KeyValueStore);
-  const files = new Map<string, Uint8Array>();
-  const scheduled = new Map<string, Notifications.Reminder>();
-  const widget: Widget.TestWidget = {};
-  const network = {
-    breaks: false,
-    /** What the server does, and nobody hears it did. */
-    deaf: new Set<string>(),
-    /** What waits for a reply to come back, by name, one at a time. */
-    slow: new Map<string, Effect.Effect<void>>(),
-    sent: [] as string[],
-    up: true,
-  };
+/** A network that comes and goes. */
+export const makeNetwork = () => ({
+  /** The server answers, only not with what was written since. */
+  behind: false,
+  breaks: false,
+  /** What the server does, and nobody hears it did. */
+  deaf: new Set<string>(),
+  /** What waits for a reply to come back, by name, one at a time. */
+  slow: new Map<string, Effect.Effect<void>>(),
+  sent: [] as string[],
+  up: true,
+});
+export type Network = ReturnType<typeof makeNetwork>;
 
-  /** The journal's client, over a network that comes and goes. */
-  const client = Layer.effect(
+/** The journal's client, over that network. */
+export const overNetwork = (network: Network) =>
+  Layer.effect(
     GloupsApi.Client,
     GloupsApi.Client.useSync((api) => {
       const calls = api as unknown as Readonly<Record<string, Call | View>>;
@@ -148,6 +182,10 @@ export const makePhone = Effect.gen(function* () {
               return away;
             }
 
+            if (network.behind) {
+              return Effect.fail(late);
+            }
+
             const slow = network.slow.get(name) ?? Effect.void;
             network.slow.delete(name);
 
@@ -159,7 +197,8 @@ export const makePhone = Effect.gen(function* () {
 
       return Rec.map(calls, (call, name) =>
         Predicate.isFunction(call)
-          ? over(name, call)
+          ? // A query that answers page by page keeps its other ways to be read.
+            Object.assign(over(name, call), call)
           : {
               ...call,
               snapshot: over(`${name}.snapshot`, call.snapshot),
@@ -171,6 +210,18 @@ export const makePhone = Effect.gen(function* () {
       ) as unknown as typeof api;
     })
   );
+
+/** What the phone holds, and what a test reads of it. */
+export const makePhone = Effect.gen(function* () {
+  const storage = yield* Layer.build(KeyValueStore.layerMemory);
+  const store = Context.get(storage, KeyValueStore.KeyValueStore);
+  const files = new Map<string, Uint8Array>();
+  const scheduled = new Map<
+    string,
+    Notifications.Alert | Notifications.Reminder
+  >();
+  const widget: Widget.TestWidget = {};
+  const network = makeNetwork();
 
   /** The device, which outlives a launch. */
   const device = Layer.mergeAll(
@@ -186,7 +237,7 @@ export const makePhone = Effect.gen(function* () {
       PhotoServer.of({ remove: () => Effect.void, save: () => Effect.void })
     )
   );
-  const launched = Layer.merge(Reminders.layer, WaitingPhotos.layer).pipe(
+  const launched = Layer.merge(RemindersLive, WaitingPhotos.layer).pipe(
     Layer.provideMerge(device)
   );
 
@@ -196,7 +247,7 @@ export const makePhone = Effect.gen(function* () {
     person: PersonId = sam
   ) =>
     keptFor(person).pipe(
-      Layer.provideMerge(client),
+      Layer.provideMerge(overNetwork(network)),
       Layer.provideMerge(health),
       Layer.provideMerge(launched)
     );
@@ -225,18 +276,22 @@ export const eventually = Effect.fnUntraced(function* <A, E, R>(
   read: Effect.Effect<A, E, R>,
   expected: unknown
 ) {
-  for (let turn = 0; turn < 300; turn += 1) {
-    const found = yield* read;
-
-    if (Equal.equals(found, expected)) {
-      return;
-    }
-
-    yield* TestClock.withLive(Effect.sleep("10 millis"));
-  }
-
-  yield* read.pipe(answers(expected));
+  yield* read.pipe(answers(expected), Turns.eventually);
 });
 
 /** Long enough for something to have gone wrong. */
-export const aMoment = TestClock.withLive(Effect.sleep("150 millis"));
+export const aMoment = Turns.settled;
+
+/** What logs a meal known already, with nobody to give a picture. */
+export const logging = LogKnownLive.pipe(
+  Layer.provide(
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(request, new Response("", { status: 404 }))
+        )
+      )
+    )
+  )
+);

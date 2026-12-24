@@ -8,7 +8,7 @@ import {
   SavedHabits,
   SavedMe,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
 import { type Aim, photosOf } from "@gloups/domain/Day/Reading";
 import { MealTip } from "@gloups/domain/Library/tips";
@@ -21,7 +21,6 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Router from "effect/ui/Router";
@@ -32,6 +31,7 @@ import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
+import { keyboardOffset } from "#kit/keyboard";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Heading, Text } from "#kit/Text";
@@ -44,16 +44,18 @@ import { MealEditor } from "#meals/components/MealEditor";
 import { Spoken } from "#meals/components/Spoken";
 import { TroublePanel } from "#meals/components/TroublePanel";
 import { seek } from "#meals/find";
-import { Moment, onMinute } from "#meals/moment";
+import { Told } from "#meals/log-known";
 import type { Trouble } from "#meals/plate";
 import { quotaLabel } from "#meals/quota";
-import { analysesOf, answers, entriesOf, mealsOf, sheetOf } from "#meals/saved";
+import { analysesOf, answers, mealsOf, sheetOf } from "#meals/saved";
+import { SentSentence } from "#meals/SentSentence";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { at: Moment },
+  Ticked: { at: PhoneTime },
   /** The day or the outbox changed. */
   Looked: {},
   Described: { text: Schema.String },
@@ -66,7 +68,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedCorrection: {},
   RanOut: {},
   PressedPhoto: {},
-  LoggedUsual: { told: Meals.Told },
+  LoggedUsual: { told: Told },
   /** The ways on from a question that ended with nothing. */
   PressedRetry: {},
   PressedRestart: {},
@@ -93,7 +95,7 @@ type Seeking = Parameters<typeof seek>[0];
 
 interface Asked {
   readonly model: {
-    readonly at: Moment | null;
+    readonly at: PhoneTime | null;
     readonly mealId: string | null;
   };
   readonly queries: Pick<Seeking, "days" | "outbox"> & {
@@ -137,6 +139,15 @@ const lettingGo = (asked: Asked, isByHand = false) => {
     ? []
     : [Meals.LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop)];
 };
+
+/** What was sent from the camera: only the sheet that opens for it asks. */
+const sentTo = ({
+  model,
+  reads,
+}: {
+  readonly model: { readonly at: PhoneTime | null };
+  readonly reads: { readonly sent: string | null };
+}) => (model.at === null ? reads.sent : null);
 
 /** Asks the model about a sentence. */
 const asking = (
@@ -214,6 +225,7 @@ const Troubled = (
         .contentContainerStyle({
           flexGrow: 1,
           justifyContent: "center",
+          paddingBottom: 24,
           paddingHorizontal: 0,
         })
         .children(
@@ -296,11 +308,9 @@ const Page = Native.component({
   name: "LogPage",
   props: Schema.Struct(AppRoute.routes.Log.search),
   model: Schema.Struct({
-    at: Schema.NullOr(Moment),
+    at: Schema.NullOr(PhoneTime),
     /** What was written, kept for whoever starts over. */
     written: Schema.String,
-    /** A sentence that came with the route, until it is asked about. */
-    waiting: Schema.Boolean,
     sending: Schema.Boolean,
     /** Whether the phone could not store the question. */
     failed: Schema.Boolean,
@@ -316,7 +326,7 @@ const Page = Native.component({
     tips: Schema.Array(MealTip).pipe(Schema.NullOr),
   }),
   message: Message,
-  reads: { app: Ambient, person: SignedIn },
+  reads: { app: Ambient, person: SignedIn, sent: SentSentence },
   queries: {
     body: { query: SavedBody, args: ({ reads }) => ({ person: reads.person }) },
     days: {
@@ -350,11 +360,10 @@ const Page = Native.component({
       ranOut: false,
       sending: false,
       tips: null,
-      waiting: meal === undefined && Str.trim(q).length > 1,
       written: q,
     };
   },
-  subscriptions: () => [onMinute((at) => Message.Ticked({ at }))],
+  subscriptions: () => [ticking((at) => Message.Ticked({ at }))],
   update: {
     // The day it went to, which is not the one the sheet was opened on when
     // midnight has passed since.
@@ -374,7 +383,6 @@ const Page = Native.component({
         : $.evolve({
             failed: false,
             sending: true,
-            waiting: false,
             written: text,
           }).run(asking($, text)),
     FailedAsk: ($) => $.evolve({ failed: true, sending: false }),
@@ -497,18 +505,21 @@ const Page = Native.component({
     ReadTips: ($, { tips }) => $.evolve({ tips: () => tips }),
     Settled: ($) => $.model,
     Ticked: ($, { at }) => {
-      const { dates, waiting, written } = $.model;
+      const { dates } = $.model;
       const ticked = $.evolve({
         at: () => at,
         dates: () =>
           Arr.isReadonlyArrayEmpty(dates)
             ? [$.props.date ?? dayKey(at.now, at.zone)]
             : dates,
-        sending: (sending) => sending || waiting,
-        waiting: false,
       });
+      const sent = sentTo($);
 
-      return waiting ? ticked.run(asking($, Str.trim(written))) : ticked;
+      return sent === null
+        ? ticked
+        : ticked
+            .evolve({ sending: true, written: () => sent })
+            .run(SentSentence.set(null), asking($, sent));
     },
     TookTip: ($, { itemId }) =>
       $.evolve({
@@ -525,18 +536,20 @@ const Page = Native.component({
     const analyses = analysesOf({ at, me: h.queries.me });
     const quota = analyses === null ? null : quotaLabel(analyses, language);
     const sought = soughtIn({ model, queries: h.queries });
+    const sent = sentTo({ model, reads: h.reads });
+    const isSending = sending || sent !== null;
 
     const body = () => {
       if (ranOut) {
         return Troubled(h, { kind: "quota", retries: false });
       }
 
-      if (sending || model.waiting) {
+      if (isSending) {
         return Watching(h, {
           foods: [],
           mealId: "",
           photo: null,
-          says: written,
+          says: sent ?? written,
         });
       }
 
@@ -600,18 +613,21 @@ const Page = Native.component({
         )
       );
       const isToday = dateOf(day) === dayKey(at.now, at.zone);
-      const left = isToday
-        ? daySummary({
-            body: shownBody({
-              entries: entriesOf(h.queries.outbox),
-              person,
-              sheet: sheetOf(h.queries.body),
-            }),
-            date: dateOf(day),
-            day: state,
-            now: at.now,
-          }).remainingKcal
-        : null;
+      const theirs = shownBody({
+        entries: entriesOf(h.queries.outbox),
+        person,
+        sheet: sheetOf(h.queries.body),
+      });
+      // Without a profile, the goal would not be theirs.
+      const left =
+        isToday && theirs.profile !== null
+          ? daySummary({
+              body: theirs,
+              date: dateOf(day),
+              day: state,
+              now: at.now,
+            }).remainingKcal
+          : null;
       const isNearlySpent =
         analyses !== null &&
         analyses.remaining !== null &&
@@ -670,9 +686,10 @@ const Page = Native.component({
         );
     };
 
-    const isComposing = sought === null && !sending && !model.waiting;
+    const isComposing = sought === null && !isSending;
 
     return KeyboardAvoidingView(h, {
+      props: { offset: keyboardOffset(h.reads.app) },
       view: ({ root }) =>
         root(
           Sheet(h, {

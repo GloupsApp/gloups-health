@@ -72,13 +72,17 @@ export const logging = {
     habits: "Usuals",
     hideHabits: "Hide your favorites and usuals",
     noHabits: "Meals you log often show up here, to log again in one tap.",
-    permissionBody:
-      "That’s the whole idea: you snap your plate, we handle the rest. You can also write your meal.",
-    permissionTitle: "Gloups needs the camera",
     pickPhoto: "Pick a photo",
     shoot: "Take the photo",
     showHabits: "Show your favorites and usuals",
     writeInstead: "Write instead",
+  },
+  cameraOff: {
+    barcode:
+      "Gloups needs it to read the barcode, and records nothing. You can also type the code.",
+    photo:
+      "Gloups needs it to take a photo of your meal. You can also describe the meal in words.",
+    title: "The camera is off for Gloups",
   },
   correctionSheet: {
     footer: "Your corrections sharpen the next estimates.",
@@ -102,26 +106,11 @@ export const logging = {
     total: "{{kcal}} calories in all",
   },
   history: {
-    day: "{{weekday}}, {{month}} {{day}}",
     dayLabel: "{{label}}, {{kcal}} calories",
     dayLabelGoal: "{{label}}, {{kcal}} out of {{goal}} calories",
     emptyBody: "Type the name of a meal, a food or a product.",
     emptyTitle: "Nothing yet",
     end: "That’s your whole journal.",
-    months: {
-      april: "April",
-      august: "August",
-      december: "December",
-      february: "February",
-      january: "January",
-      july: "July",
-      june: "June",
-      march: "March",
-      may: "May",
-      november: "November",
-      october: "October",
-      september: "September",
-    },
     notFoundBody: "No meal or product mentions “{{query}}”.",
     notFoundTitle: "Nothing found",
     offline:
@@ -130,15 +119,6 @@ export const logging = {
     searchPlaceholder: "Search your journal",
     title: "Journal",
     today: "Today",
-    weekdays: {
-      friday: "Friday",
-      monday: "Monday",
-      saturday: "Saturday",
-      sunday: "Sunday",
-      thursday: "Thursday",
-      tuesday: "Tuesday",
-      wednesday: "Wednesday",
-    },
     yesterday: "Yesterday",
   },
   itemAlternatives: {
@@ -179,7 +159,7 @@ export const logging = {
         title: "That didn’t work",
       },
       nofood: {
-        body: "Nothing was logged. Analysis not counted.",
+        body: "Nothing was logged. The first five of these a day aren’t counted.",
         title: "I don’t see anything to eat",
       },
       queued: {
@@ -199,8 +179,12 @@ export const logging = {
         title: "Gloups is swamped",
       },
       unreadable: {
-        body: "Too dark, too blurry or out of frame. Analysis not counted.",
+        body: "Too dark, too blurry or out of frame. The first five of these a day aren’t counted.",
         title: "I can’t read this plate",
+      },
+      usedUp: {
+        body: "It’s back after midnight UTC. Log this meal by hand to have it now. Analysis not counted.",
+        title: "The free AI is used up for today",
       },
     },
   },
@@ -247,6 +231,8 @@ export const logging = {
       pin: "Keep as a favorite",
       unpin: "Remove from favorites",
     },
+    changedMeanwhile:
+      "You changed the meal while your correction was being read, so your changes stayed and the correction was left out. Say it again if it still holds.",
     more: "More actions",
     photos: "{{count}} photos",
     photosLabel: "See the {{count}} photos",
@@ -367,7 +353,7 @@ export const logging = {
   },
   productVerdict: {
     capped:
-      "Score capped at 49: contains {{additive}}, an additive EFSA advises against.",
+      "Score capped at {{ceiling}} because of {{additive}}. This limit is our own.",
     ingredients: "Ingredients",
     instead: "Instead",
     learnMore: "{{title}}, learn more",
@@ -385,6 +371,7 @@ export const logging = {
     sameAisle: "same aisle",
     scoreLabel: "Score {{value}} out of 100, {{band}}",
     summary: "{{negative}}, {{positive}}",
+    unknown: "No verdict",
     view: "View {{name}}",
   },
   products: {
@@ -417,7 +404,6 @@ export const logging = {
   scanner: {
     addToList: "Add to the list",
     added: "Added to your list",
-    allow: "Allow",
     backToCamera: "Back to the camera",
     barcode: "Barcode",
     check: "Check off",
@@ -435,8 +421,6 @@ export const logging = {
     onList: "On your list: {{name}}",
     page: "Product page",
     pageLabel: "See the product page",
-    permissionBody: "To read the barcode, nothing else. Nothing is recorded.",
-    permissionTitle: "Gloups needs the camera",
     products_one: "{{count}} product",
     products_other: "{{count}} products",
     search: "Search",

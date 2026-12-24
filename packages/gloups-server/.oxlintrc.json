@@ -17,11 +17,7 @@
       "files": [
         "**/*.spec.ts",
         "test/**",
-        "src/db/migrate.ts",
-        "src/db/database.ts",
-        "src/ai/claude-agent.ts",
-        "src/GloupsWorker.ts",
-        "src/worker.ts"
+        "src/GloupsWorker.ts"
       ],
       "rules": {
         "effecttsgo/strict-effect-provide": "off"

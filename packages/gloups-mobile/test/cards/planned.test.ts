@@ -59,6 +59,13 @@ describe("a planned meal", () => {
       dayName("2026-11-10", en),
       dayName("2026-11-10", { ...fr, weekday: "short" }),
       dayName("2026-11-10", { ...en, weekday: "short" }),
-    ]).toStrictEqual(["mardi 10", "Tuesday 10", "mar. 10", "Tue 10"]);
+      dayName("2027-01-01", fr),
+    ]).toStrictEqual([
+      "mardi 10",
+      "Tuesday 10",
+      "mar. 10",
+      "Tue 10",
+      "vendredi 1er",
+    ]);
   });
 });

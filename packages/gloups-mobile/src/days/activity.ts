@@ -4,7 +4,7 @@ import type { DaySummary } from "@gloups/domain/rules/day";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Str from "effect/String";
 
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 
 type Profile = BodyState["profile"];
@@ -104,9 +104,7 @@ export const readText = ({
 
   if (hours >= 24) {
     return t(language, "details.activity.syncedOn", {
-      when: dateFormat({ day: "numeric", month: "long" }, locale).format(
-        readAt
-      ),
+      when: formatDate(readAt, { day: "numeric", locale, month: "long" }),
     });
   }
 

@@ -77,6 +77,9 @@ const { doneMealId: _made, ...plan } = Plan.fields;
 const aside = Schema.NullOr(atMost(200));
 const sentence = atMost(1_000);
 
+/** The dish on their screen. The model may have named it, at more length than a person. */
+export const DishInput = Schema.Struct({ title: sentence, batchId: Schema.NullOr(atMost(200)) });
+
 /** A plan as someone makes it: only eating it says which meal it became. */
 export const PlanInput = Schema.Struct({
   ...plan,

@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Stream from "effect/Stream";
 
+import { phoneZone } from "#native/phone-zone";
+
 /** Whether the app is in front: now, then each time that changes. */
 export const inFront: Stream.Stream<boolean> = Stream.merge(
   AppState.changes,
@@ -16,11 +18,6 @@ export const inFront: Stream.Stream<boolean> = Stream.merge(
 
 /** Each time the app comes to the front, its start included. */
 export const returns = Stream.filter(inFront, identity);
-
-/** The clock the phone shows, which also cuts Health's days. */
-export const phoneZone = Effect.sync(
-  () => new Intl.DateTimeFormat().resolvedOptions().timeZone
-);
 
 const dateNow = Effect.gen(function* () {
   const zone = yield* phoneZone;

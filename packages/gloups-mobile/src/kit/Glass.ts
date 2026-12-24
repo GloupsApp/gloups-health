@@ -2,7 +2,7 @@ import * as Native from "#native/Glass";
 
 import { type Look, theme } from "./theme.ts";
 
-export interface GlassOptions {
+interface GlassOptions {
   /** Tints the glass, and fills the surface where there is none. */
   readonly tint?: string | undefined;
   /** Fills the surface where there is no glass, in place of `tint`. */

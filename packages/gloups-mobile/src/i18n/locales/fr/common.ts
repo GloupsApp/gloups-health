@@ -22,4 +22,6 @@ export const common: Messages<typeof en> = {
   save: "Enregistrer",
   /** In place of a screen that failed. */
   unavailable: "Cet écran n’a pas pu s’afficher. Réessaie dans un instant.",
+  usedUp:
+    "L’IA gratuite est épuisée pour aujourd’hui. Elle revient après minuit UTC, et rien n'a été décompté.",
 };

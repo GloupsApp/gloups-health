@@ -16,6 +16,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { formatCalories, formatGrams, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -28,7 +29,8 @@ import { Toasts, ToastsMessage } from "#kit/Toasts";
 import { UndoRow } from "#kit/UndoRow";
 import * as Meals from "#meals/commands";
 import { AddFood } from "#meals/components/AddFood";
-import { Card, Dot } from "#meals/components/look";
+import { Dot } from "#meals/components/look";
+import { LogKnown, Told } from "#meals/log-known";
 import { answers } from "#meals/saved";
 import { Haptics } from "#native/services/Haptics";
 import { SignedIn } from "#session/components/SignedIn";
@@ -47,7 +49,7 @@ const Message = UiSchema.TaggedEnum({
   UndidRemove: {},
   ForgotRemoved: {},
   PressedSave: {},
-  Logged: { told: Meals.Told },
+  Logged: { told: Told },
   Failed: {},
   PressedClose: {},
 });
@@ -57,16 +59,16 @@ type Message = typeof Message.Type;
 class FeelFailure extends Command.Service<FeelFailure>()(
   "manual/FeelFailure",
   {}
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Haptics,
-      ({ play }) =>
-        () =>
-          play("error")
-    )
-  );
-}
+) {}
+
+const FeelFailureLive = FeelFailure.toLayer(
+  Effect.map(
+    Haptics,
+    ({ play }) =>
+      () =>
+        play("error")
+  )
+);
 
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
@@ -147,7 +149,7 @@ const Total = (h: Look<Message>, lines: readonly Line[]) => {
   const sum = (figure: "carbG" | "fatG" | "kcal" | "proteinG") =>
     Num.sumAll(Arr.map(lines, ({ food }) => food.portion[figure]));
 
-  return Card(h)
+  return Group(h)
     .style({
       gap: space.xs,
       paddingHorizontal: space.lg,
@@ -242,7 +244,7 @@ const Page = Native.component({
       return saving || !Arr.isReadonlyArrayNonEmpty(lines)
         ? $.model
         : $.evolve({ failed: false, saving: true }).run(
-            Meals.LogKnown.make({
+            LogKnown.make({
               date: $.props.date,
               known: {
                 favorite: null,
@@ -343,7 +345,7 @@ const Page = Native.component({
           Eyebrow(h)
             .style({ paddingHorizontal: space.lg })
             .children(t(language, "logging.manual.foods")),
-          Card(h).children(
+          Group(h).children(
             Arr.map(lines, (line) => FoodLine(h, line)),
             addRow
           ),
@@ -405,5 +407,5 @@ const Page = Native.component({
 });
 
 export const ManualPage = Page.pipe(
-  Component.provide([Meals.layer, FeelFailure.layer])
+  Component.provide([Meals.layer, FeelFailureLive])
 );

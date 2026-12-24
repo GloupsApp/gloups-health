@@ -2,6 +2,7 @@
 // test makes speak.
 import * as InMemory from "@alchemy.run/domain/InMemory";
 import type * as Native from "@effect/ui-native/Native";
+import { expect } from "@effect/vitest";
 import type { Estimation, EstimationItem } from "@gloups/domain/Ai/Estimation";
 import { AiFailure } from "@gloups/domain/Ai/Failure";
 import { MealReader } from "@gloups/domain/Ai/MealReader";
@@ -16,6 +17,7 @@ import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import type { Food } from "@gloups/domain/rules/meal";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -24,12 +26,11 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { FindPhoto } from "../../src/cards/FindPhoto.ts";
-import { ReadProduct } from "../../src/catalogue/queries/ReadProduct.ts";
+import { findPhotoLive } from "../../src/cards/FindPhoto.ts";
+import { ReadProductLive } from "../../src/catalogue/queries/ReadProduct.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
@@ -38,7 +39,14 @@ import * as Photos from "../../src/native/services/Photos.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import { biscuits, holding } from "../catalogue/held.ts";
 import * as Bench from "../kit/bench.ts";
-import { logged, makePhone, monday, sam, setClock } from "../sync/journal.ts";
+import {
+  logged,
+  logging,
+  makePhone,
+  monday,
+  sam,
+  setClock,
+} from "../sync/journal.ts";
 
 type Answer = Written<EstimationItem, Estimation>;
 
@@ -194,12 +202,12 @@ const making = Effect.gen(function* () {
   const played: Haptics.Haptic[] = [];
 
   /** The app, signed in, over the journal. */
-  const app = ReadProduct.layer.pipe(
+  const app = Layer.merge(ReadProductLive, logging).pipe(
     Layer.provideMerge(phone.app()),
     Layer.provideMerge(journal(model)),
     Layer.provideMerge(
       Layer.mergeAll(
-        FindPhoto.layer({
+        findPhotoLive({
           baseUrl: "https://api.example.test",
           token: Effect.succeed(null),
         }),
@@ -270,19 +278,18 @@ export const openIn =
         ...drawn,
         /** Waits for something the journal brings: it answers when it can. */
         shows: (locator: Locator.Locator) =>
-          Effect.gen(function* () {
-            for (let turn = 0; turn < 200; turn += 1) {
-              yield* TestHost.settle;
-
-              if (play.root.all(locator).length > 0) {
-                return;
-              }
-
-              yield* TestClock.withLive(Effect.sleep("10 millis"));
-            }
-
-            yield* play.expect(locator).toExist();
-          }),
+          TestHost.settle.pipe(
+            // Any number of them will do.
+            Effect.andThen(
+              Effect.sync(() => {
+                expect(
+                  play.root.all(locator).length,
+                  locator.description
+                ).toBeGreaterThan(0);
+              })
+            ),
+            eventually
+          ),
       };
     });
 

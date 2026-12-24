@@ -1,5 +1,5 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedHabits, SavedMe } from "@gloups/client/saved";
+import { SavedHabits, SavedMe, stateOf } from "@gloups/client/saved";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { unasked } from "@gloups/domain/Kitchen/KitchenRun.state";
@@ -24,17 +24,17 @@ import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { Chip } from "#kit/Chip";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
-import { AskFailure, KitchenRuns } from "../runs.ts";
-import { accountOf, stateOf } from "../sheets.ts";
+import { AskFailure, breakdownOf, KitchenRuns } from "../runs.ts";
+import { accountOf } from "../sheets.ts";
 import { DAY_MOMENTS } from "../week.ts";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -66,7 +66,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const SlotSheetEvents = UiSchema.TaggedEnum({
+const SlotSheetEvents = UiSchema.TaggedEnum({
   Closed: {},
   /** Ideas are wanted for this moment, under the run of `again` if it was lost. */
   Asked: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
@@ -87,10 +87,11 @@ const answerOf = (
   { failure }: AskedIdeas,
   result: AsyncResult.AsyncResult<typeof unasked, unknown>
 ) => {
-  const { parts, status } = result.pipe(
+  const run = result.pipe(
     AsyncResult.value,
     Option.getOrElse(() => unasked)
   );
+  const { parts, status } = run;
   const ideas = Arr.flatMap(parts, (part) =>
     isTagged(part, "Idea") ? [part.idea] : []
   );
@@ -105,7 +106,7 @@ const answerOf = (
   if (ideas.length === 0 && !writing) {
     return {
       ideas,
-      status: status === "full" ? ("full" as const) : ("error" as const),
+      status: status === "full" ? ("full" as const) : breakdownOf(run),
       taken: true,
     };
   }
@@ -177,6 +178,7 @@ const FAILURES = {
   error: "logging.slotSheet.error",
   full: "logging.slotSheet.full",
   quota: "logging.slotSheet.quota",
+  usedUp: "common.usedUp",
 } as const;
 
 const AskButton = (
@@ -225,14 +227,14 @@ const Ideas = (
 
   const { ideas, status, taken } = answerOf(asked, result);
 
-  if (status === "error" || status === "full" || status === "quota") {
+  if (status !== "ready" && status !== "writing") {
     return h.view
       .style({ gap: 12 })
       .children(
         Notice(h)
           .style({ paddingVertical: space.md })
           .children(t(language, FAILURES[status])),
-        status === "error" &&
+        (status === "error" || status === "usedUp") &&
           AskButton(h, { again: taken ? null : asked.run, free })
       );
   }
@@ -256,7 +258,7 @@ const Ideas = (
           total: IDEAS,
         },
       }),
-      Card(h).children(places)
+      Group(h).children(places)
     );
   }
 
@@ -284,7 +286,7 @@ const Ideas = (
     .style({ flexShrink: 1 })
     .contentContainerStyle({ gap: space.md, paddingBottom: 6 })
     .children(
-      Card(h).children(
+      Group(h).children(
         Arr.map(ideas, (idea, index) =>
           h.view
             .key(`${index}-${idea.title}`)
@@ -296,7 +298,7 @@ const Ideas = (
         places
       ),
       status === "ready" && [
-        Card(h).key("more").children(more),
+        Group(h).key("more").children(more),
         Footnote(h).children(t(language, "logging.slotSheet.pickHint")),
       ]
     );
@@ -335,7 +337,7 @@ const Habits = (
     .style({ flexShrink: 1 })
     .contentContainerStyle({ paddingBottom: 6 })
     .children(
-      Card(h).children(
+      Group(h).children(
         Arr.map(habits, ({ id, times, title, totalKcal }, index) =>
           Tap(h, {
             id: `habit ${id}`,

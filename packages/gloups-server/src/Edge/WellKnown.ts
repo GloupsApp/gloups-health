@@ -1,8 +1,7 @@
-import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { AGENT_SCOPES } from '@gloups/contracts';
-import { RuntimeContext } from 'alchemy';
-import { Context, Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { bindingContext } from '../binding-context.ts';
 import { Auth, MCP_PATH, SIGN_IN_PATH } from '../Identity/Auth.ts';
 import { Settings } from '../Settings.ts';
 
@@ -30,12 +29,14 @@ export const WellKnown = Effect.gen(function* () {
   const auth = yield* Auth;
   const { apiUrl } = yield* Settings;
   if (Option.isNone(auth.agentResource)) return nothing;
-  const host = yield* Effect.context<RuntimeContext>().pipe(Effect.map(Context.pick(RuntimeContext)));
+  const host = yield* bindingContext;
 
   // RFC 8414.
   const server = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const instance = yield* auth.instance;
+    // `Auth` has loaded it by now: named above, it would be part of the Worker's start.
+    const { oauthProviderAuthServerMetadata } = yield* Effect.promise(() => import('@better-auth/oauth-provider'));
     const describe = oauthProviderAuthServerMetadata(instance, { headers: OPEN_TO_ALL });
     const described = yield* Effect.promise(() => describe(new Request(new URL(request.url, apiUrl))));
     return HttpServerResponse.fromWeb(described);
@@ -60,4 +61,4 @@ export const WellKnown = Effect.gen(function* () {
     HttpRouter.add('GET', RESOURCE, resource),
     nothing,
   );
-}).pipe(Layer.unwrap, Layer.provide(RuntimeContext.phantom));
+}).pipe(Layer.unwrap);

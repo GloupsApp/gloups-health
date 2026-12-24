@@ -9,7 +9,7 @@ import type { Surroundings } from "#ambient/components/Ambient";
 type Motion = Pick<Surroundings, "reduceMotion">;
 
 /** `press` for a finger, `settle` for what arrives, `figure` for a number. */
-export type Spring = keyof typeof motion;
+type Spring = keyof typeof motion;
 
 /** Of a spring of mass 1: how fast it swings, in radians per second. */
 const swing = ({ duration }: { readonly duration: number }) =>
@@ -70,12 +70,17 @@ export const arrive = ({ reduceMotion }: Motion, index = 0) =>
         { opacity: 0, transform: [{ translateY: 25 }] }
       );
 
-const rows = LayoutAnimation.define("gloupsRows", {
+/**
+ * Without a `delete`: what leaves goes at once, and the others close the gap.
+ * iOS applies it to all that the same commit removes, a screen that closes
+ * included, whose views it would then remove twice, and the app would stop.
+ */
+export const ROWS: LayoutAnimation.Config = {
   create: { property: "opacity", type: "easeInEaseOut" },
-  delete: { duration: 200, property: "opacity", type: "easeInEaseOut" },
   duration: motion.settle.duration,
   update: { springDamping: motion.settle.damping, type: "spring" },
-});
+};
+const rows = LayoutAnimation.define("gloupsRows", ROWS);
 
 /**
  * For the update that adds or removes rows, so the others close the gap:
@@ -83,3 +88,9 @@ const rows = LayoutAnimation.define("gloupsRows", {
  */
 export const makeRoom = ({ reduceMotion }: Motion): readonly string[] =>
   reduceMotion ? [] : [rows];
+
+/** Moves what stands on the keyboard with it, on its own curve. */
+export const withKeyboard = LayoutAnimation.define("gloupsKeyboard", {
+  duration: 250,
+  update: { type: "keyboard" },
+});

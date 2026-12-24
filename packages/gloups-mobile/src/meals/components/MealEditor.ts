@@ -18,13 +18,14 @@ import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
+import { sheetTop } from "#kit/Sheet";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { UndoRow } from "#kit/UndoRow";
+import { PhoneTime } from "#sync/clock";
 
 import { ChangeMeal, LetGo } from "../commands.ts";
 import { MealEdit } from "../edits.ts";
-import { Moment } from "../moment.ts";
 import { Reread } from "../plate.ts";
 import { AddFood } from "./AddFood.ts";
 import { CorrectionSheet } from "./CorrectionSheet.ts";
@@ -47,7 +48,7 @@ const Message = UiSchema.TaggedEnum({
   PressedPin: { itemId: Schema.String },
 });
 
-export const MealEditorEvents = UiSchema.TaggedEnum({
+const MealEditorEvents = UiSchema.TaggedEnum({
   /** The meal is going to another day. */
   Moving: { day: DayId },
   /** The proposal on this food was taken: it no longer holds. */
@@ -87,6 +88,21 @@ const change = (
 const letGo = (day: DayId, { commandId, readingId }: Reread) =>
   LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop);
 
+/** Why the last change was not kept, and how it is said. */
+const TROUBLES = {
+  changedMeanwhile: "logging.meal.changedMeanwhile",
+  saveFailed: "logging.meal.saveFailed",
+  usedUp: "common.usedUp",
+} as const;
+
+const troubleOf = ({ state }: Reread) => {
+  if (state === "usedUp") {
+    return "usedUp";
+  }
+
+  return state === "changed" ? "changedMeanwhile" : "saveFailed";
+};
+
 const ended = (reread: Reread | null) =>
   reread === null || reread.state === "going"
     ? undefined
@@ -100,7 +116,7 @@ const ended = (reread: Reread | null) =>
 export const MealEditor = Native.component({
   name: "MealEditor",
   props: Schema.Struct({
-    at: Moment,
+    at: PhoneTime,
     /** The day that holds the meal. */
     day: DayId,
     meal: DayMeal,
@@ -126,7 +142,10 @@ export const MealEditor = Native.component({
     adding: Schema.Boolean,
     /** The food just taken off, while it can come back. */
     removed: Schema.NullOr(DayLine),
-    failed: Schema.Boolean,
+    /** What went wrong last, null when nothing did. */
+    failed: Schema.NullOr(
+      Schema.Literals(["saveFailed", "changedMeanwhile", "usedUp"])
+    ),
   }),
   message: Message,
   events: MealEditorEvents,
@@ -134,15 +153,17 @@ export const MealEditor = Native.component({
   reads: { app: Ambient },
 }).make({
   init: ($) => {
-    const first = $.set({ adding: false, failed: false, removed: null });
+    const first = $.set({ adding: false, failed: null, removed: null });
     const { day, reread } = $.props;
 
     // It ended while nobody looked.
     return reread === null || reread.state === "going"
       ? first
-      : $.set({ adding: false, failed: true, removed: null }).run(
-          letGo(day, reread)
-        );
+      : $.set({
+          adding: false,
+          failed: troubleOf(reread),
+          removed: null,
+        }).run(letGo(day, reread));
   },
   onPropsChange: ({ reread }, before) =>
     reread?.state === before.reread?.state ? undefined : ended(reread),
@@ -162,7 +183,7 @@ export const MealEditor = Native.component({
 
       const edited = $.evolve({
         adding: false,
-        failed: false,
+        failed: null,
         removed: () => removed,
       })
         .viewTransition(makeRoom($.reads.app))
@@ -184,13 +205,15 @@ export const MealEditor = Native.component({
         : edited.emit(MealEditorEvents.Moving({ day: to }));
     },
     Ended: ($, { reread }) => {
-      const told = $.evolve({ failed: true }).run(letGo($.props.day, reread));
+      const told = $.evolve({ failed: troubleOf(reread) }).run(
+        letGo($.props.day, reread)
+      );
 
       return reread.state === "quota"
         ? told.emit(MealEditorEvents.RanOut())
         : told;
     },
-    Failed: ($) => $.evolve({ failed: true }),
+    Failed: ($) => $.evolve({ failed: "saveFailed" }),
     Kept: ($) => $.model,
     ForgotRemoved: ($) => $.evolve({ removed: () => null }),
     PressedAdd: ($) => $.evolve({ adding: true }),
@@ -225,6 +248,24 @@ export const MealEditor = Native.component({
     const { at, correcting, foot, journal, meal, pinned, reread, tip } =
       h.props;
 
+    if (correcting) {
+      return h.view
+        .style({
+          backgroundColor: color.background,
+          flex: 1,
+          // The log sheet has a header, the meal page only its picture.
+          paddingTop: journal ? sheetTop(app) : 0,
+        })
+        .children(
+          CorrectionSheet(h, {
+            onEmit: {
+              Cancelled: () => Message.CancelledCorrection(),
+              Corrected: ({ text }) => Message.Corrected({ text }),
+            },
+          })
+        );
+    }
+
     const trouble = h.view
       .style({
         backgroundColor: color.card,
@@ -236,7 +277,7 @@ export const MealEditor = Native.component({
       .children(
         Text(h, "caption", "inkOnSurface")
           .prop("role", "alert")
-          .children(t(language, "logging.meal.saveFailed"))
+          .children(t(language, TROUBLES[failed ?? "saveFailed"]))
       );
 
     const plate = MealPlate(h, {
@@ -261,19 +302,15 @@ export const MealEditor = Native.component({
     });
 
     const body = h.view.children(
-      (failed || h.props.failed) && !correcting && trouble,
-      correcting
-        ? CorrectionSheet(h, {
-            onEmit: {
-              Cancelled: () => Message.CancelledCorrection(),
-              Corrected: ({ text }) => Message.Corrected({ text }),
-            },
-          })
-        : plate
+      (failed !== null || h.props.failed) && trouble,
+      plate
     );
 
     return h.view.style({ flex: 1 }).children(
       Scroll(h, { sheet: true })
+        // What is being typed stays above the keyboard. The log sheet makes
+        // room for it by itself, and twice would leave a band of nothing.
+        .prop("automaticallyAdjustKeyboardInsets", journal)
         .contentContainerStyle({ paddingBottom: 24, paddingHorizontal: 0 })
         .children(
           h.slots.above,
@@ -287,8 +324,7 @@ export const MealEditor = Native.component({
               })
             : body
         ),
-      !correcting &&
-        (foot || removed !== null) &&
+      (foot || removed !== null) &&
         BottomBar(h).children(
           removed !== null &&
             UndoRow(h, {

@@ -5,8 +5,7 @@ import { shownFavorites } from "@gloups/client/overlay";
 import { SavedFavorites } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
 import { byUse, PinnedFavorite } from "@gloups/domain/Kitchen/Favorites.state";
-import { favoriteKcal } from "@gloups/domain/rules/favorite";
-import { MealType, Serving } from "@gloups/domain/rules/meal";
+import { Serving } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -22,22 +21,24 @@ import { GloupMark } from "#drawings/GloupMark";
 import * as Favorites from "#favorites/commands";
 import { FavoriteEditor } from "#favorites/components/FavoriteEditor";
 import { FavoriteRow } from "#favorites/components/FavoriteRow";
-import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import { ToastEffect, Toasts, ToastsMessage } from "#kit/Toasts";
+import { Toasts, ToastsMessage } from "#kit/Toasts";
+import { LogKnown, Told } from "#meals/log-known";
+import { answers } from "#meals/saved";
+import { ofFavorite } from "#meals/usual";
 import { SignedIn } from "#session/components/SignedIn";
 
 const Message = UiSchema.TaggedEnum({
   PressedClose: {},
   PressedRetry: {},
   LoggedFavorite: { favorite: PinnedFavorite },
-  /** It is on the day, and `undo` takes it off. */
-  Logged: { favorite: PinnedFavorite, mealType: MealType, undo: ToastEffect },
+  Logged: { told: Told },
   NotLogged: { title: Schema.String },
   EditedFavorite: { favorite: PinnedFavorite },
   ClosedEditor: {},
@@ -101,7 +102,7 @@ const Unread = (h: Look<Message>) => {
 };
 
 /** The meals, or the foods, under their name. */
-const Group = (
+const FavoriteGroup = (
   h: Look<Message>,
   {
     favorites,
@@ -111,32 +112,26 @@ const Group = (
     readonly favorites: readonly PinnedFavorite[];
   }
 ) => {
-  const { color, radius, space } = theme(h.reads.app.scheme);
+  const { space } = theme(h.reads.app.scheme);
 
   return h.view
     .key(title)
     .style({ gap: 6 })
     .children(
       Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
-      h.view
-        .style({
-          backgroundColor: color.card,
-          borderRadius: radius.card,
-          overflow: "hidden",
-        })
-        .children(
-          Arr.map(favorites, (favorite, index) =>
-            FavoriteRow(h, {
-              key: favorite.id,
-              onEmit: {
-                Edited: () => Message.EditedFavorite({ favorite }),
-                Logged: () => Message.LoggedFavorite({ favorite }),
-                Removed: () => Message.RemovedFavorite({ favorite }),
-              },
-              props: { favorite, first: index === 0 },
-            })
-          )
+      Group(h).children(
+        Arr.map(favorites, (favorite, index) =>
+          FavoriteRow(h, {
+            key: favorite.id,
+            onEmit: {
+              Edited: () => Message.EditedFavorite({ favorite }),
+              Logged: () => Message.LoggedFavorite({ favorite }),
+              Removed: () => Message.RemovedFavorite({ favorite }),
+            },
+            props: { favorite, first: index === 0 },
+          })
         )
+      )
     );
 };
 
@@ -149,12 +144,12 @@ const Lists = (h: Look<Message>, favorites: readonly PinnedFavorite[]) => {
 
   return [
     Arr.isReadonlyArrayNonEmpty(meals) &&
-      Group(h, {
+      FavoriteGroup(h, {
         favorites: meals,
         title: t(language, "account.favorites.meals"),
       }),
     Arr.isReadonlyArrayNonEmpty(foods) &&
-      Group(h, {
+      FavoriteGroup(h, {
         favorites: foods,
         title: t(language, "account.favorites.foods"),
       }),
@@ -207,40 +202,23 @@ export const FavoritesPage = Native.component({
         $.evolve({ editing: () => favorite }),
       Kept: ($) => $.model,
       // The toast shows once this sheet is gone.
-      Logged: ($, { favorite, mealType, undo }) => {
-        const { language } = $.reads.app;
-
-        return $.send(
-          Toasts,
-          ToastsMessage.Shown({
-            toast: {
-              action: { label: t(language, "logging.logged.undo"), run: undo },
-              message: t(language, `logging.logged.added.${mealType}`, {
-                calories: formatCalories(
-                  favoriteKcal(favorite.items),
-                  language
-                ),
-              }),
-            },
-          })
-        ).run(Router.Back.make({}).pipe(Command.asNoop));
-      },
+      Logged: ($, { told }) =>
+        $.send(Toasts, ToastsMessage.Shown({ toast: told })).run(
+          Router.Back.make({}).pipe(Command.asNoop)
+        ),
       LoggedFavorite: ($, { favorite }) =>
         $.model.logging
           ? $.model
           : $.evolve({ logging: true }).run(
-              Favorites.LogFavorite.make({
-                favorite,
+              LogKnown.make({
+                known: ofFavorite(favorite),
+                language: $.reads.app.language,
+                online: answers($.queries.favorites),
                 person: $.reads.person,
-                undoFailed: t(
-                  $.reads.app.language,
-                  "logging.logged.undoFailed"
-                ),
               }).pipe(
                 Command.match({
                   onFailure: () => Message.NotLogged({ title: favorite.title }),
-                  onSuccess: ({ mealType, undo }) =>
-                    Message.Logged({ favorite, mealType, undo }),
+                  onSuccess: (told) => Message.Logged({ told }),
                 })
               )
             ),

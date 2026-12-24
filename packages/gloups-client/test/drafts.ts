@@ -1,10 +1,10 @@
 import { CorrectWeighIn } from '@gloups/domain/Body/CorrectWeighIn.command';
 import type { BodyState } from '@gloups/domain/Body/Body.state';
 import { DeleteWeighIn } from '@gloups/domain/Body/DeleteWeighIn.command';
+import { SetTimeZone } from '@gloups/domain/Body/SetTimeZone.command';
 import { SyncHealth } from '@gloups/domain/Body/SyncHealth.command';
 import { WeighIn } from '@gloups/domain/Body/WeighIn.command';
 import { AddFoods } from '@gloups/domain/Day/AddFoods.command';
-import { ClearPlans } from '@gloups/domain/Day/ClearPlans.command';
 import { ConfirmCooking } from '@gloups/domain/Day/ConfirmCooking.command';
 import { ConfirmMealItem } from '@gloups/domain/Day/ConfirmMealItem.command';
 import type { DayId } from '@gloups/domain/Day/Day.id';
@@ -25,19 +25,18 @@ import { SetEatenShare } from '@gloups/domain/Day/SetEatenShare.command';
 import { SplitMeal } from '@gloups/domain/Day/SplitMeal.command';
 import { SwapMealItem } from '@gloups/domain/Day/SwapMealItem.command';
 import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
+import { ChangePantry } from '@gloups/domain/Kitchen/ChangePantry.command';
 import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
-import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
 import type { FavoritesState } from '@gloups/domain/Kitchen/Favorites.state';
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
-import { RemoveShoppingItem } from '@gloups/domain/Kitchen/RemoveShoppingItem.command';
+import { RemoveShoppingItems } from '@gloups/domain/Kitchen/RemoveShoppingItems.command';
 import { RetouchFavorite } from '@gloups/domain/Kitchen/RetouchFavorite.command';
-import { SetPantry } from '@gloups/domain/Kitchen/SetPantry.command';
 import type { ShoppingState } from '@gloups/domain/Kitchen/Shopping.state';
 import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
 import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
 import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { MealType } from '@gloups/domain/rules/meal';
-import { planOf } from '@gloups/domain/rules/planned';
+import { dishOf, planOf } from '@gloups/domain/rules/planned';
 import * as Arr from 'effect/Array';
 import * as Rec from 'effect/Record';
 
@@ -83,7 +82,7 @@ const onWeight =
   };
 
 const onItem =
-  (draft: (item: ShoppingState['items'][number], seen: Seen) => Draft) =>
+  (draft: (item: ShoppingState['items'][number], seen: Seen) => Draft | null) =>
   (seen: Seen): Draft | null => {
     const item = pick(seen.shopping.items, seen.choice);
     return item === undefined ? null : draft(item, seen);
@@ -163,6 +162,7 @@ export const draftOf: Readonly<Record<Write['_tag'], (seen: Seen) => Draft | nul
             from: seen.day,
             to: otherDay(seen),
             mealType: plan.value.mealType,
+            dish: dishOf(plan.value),
             mealId: seen.fresh,
             eatenAt: noon,
           }),
@@ -194,9 +194,8 @@ export const draftOf: Readonly<Record<Write['_tag'], (seen: Seen) => Draft | nul
   }),
   RemovePlan: ({ choice, day, state }) => {
     const plan = pick(state.plans, choice);
-    return plan === undefined ? null : { write: RemovePlan.make({ day, mealType: plan.mealType }) };
+    return plan === undefined ? null : { write: RemovePlan.make({ day, mealType: plan.mealType, dish: dishOf(plan) }) };
   },
-  ClearPlans: ({ day }) => ({ write: ClearPlans.make({ day }) }),
   WeighIn: ({ choice }) => ({ write: WeighIn.make({ person: sam, at: noon + (choice % 5), kg: 60 + choice / 10 }) }),
   CorrectWeighIn: onWeight((at, { choice }) => ({
     write: CorrectWeighIn.make({ person: sam, at, kg: 70 + choice / 10 }),
@@ -209,15 +208,25 @@ export const draftOf: Readonly<Record<Write['_tag'], (seen: Seen) => Draft | nul
       weights: [{ at: noon + (choice % 5), kg: 65 + choice / 10 }],
     }),
   }),
+  SetTimeZone: ({ choice }) => ({
+    write: SetTimeZone.make({ person: sam, timeZone: choice % 2 === 0 ? 'America/New_York' : 'Europe/Paris' }),
+  }),
   AddShoppingItem: ({ choice, fresh }) => ({
     write: AddShoppingItem.make({ person: sam, itemId: fresh, name: pick(NEEDS, choice) ?? 'Cod', quantity: null }),
   }),
   CheckShoppingItem: onItem(({ checked, id }, { choice }) => ({
     write: CheckShoppingItem.make({ person: sam, itemId: id, checked: choice % 4 === 3 ? checked : !checked }),
   })),
-  RemoveShoppingItem: onItem(({ id }) => ({ write: RemoveShoppingItem.make({ person: sam, itemId: id }) })),
-  ClearShopping: ({ choice }) => ({ write: ClearShopping.make({ person: sam, onlyChecked: choice % 3 !== 0 }) }),
-  SetPantry: ({ choice }) => ({ write: SetPantry.make({ person: sam, pantry: Arr.take([' Salt', 'cod'], choice % 3) }) }),
+  // One line, those that are ticked, or all of them.
+  RemoveShoppingItems: onItem(({ id }, { choice, shopping: { items } }) => {
+    const listed = choice % 3 === 1 ? Arr.filter(items, ({ checked }) => checked) : items;
+    const itemIds = choice % 3 === 0 ? [id] : Arr.map(listed, (item) => item.id);
+    return itemIds.length === 0 ? null : { write: RemoveShoppingItems.make({ person: sam, itemIds }) };
+  }),
+  ChangePantry: ({ choice }) => {
+    const [add, remove] = choice % 2 === 0 ? [[' Salt', 'cod'], []] : [['milk'], ['salt']];
+    return { write: ChangePantry.make({ person: sam, add: Arr.take(add, 1 + (choice % 3)), remove }) };
+  },
   // For a planned meal, another in its place, a week, then a cooking session.
   StockUp: ({ choice }) => ({
     write: StockUp.make({

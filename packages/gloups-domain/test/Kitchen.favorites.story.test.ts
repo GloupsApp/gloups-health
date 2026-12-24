@@ -98,10 +98,10 @@ describe('favourites', () => {
       Story.when(UseFavorite.make({ person: sam, favoriteId: 'f-1' })),
       Story.when(UnpinFavorite.make({ person: sam, favoriteId: 'f-1' })),
       Story.then(favorites, FavoriteUsed.make({ favoriteId: 'f-1' }), FavoriteUnpinned.make({ favoriteId: 'f-1' })),
+      // Unpinned on another phone too: gone, as they wanted, and nothing is left to count on.
       Story.when(UnpinFavorite.make({ person: sam, favoriteId: 'f-1' })),
-      Story.rejected(FavoriteNotFound.make()),
       Story.when(UseFavorite.make({ person: sam, favoriteId: 'f-1' })),
-      Story.rejected(FavoriteNotFound.make()),
+      Story.then(favorites),
       Story.when(RetouchFavorite.make({ person: sam, favoriteId: 'f-1', title: 'Gone' })),
       Story.rejected(FavoriteNotFound.make()),
     ),

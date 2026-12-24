@@ -38,12 +38,27 @@ export interface NutrientInput {
  * green, amber and red labels. Energy is not part of it, so its two marks are
  * ours and are stated as such in the app.
  */
-const WATCHED: Record<'energy' | 'sugars' | 'saturatedFat' | 'fat' | 'salt', { high: number; low: number }> = {
+const WATCHED = {
   energy: { high: 400, low: 100 },
   sugars: { high: 22.5, low: 5 },
   saturatedFat: { high: 5, low: 1.5 },
   fat: { high: 17.5, low: 3 },
   salt: { high: 1.5, low: 0.3 },
+};
+
+/** The two marks a food is judged on, or a drink, which has half of them. */
+export const marksOf = ({
+  beverage,
+  key,
+}: {
+  readonly key: keyof typeof WATCHED;
+  readonly beverage: boolean;
+}): { readonly high: number; readonly low: number } => {
+  const { high, low } = WATCHED[key];
+  if (!beverage) return { high, low };
+
+  // FSA halves every mark for drinks except low salt, which stays at 0.3 g.
+  return { high: high / 2, low: key === 'salt' ? low : low / 2 };
 };
 
 /** EU regulation 1924/2006: "source of fibre" at 3 g, "high in fibre" at 6 g. */
@@ -61,7 +76,6 @@ const KCAL_PER_G_PROTEIN = 4;
  */
 export function assessNutrients(input: NutrientInput): NutrientFinding[] {
   const findings: NutrientFinding[] = [];
-  const scale = input.beverage ? 0.5 : 1;
 
   const watched = [
     ['energy', input.energyKcal],
@@ -74,10 +88,8 @@ export function assessNutrients(input: NutrientInput): NutrientFinding[] {
   for (const [key, value] of watched) {
     if (value === null) continue;
 
-    const marks = WATCHED[key];
-    // FSA halves every mark for drinks except low salt, which stays at 0.3 g.
-    const low = input.beverage && key === 'salt' ? marks.low : marks.low * scale;
-    const level = value > marks.high * scale ? 'high' : value <= low ? 'low' : 'moderate';
+    const { high, low } = marksOf({ key, beverage: input.beverage });
+    const level = value > high ? 'high' : value <= low ? 'low' : 'moderate';
     findings.push({
       key,
       level,

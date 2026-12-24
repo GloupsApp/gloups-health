@@ -10,7 +10,6 @@ const APPLE_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8', pai
 
 /** Everything production needs, none of it real. */
 const complete = {
-  ANTHROPIC_API_KEY: 'synthetic-model-key',
   APPLE_AUDIENCES: 'app.gloups.synthetic, app.gloups.synthetic.web',
   APPLE_KEY_ID: 'SYNTHKEY01',
   APPLE_PRIVATE_KEY,
@@ -19,6 +18,8 @@ const complete = {
   BETTER_AUTH_SECRET: AUTH_SECRET,
   GOOGLE_CLIENT_IDS: 'web.synthetic, ios.synthetic',
   GOOGLE_CLIENT_SECRET: 'synthetic-google-secret',
+  REVENUECAT_API_KEY: 'synthetic-store-key',
+  REVENUECAT_PROJECT_ID: 'proj-synthetic',
   REVENUECAT_WEBHOOK_SECRET: 'synthetic-webhook-secret',
 };
 
@@ -101,6 +102,28 @@ describe('production', () => {
       }),
     );
   }
+
+  check(
+    'needs the key of Claude only when Claude answers',
+    Effect.gen(function* () {
+      const claude = { ...complete, GLOUPS_AI_PROVIDER: 'anthropic' };
+      for (const env of [claude, { ...claude, ANTHROPIC_API_KEY: '' }]) {
+        const message = yield* refused('prod', env);
+        expect(message).toContain('ANTHROPIC_API_KEY');
+      }
+      yield* read('prod', { ...claude, ANTHROPIC_API_KEY: 'synthetic-model-key' });
+      const gemma = yield* refused('prod', {});
+      expect(gemma).not.toContain('ANTHROPIC_API_KEY');
+    }),
+  );
+
+  check(
+    'stops at a model provider nobody defined',
+    Effect.gen(function* () {
+      const message = yield* refused('prod', { ...complete, GLOUPS_AI_PROVIDER: 'claude' });
+      expect(message).toContain('GLOUPS_AI_PROVIDER');
+    }),
+  );
 
   check(
     "refuses a key it cannot sign Apple's secret with, without showing it",
@@ -206,6 +229,18 @@ describe('the cutover', () => {
     Effect.gen(function* () {
       const settings = yield* read('prod', { ...complete, GLOUPS_IMPORT_SECRET: 'synthetic-import-secret' });
       expect(settings.importSecret).toEqual(Option.none());
+    }),
+  );
+
+  check(
+    "holds the owner's secret for as long as it is set, at any stage and in any state",
+    Effect.gen(function* () {
+      const without = yield* read('prod', complete);
+      expect(without.ownerSecret).toEqual(Option.none());
+      const empty = yield* read('prod', { ...complete, GLOUPS_OWNER_SECRET: '' });
+      expect(empty.ownerSecret).toEqual(Option.none());
+      const set = yield* read('prod', { ...complete, GLOUPS_CUTOVER: 'open', GLOUPS_OWNER_SECRET: 'synthetic-owner-secret' });
+      expect(Option.map(set.ownerSecret, Redacted.value)).toEqual(Option.some('synthetic-owner-secret'));
     }),
   );
 });

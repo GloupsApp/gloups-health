@@ -1,5 +1,4 @@
-import { AiFailure } from '@gloups/domain/Ai/Failure';
-import type { AiCode } from '@gloups/domain/Ai/Failure';
+import { AiCode, AiFailure } from '@gloups/domain/Ai/Failure';
 import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 import type { AiError } from 'effect/ai';
@@ -20,7 +19,13 @@ function codeOf(reason: AiError.AiErrorReason['_tag']): AiCode {
   }
 }
 
-export const failureOf = (error: AiError.AiError): AiFailure => AiFailure.make({ code: codeOf(error.reason._tag) });
+const readCode = Schema.decodeUnknownOption(AiCode);
+
+/** Workers AI's adapter gives one reason for all, and says in it the code that `workers-ai.ts` chose. */
+export const failureOf = ({ reason }: AiError.AiError): AiFailure => {
+  const said = reason._tag === 'UnknownError' ? readCode(reason.description) : Option.none();
+  return AiFailure.make({ code: Option.getOrElse(said, () => codeOf(reason._tag)) });
+};
 
 const typeOf = Schema.decodeUnknownOption(Schema.Struct({ type: Schema.String }));
 

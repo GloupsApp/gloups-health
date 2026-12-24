@@ -22,7 +22,7 @@ export interface BodyInput {
   readonly weightKg: number;
 }
 
-export interface BudgetInput {
+interface BudgetInput {
   readonly body: BodyInput;
   readonly activityLevel: ActivityLevel;
   readonly goal: Goal;
@@ -62,9 +62,11 @@ export const MIN_BUDGET_KCAL: Record<Sex, number> = { male: 1500, female: 1200 }
 /** Mifflin-St Jeor was fitted on adults; a growing body needs more than it says. */
 export const ADULT_AGE = 18;
 
-/** Below a BMI of 18.5 the WHO speaks of underweight: losing is never proposed there. */
+/** Below this BMI the WHO speaks of underweight: losing is never proposed there. */
+export const LOWEST_HEALTHY_BMI = 18.5;
+
 export function lowestHealthyKg(heightCm: number): number {
-  return Math.ceil(18.5 * (heightCm / 100) ** 2);
+  return Math.ceil(LOWEST_HEALTHY_BMI * (heightCm / 100) ** 2);
 }
 
 /**
@@ -73,10 +75,10 @@ export function lowestHealthyKg(heightCm: number): number {
  * everything else and ask for a diet nobody chose. 1.6 g is the top of what
  * keeps muscle through a deficit without weight training.
  */
-const PROTEIN_G_PER_KG = 1.6;
+export const PROTEIN_G_PER_KG = 1.6;
 /** Without a target, kilos past a BMI of 25 are mostly fat, which asks for no protein. */
-const REFERENCE_BMI = 25;
-const FAT_RATIO_OF_KCAL = 0.3;
+export const REFERENCE_BMI = 25;
+export const FAT_RATIO_OF_KCAL = 0.3;
 /** Below this, fat intake starts costing hormones, deficit or not. */
 const MIN_FAT_G_PER_KG = 0.6;
 
@@ -84,7 +86,7 @@ const MIN_FAT_G_PER_KG = 0.6;
 export const MAX_SAFE_DEFICIT_RATIO = 0.25;
 /** 14 g per 1000 kcal, the usual clinical rule, floored at the 30 g ANSES asks of every adult. */
 const FIBER_G_PER_1000_KCAL = 14;
-const MIN_FIBER_G = 30;
+export const MIN_FIBER_G = 30;
 
 export function computeBasalMetabolicRate(body: BodyInput): number {
   const base = 10 * body.weightKg + 6.25 * body.heightCm - 5 * body.ageYears;
@@ -160,6 +162,17 @@ export function safeRateKgPerWeek(maintenanceKcal: number): number {
   return Math.max(0.25, Math.floor(allowed * 4) / 4);
 }
 
+/**
+ * The fastest weekly gain that builds muscle more than fat, as a share of the
+ * weight: 0.25 to 0.5% (Iraki et al. 2019).
+ */
+export const MAX_GAIN_SHARE = 0.005;
+
+/** That pace, rounded down to the quarter kilo the app offers. */
+export function safeGainKgPerWeek(weightKg: number): number {
+  return Math.max(0.25, Math.floor(weightKg * MAX_GAIN_SHARE * 4) / 4);
+}
+
 /** In UTC, so the phone and the server agree on the age. */
 export const ageFromBirthYear: {
   (now: number): (birthYear: number) => number;
@@ -219,13 +232,13 @@ const WORN_SHARE = 0.15;
 /** Fewer worn days than this and an average is a guess: the profile answers instead. */
 const USUAL_MIN_DAYS = 7;
 
-export interface ActivityReading {
+interface ActivityReading {
   readonly date: string;
   readonly activeKcal: number;
 }
 
 /** The days `usualActivity` read, and the ordinary day they average to. */
-export interface UsualActivity {
+interface UsualActivity {
   readonly usualKcal: number | null;
   readonly days: readonly (ActivityReading & { readonly worn: boolean })[];
 }

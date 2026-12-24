@@ -3,11 +3,13 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
+import { forgetOriginals } from "#meals/shots";
+
 import { AppRoute } from "../routes.ts";
 import { KeptSession, PhoneSession } from "./services/KeptSession.ts";
 import { overServices } from "./services/over-services.ts";
 import { changeHands, startFrom } from "./services/phone-change.ts";
-import { keepPolicyRead, tellOfPolicy } from "./services/policy-notice.ts";
+import { tellOfPolicy } from "./services/policy-notice.ts";
 import * as SignIn from "./sign-in.ts";
 
 /** What the keychain said. A phone that is locked keeps it closed. */
@@ -30,9 +32,9 @@ export class ReadSession extends Command.Service<ReadSession>()(
   {
     success: SessionRead,
   }
-) {
-  static readonly layer = this.toLayer(overServices(() => readSession));
-}
+) {}
+
+const ReadSessionLive = ReadSession.toLayer(overServices(() => readSession));
 
 /** Empties the phone, and hands it to `next` or to nobody. */
 export class ChangeHands extends Command.Service<ChangeHands>()(
@@ -41,9 +43,9 @@ export class ChangeHands extends Command.Service<ChangeHands>()(
     args: { erased: Schema.Boolean, next: Schema.NullOr(PhoneSession) },
     success: Schema.Void,
   }
-) {
-  static readonly layer = this.toLayer(overServices(changeHands));
-}
+) {}
+
+const ChangeHandsLive = ChangeHands.toLayer(overServices(changeHands));
 
 /** Leaves every screen for `route`, with nothing to go back to. */
 export class StartFrom extends Command.Service<StartFrom>()(
@@ -52,11 +54,11 @@ export class StartFrom extends Command.Service<StartFrom>()(
     args: { route: AppRoute },
     success: Schema.Void,
   }
-) {
-  static readonly layer = this.toLayer(
-    overServices(({ route }: { readonly route: AppRoute }) => startFrom(route))
-  );
-}
+) {}
+
+const StartFromLive = StartFrom.toLayer(
+  overServices(({ route }: { readonly route: AppRoute }) => startFrom(route))
+);
 
 /** Tells whoever agreed before the privacy policy changed, once. */
 export class TellOfPolicy extends Command.Service<TellOfPolicy>()(
@@ -65,26 +67,16 @@ export class TellOfPolicy extends Command.Service<TellOfPolicy>()(
     args: { agreedAt: Schema.Int },
     success: Schema.Void,
   }
-) {
-  static readonly layer = this.toLayer(overServices(tellOfPolicy));
-}
+) {}
 
-/** The person has just had the policy of today in front of them. */
-export class KeepPolicyRead extends Command.Service<KeepPolicyRead>()(
-  "session/KeepPolicyRead",
-  {
-    success: Schema.Void,
-  }
-) {
-  static readonly layer = this.toLayer(overServices(() => keepPolicyRead));
-}
+const TellOfPolicyLive = TellOfPolicy.toLayer(overServices(tellOfPolicy));
 
 /** What the session runs on the phone, whoever is signed in. */
 export const layer = Layer.mergeAll(
-  ChangeHands.layer,
-  KeepPolicyRead.layer,
-  ReadSession.layer,
+  ChangeHandsLive,
+  forgetOriginals,
+  ReadSessionLive,
   SignIn.layer,
-  StartFrom.layer,
-  TellOfPolicy.layer
+  StartFromLive,
+  TellOfPolicyLive
 );

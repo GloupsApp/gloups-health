@@ -11,8 +11,9 @@ export class GloupsApi extends Domain.Api('GloupsApi', {
   model: Gloups,
   commands: [
     'GiveHealthConsent',
-    'SetKitchen',
+    'ChangeKitchen',
     'SaveProfile',
+    'SetTimeZone',
     'WeighIn',
     'CorrectWeighIn',
     'DeleteWeighIn',
@@ -38,13 +39,11 @@ export class GloupsApi extends Domain.Api('GloupsApi', {
     'NoteFast',
     'PlanMeal',
     'RemovePlan',
-    'ClearPlans',
     'EatPlanned',
     'AddShoppingItem',
     'CheckShoppingItem',
-    'RemoveShoppingItem',
-    'ClearShopping',
-    'SetPantry',
+    'RemoveShoppingItems',
+    'ChangePantry',
     'StockUp',
     'PinFavorite',
     'RetouchFavorite',
@@ -61,13 +60,13 @@ export class GloupsApi extends Domain.Api('GloupsApi', {
     'NotePlate',
     'EraseAccount',
   ],
-  // `CoachExchange` is read by `ExportCoach` alone.
+  // `CoachExchange` is read by `ExportCoach` alone, and `WeekPlan` by the kitchen's own brief:
+  // the phone reads the days, which it keeps with what waits on them.
   views: [
     'Me',
     'BodySheet',
     'DaySheet',
     'MonthBook',
-    'WeekPlan',
     'Shelf',
     'Habits',
     'ShoppingSheet',

@@ -4,15 +4,18 @@ import type { Entry } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
 import { SavedBody, SavedDay } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
+import { dayStream, streamsOf } from "@gloups/client/Write";
 import type { BodyState } from "@gloups/domain/Body/Body.state";
-import { dayOf } from "@gloups/domain/Day/Day.id";
+import { type DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { DayState } from "@gloups/domain/Day/Day.state";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { type DaySummary, daySummary } from "@gloups/domain/rules/day";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
 import type * as Query from "effect/ui/Query";
 
 interface ReadsPerson {
@@ -37,14 +40,15 @@ export const sheetOf = ({
   readonly person: PersonId;
 }) => (date === undefined ? undefined : { day: dayOf(person, date) });
 
-/** Why a day is not there, or may be out of date. */
-export type Trouble = "network" | "server" | "unknown";
+/** Why a sheet is not there, or may be out of date. */
+export const Trouble = Schema.Literals(["network", "server", "unknown"]);
+export type Trouble = typeof Trouble.Type;
 
-/** Null for an answer, and while one is on its way. */
-export const troubleOf = (
-  result: AsyncResult.AsyncResult<unknown, { readonly _tag: string }>
-): Trouble | null => {
-  if (!AsyncResult.isFailure(result) || result.waiting) {
+type Read = AsyncResult.AsyncResult<unknown, { readonly _tag: string }>;
+
+/** How the last try ended, also while the next one is on its way. */
+export const failureOf = (result: Read): Trouble | null => {
+  if (!AsyncResult.isFailure(result)) {
     return null;
   }
 
@@ -64,6 +68,10 @@ export const troubleOf = (
   );
 };
 
+/** Null for an answer, and while one is on its way. */
+export const troubleOf = (result: Read): Trouble | null =>
+  result.waiting ? null : failureOf(result);
+
 interface Asked {
   readonly person: PersonId;
   readonly date: string;
@@ -82,44 +90,96 @@ export interface ShownDay {
   readonly summary: DaySummary;
 }
 
-export interface ReadDay {
-  /** Null until all of it was read once, on this phone or from the server. */
+interface ReadDay {
+  /**
+   * Null until all of it was read once, on this phone or from the server, and
+   * says who they are: a day without a profile has a goal that is not theirs.
+   */
   readonly shown: ShownDay | null;
   /** Why reading ended. With something shown, that may be out of date. */
   readonly trouble: Trouble | null;
-  /** What is shown was saved, and nobody has answered since. */
-  readonly waiting: boolean;
+  /**
+   * What to say once this has lasted: what is shown was saved, and nobody has
+   * answered since, or who they are has not come. Null when nothing is awaited.
+   */
+  readonly awaited: Trouble | null;
 }
+
+/** The sheet of a day, none for one nobody could read that something waits on, null otherwise. */
+const daySheetOf = (
+  day: DayId,
+  sheet: Asked["queries"]["day"],
+  entries: readonly Entry[]
+) =>
+  sheet.pipe(
+    AsyncResult.value,
+    Option.match({
+      onNone: () => {
+        const isWritten = Arr.some(entries, ({ draft: { write } }) =>
+          Arr.contains(streamsOf(write), dayStream(day))
+        );
+
+        // Without this a meal logged after a week with no network would show
+        // nowhere, and be logged again. Empty, the day would be a lie.
+        return AsyncResult.isFailure(sheet) && isWritten ? Option.none() : null;
+      },
+      onSome: Option.some,
+    })
+  );
 
 export const readDay = ({
   date,
   now,
   person,
   queries: { body, day, outbox },
-}: Asked): ReadDay => ({
-  shown: Option.all({
+}: Asked): ReadDay => {
+  const id = dayOf(person, date);
+  const trouble = troubleOf(day) ?? troubleOf(body);
+  const waiting = day.waiting || body.waiting;
+  const read = Option.all({
     body: AsyncResult.value(body),
-    day: AsyncResult.value(day),
     outbox: AsyncResult.value(outbox),
   }).pipe(
-    Option.map(({ body: bodySheet, day: daySheet, outbox: { entries } }) => {
+    Option.map(({ body: bodySheet, outbox: { entries } }) => {
+      const sheet = daySheetOf(id, day, entries);
+
+      if (sheet === null) {
+        return null;
+      }
+
+      const known = shownBody({
+        entries,
+        person,
+        sheet: Option.some(bodySheet),
+      });
+
+      if (known.profile === null) {
+        return { shown: null };
+      }
+
       const state = {
-        body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
-        day: shownDay({
-          day: dayOf(person, date),
-          entries,
-          sheet: Option.some(daySheet),
-        }),
+        body: known,
+        day: shownDay({ day: id, entries, sheet }),
       };
 
-      return {
-        ...state,
-        entries,
-        summary: daySummary({ ...state, date, now }),
-      };
+      const summary = daySummary({ ...state, date, now });
+
+      return { shown: { ...state, entries, summary } };
     }),
     Option.getOrNull
-  ),
-  trouble: troubleOf(day) ?? troubleOf(body),
-  waiting: day.waiting || body.waiting,
-});
+  );
+  const shown = read?.shown ?? null;
+  const lasting = () => {
+    if (trouble !== null || read === null) {
+      return null;
+    }
+
+    if (waiting) {
+      return "network";
+    }
+
+    return shown === null ? "server" : null;
+  };
+
+  return { awaited: lasting(), shown, trouble };
+};

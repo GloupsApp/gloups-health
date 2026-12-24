@@ -1,6 +1,6 @@
 import { expect, layer as suite } from "@effect/vitest";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
-import { SetKitchen } from "@gloups/domain/Account/SetKitchen.command";
+import { ChangeKitchen } from "@gloups/domain/Account/ChangeKitchen.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -9,10 +9,10 @@ import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { WeekPage } from "../../src/pages/week.ts";
@@ -166,15 +166,14 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
             Effect.map(wishes, (all) => all.length),
             1
           );
+          // The reply comes once the sheet has begun to close, and not before.
+          yield* Effect.addFinalizer(() =>
+            settled.pipe(
+              Effect.andThen(Deferred.succeed(replied, undefined)),
+              Effect.forkDetach
+            )
+          );
         })
-      ).pipe(
-        Effect.tap(() => Deferred.succeed(replied, undefined)),
-        Effect.raceFirst(
-          TestClock.withLive(Effect.sleep("1 second")).pipe(
-            Effect.andThen(Deferred.succeed(replied, undefined)),
-            Effect.andThen(Effect.never)
-          )
-        )
       );
       yield* eventually(
         Effect.map(wishes, (all) => all.length),
@@ -237,6 +236,45 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       yield* press("Suggest 14 meals");
       yield* shows(drawn, Locator.text("0 of 14"));
       yield* wishes.pipe(Effect.map((asked) => expect(asked).toHaveLength(2)));
+
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, labelled("Suggest 14 meals"));
+    })
+  );
+
+  it.effect("says why a week has holes, and shows what was written", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* page;
+      const cook = yield* Cook;
+      yield* press("Suggest 14 meals");
+      yield* shows(drawn, Locator.text("0 of 14"));
+      yield* cook.says(part({ ...dal, slot: 1 }), {
+        _tag: "Broke",
+        code: "ai_overloaded",
+      });
+      yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
+      yield* play
+        .expect(Locator.text(/^Some meals couldn't be prepared/u))
+        .toExist();
+      yield* play.expect(labelled("See my week")).toExist();
+    })
+  );
+
+  it.effect("says that the free AI ran out in the middle of a week", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* page;
+      const cook = yield* Cook;
+      yield* press("Suggest 14 meals");
+      yield* shows(drawn, Locator.text("0 of 14"));
+      yield* cook.says(part({ ...dal, slot: 1 }), {
+        _tag: "Broke",
+        code: "ai_used_up",
+      });
+      yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
+      yield* play
+        .expect(Locator.text(/^The free AI is used up for today/u))
+        .toExist();
     })
   );
 
@@ -245,8 +283,11 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       const kitchen = yield* makeKitchen;
       yield* Account.use((accounts) =>
         accounts.send(
-          SetKitchen.make({
-            kitchen: { ...DEFAULT_KITCHEN, equipment: [], household: 2 },
+          ChangeKitchen.make({
+            change: {
+              equipment: { add: [], remove: DEFAULT_KITCHEN.equipment },
+              household: 2,
+            },
             person: sam,
           })
         )

@@ -1,6 +1,7 @@
-// Reminders the phone keeps by itself. One that comes while the app is open is
-// not shown: native only shows it when JavaScript listens for it and asks.
+// Reminders the phone keeps by itself. When one comes while the app is open,
+// native asks JavaScript whether to show it.
 import * as Native from "@effect/ui-native/Native";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 
 import { expo, type NativeError } from "./Module.ts";
 import {
@@ -28,15 +30,43 @@ export interface Reminder {
   readonly minute: number;
 }
 
+/** Comes once, with a sound. */
+export interface Alert extends Pick<
+  Reminder,
+  "body" | "href" | "id" | "title"
+> {
+  readonly at: number;
+}
+
+const TIMER = "gloups.timer.";
+
+/** The alert of a timer, by the place of its step. */
+export const timerId = (step: number): string => `${TIMER}${step}`;
+
+export const isTimer = (id: string): boolean => Str.startsWith(id, TIMER);
+
 export class Notifications extends Context.Service<
   Notifications,
   {
     readonly permission: Effect.Effect<Permission, NativeError>;
     /** Shows the system's question if it still can, and says the answer. */
     readonly request: Effect.Effect<Permission, NativeError>;
-    readonly schedule: (reminder: Reminder) => Effect.Effect<void, NativeError>;
-    readonly cancel: (id: string) => Effect.Effect<void, NativeError>;
-    readonly cancelAll: Effect.Effect<void, NativeError>;
+    /** Whether an alert comes on time. Without it Android may hold it back. */
+    readonly exact: Effect.Effect<Permission, NativeError>;
+    /**
+     * Opens the system's screen that allows it, and says the answer once the
+     * person is back. Android restarts an app that loses it there, and then
+     * this never ends: nothing may wait for it.
+     */
+    readonly requestExact: Effect.Effect<Permission, NativeError>;
+    readonly schedule: (
+      planned: Alert | Reminder
+    ) => Effect.Effect<void, NativeError>;
+    readonly cancelWhere: (
+      isOne: (id: string) => boolean
+    ) => Effect.Effect<void, NativeError>;
+    /** Drops what is planned, and what the phone still shows. */
+    readonly clear: Effect.Effect<void, NativeError>;
     /**
      * The `href` of each reminder the person taps, the one that launched the
      * app first. Each is told once, to the first who listens.
@@ -56,6 +86,8 @@ interface PermissionsModule {
         }
       | undefined
   ) => Promise<PermissionResponse>;
+  readonly getExactAlarmPermissionsAsync: () => Promise<PermissionResponse>;
+  readonly requestExactAlarmPermissionsAsync: () => Promise<PermissionResponse>;
 }
 
 interface Scheduler {
@@ -65,15 +97,30 @@ interface Scheduler {
       readonly title: string;
       readonly body: string;
       readonly data: { readonly href: string };
+      readonly sound?: "default";
     },
-    trigger: {
-      readonly type: "daily";
-      readonly hour: number;
-      readonly minute: number;
-    }
+    trigger:
+      | {
+          readonly type: "daily";
+          readonly hour: number;
+          readonly minute: number;
+        }
+      | {
+          readonly type: "date";
+          readonly timestamp: number;
+          /** On Android, on time if `exact` is allowed. iOS reads none of it. */
+          readonly delivery: "alarmClock";
+        }
   ) => Promise<string>;
+  readonly getAllScheduledNotificationsAsync: () => Promise<
+    readonly { readonly identifier: string }[]
+  >;
   readonly cancelScheduledNotificationAsync: (id: string) => Promise<void>;
   readonly cancelAllScheduledNotificationsAsync: () => Promise<void>;
+}
+
+interface Presenter {
+  readonly dismissAllNotificationsAsync: () => Promise<void>;
 }
 
 interface Emitter {
@@ -85,13 +132,44 @@ interface Emitter {
   readonly clearLastNotificationResponse: () => void;
 }
 
+interface Handler {
+  readonly addListener: (
+    event: "onHandleNotification",
+    listener: (event: { readonly id: string }) => void
+  ) => { readonly remove: () => void };
+  readonly handleNotificationAsync: (
+    id: string,
+    behavior: {
+      readonly shouldPlaySound: boolean;
+      readonly shouldSetBadge: boolean;
+      readonly shouldShowBanner: boolean;
+      readonly shouldShowList: boolean;
+    }
+  ) => Promise<void>;
+}
+
 const permissions = expo<PermissionsModule>(
   "ExpoNotificationPermissionsModule"
 );
 
+/** iOS is always on time, and has no such question. */
+const exactly = (
+  method: string,
+  ask: (native: PermissionsModule) => Promise<PermissionResponse>
+): Effect.Effect<Permission, NativeError> =>
+  Effect.flatMap(Native.Device, ({ os }) =>
+    os === "ios"
+      ? Effect.succeed("granted")
+      : Effect.map(permissions(method, ask), permissionOf)
+  );
+
 const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
 
+const presenter = expo<Presenter>("ExpoNotificationPresenter");
+
 const emitter = expo<Emitter>("ExpoNotificationsEmitter");
+
+const handler = expo<Handler>("ExpoNotificationsHandlerModule");
 
 const Data = Schema.Struct({ href: Schema.String });
 
@@ -141,7 +219,42 @@ const opened = Stream.callback<string, NativeError>(
   })
 );
 
-export const layer = Layer.succeed(
+/**
+ * While the app is open, only a timer rings: the app shows by itself what a
+ * reminder says. Native waits three seconds for an answer, then shows and rings
+ * whatever came, so a reminder is answered too.
+ */
+const answering = Effect.gen(function* () {
+  const come = yield* Queue.unbounded<string>();
+
+  yield* Effect.acquireRelease(
+    handler("listen", (native) =>
+      native.addListener("onHandleNotification", ({ id }) => {
+        Queue.offerUnsafe(come, id);
+      })
+    ),
+    (subscription) => Effect.sync(() => subscription.remove())
+  );
+  yield* Stream.fromQueue(come).pipe(
+    Stream.runForEach((id) => {
+      const rings = isTimer(id);
+
+      return Effect.ignore(
+        handler("answer", (native) =>
+          native.handleNotificationAsync(id, {
+            shouldPlaySound: rings,
+            shouldSetBadge: false,
+            shouldShowBanner: rings,
+            shouldShowList: rings,
+          })
+        )
+      );
+    }),
+    Effect.forkScoped
+  );
+});
+
+const service = Layer.succeed(
   Notifications,
   Notifications.of({
     permission: Effect.map(
@@ -157,25 +270,68 @@ export const layer = Layer.succeed(
         )
       )
     ).pipe(Effect.map(permissionOf)),
-    schedule: ({ id, title, body, href, hour, minute }) =>
-      Effect.asVoid(
+    exact: exactly("getExact", (native) =>
+      native.getExactAlarmPermissionsAsync()
+    ),
+    requestExact: exactly("requestExact", (native) =>
+      native.requestExactAlarmPermissionsAsync()
+    ),
+    schedule: (planned) => {
+      const { id, title, body, href } = planned;
+      const content = { title, body, data: { href } };
+
+      return Effect.asVoid(
         scheduler("schedule", (native) =>
-          native.scheduleNotificationAsync(
-            id,
-            { title, body, data: { href } },
-            { type: "daily", hour, minute }
+          "at" in planned
+            ? native.scheduleNotificationAsync(
+                id,
+                { ...content, sound: "default" },
+                {
+                  type: "date",
+                  timestamp: planned.at,
+                  delivery: "alarmClock",
+                }
+              )
+            : native.scheduleNotificationAsync(id, content, {
+                type: "daily",
+                hour: planned.hour,
+                minute: planned.minute,
+              })
+        )
+      );
+    },
+    cancelWhere: (isOne) =>
+      scheduler("list", (native) =>
+        native.getAllScheduledNotificationsAsync()
+      ).pipe(
+        Effect.flatMap((all) =>
+          Effect.forEach(
+            Arr.filter(all, ({ identifier }) => isOne(identifier)),
+            ({ identifier }) =>
+              scheduler("cancel", (native) =>
+                native.cancelScheduledNotificationAsync(identifier)
+              ),
+            { concurrency: 1, discard: true }
           )
         )
       ),
-    cancel: (id) =>
-      scheduler("cancel", (native) =>
-        native.cancelScheduledNotificationAsync(id)
-      ),
-    cancelAll: scheduler("cancelAll", (native) =>
+    clear: scheduler("cancelAll", (native) =>
       native.cancelAllScheduledNotificationsAsync()
+    ).pipe(
+      Effect.andThen(
+        presenter("dismissAll", (native) =>
+          native.dismissAllNotificationsAsync()
+        )
+      )
     ),
     opened: Stream.catchCause(opened, () => Stream.empty),
   })
+);
+
+export const layer = Layer.merge(
+  service,
+  // Without it the app runs as well: a timer still rings once it is left.
+  answering.pipe(Effect.ignore, Layer.effectDiscard)
 );
 
 /** What a test's phone answers, and the reminders it holds. */
@@ -183,7 +339,12 @@ export interface TestNotifications {
   readonly permission?: Permission;
   /** The answer to the system's question. */
   readonly answer?: Permission;
-  readonly scheduled?: Map<string, Reminder>;
+  /** How often the system's question was asked. */
+  readonly asked?: { count: number };
+  readonly exact?: Permission;
+  /** How often the system's screen for exact alarms was opened. */
+  readonly exactAsked?: { count: number };
+  readonly scheduled?: Map<string, Alert | Reminder>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
 }
@@ -191,6 +352,9 @@ export interface TestNotifications {
 export const layerTest = ({
   permission = "granted",
   answer = permission,
+  asked = { count: 0 },
+  exact = "granted",
+  exactAsked = { count: 0 },
   scheduled = new Map(),
   opened: taps = Stream.empty,
 }: TestNotifications = {}): Layer.Layer<Notifications> =>
@@ -199,11 +363,27 @@ export const layerTest = ({
 
     return Notifications.of({
       permission: Effect.sync(() => given),
-      request: Effect.sync(() => (given = answer)),
+      request: Effect.sync(() => {
+        asked.count += 1;
+        given = answer;
+
+        return given;
+      }),
+      exact: Effect.succeed(exact),
+      requestExact: Effect.sync(() => {
+        exactAsked.count += 1;
+
+        return exact;
+      }),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),
-      cancel: (id) => Effect.sync(() => void scheduled.delete(id)),
-      cancelAll: Effect.sync(() => scheduled.clear()),
+      cancelWhere: (isOne) =>
+        Effect.sync(() => {
+          for (const id of Arr.filter([...scheduled.keys()], isOne)) {
+            scheduled.delete(id);
+          }
+        }),
+      clear: Effect.sync(() => scheduled.clear()),
       opened: taps,
     });
   });

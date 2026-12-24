@@ -13,6 +13,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { GloupMark } from "#drawings/GloupMark";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Button } from "#kit/Button";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
@@ -198,7 +199,7 @@ export const SignInPage = Native.component({
     const emailLabel = t(language, "account.signIn.email");
     const passwordLabel = t(language, "account.signIn.password");
 
-    return h.scroll
+    const page = h.scroll
       .props({
         automaticallyAdjustKeyboardInsets: true,
         keyboardShouldPersistTaps: "handled",
@@ -309,5 +310,7 @@ export const SignInPage = Native.component({
           variant: "ghost",
         })
       );
+
+    return AboveKeyboard(h, h.view.style({ flex: 1 }).children(page));
   },
 });

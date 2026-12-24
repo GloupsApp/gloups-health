@@ -1,4 +1,5 @@
 import { Array as Arr, ByteSize, Effect, Layer, Option, pipe, Schema, String as Str } from 'effect';
+import { Digest } from 'effect/crypto';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { digestToken } from '../Identity/AgentToken.ts';
 import { Auth, SIGN_IN_PATH } from '../Identity/Auth.ts';
@@ -39,7 +40,7 @@ const triedAccount = Effect.gen(function* () {
   const { email } = yield* type === 'application/x-www-form-urlencoded'
     ? HttpServerRequest.schemaBodyUrlParams(Tried)
     : HttpServerRequest.schemaBodyJson(Tried);
-  return yield* Effect.promise(() => digestToken(Str.toLowerCase(email)));
+  return yield* digestToken(Str.toLowerCase(email));
 }).pipe(Effect.provideService(HttpServerRequest.MaxBodySize, BODY_LIMIT), Effect.option);
 
 const tooMany = HttpServerResponse.jsonUnsafe(
@@ -55,6 +56,7 @@ const tooMany = HttpServerResponse.jsonUnsafe(
 export const SignInRoutes = Effect.gen(function* () {
   const auth = yield* Auth;
   const limits = yield* RateLimits;
+  const digest = yield* Digest.Digest;
   return HttpRouter.add(
     '*',
     `${SIGN_IN_PATH}/*`,
@@ -71,10 +73,13 @@ export const SignInRoutes = Effect.gen(function* () {
 
       if (pathname === PASSWORD_SIGN_IN) {
         // Bodies nobody can read count as one account: Better Auth refuses them, and says why.
-        const account = yield* Effect.map(triedAccount, Option.getOrElse(() => 'unread'));
+        const account = yield* triedAccount.pipe(
+          Effect.map(Option.getOrElse(() => 'unread')),
+          Effect.provideService(Digest.Digest, digest),
+        );
         if (!(yield* limits.allow({ route: `${route} account`, caller: account, perMinute: PASSWORDS }))) return tooMany;
       }
       return yield* auth.respond;
     }),
   );
-}).pipe(Layer.unwrap);
+}).pipe(Layer.unwrap, Layer.provide(Digest.layerWebCrypto));

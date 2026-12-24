@@ -20,6 +20,9 @@ other import.
 Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 A package whose tests host the whole model takes its outside systems from
 `@gloups/domain/testing/silence`, where nobody ever answers.
+It waits for it with `@gloups/domain/testing/turns`, which counts work and never
+time: a digest or a file is on another thread, and a busy machine keeps it there
+for as long as it likes.
 
 ## Conventions
 
@@ -52,7 +55,8 @@ A package whose tests host the whole model takes its outside systems from
   hold rows logged under older rules. Lengths and ranges belong to the input of
   a command.
 - **Totals are read, never stored**: `totalsOf`, `daySummary`, `progressReport`.
-- `Throttle` goes after `Session` on whatever costs money or reads a lot.
+- `Throttle` goes after `Session` on every command and query of `GloupsApi`: a
+  write is cheap, but a day it opens is a Durable Object that stays.
 - Declare an outside system as a constant,
   `export const PhotoStore = Domain.ExternalSystem(…)`. As a class, its calls'
   need for the host reads to the linter as a leaked dependency.

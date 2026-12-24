@@ -44,7 +44,7 @@ export const planning: Messages<typeof en> = {
     restart: "Recommencer",
     restartA11y: "Recommencer avec d'autres choix",
     span: "{{from}} à {{to}}",
-    storageNote: "Au frigo 3 jours, le reste au congélateur.",
+    storageNote: "Au frigo {{days}} jours, le reste au congélateur.",
     summary: "{{boxes}} boîtes en {{duration}}, {{day}}",
     takeOut: "{{days}}, sortir la veille",
     title: "Batch cooking",
@@ -62,6 +62,7 @@ export const planning: Messages<typeof en> = {
     closeA11y: "Fermer le coach",
     composer: {
       a11y: "Ton message au coach",
+      byAi: "Ces réponses sont écrites par une IA. Ce n'est pas un avis médical.",
       placeholder: "Écris à ton coach",
       remaining_one: "{{count}} demande restante cette semaine",
       remaining_other: "{{count}} demandes restantes cette semaine",
@@ -99,7 +100,9 @@ export const planning: Messages<typeof en> = {
       title: "Pas de réseau",
     },
     plate: {
-      a11y: "{{title}}, {{kcal}} calories, {{protein}} grammes de protéines",
+      a11y_one: "{{title}}, {{kcal}} calories, {{count}} gramme de protéines",
+      a11y_other:
+        "{{title}}, {{kcal}} calories, {{count}} grammes de protéines",
       figures: "{{kcal}} cal · {{protein}} g prot.",
       note: "Noter dans le journal",
       preparing: "Assiette en préparation",
@@ -140,6 +143,11 @@ export const planning: Messages<typeof en> = {
       stillHungry: "J'ai encore un peu faim, je prends quoi de léger ?",
     },
     title: "Ton coach",
+    usedUp: {
+      message:
+        "Elle revient après minuit UTC. Ta question attend dans le champ, rien n'a été décompté.",
+      title: "L’IA gratuite est épuisée pour aujourd’hui",
+    },
   },
   cookingLoader: {
     lines: {
@@ -321,13 +329,13 @@ export const planning: Messages<typeof en> = {
       vegetarian: "Végétarien",
     },
   },
-  macroA11y: "{{macro}}, {{grams}} grammes",
+  macroA11y_one: "{{macro}}, {{count}} gramme",
+  macroA11y_other: "{{macro}}, {{count}} grammes",
   planned: {
     meal: "{{meal}} prévu",
     snack: "{{meal}} prévue",
   },
   plannedCard: {
-    around: "vers {{hour}}",
     batchBox: "boîte du batch",
     plannedA11y: "{{planned}}, {{title}}, {{kcal}} calories",
     usual: {
@@ -365,9 +373,9 @@ export const planning: Messages<typeof en> = {
       title: "Ta journée est vide",
     },
     offer: {
-      detail: "17 h 40 : courses du dîner. 20 h 30 : si rien n'est noté.",
+      detail:
+        "{{shopping}} : courses du dîner. {{nothing}} : si rien n'est noté.",
       title: "Deux rappels, seulement s'ils servent ?",
-      yes: "Oui",
     },
     shopping: {
       missingMany:
@@ -377,6 +385,7 @@ export const planning: Messages<typeof en> = {
     },
   },
   session: {
+    alert: "Minuteur terminé : {{what}}",
     boxing: "Mise en boîtes · {{boxes}} boîtes",
     cancel: "Annuler ce batch",
     cancelAlert: {
@@ -390,6 +399,12 @@ export const planning: Messages<typeof en> = {
     cook: "On cuisine",
     cool: "Laisse tiédir moins de 2 h, puis au frais.",
     dessert: "dessert",
+    exactAlert: {
+      message:
+        "Android règle les alarmes sur un écran à part, où tu peux les activer pour Gloups.",
+      no: "Pas maintenant",
+      title: "Sonner à l'heure ?",
+    },
     gotEverything: "J'ai tout, on cuisine",
     inCart:
       "{{bought}} sur {{total}} dans le panier · tout est aussi dans ta liste de courses",
@@ -431,6 +446,7 @@ export const planning: Messages<typeof en> = {
     compose_one: "Composer {{count}} boîtes",
     compose_other: "Composer {{count}} boîtes",
     cookOn: "Je cuisine",
+    cut: "Certains repas n'ont pas pu se préparer. Redemande-les, rien n'a été décompté.",
     doneTitle: "Les courses sont sur ta liste.",
     error:
       "Ta semaine n'a pas pu se préparer. Réessaie, rien n'a été décompté.",

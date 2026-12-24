@@ -1,11 +1,14 @@
 // The settings, in the whole app over the whole journal.
 import { expect, layer } from "@effect/vitest";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
+import { ChangeKitchen } from "@gloups/domain/Account/ChangeKitchen.command";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
@@ -24,7 +27,14 @@ import {
 } from "../app-on-phone.ts";
 import { labelled, withProp } from "../kit/bench.ts";
 import { said, saidWith, using } from "../session/person.ts";
-import { answers, now, setClock } from "../sync/journal.ts";
+import {
+  aMoment,
+  answers,
+  logged,
+  now,
+  rice,
+  setClock,
+} from "../sync/journal.ts";
 
 const alertsOf = ({
   device,
@@ -130,9 +140,51 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the export", (it) => {
   );
 });
 
+layer(phone({ os: "android" }), { buildPerTest: true })(
+  "the export of a long journal, on Android",
+  (it) => {
+    it.effect("says whom to ask, since trying again changes nothing", () =>
+      Effect.gen(function* () {
+        const days = yield* Day;
+        const food = { ...rice, name: Str.repeat("a", 80) };
+        yield* Effect.forEach(
+          Arr.range(1, 50),
+          (index) =>
+            days.send(
+              logged({ items: Arr.replicate(food, 20), mealId: `m-${index}` })
+            ),
+          { concurrency: 1, discard: true }
+        ).pipe(Effect.provideService(CurrentPerson, { personId: person }));
+
+        const sam = yield* using;
+        sam.home.signIn.answer = () =>
+          Response.json({ user: { createdAt: "2026-06-01T08:00:00.000Z" } });
+        yield* sam.press("home.settings.export.label");
+        yield* sam.answers("common.ok");
+        expect(alertsOf(sam)).toMatchObject([
+          {
+            message: saidWith("home.settings.exportFailed.tooLong")({
+              email: "hello@gloups.app",
+            }),
+            title: said("home.settings.exportFailed.title"),
+          },
+        ]);
+      })
+    );
+  }
+);
+
 layer(phone({ os: "ios", purchases: { price: "4,99 €" } }), {
   buildPerTest: true,
 })("the paywall", (it) => {
+  it.effect("claims nothing was used up when it is not told why", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      yield* sam.open("paywall");
+      yield* sam.sees("account.paywall.reasons.settings.body");
+    })
+  );
+
   it.effect("sells, and closes once the server has heard of it", () =>
     Effect.gen(function* () {
       const sam = yield* using;
@@ -272,11 +324,47 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
       yield* sam.finds(vegan);
       const before = isPicked();
 
-      sam.home.unasked.add("SetKitchen");
+      sam.home.unasked.add("ChangeKitchen");
       yield* sam.press("planning.kitchen.diets.vegan");
       yield* sam.sees("account.kitchen.failed");
       expect(before).toMatchObject({ selected: false });
       expect(isPicked()).toStrictEqual(before);
+    })
+  );
+
+  it.effect("changes nothing of what another phone said meanwhile", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      const peanuts = labelled(said("planning.kitchen.allergies.peanuts"));
+      const picked = () =>
+        sam.play.root.get(peanuts).props?.["accessibilityState"];
+      yield* sam.open("settings/kitchen");
+      yield* sam.finds(peanuts);
+
+      // Said on another phone, which this one does not hear of yet.
+      sam.home.late.add("Me");
+      yield* Account.use((accounts) =>
+        accounts.send(
+          ChangeKitchen.make({
+            change: { allergies: { add: ["peanuts"], remove: [] } },
+            person,
+          })
+        )
+      ).pipe(Effect.provideService(CurrentPerson, { personId: person }));
+      yield* sam.press("planning.kitchen.diets.vegan");
+      yield* soon(
+        kitchen.pipe(Effect.filterOrFail(({ diet }) => diet === "vegan"))
+      );
+      const { allergies } = yield* kitchen;
+      expect(allergies).toStrictEqual(["peanuts"]);
+      expect(picked()).toMatchObject({ checked: false });
+
+      // Once it hears of anything, it shows both.
+      sam.home.late.clear();
+      yield* sam.press("account.kitchen.more");
+      yield* soon(
+        Effect.sync(() => expect(picked()).toMatchObject({ checked: true }))
+      );
     })
   );
 
@@ -313,6 +401,11 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
 });
 
 const goal = (key: string) => said(`account.profile.goals.${key}`);
+const savedGoal = Body.use((bodies) =>
+  Effect.map(bodies.get(Body.ref(person)), ({ profile }) => profile?.goal)
+);
+const isGoal = (expected: string) => (saved: string | undefined) =>
+  saved === expected;
 
 layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
   it.effect("saves what was changed, and closes", () =>
@@ -354,6 +447,111 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
       const { profile, weighIns } = yield* bodies.get(Body.ref(person));
       expect(profile).toMatchObject({ goal: "maintain", weightKg: 72 });
       expect(Arr.map(weighIns, ({ kg }) => kg)).toStrictEqual([75, 72]);
+    })
+  );
+
+  it.effect("saves no weight of before when the newest has not come", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+
+      // Weighed on another phone, which this one does not hear of.
+      sam.home.late.add("BodySheet");
+      const bodies = yield* Body;
+      yield* bodies
+        .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
+        .pipe(Effect.provideService(CurrentPerson, { personId: person }));
+      yield* sam.press("common.save");
+      const saved = Effect.map(
+        bodies.get(Body.ref(person)),
+        ({ profile }) => profile
+      );
+      yield* soon(
+        saved.pipe(
+          Effect.filterOrFail((profile) => profile?.goal === "maintain")
+        )
+      );
+      // The page stays while Today would still show the goal of before.
+      yield* TestClock.adjust("5 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      yield* TestClock.adjust("5 seconds");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+
+      const { profile, weighIns } = yield* bodies.get(Body.ref(person));
+      expect(profile).toMatchObject({ goal: "maintain", weightKg: 72 });
+      expect(Arr.map(weighIns, ({ kg }) => kg)).toStrictEqual([75, 72]);
+    })
+  );
+
+  it.effect("stays open over what they changed while it was saved", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      sam.home.late.add("BodySheet");
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* TestClock.adjust("2 seconds");
+      yield* sam.presses(goal("gain"));
+      yield* TestClock.adjust("10 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+
+      // It is still theirs to lose, or to save.
+      yield* sam.press("common.cancel");
+      yield* sam.answers("common.continue");
+      expect(alertsOf(sam)).toHaveLength(1);
+      sam.home.late.clear();
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+      yield* savedGoal.pipe(answers("gain"));
+    })
+  );
+
+  it.effect("keeps a change undone before the server's answer came", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      const replied = yield* Deferred.make<void>();
+      sam.home.network.slow.set("SaveProfile", Deferred.await(replied));
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* sam.presses(goal("lose"));
+      // The sheet tells of the goal before the save is answered.
+      yield* aMoment;
+      yield* TestHost.settle;
+      yield* Deferred.succeed(replied, undefined);
+      yield* aMoment;
+      yield* TestHost.settle;
+
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      expect(
+        sam.play.root.get(labelled(goal("lose"))).props?.["accessibilityState"]
+      ).toMatchObject({ selected: true });
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+      yield* savedGoal.pipe(answers("lose"));
+    })
+  );
+
+  it.effect("closes without a question once the server took the changes", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      sam.home.late.add("BodySheet");
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* TestClock.adjust("2 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      yield* sam.press("common.cancel");
+      yield* sam.play.expect(sheets).toHaveCount(0);
+      expect(alertsOf(sam)).toStrictEqual([]);
     })
   );
 
@@ -491,6 +689,11 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("Health", (it) => {
       yield* sam.press("account.health.connect");
       yield* sam.sees("account.health.status.upToDate");
       yield* sam.finds(labelled(said("account.health.syncNow")));
+
+      // Health never tells what was refused: the way to look is always there.
+      yield* sam.sees("account.health.nothing");
+      yield* sam.press("common.openSettings");
+      expect(sam.device.log()).toContainEqual({ _tag: "OpenSettings" });
     })
   );
 

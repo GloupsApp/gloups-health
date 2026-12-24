@@ -47,7 +47,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const CalorieRingEvents = UiSchema.TaggedEnum({
+const CalorieRingEvents = UiSchema.TaggedEnum({
   /** The day's meals are asked for: they are lower on the page. */
   Meals: {},
   /** How hungry the day was. */
@@ -93,7 +93,7 @@ const Alcohol = <Msg>(h: Look<Msg>, { alcoholG }: DaySummary) => {
   return Block(h)
     .props({
       accessibilityLabel: t(language, "home.ring.alcohol.label", {
-        grams: Math.round(alcoholG),
+        count: Math.round(alcoholG),
         kcal,
       }),
       accessible: true,
@@ -291,18 +291,12 @@ export const CalorieRing = Native.component({
 
     return h.view
       .style({
-        // Opaque under the gradient, so that the shadow has the card's shape.
-        backgroundColor: COLOR.cardDeep,
         backgroundImage: CARD,
         borderRadius: radius.card,
         marginHorizontal: space.screen,
         padding: space.lg,
         // The last row is a target of 44 points with room of its own below.
         paddingBottom: space.xs,
-        shadowColor: COLOR.shadow,
-        shadowOffset: { height: 10, width: 0 },
-        shadowOpacity: 0.25,
-        shadowRadius: 14,
       })
       .children(
         h.view

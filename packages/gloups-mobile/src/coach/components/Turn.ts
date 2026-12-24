@@ -22,7 +22,7 @@ const Message = UiSchema.TaggedEnum({
   PressedUndo: MealNamed,
 });
 
-export const TurnEvents = UiSchema.TaggedEnum({
+const TurnEvents = UiSchema.TaggedEnum({
   /** Put the plate in the journal. */
   Noted: {},
   Opened: MealNamed,

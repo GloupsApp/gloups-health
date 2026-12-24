@@ -5,6 +5,7 @@ import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -14,7 +15,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { KitchenTab } from "../../src/pages/tabs/Kitchen.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { logged, monday, sam } from "../sync/journal.ts";
+import { eventually, logged, monday, sam } from "../sync/journal.ts";
 import { Cook, dal, done, part, spend } from "./kitchen.ts";
 import { alerts, answer, layer, makeKitchen, shows } from "./phone.ts";
 
@@ -45,6 +46,16 @@ const tab = Effect.gen(function* () {
 const list = Effect.map(
   ShoppingList.use((lists) => lists.get(sam)),
   ({ items }) => Arr.map(items, ({ name }) => name)
+);
+
+/** What was eaten today, and what Wednesday holds, eaten or not. */
+const eaten = Day.use((days) => days.get(monday)).pipe(
+  Effect.map(({ meals }) => Arr.map(meals, ({ title }) => title))
+);
+const planned = Day.use((days) => days.get(soup.write.day)).pipe(
+  Effect.map(({ plans }) =>
+    Arr.map(plans, ({ doneMealId, title }) => [title, doneMealId !== null])
+  )
 );
 
 suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
@@ -93,8 +104,9 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("Plan a meal for tomorrow");
       yield* shows(drawn, labelled("Plan Lentil dal"));
+      // It comes with the last idea, which can be a moment after the first.
+      yield* shows(drawn, labelled("More ideas, 1 request"));
       yield* play.expect(labelled("Being prepared")).toBeAbsent();
-      yield* play.expect(labelled("More ideas, 1 request")).toExist();
 
       // Another moment has none yet.
       yield* press("Change the moment");
@@ -120,7 +132,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* shows(drawn, labelled("Plan Dinner dish"));
 
       yield* Deferred.succeed(replied, undefined);
-      yield* TestClock.withLive(Effect.sleep("100 millis"));
+      yield* settled;
       yield* TestHost.settle;
       yield* play.expect(labelled("Plan Dinner dish")).toExist();
       yield* play.expect(labelled("Plan Lunch dish")).toBeAbsent();
@@ -170,6 +182,10 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* shows(drawn, Locator.text(/^I couldn’t come up/u));
 
       yield* press("See three ideas");
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+
+      yield* press("See three ideas");
       yield* cook.says(part(dal), done([dal]));
       yield* shows(drawn, labelled("Plan Lentil dal"));
     })
@@ -216,8 +232,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* shows(drawn, Locator.text("nothing planned"));
       yield* play.expect(labelled("I ate it")).toBeAbsent();
       yield* TestClock.adjust("1 second");
-      const { meals } = yield* Day.use((days) => days.get(monday));
-      expect(Arr.map(meals, ({ title }) => title)).toStrictEqual(["Leek soup"]);
+      yield* eventually(eaten, ["Leek soup"]);
     })
   );
 
@@ -229,9 +244,8 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* press("Wednesday 23, Planned dinner, Leek soup");
       yield* press("Add to groceries");
       yield* shows(drawn, labelled("Your grocery list, 1 item to get"));
-      yield* list.pipe(
-        Effect.map((names) => expect(names).toStrictEqual(["Leeks"]))
-      );
+      // The phone shows it at once, and sends it after.
+      yield* eventually(list, ["Leeks"]);
 
       yield* press("Wednesday 23, Planned dinner, Leek soup");
       yield* press("Remove this planned meal");
@@ -256,6 +270,68 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
     })
   );
 
+  it.effect("starts over with a meal the server has not heard of yet", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, play, press } = yield* tab;
+      network.up = false;
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+
+      // The network is back, and the meal waits a minute to be sent again.
+      network.up = true;
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      yield* shows(drawn, Locator.text("nothing planned"));
+      yield* TestClock.adjust("2 minutes");
+      yield* settled;
+      yield* play.expect(Locator.text("nothing planned")).toExist();
+    })
+  );
+
+  it.effect("starts over without losing a meal eaten with no network", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, press } = yield* tab;
+      yield* did(soup, {
+        write: PlanMeal.make({ ...soup.write, mealType: "lunch" }),
+      });
+      yield* eventually(planned, [
+        ["Leek soup", false],
+        ["Leek soup", false],
+      ]);
+      yield* shows(drawn, Locator.text("2 meals planned"));
+      network.up = false;
+      yield* press("Wednesday 23, Planned dinner, Leek soup");
+      yield* press("I ate it");
+      yield* shows(drawn, Locator.text("1 meal planned"));
+
+      network.up = true;
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      yield* shows(drawn, Locator.text("nothing planned"));
+      yield* eventually(eaten, ["Leek soup"]);
+      // Its plan was still there to become a meal.
+      yield* eventually(planned, [["Leek soup", true]]);
+    })
+  );
+
+  it.effect("says that it is busy until the week is cleared", () =>
+    Effect.gen(function* () {
+      const { did, drawn, network, press, props } = yield* tab;
+      const replied = yield* Deferred.make<void>();
+      network.slow.set("PlanMeal", Deferred.await(replied));
+      yield* did(soup);
+      yield* shows(drawn, Locator.text("1 meal planned"));
+
+      yield* press("Start the week over");
+      yield* answer("Clear everything");
+      expect(props(labelled("Start the week over"))).toMatchObject({
+        accessibilityState: { busy: true, disabled: true },
+      });
+      yield* Deferred.succeed(replied, undefined);
+      yield* shows(drawn, Locator.text("nothing planned"));
+    })
+  );
+
   it.effect("starts the week over, once the person is sure", () =>
     Effect.gen(function* () {
       const { did, drawn, network, play, press } = yield* tab;
@@ -269,7 +345,8 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       network.up = false;
       yield* press("Start the week over");
       yield* answer("Clear everything");
-      expect((yield* alerts).at(-1)).toBe(
+      yield* eventually(
+        Effect.map(alerts, (titles) => titles.at(-1)),
         "The server didn't answer. Try again in a moment."
       );
       yield* answer("OK");

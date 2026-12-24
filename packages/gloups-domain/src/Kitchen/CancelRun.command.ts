@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { KitchenRunId } from './KitchenRun.id.ts';
 
 export class RunCancelled extends Domain.Event('RunCancelled', {
@@ -12,7 +13,7 @@ export class RunCancelled extends Domain.Event('RunCancelled', {
 
 /** Stops the model. What it wrote stays to be read, and the meals it planned stay planned. */
 export class CancelRun extends Domain.Command('CancelRun', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { run: KitchenRunId },
   events: [RunCancelled],
   rejects: [NotYours],

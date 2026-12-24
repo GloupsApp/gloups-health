@@ -1,3 +1,5 @@
+import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import { Pressable } from "@effect/ui-native/kit/Pressable";
 import { RefreshControl } from "@effect/ui-native/kit/RefreshControl";
 import * as Native from "@effect/ui-native/Native";
 import {
@@ -5,8 +7,9 @@ import {
   SavedDay,
   SavedHabits,
   SavedShopping,
+  stateOf,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { Keep, Waiting } from "@gloups/client/waiting";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { currentAt } from "@gloups/domain/Kitchen/Cooking.state";
 import type { CookingSession } from "@gloups/domain/Kitchen/CookingSession";
@@ -29,24 +32,25 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { CoachButton } from "#cards/CoachButton";
 import { plannedLabel } from "#cards/planned";
 import { PlannedSheet } from "#cards/PlannedSheet";
+import { TabTitle } from "#cards/TabTitle";
 import { formatMealType } from "#format/format";
 import { formatDay } from "#format/progress-format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
-import { Icon, type IconName } from "#kit/Icon";
+import { Group } from "#kit/Group";
+import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
+import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { boxCount } from "#plans/batch";
 import { EatPlan, layer, Tell } from "#plans/commands";
-import { Card, confirm, sayTrouble, Unreached } from "#plans/components/parts";
+import { confirm, sayTrouble, Unreached } from "#plans/components/parts";
 import { AskedIdeas, SlotSheet } from "#plans/components/SlotSheet";
-import { Now, onNow } from "#plans/now";
 import { planHabit, planIdea, stockUp, unplan } from "#plans/planning";
 import { AskFailure, AskForMeals } from "#plans/runs";
 import {
@@ -54,12 +58,11 @@ import {
   daysOf,
   isUnreached,
   shoppingOf,
-  stateOf,
   toBuy,
 } from "#plans/sheets";
 import { DAY_MOMENTS, dayLabel, weekdayOf, weekFrom } from "#plans/week";
 import { SignedIn } from "#session/components/SignedIn";
-import { KeepAll } from "#shopping/commands";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
@@ -75,13 +78,14 @@ const FIRST_OPEN: readonly MealType[] = [
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   PulledToRefresh: {},
   PressedWeek: {},
   PressedGroceries: {},
   PressedSession: {},
   PressedStartOver: {},
   AnsweredStartOver: { sure: Schema.Boolean },
+  StartedOver: { trouble: Schema.NullOr(Schema.Literal("server")) },
   PressedAdd: { slot: Slot },
   ClosedSlot: {},
   AskedIdeas: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
@@ -94,11 +98,11 @@ const Message = UiSchema.TaggedEnum({
   ClosedPlan: {},
   Shopped: { date: Schema.String, plan: PlannedMeal },
   Ate: { date: Schema.String, plan: PlannedMeal },
-  Removed: { slot: Slot },
+  Removed: { date: Schema.String, plan: PlannedMeal },
   Changed: { slot: Slot },
   SheetGone: { slot: Slot },
   /** A gesture went through, or did not. */
-  Ended: { trouble: Schema.NullOr(Schema.Literals(["server", "unknown"])) },
+  Ended: { trouble: Schema.NullOr(Schema.Literal("unknown")) },
 });
 type Message = typeof Message.Type;
 
@@ -158,86 +162,19 @@ const firstOpen = ({ day, plans }: Day): MealType =>
       !Arr.some([...plans, ...day.meals], ({ mealType }) => mealType === moment)
   ).pipe(Option.getOrElse((): MealType => "dinner"));
 
-/** One of the week's tools: a white symbol on a coloured square, two lines, a chevron. */
-const ToolRow = (
+/** A row of a group, which lights up under the finger. */
+const RowTap = (
   h: Look<Message>,
-  {
-    detail,
-    icon,
-    label,
-    last,
+  { label, onPress }: { readonly label: string; readonly onPress: Message }
+) =>
+  Pressable(h, {
     onPress,
-    spoken,
-  }: {
-    readonly icon: IconName;
-    readonly label: string;
-    readonly detail: string;
-    readonly spoken: string;
-    readonly last: boolean;
-    readonly onPress: Message;
-  }
-) => {
-  const { hairline, scheme } = h.reads.app;
-  const { color, space } = theme(scheme);
-
-  return Tap(h, { id: icon, onPress })
-    .prop("accessibilityLabel", `${spoken}, ${detail}`)
-    .style({
-      alignItems: "center",
-      flexDirection: "row",
-      gap: space.md,
-      paddingLeft: space.lg,
-    })
-    .children(
-      h.view
-        .style({
-          alignItems: "center",
-          backgroundColor: color.accent,
-          borderCurve: "continuous",
-          borderRadius: 7,
-          height: 30,
-          justifyContent: "center",
-          width: 30,
-        })
-        .children(
-          Icon({
-            color: color.onPrimary,
-            name: icon,
-            size: 17,
-            solid: true,
-            weight: "semibold",
-          })
-        ),
-      h.view
-        .style({
-          alignItems: "center",
-          borderBottomColor: color.line,
-          borderBottomWidth: last ? 0 : hairline,
-          flex: 1,
-          flexDirection: "row",
-          gap: space.sm,
-          minHeight: 58,
-          paddingRight: space.lg,
-          paddingVertical: space.sm,
-        })
-        .children(
-          h.view
-            .style({ flex: 1 })
-            .children(
-              Text(h, "body").children(label),
-              Text(h, "caption", "inkSecondary")
-                .prop("numberOfLines", 1)
-                .children(detail)
-            ),
-          Icon({
-            color: color.inkTertiary,
-            name: "chevron",
-            size: 14,
-            weight: "bold",
-          })
-        )
-    );
-};
+    props: {
+      pressedStyle: {
+        backgroundColor: theme(h.reads.app.scheme).color.surface,
+      },
+    },
+  }).props({ accessibilityLabel: label, accessible: true, role: "button" });
 
 /** A day of the list: its planned meals, or a row to add one. A day with room left keeps a plus. */
 const DayRows = (
@@ -251,7 +188,9 @@ const DayRows = (
   const add = Message.PressedAdd({ slot: { date, mealType: firstOpen(day) } });
   const planFor = t(language, "planning.cuisine.planFor", { day: label });
 
+  // The column keeps its width, so past this size "Wed" would break in two.
   const name = Text(h, "meta")
+    .props({ maxFontSizeMultiplier: 1.2, numberOfLines: 1 })
     .style({ width: 56 })
     .children(
       t(language, `planning.cuisine.shortDays.${weekday}`),
@@ -271,8 +210,7 @@ const DayRows = (
     }) as const;
 
   if (plans.length === 0) {
-    return Tap(h, { id: `add ${date}`, onPress: add })
-      .prop("accessibilityLabel", planFor)
+    return RowTap(h, { label: planFor, onPress: add })
       .style(line(true))
       .children(
         name,
@@ -299,14 +237,10 @@ const DayRows = (
       .key(mealType)
       .style(line(isEnd))
       .children(
-        Tap(h, {
-          id: `plan ${date} ${mealType}`,
+        RowTap(h, {
+          label: `${label}, ${plannedLabel(mealType, language)}, ${title}`,
           onPress: Message.PressedPlan({ slot: { date, mealType } }),
         })
-          .prop(
-            "accessibilityLabel",
-            `${label}, ${plannedLabel(mealType, language)}, ${title}`
-          )
           .style({
             alignItems: "center",
             alignSelf: "stretch",
@@ -395,18 +329,26 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
     );
 };
 
-const Week = (h: Look<Message>, days: readonly Day[]) => {
+const Week = (
+  h: Look<Message>,
+  {
+    clearing,
+    days,
+  }: { readonly clearing: boolean; readonly days: readonly Day[] }
+) => {
   const { language, scheme } = h.reads.app;
-  const { space } = theme(scheme);
+  const { color, space } = theme(scheme);
   const count = Num.sumAll(Arr.map(days, ({ plans }) => plans.length));
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: 12, padding: space.lg })
     .children(
       h.view
         .style({
           alignItems: "baseline",
+          columnGap: space.sm,
           flexDirection: "row",
+          flexWrap: "wrap",
           justifyContent: "space-between",
         })
         .children(
@@ -429,18 +371,28 @@ const Week = (h: Look<Message>, days: readonly Day[]) => {
         onPress: Message.PressedWeek(),
       }).style({ marginTop: 14 }),
       count > 0 &&
-        Tap(h, { id: "startOver", onPress: Message.PressedStartOver() })
+        Tap(h, {
+          dim: false,
+          disabled: clearing,
+          id: "startOver",
+          onPress: Message.PressedStartOver(),
+          state: { busy: clearing },
+        })
           .prop(
             "accessibilityLabel",
             t(language, "planning.cuisine.week.startOverA11y")
           )
           .style({
             alignItems: "center",
+            flexDirection: "row",
+            gap: space.sm,
             justifyContent: "center",
             marginBottom: -space.sm,
             minHeight: 44,
           })
           .children(
+            clearing &&
+              ActivityIndicator(h, { props: { color: color.inkSecondary } }),
             Text(h, "meta", "inkSecondary").children(
               t(language, "planning.cuisine.week.startOver")
             )
@@ -463,10 +415,11 @@ const Tools = (
   const { app } = h.reads;
   const { language } = app;
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: 12 })
     .children(
-      ToolRow(h, {
+      SettingsRow(h, {
+        control: Chevron(h),
         detail:
           left === 0
             ? t(language, "planning.cuisine.groceries.nothing")
@@ -478,7 +431,8 @@ const Tools = (
         spoken: t(language, "planning.cuisine.groceries.a11y"),
       }),
       session !== null &&
-        ToolRow(h, {
+        SettingsRow(h, {
+          control: Chevron(h),
           detail: t(language, "planning.cuisine.batch.detail", {
             boxes: boxCount(session),
             when: Arr.contains(weekFrom(today), session.cookDate)
@@ -498,11 +452,11 @@ const Tools = (
  * The week ahead, day by day. It fills all at once, day by day or in one batch
  * session, or slot by slot: every slot opens the same sheet.
  */
-export const KitchenTabNoDeps = Native.component({
+const KitchenTabNoDeps = Native.component({
   name: "KitchenTab",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     /** The moment being filled. */
     slot: Schema.NullOr(Slot),
     /** The planned meal looked at. */
@@ -510,6 +464,8 @@ export const KitchenTabNoDeps = Native.component({
     ideas: Schema.NullOr(AskedIdeas),
     /** How many times ideas were asked for. */
     asks: Schema.Int,
+    /** The week is being started over. */
+    clearing: Schema.Boolean,
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -538,30 +494,34 @@ export const KitchenTabNoDeps = Native.component({
     },
   },
 }).make({
-  init: () => ({ asks: 0, ideas: null, now: null, open: null, slot: null }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  init: () => ({
+    asks: 0,
+    clearing: false,
+    ideas: null,
+    now: null,
+    open: null,
+    slot: null,
+  }),
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     AnsweredStartOver: ($, { sure }) => {
       const { person } = $.reads;
       const { now } = $.model;
 
-      return sure && now !== null
-        ? $.run(
-            Tell.make({
-              said: StartOver.make({
-                days: Arr.map(weekFrom(now.date), (date) =>
-                  dayOf(person, date)
-                ),
-                person,
-              }),
-            }).pipe(
-              Command.match({
-                onFailure: () => Message.Ended({ trouble: "server" }),
-                onSuccess: went,
-              })
-            )
-          )
-        : $.model;
+      if (!sure || now === null) {
+        return $.model;
+      }
+
+      const days = Arr.map(weekFrom(now.date), (date) => dayOf(person, date));
+
+      return $.evolve({ clearing: true }).run(
+        Tell.make({ days, said: StartOver.make({ days, person }) }).pipe(
+          Command.match({
+            onFailure: () => Message.StartedOver({ trouble: "server" }),
+            onSuccess: () => Message.StartedOver({ trouble: null }),
+          })
+        )
+      );
     },
     AskedIdeas: ($, { again, mealType }) => {
       const { slot } = $.model;
@@ -623,7 +583,7 @@ export const KitchenTabNoDeps = Native.component({
       return slot === null
         ? $.model
         : $.evolve({ slot: () => null }).run(
-            KeepAll.make({
+            Keep.make({
               drafts: planIdea({ ...slot, idea, mealType, person }),
             }).pipe(kept)
           );
@@ -641,7 +601,7 @@ export const KitchenTabNoDeps = Native.component({
       return slot === null || meal === null
         ? $.model
         : $.evolve({ slot: () => null }).run(
-            KeepAll.make({
+            Keep.make({
               drafts: planHabit({ ...slot, meal, mealType, person }),
             }).pipe(kept)
           );
@@ -672,16 +632,21 @@ export const KitchenTabNoDeps = Native.component({
     },
     PressedWeek: ($) => $.run(AppRoute.Week.push().pipe(Command.asNoop)),
     PulledToRefresh: ($) => $.run(Refresh.make({}).pipe(Command.asNoop)),
-    Removed: ($, { slot }) =>
+    Removed: ($, { date, plan }) =>
       $.evolve({ open: () => null }).run(
-        KeepAll.make({
-          drafts: unplan({ ...slot, person: $.reads.person }),
+        Keep.make({
+          drafts: unplan({
+            date,
+            mealType: plan.mealType,
+            person: $.reads.person,
+            plan,
+          }),
         }).pipe(kept)
       ),
     SheetGone: ($, { slot }) => $.evolve({ slot: () => slot }),
     Shopped: ($, { date, plan }) =>
       $.evolve({ open: () => null }).run(
-        KeepAll.make({
+        Keep.make({
           drafts: [
             stockUp({
               date,
@@ -692,9 +657,16 @@ export const KitchenTabNoDeps = Native.component({
           ],
         }).pipe(kept)
       ),
+    StartedOver: ($, { trouble }) => {
+      const free = $.evolve({ clearing: false });
+
+      return trouble === null
+        ? free
+        : free.run(sayTrouble($.reads.app.language, trouble));
+    },
     ToldNow: ($, { now }) => $.evolve({ now: () => now }),
   },
-  view: (h, { ideas, now, open, slot }) => {
+  view: (h, { clearing, ideas, now, open, slot }) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;
     const { color, space } = theme(scheme);
@@ -711,7 +683,7 @@ export const KitchenTabNoDeps = Native.component({
       plans: uneaten(one),
     }));
     const session = stateOf(cooking).pipe(
-      Option.map((state) => currentAt({ cooking: state, now: now.at })),
+      Option.map((state) => currentAt({ cooking: state, now: now.now })),
       Option.getOrNull
     );
     const planned =
@@ -732,28 +704,12 @@ export const KitchenTabNoDeps = Native.component({
           .refreshing(false)
           .style({ colors: [color.accent], tintColor: color.accent })
           .on("refresh", Message.PulledToRefresh()),
-        h.view
-          .style({
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.sm,
-          })
-          .children(
-            Heading(h, "title")
-              .props({
-                adjustsFontSizeToFit: true,
-                minimumFontScale: 0.6,
-                numberOfLines: 1,
-              })
-              .style({ flex: 1 })
-              .children(t(language, "planning.cuisine.title")),
-            CoachButton(h, {})
-          ),
+        TabTitle(h, { title: t(language, "planning.cuisine.title") }),
         Arr.some(read, ({ result }) => isUnreached(result)) &&
           h.view
             .style({ marginTop: 12 })
             .children(Unreached(h, { onRetry: Message.PulledToRefresh() })),
-        Week(h, days),
+        Week(h, { clearing, days }),
         Tools(h, {
           left: toBuy(shoppingOf({ outbox, person, shopping })),
           session,
@@ -767,10 +723,10 @@ export const KitchenTabNoDeps = Native.component({
           })
           .children(
             t(language, "planning.cuisine.week.weekOf", {
-              day: formatDay(today, { language, now: now.at }),
+              day: formatDay(today, { language, now: now.now }),
             })
           ),
-        Card(h).children(
+        Group(h).children(
           Arr.map(days, (day, index) =>
             h.view
               .key(day.date)
@@ -788,7 +744,7 @@ export const KitchenTabNoDeps = Native.component({
           },
           props: {
             asked: ideas,
-            at: now.at,
+            at: now.now,
             date: slot.date,
             initialMealType: slot.mealType,
             label: dayLabel(slot.date, { ...app, today }),
@@ -801,7 +757,7 @@ export const KitchenTabNoDeps = Native.component({
             Ate: () => Message.Ate({ date: open.date, plan: planned }),
             Changed: () => Message.Changed({ slot: open }),
             Closed: () => Message.ClosedPlan(),
-            Removed: () => Message.Removed({ slot: open }),
+            Removed: () => Message.Removed({ date: open.date, plan: planned }),
             Shopped: () => Message.Shopped({ date: open.date, plan: planned }),
           },
           props: {

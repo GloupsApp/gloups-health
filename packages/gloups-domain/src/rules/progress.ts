@@ -39,8 +39,8 @@ export interface WeightPoint {
 /** Why no date is given, so the top of the screen can say something true instead. */
 export type NoProjection = 'maintain' | 'reached' | 'few_weights' | 'plateau' | 'wrong_way' | 'too_far';
 
-export type RecapStrength = 'protein_best' | 'all_logged' | 'on_target' | 'better_trend';
-export type RecapSuggestion = 'hunger_snack' | 'hunger_protein' | 'hunger' | 'gaps' | 'over_budget';
+type RecapStrength = 'protein_best' | 'all_logged' | 'on_target' | 'better_trend';
+type RecapSuggestion = 'hunger_snack' | 'hunger_protein' | 'hunger' | 'gaps' | 'over_budget';
 
 /** What the hungry evenings have in common, among the two things a day can change. */
 export type HungerFactor = 'snack' | 'protein';
@@ -70,7 +70,7 @@ export interface Projection {
   readonly latest: string | null;
 }
 
-export interface Milestone {
+interface Milestone {
   readonly kg: number;
   readonly reachedOn: string | null;
 }
@@ -127,7 +127,7 @@ export interface Progress {
   readonly month: readonly DayPoint[];
 }
 
-export interface WeightSample {
+interface WeightSample {
   readonly date: string;
   readonly kg: number;
 }
@@ -244,7 +244,7 @@ export const project: {
 });
 
 /** A day logged under this share of its objective was left half written, not eaten light. */
-export const COMPLETE_DAY_SHARE = 0.5;
+const COMPLETE_DAY_SHARE = 0.5;
 
 /** The meals a day is expected to hold; a snack is never missed. */
 const MAIN_MOMENTS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];

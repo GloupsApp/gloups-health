@@ -3,8 +3,7 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Router from "effect/ui/Router";
 
 import { OfflineCatalogue } from "#catalogue/services/OfflineCatalogue";
-import { SHOTS } from "#meals/shots";
-import { Files } from "#native/services/Files";
+import { forgetFolders, ORIGINALS, SHOTS } from "#meals/shots";
 import { HealthStore } from "#native/services/HealthStore";
 import { Purchases } from "#native/services/Purchases";
 import { SignInSheets } from "#native/services/SignInSheets";
@@ -27,30 +26,14 @@ const ERASED_KEY = "gloups.erased";
  */
 export const EXPORTS = "export";
 
-/**
- * Where the camera, the picker and what makes a photo smaller leave their
- * files, and where Android and iOS keep the photos they have shown.
- */
+/** Android and iOS keep the photos they have shown in the last two. */
 const LEFT_BEHIND = [
   EXPORTS,
   SHOTS,
-  "Camera",
-  "ImagePicker",
-  "ImageManipulator",
+  ...ORIGINALS,
   "image_cache",
   expo.ios.bundleIdentifier,
 ];
-
-const forgetCached = Effect.gen(function* () {
-  const files = yield* Files;
-  const cache = yield* files.cache;
-
-  yield* Effect.forEach(
-    LEFT_BEHIND,
-    (folder) => Effect.ignore(files.remove(`${cache}${folder}/`)),
-    { concurrency: 1, discard: true }
-  );
-});
 
 /** Forgets every screen there was, and starts from `route`. */
 export const startFrom = Effect.fnUntraced(function* (route: AppRoute) {
@@ -107,7 +90,7 @@ export const changeHands = Effect.fn("changeHands")(function* ({
 
   yield* bestEffort(purchases.signOut);
   yield* bestEffort(sheets.forgetGoogle);
-  yield* bestEffort(forgetCached);
+  yield* bestEffort(forgetFolders(LEFT_BEHIND));
   yield* bestEffort(clearPhone);
 
   if (next !== null) {

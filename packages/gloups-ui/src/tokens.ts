@@ -151,7 +151,6 @@ export const ring = {
   /** Past the day's spending. */
   over: "#ff7a6b",
   positive: app.dark.positive,
-  shadow: "#3c1e0a",
 } as const;
 
 /** The app's corners, in points. */

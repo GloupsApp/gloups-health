@@ -6,6 +6,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Favorite } from '../rules/favorite.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 
 /** The person has as many favourites as a list can hold. */
 export class TooManyFavorites extends Domain.Rejection('TooManyFavorites', {}, { httpApiStatus: 409 }) {}
@@ -14,7 +15,7 @@ export class FavoritePinned extends Domain.Event('FavoritePinned', { favorite: F
 
 /** Pins a meal or one of its foods, as `snapshot` copies it: the meal can then change or go. */
 export class PinFavorite extends Domain.Command('PinFavorite', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     favorite: Schema.Struct({

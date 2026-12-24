@@ -7,8 +7,8 @@ import * as Component from "effect/ui/Component";
 import type { Look } from "../../src/kit/theme.ts";
 import { TodayTab } from "../../src/pages/tabs/Today.ts";
 import { type Said, say } from "../kit/bench.ts";
-import { date, now, sam } from "../sync/journal.ts";
-import { elsewhere, launch, profiled } from "./signed-in.ts";
+import { date, now, profiled, sam } from "../sync/journal.ts";
+import { elsewhere, launch } from "./signed-in.ts";
 
 /** A meal of that many days ago. */
 export const earlier = ({
@@ -34,11 +34,17 @@ export const eachOf = ({
 /** The tab, over what is kept on that phone. */
 export const tabOn = ({
   kept,
-}: Pick<Effect.Success<typeof launch>, "kept">) => {
+  onScreen = true,
+}: Pick<Effect.Success<typeof launch>, "kept"> & {
+  readonly onScreen?: boolean;
+}) => {
   const Tab = Component.provide(TodayTab, kept);
 
   return (h: Look<Said>) =>
-    Tab(h, { onEmit: { OpenedKitchen: () => say("kitchen") } });
+    Tab(h, {
+      onEmit: { OpenedKitchen: () => say("kitchen") },
+      props: { onScreen },
+    });
 };
 
 /** Opens today on a phone of someone the server knows this of. */

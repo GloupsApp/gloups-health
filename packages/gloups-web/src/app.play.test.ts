@@ -188,7 +188,7 @@ describe("the web site", () => {
         .toHaveText("Taking you back to Synthetic assistant…");
     }).pipe(
       at(
-        "/consent?client_id=synthetic&scope=meals%3Aread+meals%3Awrite+offline_access&sig=signed"
+        "/consent?client_id=synthetic&redirect_uri=https%3A%2F%2Fassistant.example%2Fcallback&scope=meals%3Aread+meals%3Awrite+offline_access&sig=signed"
       ),
       Effect.scoped,
       Effect.runPromise
@@ -217,6 +217,21 @@ describe("the web site", () => {
       yield* play.type(label("Password"), "synthetic-password");
       yield* play.click(role("button", { name: "Sign in" }));
       yield* play.expect(disconnect).toExist();
+    }).pipe(at("/agents"), Effect.scoped, Effect.runPromise);
+  });
+
+  it("keeps the keyboard's place when the session ends during a disconnect", () => {
+    const session: Session = { check: Effect.void };
+
+    return Effect.gen(function* () {
+      const play = yield* open({ session });
+
+      yield* play.click(disconnect);
+      session.check = signedOut;
+      yield* play.click(role("button", { name: "Disconnect" }));
+      yield* play.expect(role("listitem")).toBeAbsent();
+      yield* play.expect(role("link", { name: "Sign in" })).toExist();
+      yield* play.expect(role("alert")).toBeFocused();
     }).pipe(at("/agents"), Effect.scoped, Effect.runPromise);
   });
 

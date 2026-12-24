@@ -1,10 +1,9 @@
 import * as Domain from '@alchemy.run/domain';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
-import * as Option from 'effect/Option';
 
 import { mustOwn } from '../owned.ts';
-import { foodFromPlan } from '../rules/planned.ts';
+import { foodFromPlan, plannedDish } from '../rules/planned.ts';
 import { Day } from './Day.aggregate.ts';
 import { overtaken } from './Day.decide.ts';
 import { isDayId } from './Day.id.ts';
@@ -21,10 +20,10 @@ export class EatingPlanned extends Domain.Decision(EatPlanned, {
     TheMealIsThere: ({ after, command, events }) =>
       events.length === 0 || holdsMeal({ day: after.to, mealId: command.mealId }),
   },
-  decide: Effect.fn(function* ({ from, to }, { eatenAt, mealId, mealType, ...command }) {
+  decide: Effect.fn(function* ({ from, to }, { dish, eatenAt, mealId, mealType, ...command }) {
     yield* mustOwn(command.from, isDayId);
     yield* mustOwn(command.to, isDayId);
-    const plan = Option.getOrNull(Arr.findFirst(from.state.plans, (one) => one.mealType === mealType));
+    const plan = plannedDish({ plans: from.state.plans, mealType, dish });
     if (plan === null) return yield* PlanNotFound.make();
     if (plan.doneMealId !== null) return [];
     const eaten = from.record(PlanEaten.make({ mealType, mealId }));

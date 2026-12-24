@@ -6,9 +6,10 @@ import * as Http from 'alchemy/Http';
 import { Array as Arr, Effect, Layer, Option, Schema, String as Str } from 'effect';
 import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { RateLimits } from '../../src/Edge/RateLimits.ts';
 import { PhotosBucket } from '../../src/Photos/PhotosBucket.ts';
 import { PhotosEdge } from '../../src/Photos/PhotosEdge.ts';
-import { Photos } from '../../src/Photos/Photos.ts';
+import { PhotosLive } from '../../src/Photos/Photos.ts';
 import { PhotoStoreLive } from '../../src/Photos/PhotoStore.ts';
 
 /** `EdgeApi` with nothing but its photos: the same group, under the same name. */
@@ -24,7 +25,10 @@ const SignedInAsTold = Layer.succeed(SignedIn, (effect) =>
   }),
 );
 
-const Unlimited = Layer.succeed(RateLimit, (effect) => effect);
+const Unlimited = Layer.merge(
+  Layer.succeed(RateLimit, (effect) => effect),
+  Layer.succeed(RateLimits, { allow: () => Effect.succeed(true) }),
+);
 
 /** What the journal asks for, and what the bucket then holds. */
 const Asked = Schema.Union([
@@ -85,7 +89,7 @@ export default class PhotosProbe extends Cloudflare.Worker<PhotosProbe>()(
   }).pipe(
     Effect.provide(
       PhotoStoreLive.pipe(
-        Layer.provideMerge(Photos.layer),
+        Layer.provideMerge(PhotosLive),
         Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
         Layer.provide(Cloudflare.Images.ImagesBinding),
       ),

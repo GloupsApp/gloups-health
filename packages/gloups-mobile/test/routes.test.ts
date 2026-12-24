@@ -50,6 +50,7 @@ it.each([
       "/settings/kitchen",
       "/settings/offline",
       "/settings/profile",
+      "/sources",
       "/week",
       "/weight",
     ],

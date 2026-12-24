@@ -10,7 +10,7 @@ import { isPersonId, mustOwn } from '../owned.ts';
 import type { PersonId } from '../Person.id.ts';
 import { BatchCalledOff } from './CallOffBatch.command.ts';
 import { Cooking } from './Cooking.aggregate.ts';
-import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
+import { ShoppingItemsRemoved } from './RemoveShoppingItems.command.ts';
 import { datesOf } from './CookingSession.ts';
 import type { ShoppingItem } from './ShoppingItem.ts';
 import { ShoppingList } from './ShoppingList.aggregate.ts';

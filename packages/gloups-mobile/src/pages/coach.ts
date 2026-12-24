@@ -2,17 +2,17 @@ import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import * as Native from "@effect/ui-native/Native";
+import type { NativeNode } from "@effect/ui-native/NativeHost";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedMe } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { TurnId, turnOf } from "@gloups/domain/Coach/Turn.id";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PersonId } from "@gloups/domain/Person.id";
-import { dayKey, Instant } from "@gloups/domain/rules/calendar";
+import { Instant } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
 import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -20,20 +20,18 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Query from "effect/ui/Query";
 import * as Renderer from "effect/ui/Renderer";
 import * as Router from "effect/ui/Router";
-import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { AskTurn, Refused } from "#coach/AskTurn";
+import { AskTurn, AskTurnLive, Refused } from "#coach/AskTurn";
 import { Answer } from "#coach/components/Answer";
 import { Compass } from "#coach/components/Compass";
-import { Composer, Field, withKeyboard } from "#coach/components/Composer";
+import { Composer, Field } from "#coach/components/Composer";
 import { Header } from "#coach/components/Header";
 import { Notice } from "#coach/components/Notice";
 import { Suggestions } from "#coach/components/Suggestions";
@@ -41,7 +39,6 @@ import { Turn } from "#coach/components/Turn";
 import { Errand, errandsOn, monthsFor } from "#coach/errands";
 import {
   booksOf,
-  entriesOf,
   isPassing,
   leverOf,
   remainingOf,
@@ -54,7 +51,6 @@ import {
   hears,
   isBusy,
   MAX_LENGTH,
-  Moment,
   newTalk,
   refused,
   shownTurns,
@@ -62,17 +58,18 @@ import {
 } from "#coach/talk";
 import { isUnanswered, stampsOf } from "#coach/thread";
 import { t } from "#i18n/index";
+import { withKeyboard } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
-import { phoneZone, returns } from "#sync/moments";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 import { Unavailable } from "./Unavailable.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { moment: Moment },
+  Ticked: { moment: PhoneTime },
   /** The conversation says something new. */
   Heard: {},
   /** It cannot be followed for now. */
@@ -104,8 +101,9 @@ const Message = UiSchema.TaggedEnum({
   PressedClose: {},
   KeyboardMoved: { height: Schema.NullOr(Schema.Finite) },
   /** What is said takes more room, or less. */
-  Grew: {},
-  Resized: {},
+  Grew: { height: Schema.Finite },
+  /** The conversation is drawn, or the keyboard takes room from it or gives it back. */
+  Resized: { height: Schema.Finite },
   Followed: {},
   Dragged: { toEnd: Schema.Boolean },
 });
@@ -118,28 +116,59 @@ const Model = Schema.Struct({
   following: Schema.Boolean,
   /** A move to the end is about to be made. */
   moving: Schema.Boolean,
+  /** The keyboard moved, and the conversation has not its new height yet. */
+  resizing: Schema.Boolean,
+  /** How high all that is said is, in points. */
+  contentHeight: Schema.Finite,
 });
 type Model = typeof Model.Type;
 
 const Conversation = Native.ref("coach's conversation");
 
-/** Moves to the end, at most once every quarter of a second while words arrive. */
-const MoveToEnd = Command.make(
-  "CoachPage.moveToEnd",
-  { args: { gently: Schema.Boolean } },
-  Effect.fnUntraced(function* ({ gently }) {
-    if (gently) {
-      yield* Effect.sleep("250 millis");
-    }
+const inConversation = Effect.fnUntraced(function* (
+  move: (host: Native.Host["Service"], node: NativeNode) => void
+) {
+  const refs = yield* Renderer.Refs;
+  const host = yield* Native.Host;
+  const conversation = yield* refs.lookup(Conversation);
+  Option.map(conversation, (node) => {
+    move(host, node);
+  });
+});
 
-    const refs = yield* Renderer.Refs;
-    const host = yield* Native.Host;
-    const conversation = yield* refs.lookup(Conversation);
-    Option.map(conversation, (node) => {
-      host.scrollToEnd(node, gently);
+/** Moves to the end, at most once every quarter of a second while words arrive. */
+const MoveToEnd = Command.make("CoachPage.moveToEnd", {}, () =>
+  inConversation((host, node) => {
+    host.scrollToEnd(node, true);
+  }).pipe(Effect.delay("250 millis"), Effect.as(Message.Followed()))
+);
+
+/** Shows the end at once, as the page opens. */
+const JumpToEnd = Command.make("CoachPage.jumpToEnd", {}, () =>
+  inConversation((host, node) => {
+    host.scrollToEnd(node, false);
+  }).pipe(Effect.as(Component.noop))
+);
+
+/**
+ * Keeps the end in view while the conversation changes height. Native reaches
+ * the new height little by little, with the keyboard, and until then takes the
+ * old end for the end: so it is told where to go, and again once it is there,
+ * for Android stops at the old end.
+ */
+const MoveWithKeyboard = Command.make(
+  "CoachPage.moveWithKeyboard",
+  { args: { end: Schema.Finite, animated: Schema.Boolean }, mode: "switch" },
+  Effect.fnUntraced(function* ({ animated, end }) {
+    yield* inConversation((host, node) => {
+      host.scrollTo(node, 0, end, animated);
+    });
+    yield* Effect.sleep("300 millis");
+    yield* inConversation((host, node) => {
+      host.scrollToEnd(node, animated);
     });
 
-    return Message.Followed();
+    return Component.noop;
   })
 );
 
@@ -194,30 +223,15 @@ const LookAgain = Command.make(
     ).pipe(Effect.delay(afterMs), Effect.as(Component.noop))
 );
 
-const moment = Effect.gen(function* () {
-  const now = yield* Clock.currentTimeMillis;
-  const zone = yield* phoneZone;
-
-  return Message.Ticked({ moment: { now, today: dayKey(now, zone), zone } });
-});
-
-/** The time each minute. A phone stops its timers behind another app, so it looks again on the way back. */
-const clock = returns.pipe(
-  Stream.switchMap(() =>
-    Stream.fromEffect(moment).pipe(
-      Stream.concat(
-        moment.pipe(Effect.delay("1 minute"), Stream.fromEffectRepeat)
-      )
-    )
-  )
-);
-
 /** How close to the end still counts as there, in points. */
 const NEAR = 60;
 const isAtEnd = ({ contentHeight, height, y }: Native.ScrollPayload) =>
   y + height >= contentHeight - NEAR;
 
-const words = (language: Language, what: "error" | "offline" | "quota") => ({
+const words = (
+  language: Language,
+  what: "error" | "offline" | "quota" | "usedUp"
+) => ({
   message: t(language, `planning.coach.${what}.message`),
   title: t(language, `planning.coach.${what}.title`),
 });
@@ -271,14 +285,16 @@ const CoachPageNoDeps = Native.component({
     const page = $.set({
       ...newTalk(ask),
       following: true,
+      contentHeight: 0,
       keyboard: null,
       moving: false,
+      resizing: false,
     });
 
     return ask === "" ? page : page.run(Focus.make({}));
   },
   subscriptions: () => [
-    Subscription.make("clock", clock),
+    ticking((moment) => Message.Ticked({ moment })),
     Keyboard.onChange((keyboard) =>
       Message.KeyboardMoved({ height: keyboard?.height ?? null })
     ),
@@ -345,10 +361,13 @@ const CoachPageNoDeps = Native.component({
       $.evolve({
         errands: Arr.filter(({ mealId }) => mealId !== errand.mealId),
       }),
-    Grew: ($) =>
-      $.model.following && !$.model.moving
-        ? $.evolve({ moving: true }).run(MoveToEnd.make({ gently: true }))
-        : $.model,
+    Grew: ($, { height }) => {
+      const grown = $.evolve({ contentHeight: height });
+
+      return $.model.following && !$.model.moving
+        ? grown.evolve({ moving: true }).run(MoveToEnd.make({}))
+        : grown;
+    },
     Heard: ($) => {
       const { language } = $.reads.app;
       const { said, talk, unread } = hears({
@@ -368,7 +387,11 @@ const CoachPageNoDeps = Native.component({
       return unread ? told.run(plateFailed(language, "error")) : told;
     },
     KeyboardMoved: ($, { height }) => {
-      const moved = $.evolve({ keyboard: () => height });
+      // The page is also told of a keyboard that is not there, as it opens.
+      const moved = $.evolve({
+        keyboard: () => height,
+        resizing: (resizing) => resizing || height !== $.model.keyboard,
+      });
 
       return $.reads.app.reduceMotion
         ? moved
@@ -490,7 +513,7 @@ const CoachPageNoDeps = Native.component({
       return $.evolve({ noting: Arr.append({ taken: false, turn }) }).run(
         GloupsUI.NotePlate.make({
           input: {
-            day: dayOf(reads.person, current.today),
+            day: dayOf(reads.person, current.date),
             eatenAt: current.now,
             language: reads.app.language,
             shown: asked.value.plate?.day ?? null,
@@ -536,8 +559,23 @@ const CoachPageNoDeps = Native.component({
           turns: turnsOf($.queries.thread),
         })
       ),
-    Resized: ($) =>
-      $.model.following ? $.run(MoveToEnd.make({ gently: false })) : $.model,
+    Resized: ($, { height }) => {
+      const { contentHeight, following, resizing } = $.model;
+      const resized = $.evolve({ resizing: false });
+
+      if (!following) {
+        return resized;
+      }
+
+      return resized.run(
+        resizing
+          ? MoveWithKeyboard.make({
+              animated: !$.reads.app.reduceMotion,
+              end: Math.max(0, contentHeight - height),
+            })
+          : JumpToEnd.make({})
+      );
+    },
     Sent: ($, { errand }) => {
       const { commands, errands } = errandsOn({
         books: $.queries.books,
@@ -649,7 +687,7 @@ const CoachPageNoDeps = Native.component({
         : Notice(h, {
             action: t(language, "planning.coach.reload"),
             onPress: Message.PressedReload(),
-            ...words(language, "error"),
+            ...words(language, failed.reason),
           }));
 
     return h.view
@@ -667,10 +705,11 @@ const CoachPageNoDeps = Native.component({
                 fallback: () => h.view,
                 onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
                 props: {
+                  blocked: isBusy(model),
                   lever: leverOf(thread),
                   now: current.now,
                   person,
-                  today: current.today,
+                  today: current.date,
                 },
               })
           ),
@@ -682,12 +721,13 @@ const CoachPageNoDeps = Native.component({
             paddingBottom: space.lg,
             paddingTop: space.sm,
           })
-          .on("contentSizeChange", () =>
-            turns.length === 0 ? undefined : Message.Grew()
+          .on("contentSizeChange", ({ height }) =>
+            turns.length === 0 ? undefined : Message.Grew({ height })
           )
-          // The keyboard takes room from the conversation: its end stays in view.
-          .on("layout", () =>
-            turns.length === 0 ? undefined : Message.Resized()
+          // iOS would stop at the end there is before the keyboard is up.
+          .prop("scrollToOverflowEnabled", true)
+          .on("layout", ({ layout: { height } }) =>
+            turns.length === 0 ? undefined : Message.Resized({ height })
           )
           .on("scrollBeginDrag", Message.Dragged({ toEnd: false }))
           .on("scrollEndDrag", (at) => Message.Dragged({ toEnd: isAtEnd(at) }))
@@ -767,7 +807,7 @@ const CoachPageNoDeps = Native.component({
                 asked: Arr.map(turns, ({ question }) => question),
                 now: current.now,
                 person,
-                today: current.today,
+                today: current.date,
                 zone: current.zone,
               },
             }),
@@ -784,4 +824,4 @@ const CoachPageNoDeps = Native.component({
 });
 
 /** The coach: the conversation, the challenge of the week over it, and the field to write in. */
-export const CoachPage = CoachPageNoDeps.pipe(Component.provide(AskTurn.layer));
+export const CoachPage = CoachPageNoDeps.pipe(Component.provide(AskTurnLive));
