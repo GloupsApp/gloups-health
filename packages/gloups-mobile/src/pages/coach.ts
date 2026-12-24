@@ -31,7 +31,7 @@ import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { AskTurn, Refused } from "#coach/AskTurn";
+import { AskTurn, AskTurnLive, Refused } from "#coach/AskTurn";
 import { Answer } from "#coach/components/Answer";
 import { Compass } from "#coach/components/Compass";
 import { Composer, Field, withKeyboard } from "#coach/components/Composer";
@@ -842,4 +842,4 @@ const CoachPageNoDeps = Native.component({
 });
 
 /** The coach: the conversation, the challenge of the week over it, and the field to write in. */
-export const CoachPage = CoachPageNoDeps.pipe(Component.provide(AskTurn.layer));
+export const CoachPage = CoachPageNoDeps.pipe(Component.provide(AskTurnLive));

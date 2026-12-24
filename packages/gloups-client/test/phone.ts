@@ -28,7 +28,7 @@ import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as TestClock from 'effect/testing/TestClock';
 
-import { Outbox } from '../src/Outbox.ts';
+import { Outbox, OutboxLive } from '../src/Outbox.ts';
 import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
 import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
@@ -208,7 +208,7 @@ export const makePhone = Effect.gen(function* () {
     <A, E, R>(use: (outbox: Outbox['Service']) => Effect.Effect<A, E, R>) =>
       Effect.flatMap(Outbox, use).pipe(
         Effect.provide(
-          Outbox.layer.pipe(
+          OutboxLive.pipe(
             Layer.provideMerge(network.layer),
             Layer.provide(photos.layer),
             Layer.provide(personStore(sam)),

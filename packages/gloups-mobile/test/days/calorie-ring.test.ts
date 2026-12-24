@@ -7,7 +7,7 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { Celebrate, FeelHold } from "../../src/days/commands.ts";
+import { CelebrateLive, FeelHoldLive } from "../../src/days/commands.ts";
 import { CalorieRing } from "../../src/days/components/CalorieRing.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as Storage from "../../src/native/services/Storage.ts";
@@ -19,7 +19,7 @@ import { called, written } from "./locate.ts";
 const played: Haptics.Haptic[] = [];
 const visited: unknown[] = [];
 
-const device = Layer.merge(Celebrate.layer, FeelHold.layer).pipe(
+const device = Layer.merge(CelebrateLive, FeelHoldLive).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       phone({ visited }),

@@ -8,11 +8,11 @@ import * as Http from 'alchemy/Http';
 import { Console, Effect, Layer, Schema, String as Str } from 'effect';
 import { McpProtocol, McpServer, Tool, Toolkit } from 'effect/ai';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
-import { Auth, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
+import { Auth, AuthLive, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
 import { SessionLive } from '../../src/Identity/Session.ts';
-import { Settings } from '../../src/Settings.ts';
+import { SettingsLive } from '../../src/Settings.ts';
 import { observeRequests } from '../../src/Telemetry/Metrics.ts';
-import { MobileEvents } from '../../src/Telemetry/MobileEvents.ts';
+import { MobileEvents, MobileEventsLive } from '../../src/Telemetry/MobileEvents.ts';
 import { PrivateTelemetry } from '../../src/Telemetry/PrivateTelemetry.ts';
 import { Probe, ProbeApi, ProbeHandlers } from './telemetry.model.ts';
 
@@ -75,9 +75,9 @@ const RowsKept = Layer.effect(
 ).pipe(Layer.provide(Cloudflare.AnalyticsEngine.WriteDatasetBinding));
 
 const Hosted = SessionLive.pipe(
-  Layer.provideMerge(Auth.layer),
+  Layer.provideMerge(AuthLive),
   Layer.provideMerge(Probe.layer(ProbeHandlers)),
-  Layer.provideMerge(MobileEvents.layer),
+  Layer.provideMerge(MobileEventsLive),
   Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
   Layer.provide([
     DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }),
@@ -85,7 +85,7 @@ const Hosted = SessionLive.pipe(
     RowsKept,
   ]),
   Layer.provideMerge(PrivateTelemetry),
-  Layer.provide(Settings.layer),
+  Layer.provide(SettingsLive),
 );
 
 export default class TelemetryProbe extends Cloudflare.Worker<TelemetryProbe>()(

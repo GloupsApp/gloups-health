@@ -14,7 +14,7 @@ import { connectHealth, isHealthConnected } from "#sync/health-settings";
 import { phoneZone } from "#sync/moments";
 
 import type { ProfileDraft } from "./draft.ts";
-import { ExportJournal } from "./export.ts";
+import { exportJournalLive } from "./export.ts";
 import * as HealthCommands from "./health.ts";
 import * as KitchenCommands from "./kitchen.ts";
 import * as LanguageCommands from "./language.ts";
@@ -75,31 +75,31 @@ const readBody = Effect.gen(function* () {
 /** What need not be asked twice, or whether to offer Health for it. */
 export class ReadBody extends Command.Service<ReadBody>()("profile/ReadBody", {
   success: BodyRead,
-}) {
-  static readonly layer = this.toLayer(overServices(() => readBody));
-}
+}) {}
+
+export const ReadBodyLive = ReadBody.toLayer(overServices(() => readBody));
 
 /** Shows Health's sheet, which only a press may do, then reads the body. */
 export class ConnectBody extends Command.Service<ConnectBody>()(
   "profile/ConnectBody",
   { success: BodyRead }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.flatMap(connectHealth, (granted) =>
-        granted ? readBody : Effect.succeed({ body: null, offered: false })
-      )
+) {}
+
+export const ConnectBodyLive = ConnectBody.toLayer(
+  overServices(() =>
+    Effect.flatMap(connectHealth, (granted) =>
+      granted ? readBody : Effect.succeed({ body: null, offered: false })
     )
-  );
-}
+  )
+);
 
 /** What the settings of one session run. */
 export const layer = (session: PhoneSession) =>
   Layer.mergeAll(
-    ConnectBody.layer,
-    ExportJournal.layer(session),
+    ConnectBodyLive,
+    exportJournalLive(session),
     HealthCommands.layer,
     KitchenCommands.layer(session.person),
     LanguageCommands.layer,
-    ReadBody.layer
+    ReadBodyLive
   );

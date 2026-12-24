@@ -21,22 +21,22 @@ const Languages = Schema.Struct({
 export class ReadLanguages extends Command.Service<ReadLanguages>()(
   "profile/ReadLanguages",
   { success: Languages }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.gen(function* () {
-        const locales = yield* Locales;
-        const choice = yield* languageChoice;
-        const phone = yield* locales.current;
+) {}
 
-        return {
-          choice,
-          system: speechOf({ choice: "system", phone }).language,
-        };
-      })
-    )
-  );
-}
+export const ReadLanguagesLive = ReadLanguages.toLayer(
+  overServices(() =>
+    Effect.gen(function* () {
+      const locales = yield* Locales;
+      const choice = yield* languageChoice;
+      const phone = yield* locales.current;
+
+      return {
+        choice,
+        system: speechOf({ choice: "system", phone }).language,
+      };
+    })
+  )
+);
 
 /**
  * Has the app speak another language: its screens by what this answers, the
@@ -48,20 +48,20 @@ export class ChooseLanguage extends Command.Service<ChooseLanguage>()(
     args: { choice: LanguageChoice },
     success: Schema.Struct({ language: Language, locale: Schema.String }),
   }
-) {
-  static readonly layer = this.toLayer(
-    overServices(({ choice }: { readonly choice: LanguageChoice }) =>
-      Effect.gen(function* () {
-        const locales = yield* Locales;
-        const { speakAgain } = yield* Reminders;
-        yield* keepLanguageChoice(choice);
-        yield* tellWidget;
-        yield* speakAgain;
+) {}
 
-        return speechOf({ choice, phone: yield* locales.current });
-      })
-    )
-  );
-}
+export const ChooseLanguageLive = ChooseLanguage.toLayer(
+  overServices(({ choice }: { readonly choice: LanguageChoice }) =>
+    Effect.gen(function* () {
+      const locales = yield* Locales;
+      const { speakAgain } = yield* Reminders;
+      yield* keepLanguageChoice(choice);
+      yield* tellWidget;
+      yield* speakAgain;
 
-export const layer = Layer.merge(ReadLanguages.layer, ChooseLanguage.layer);
+      return speechOf({ choice, phone: yield* locales.current });
+    })
+  )
+);
+
+export const layer = Layer.merge(ReadLanguagesLive, ChooseLanguageLive);

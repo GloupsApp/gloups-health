@@ -28,38 +28,38 @@ const KeptChoices = Schema.fromJsonString(
 export class ReadChoices extends Command.Service<ReadChoices>()(
   "plans/ReadChoices",
   { success: Choices }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      KeyValueStore.KeyValueStore,
-      (store) => () =>
-        store.get(CHOICES_KEY).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(KeptChoices)),
-          Effect.map((kept) => ({ ...usualChoices, ...kept })),
-          Effect.orElseSucceed(() => usualChoices)
-        )
-    )
-  );
-}
+) {}
+
+export const ReadChoicesLive = ReadChoices.toLayer(
+  Effect.map(
+    KeyValueStore.KeyValueStore,
+    (store) => () =>
+      store.get(CHOICES_KEY).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(KeptChoices)),
+        Effect.map((kept) => ({ ...usualChoices, ...kept })),
+        Effect.orElseSucceed(() => usualChoices)
+      )
+  )
+);
 
 /** Only a convenience: when it fails, the next visit opens as before. */
 export class KeepChoices extends Command.Service<KeepChoices>()(
   "plans/KeepChoices",
   { args: { choices: Choices } }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      KeyValueStore.KeyValueStore,
-      (store) =>
-        ({ choices }) =>
-          Schema.encodeEffect(KeptChoices)(choices).pipe(
-            Effect.flatMap((json) => store.set(CHOICES_KEY, json)),
-            Effect.ignore,
-            Effect.uninterruptible
-          )
-    )
-  );
-}
+) {}
+
+export const KeepChoicesLive = KeepChoices.toLayer(
+  Effect.map(
+    KeyValueStore.KeyValueStore,
+    (store) =>
+      ({ choices }) =>
+        Schema.encodeEffect(KeptChoices)(choices).pipe(
+          Effect.flatMap((json) => store.set(CHOICES_KEY, json)),
+          Effect.ignore,
+          Effect.uninterruptible
+        )
+  )
+);
 
 /**
  * How far a session is, kept on the phone: leaving it to check a message must
@@ -112,45 +112,45 @@ const ownStore = (person: PersonId) =>
 export class ReadProgress extends Command.Service<ReadProgress>()(
   "plans/ReadProgress",
   { args: { person: PersonId }, success: Schema.NullOr(Progress) }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      KeyValueStore.KeyValueStore,
-      (phone) =>
-        ({ person }) =>
-          ownStore(person).pipe(
-            Effect.flatMap((own) => own.get(PROGRESS_KEY)),
-            Effect.flatMap(Schema.decodeUnknownEffect(KeptProgress)),
-            Effect.orElseSucceed(() => null),
-            Effect.provideService(KeyValueStore.KeyValueStore, phone)
-          )
-    )
-  );
-}
+) {}
+
+export const ReadProgressLive = ReadProgress.toLayer(
+  Effect.map(
+    KeyValueStore.KeyValueStore,
+    (phone) =>
+      ({ person }) =>
+        ownStore(person).pipe(
+          Effect.flatMap((own) => own.get(PROGRESS_KEY)),
+          Effect.flatMap(Schema.decodeUnknownEffect(KeptProgress)),
+          Effect.orElseSucceed(() => null),
+          Effect.provideService(KeyValueStore.KeyValueStore, phone)
+        )
+  )
+);
 
 export class KeepProgress extends Command.Service<KeepProgress>()(
   "plans/KeepProgress",
   { args: { person: PersonId, progress: Progress } }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(KeyValueStore.KeyValueStore, (phone) =>
-      Effect.fnUntraced(
-        function* ({ person, progress }) {
-          const own = yield* ownStore(person);
-          const json = yield* Schema.encodeEffect(KeptProgress)(progress);
-          yield* own.set(PROGRESS_KEY, json);
-        },
-        (keeping) => Effect.ignore(keeping),
-        Effect.provideService(KeyValueStore.KeyValueStore, phone),
-        Effect.uninterruptible
-      )
+) {}
+
+export const KeepProgressLive = KeepProgress.toLayer(
+  Effect.map(KeyValueStore.KeyValueStore, (phone) =>
+    Effect.fnUntraced(
+      function* ({ person, progress }) {
+        const own = yield* ownStore(person);
+        const json = yield* Schema.encodeEffect(KeptProgress)(progress);
+        yield* own.set(PROGRESS_KEY, json);
+      },
+      (keeping) => Effect.ignore(keeping),
+      Effect.provideService(KeyValueStore.KeyValueStore, phone),
+      Effect.uninterruptible
     )
-  );
-}
+  )
+);
 
 export const layer = Layer.mergeAll(
-  ReadChoices.layer,
-  KeepChoices.layer,
-  ReadProgress.layer,
-  KeepProgress.layer
+  ReadChoicesLive,
+  KeepChoicesLive,
+  ReadProgressLive,
+  KeepProgressLive
 );

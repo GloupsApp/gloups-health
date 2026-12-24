@@ -45,13 +45,13 @@ import * as Storage from "../src/native/services/Storage.ts";
 import * as SystemBackground from "../src/native/services/SystemBackground.ts";
 import * as Widget from "../src/native/services/Widget.ts";
 import * as ReminderCommands from "../src/reminders/commands.ts";
-import { Reminders } from "../src/reminders/Reminders.ts";
+import { RemindersLive } from "../src/reminders/Reminders.ts";
 import { AppRoute } from "../src/routes.ts";
 import * as SessionCommands from "../src/session/commands.ts";
 import { phoneCatalogue } from "../src/session/phone-catalogue.ts";
 import { Connection } from "../src/session/services/Connection.ts";
-import { KeptSession } from "../src/session/services/KeptSession.ts";
-import { OpenJournal } from "../src/session/services/OpenJournal.ts";
+import { KeptSessionLive } from "../src/session/services/KeptSession.ts";
+import { OpenJournalLive } from "../src/session/services/OpenJournal.ts";
 import { POLICY } from "../src/session/services/policy-notice.ts";
 import { CONSENT_VERSION } from "../src/sync/consent.ts";
 import * as WaitingPhotos from "../src/sync/WaitingPhotos.ts";
@@ -374,9 +374,9 @@ export const phone = ({
             connection(home).pipe(
               Layer.provideMerge(modelAt(agreed.at ?? now))
             ),
-            KeptSession.layer,
-            OpenJournal.layer,
-            Reminders.layer,
+            KeptSessionLive,
+            OpenJournalLive,
+            RemindersLive,
             signInServer(home.signIn),
             WaitingPhotos.layer
           )

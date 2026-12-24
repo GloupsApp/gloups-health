@@ -3,10 +3,10 @@ import * as Layer from 'effect/Layer';
 import * as Query from 'effect/ui/Query';
 
 import { GloupsUI } from './GloupsUI.ts';
-import { Outbox } from './Outbox.ts';
-import { SavedBody, SavedCooking, SavedDay, SavedFavorites, SavedHabits, SavedMe, SavedShopping } from './saved.ts';
+import { OutboxLive } from './Outbox.ts';
+import { SavedBodyLive, SavedCookingLive, SavedDayLive, SavedFavoritesLive, SavedHabitsLive, SavedMeLive, SavedShoppingLive } from './saved.ts';
 import { personStore, savedQueries } from './storage.ts';
-import { Keep, Waiting } from './waiting.ts';
+import { KeepLive, WaitingLive } from './waiting.ts';
 
 /**
  * What the app keeps and sends for one person, over the phone's storage, files
@@ -17,17 +17,17 @@ import { Keep, Waiting } from './waiting.ts';
  */
 export function keptFor(person: PersonId) {
   return Layer.mergeAll(
-    SavedDay.layer,
-    SavedBody.layer,
-    SavedMe.layer,
-    SavedShopping.layer,
-    SavedFavorites.layer,
-    SavedCooking.layer,
-    SavedHabits.layer,
-    Waiting.layer,
-    Keep.layer,
+    SavedDayLive,
+    SavedBodyLive,
+    SavedMeLive,
+    SavedShoppingLive,
+    SavedFavoritesLive,
+    SavedCookingLive,
+    SavedHabitsLive,
+    WaitingLive,
+    KeepLive,
   ).pipe(
-    Layer.provideMerge(Layer.merge(GloupsUI.layer, Outbox.layer)),
+    Layer.provideMerge(Layer.merge(GloupsUI.layer, OutboxLive)),
     Layer.provideMerge(Query.layer().pipe(Layer.provide(savedQueries))),
     Layer.provide(personStore(person)),
   );

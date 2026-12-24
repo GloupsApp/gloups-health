@@ -10,7 +10,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
-  PaintWindow,
+  PaintWindowLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import type { Look } from "../../src/kit/theme.ts";
@@ -65,7 +65,7 @@ export const benchIn =
             view: (h, said) => h.view.children(view(h, said)),
           }),
           [
-            PaintWindow.layer,
+            PaintWindowLive,
             {
               provider: Ambient,
               props: () => ({ initial: { ...phoneOf, scheme } }),

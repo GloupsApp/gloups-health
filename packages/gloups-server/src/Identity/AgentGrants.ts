@@ -113,8 +113,8 @@ const makeGrants = Effect.gen(function* () {
  */
 export class AgentGrants extends Context.Service<AgentGrants, Effect.Success<typeof makeGrants>>()(
   '@gloups/server/Identity/AgentGrants',
-) {
-  static readonly layer = Layer.effect(AgentGrants, makeGrants).pipe(
-    Layer.provide([Cloudflare.D1.QueryDatabaseBinding, RuntimeContext.phantom]),
-  );
-}
+) {}
+
+export const AgentGrantsLive = Layer.effect(AgentGrants, makeGrants).pipe(
+  Layer.provide([Cloudflare.D1.QueryDatabaseBinding, RuntimeContext.phantom]),
+);

@@ -84,23 +84,27 @@ export class ExportJournal extends Command.Service<ExportJournal>()(
     /** They can try again, but for a journal Android will not carry. */
     error: ExportFailure,
   }
-) {
-  static readonly layer = ({ token }: { readonly token: Redacted.Redacted }) =>
-    this.toLayer(
-      overServices(() =>
-        exportJournal(token).pipe(
-          Effect.asVoid,
-          Effect.catchCause((cause) =>
-            Effect.fail(
-              cause.pipe(
-                Cause.findErrorOption,
-                Option.exists((error) => error === "tooLong")
-              )
-                ? ("tooLong" as const)
-                : ("failed" as const)
+) {}
+
+export const exportJournalLive = ({
+  token,
+}: {
+  readonly token: Redacted.Redacted;
+}) =>
+  ExportJournal.toLayer(
+    overServices(() =>
+      exportJournal(token).pipe(
+        Effect.asVoid,
+        Effect.catchCause((cause) =>
+          Effect.fail(
+            cause.pipe(
+              Cause.findErrorOption,
+              Option.exists((error) => error === "tooLong")
             )
+              ? ("tooLong" as const)
+              : ("failed" as const)
           )
         )
       )
-    );
-}
+    )
+  );

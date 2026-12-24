@@ -270,252 +270,252 @@ export class Outbox extends Context.Service<
     /** Forgets everything: nothing of a signed-out account is sent. */
     readonly clear: Effect.Effect<void>;
   }
->()('@gloups/client/Outbox') {
-  static readonly layer = Layer.effect(
-    Outbox,
-    Effect.gen(function* () {
-      const store = yield* KeyValueStore.KeyValueStore;
-      const files = yield* PhotoFiles;
-      const photos = yield* PhotoServer;
-      const api = yield* GloupsApi.Client;
-      const scope = yield* Effect.scope;
+>()('@gloups/client/Outbox') {}
 
-      // A phone that cannot read must not go on: the next write would replace what waits.
-      const text = yield* Effect.orDie(store.get(KEY));
-      const state = yield* SubscriptionRef.make(
-        Schema.decodeUnknownOption(Saved)(text).pipe(Option.match({ onNone: () => empty, onSome: restored })),
-      );
-      const current = SubscriptionRef.get(state);
+export const OutboxLive = Layer.effect(
+  Outbox,
+  Effect.gen(function* () {
+    const store = yield* KeyValueStore.KeyValueStore;
+    const files = yield* PhotoFiles;
+    const photos = yield* PhotoServer;
+    const api = yield* GloupsApi.Client;
+    const scope = yield* Effect.scope;
 
-      const save = (next: OutboxState) =>
-        Arr.every([next.entries, next.dropped, next.unwanted, next.unread], Arr.isReadonlyArrayEmpty)
-          ? store.remove(KEY)
-          : encode(next).pipe(
-              Effect.orDie,
-              Effect.flatMap((json) => store.set(KEY, json)),
-            );
+    // A phone that cannot read must not go on: the next write would replace what waits.
+    const text = yield* Effect.orDie(store.get(KEY));
+    const state = yield* SubscriptionRef.make(
+      Schema.decodeUnknownOption(Saved)(text).pipe(Option.match({ onNone: () => empty, onSome: restored })),
+    );
+    const current = SubscriptionRef.get(state);
 
-      /** Stores a change before anyone sees it, then frees the files nothing waits for any more. */
-      const keep = <E>(
-        change: (state: OutboxState) => OutboxState,
-        whenStorageFails: (error: KeyValueStore.KeyValueStoreError) => Effect.Effect<void, E>,
-      ) =>
-        SubscriptionRef.modifyEffect(state, (before) => {
-          const next = change(before);
-          const freed = Arr.difference(filesOf(before), filesOf(next));
-          const stored = next === before ? Effect.void : save(next).pipe(Effect.catch(whenStorageFails));
-          return Effect.as(stored, [freed, next] as const);
-        }).pipe(Effect.flatMap(Effect.forEach((file) => files.remove(file), { concurrency: 1, discard: true })));
+    const save = (next: OutboxState) =>
+      Arr.every([next.entries, next.dropped, next.unwanted, next.unread], Arr.isReadonlyArrayEmpty)
+        ? store.remove(KEY)
+        : encode(next).pipe(
+            Effect.orDie,
+            Effect.flatMap((json) => store.set(KEY, json)),
+          );
 
-      /**
-       * A change that is true whether or not the phone could store it. At worst
-       * the next launch sends a write again, under the id the server knows.
-       */
-      const update = (change: (state: OutboxState) => OutboxState) =>
-        keep(change, () => Effect.logWarning('The outbox could not be stored'));
+    /** Stores a change before anyone sees it, then frees the files nothing waits for any more. */
+    const keep = <E>(
+      change: (state: OutboxState) => OutboxState,
+      whenStorageFails: (error: KeyValueStore.KeyValueStoreError) => Effect.Effect<void, E>,
+    ) =>
+      SubscriptionRef.modifyEffect(state, (before) => {
+        const next = change(before);
+        const freed = Arr.difference(filesOf(before), filesOf(next));
+        const stored = next === before ? Effect.void : save(next).pipe(Effect.catch(whenStorageFails));
+        return Effect.as(stored, [freed, next] as const);
+      }).pipe(Effect.flatMap(Effect.forEach((file) => files.remove(file), { concurrency: 1, discard: true })));
 
-      const drop = (commandId: string, reason: string, change: Partial<Entry> = {}) =>
-        update((before) =>
-          Option.match(
-            Arr.findFirst(before.entries, (one) => one.commandId === commandId && waiting(one)),
-            {
-              // Forgotten meanwhile.
-              onNone: () => before,
-              onSome: (one) => {
-                const entry = { ...one, ...change };
-                const gone = [entry, ...refusedWith(before, one)];
-                return {
-                  ...without(before, gone),
-                  dropped: [...before.dropped, ...Arr.map(gone, (each) => ({ entry: each, reason }))],
-                };
-              },
+    /**
+     * A change that is true whether or not the phone could store it. At worst
+     * the next launch sends a write again, under the id the server knows.
+     */
+    const update = (change: (state: OutboxState) => OutboxState) =>
+      keep(change, () => Effect.logWarning('The outbox could not be stored'));
+
+    const drop = (commandId: string, reason: string, change: Partial<Entry> = {}) =>
+      update((before) =>
+        Option.match(
+          Arr.findFirst(before.entries, (one) => one.commandId === commandId && waiting(one)),
+          {
+            // Forgotten meanwhile.
+            onNone: () => before,
+            onSome: (one) => {
+              const entry = { ...one, ...change };
+              const gone = [entry, ...refusedWith(before, one)];
+              return {
+                ...without(before, gone),
+                dropped: [...before.dropped, ...Arr.map(gone, (each) => ({ entry: each, reason }))],
+              };
             },
-          ),
-        );
-
-      /** Ends once nobody wants the entry any more: it was given up, or its person signed out. */
-      const isForgotten = (commandId: string) =>
-        SubscriptionRef.changes(state).pipe(
-          Stream.filter(({ entries }) => !Arr.some(entries, (one) => one.commandId === commandId)),
-          Stream.runHead,
-          Effect.as(null),
-        );
-
-      /** Sends an entry, its photo first. */
-      const deliver = Effect.fn('Outbox.deliver')(function* (entry: Entry) {
-        const { commandId, draft, uploaded } = entry;
-        const key = photoOf(entry);
-        if (key !== null && !uploaded && 'photo' in draft && draft.photo !== undefined) {
-          const photo = yield* files.read(draft.photo);
-          yield* photos.save(key, photo).pipe(Effect.timeout(PHOTO_TIMEOUT));
-        }
-        yield* update((before) => updated(before, commandId, { uploaded: true, sent: true }));
-        const { _tag, ...input } = draft.write;
-        const send = api[_tag] as Send;
-        const { commits } = yield* send(input, { commandId }).pipe(Effect.timeout(COMMAND_TIMEOUT));
-        return commits;
-      });
-
-      const settle = Effect.fnUntraced(function* (entry: Entry, verdict: Exclude<Verdict, { _tag: 'Away' }>) {
-        const { commandId, sent, tries } = entry;
-        const now = yield* Clock.currentTimeMillis;
-        const change = (to: Partial<Entry>) => update((before) => updated(before, commandId, to));
-        switch (verdict._tag) {
-          case 'Busy':
-            return yield* change({ sent });
-          case 'Later':
-            // The phone's clock may be ahead of the server's.
-            return yield* change({ sent: false, waitsUntil: Math.max(verdict.until, now + PAUSE_MS) });
-          case 'Refused':
-            return yield* drop(commandId, verdict.reason, { sent: false });
-          case 'Broken': {
-            const patience = PATIENCE[tries];
-            if (patience === undefined) return yield* drop(commandId, 'Broken');
-            return yield* change({ tries: tries + 1, waitsUntil: now + Duration.toMillis(patience) });
-          }
-        }
-      });
-
-      /** Before then the server asked for calm. */
-      const calmUntil = yield* Ref.make(0);
-      /** When the outbox wakes by itself, null when nothing waits for a time. */
-      const alarm = yield* SubscriptionRef.make<number | null>(null);
-
-      const pause = Effect.fnUntraced(function* (verdict: Verdict) {
-        const until = (yield* Clock.currentTimeMillis) + PAUSE_MS;
-        if (verdict._tag === 'Busy') yield* Ref.set(calmUntil, until);
-        return until;
-      });
-
-      /** Everything that may go, in order. Answers until when all of it must wait, if it must. */
-      const sendAll = Effect.fnUntraced(function* () {
-        for (;;) {
-          const now = yield* Clock.currentTimeMillis;
-          const { entries } = yield* current;
-          const expired = Arr.filter(entries, (one) => now - one.at > EXPIRY_MS);
-          yield* Effect.forEach(
-            expired,
-            (one) => (waiting(one) ? drop(one.commandId, 'Expired') : update((before) => without(before, [one]))),
-            { concurrency: 1, discard: true },
-          );
-          const left = yield* current;
-          const next = nextOf(left, now);
-          if (next === null) return null;
-          const outcome = yield* deliver(next).pipe(Effect.raceFirst(isForgotten(next.commandId)), Effect.exit);
-          if (Exit.isSuccess(outcome)) {
-            yield* update((before) => landed(before, next, outcome.value));
-            continue;
-          }
-          const verdict = verdictOf(outcome.cause);
-          if (verdict._tag !== 'Away') yield* settle(next, verdict);
-          if (verdict._tag === 'Away' || verdict._tag === 'Busy') return yield* pause(verdict);
-        }
-      });
-
-      const removeUnwanted = Effect.fnUntraced(function* () {
-        const { unwanted } = yield* current;
-        for (const key of unwanted) {
-          const outcome = yield* photos.remove(key).pipe(Effect.timeout(COMMAND_TIMEOUT), Effect.exit);
-          const verdict = Exit.isSuccess(outcome) ? null : verdictOf(outcome.cause);
-          if (verdict?._tag === 'Away' || verdict?._tag === 'Busy') return yield* pause(verdict);
-          // One the server will not remove is left to its own clean-up.
-          yield* update((before) => ({ ...before, unwanted: Arr.filter(before.unwanted, (one) => one !== key) }));
-        }
-        return null;
-      });
-
-      const sending = yield* Semaphore.make(1);
-      const flush = Effect.gen(function* () {
-        const calm = yield* Ref.get(calmUntil);
-        if (calm > (yield* Clock.currentTimeMillis)) return;
-        const paused = (yield* sendAll()) ?? (yield* removeUnwanted());
-        const { entries } = yield* current;
-        const waits = Arr.flatMap(entries, (one) =>
-          waiting(one) && one.waitsUntil !== null ? [one.waitsUntil] : [],
-        );
-        yield* SubscriptionRef.set(
-          alarm,
-          paused ?? (Arr.isArrayNonEmpty(waits) ? Arr.min(waits, Order.Number) : null),
-        );
-      }).pipe((all) => sending.withPermit(all), Effect.withSpan('Outbox.flush'));
-      // It takes its turn at once, so whoever asks next waits behind it.
-      const flushSoon = flush.pipe(Effect.forkIn(scope, { startImmediately: true }), Effect.asVoid);
-      /** Ends what it began, whatever becomes of the screen that asked for it. */
-      const toTheEnd = <A, E>(work: Effect.Effect<A, E>) =>
-        work.pipe(Effect.forkIn(scope), Effect.flatMap(Fiber.join));
-
-      yield* SubscriptionRef.changes(alarm).pipe(
-        Stream.switchMap((at) =>
-          at === null
-            ? Stream.empty
-            : Stream.fromEffect(
-                Clock.currentTimeMillis.pipe(Effect.flatMap((now) => Effect.sleep(Math.max(0, at - now)))),
-              ),
+          },
         ),
-        // In a fiber of its own: a flush sets the alarm, which ends the wait that began it.
-        Stream.runForEach(() => flushSoon),
-        Effect.forkScoped,
       );
-      yield* flushSoon;
 
-      return Outbox.of({
-        changes: SubscriptionRef.changes(state),
-        current,
-        add: Effect.fn('Outbox.add')(function* (draft, commandId) {
-          const at = yield* Clock.currentTimeMillis;
-          const entry: Entry = {
-            commandId,
-            at,
-            draft,
-            uploaded: false,
-            sent: false,
-            tries: 0,
-            waitsUntil: null,
-            committed: null,
-          };
-          yield* keep(
-            (before) =>
-              Arr.some(before.entries, (one) => one.commandId === commandId)
-                ? before
-                : {
-                    ...before,
-                    entries: [...before.entries, entry],
-                    unwanted: Arr.difference(before.unwanted, photosIn(draft.write)),
-                  },
-            Effect.fail,
-          );
-          yield* flushSoon;
-        }, toTheEnd),
-        flush,
-        retry: Ref.set(calmUntil, 0).pipe(
-          Effect.andThen(
-            update((before) => ({
-              ...before,
-              entries: Arr.map(before.entries, (one) => ({ ...one, waitsUntil: null })),
-            })),
-          ),
-          Effect.andThen(flush),
+    /** Ends once nobody wants the entry any more: it was given up, or its person signed out. */
+    const isForgotten = (commandId: string) =>
+      SubscriptionRef.changes(state).pipe(
+        Stream.filter(({ entries }) => !Arr.some(entries, (one) => one.commandId === commandId)),
+        Stream.runHead,
+        Effect.as(null),
+      );
+
+    /** Sends an entry, its photo first. */
+    const deliver = Effect.fn('Outbox.deliver')(function* (entry: Entry) {
+      const { commandId, draft, uploaded } = entry;
+      const key = photoOf(entry);
+      if (key !== null && !uploaded && 'photo' in draft && draft.photo !== undefined) {
+        const photo = yield* files.read(draft.photo);
+        yield* photos.save(key, photo).pipe(Effect.timeout(PHOTO_TIMEOUT));
+      }
+      yield* update((before) => updated(before, commandId, { uploaded: true, sent: true }));
+      const { _tag, ...input } = draft.write;
+      const send = api[_tag] as Send;
+      const { commits } = yield* send(input, { commandId }).pipe(Effect.timeout(COMMAND_TIMEOUT));
+      return commits;
+    });
+
+    const settle = Effect.fnUntraced(function* (entry: Entry, verdict: Exclude<Verdict, { _tag: 'Away' }>) {
+      const { commandId, sent, tries } = entry;
+      const now = yield* Clock.currentTimeMillis;
+      const change = (to: Partial<Entry>) => update((before) => updated(before, commandId, to));
+      switch (verdict._tag) {
+        case 'Busy':
+          return yield* change({ sent });
+        case 'Later':
+          // The phone's clock may be ahead of the server's.
+          return yield* change({ sent: false, waitsUntil: Math.max(verdict.until, now + PAUSE_MS) });
+        case 'Refused':
+          return yield* drop(commandId, verdict.reason, { sent: false });
+        case 'Broken': {
+          const patience = PATIENCE[tries];
+          if (patience === undefined) return yield* drop(commandId, 'Broken');
+          return yield* change({ tries: tries + 1, waitsUntil: now + Duration.toMillis(patience) });
+        }
+      }
+    });
+
+    /** Before then the server asked for calm. */
+    const calmUntil = yield* Ref.make(0);
+    /** When the outbox wakes by itself, null when nothing waits for a time. */
+    const alarm = yield* SubscriptionRef.make<number | null>(null);
+
+    const pause = Effect.fnUntraced(function* (verdict: Verdict) {
+      const until = (yield* Clock.currentTimeMillis) + PAUSE_MS;
+      if (verdict._tag === 'Busy') yield* Ref.set(calmUntil, until);
+      return until;
+    });
+
+    /** Everything that may go, in order. Answers until when all of it must wait, if it must. */
+    const sendAll = Effect.fnUntraced(function* () {
+      for (;;) {
+        const now = yield* Clock.currentTimeMillis;
+        const { entries } = yield* current;
+        const expired = Arr.filter(entries, (one) => now - one.at > EXPIRY_MS);
+        yield* Effect.forEach(
+          expired,
+          (one) => (waiting(one) ? drop(one.commandId, 'Expired') : update((before) => without(before, [one]))),
+          { concurrency: 1, discard: true },
+        );
+        const left = yield* current;
+        const next = nextOf(left, now);
+        if (next === null) return null;
+        const outcome = yield* deliver(next).pipe(Effect.raceFirst(isForgotten(next.commandId)), Effect.exit);
+        if (Exit.isSuccess(outcome)) {
+          yield* update((before) => landed(before, next, outcome.value));
+          continue;
+        }
+        const verdict = verdictOf(outcome.cause);
+        if (verdict._tag !== 'Away') yield* settle(next, verdict);
+        if (verdict._tag === 'Away' || verdict._tag === 'Busy') return yield* pause(verdict);
+      }
+    });
+
+    const removeUnwanted = Effect.fnUntraced(function* () {
+      const { unwanted } = yield* current;
+      for (const key of unwanted) {
+        const outcome = yield* photos.remove(key).pipe(Effect.timeout(COMMAND_TIMEOUT), Effect.exit);
+        const verdict = Exit.isSuccess(outcome) ? null : verdictOf(outcome.cause);
+        if (verdict?._tag === 'Away' || verdict?._tag === 'Busy') return yield* pause(verdict);
+        // One the server will not remove is left to its own clean-up.
+        yield* update((before) => ({ ...before, unwanted: Arr.filter(before.unwanted, (one) => one !== key) }));
+      }
+      return null;
+    });
+
+    const sending = yield* Semaphore.make(1);
+    const flush = Effect.gen(function* () {
+      const calm = yield* Ref.get(calmUntil);
+      if (calm > (yield* Clock.currentTimeMillis)) return;
+      const paused = (yield* sendAll()) ?? (yield* removeUnwanted());
+      const { entries } = yield* current;
+      const waits = Arr.flatMap(entries, (one) =>
+        waiting(one) && one.waitsUntil !== null ? [one.waitsUntil] : [],
+      );
+      yield* SubscriptionRef.set(
+        alarm,
+        paused ?? (Arr.isArrayNonEmpty(waits) ? Arr.min(waits, Order.Number) : null),
+      );
+    }).pipe((all) => sending.withPermit(all), Effect.withSpan('Outbox.flush'));
+    // It takes its turn at once, so whoever asks next waits behind it.
+    const flushSoon = flush.pipe(Effect.forkIn(scope, { startImmediately: true }), Effect.asVoid);
+    /** Ends what it began, whatever becomes of the screen that asked for it. */
+    const toTheEnd = <A, E>(work: Effect.Effect<A, E>) =>
+      work.pipe(Effect.forkIn(scope), Effect.flatMap(Fiber.join));
+
+    yield* SubscriptionRef.changes(alarm).pipe(
+      Stream.switchMap((at) =>
+        at === null
+          ? Stream.empty
+          : Stream.fromEffect(
+              Clock.currentTimeMillis.pipe(Effect.flatMap((now) => Effect.sleep(Math.max(0, at - now)))),
+            ),
+      ),
+      // In a fiber of its own: a flush sets the alarm, which ends the wait that began it.
+      Stream.runForEach(() => flushSoon),
+      Effect.forkScoped,
+    );
+    yield* flushSoon;
+
+    return Outbox.of({
+      changes: SubscriptionRef.changes(state),
+      current,
+      add: Effect.fn('Outbox.add')(function* (draft, commandId) {
+        const at = yield* Clock.currentTimeMillis;
+        const entry: Entry = {
+          commandId,
+          at,
+          draft,
+          uploaded: false,
+          sent: false,
+          tries: 0,
+          waitsUntil: null,
+          committed: null,
+        };
+        yield* keep(
+          (before) =>
+            Arr.some(before.entries, (one) => one.commandId === commandId)
+              ? before
+              : {
+                  ...before,
+                  entries: [...before.entries, entry],
+                  unwanted: Arr.difference(before.unwanted, photosIn(draft.write)),
+                },
+          Effect.fail,
+        );
+        yield* flushSoon;
+      }, toTheEnd),
+      flush,
+      retry: Ref.set(calmUntil, 0).pipe(
+        Effect.andThen(
+          update((before) => ({
+            ...before,
+            entries: Arr.map(before.entries, (one) => ({ ...one, waitsUntil: null })),
+          })),
         ),
-        forget: (commandId) =>
-          update((before) => without(before, withFollowers(before, commandId))).pipe(Effect.andThen(flushSoon), toTheEnd),
-        acknowledge: update((before) => ({ ...before, dropped: [], unread: [] })).pipe(toTheEnd),
-        seen: (stream, cursor) =>
-          Effect.flatMap(current, (before) =>
-            isAwaited(before, stream) ? update((now) => shownUpTo(now, stream, cursor)) : Effect.void,
-          ),
-        clear: Effect.gen(function* () {
-          const { unwanted } = yield* Effect.map(current, (before) =>
-            without(before, Arr.filter(before.entries, waiting)),
-          );
-          yield* update(() => empty);
-          yield* files.removeAll;
-          // Once nothing is on its way any more: a photo that arrives later would stay for ever.
-          yield* Effect.forEach(unwanted, (key) => Effect.ignore(photos.remove(key)), {
-            concurrency: 4,
-            discard: true,
-          }).pipe((all) => sending.withPermit(all), Effect.timeout('5 seconds'), Effect.ignore);
-        }).pipe(Effect.withSpan('Outbox.clear')),
-      });
-    }),
-  );
-}
+        Effect.andThen(flush),
+      ),
+      forget: (commandId) =>
+        update((before) => without(before, withFollowers(before, commandId))).pipe(Effect.andThen(flushSoon), toTheEnd),
+      acknowledge: update((before) => ({ ...before, dropped: [], unread: [] })).pipe(toTheEnd),
+      seen: (stream, cursor) =>
+        Effect.flatMap(current, (before) =>
+          isAwaited(before, stream) ? update((now) => shownUpTo(now, stream, cursor)) : Effect.void,
+        ),
+      clear: Effect.gen(function* () {
+        const { unwanted } = yield* Effect.map(current, (before) =>
+          without(before, Arr.filter(before.entries, waiting)),
+        );
+        yield* update(() => empty);
+        yield* files.removeAll;
+        // Once nothing is on its way any more: a photo that arrives later would stay for ever.
+        yield* Effect.forEach(unwanted, (key) => Effect.ignore(photos.remove(key)), {
+          concurrency: 4,
+          discard: true,
+        }).pipe((all) => sending.withPermit(all), Effect.timeout('5 seconds'), Effect.ignore);
+      }).pipe(Effect.withSpan('Outbox.clear')),
+    });
+  }),
+);

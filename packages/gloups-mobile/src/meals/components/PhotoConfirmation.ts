@@ -27,16 +27,16 @@ export class ShrinkShot extends Command.Service<ShrinkShot>()(
     args: { uri: Schema.String },
     success: Schema.NullOr(Schema.String),
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Photos,
-      ({ shrink }) =>
-        ({ uri }) =>
-          Effect.orElseSucceed(shrink(uri), () => null)
-    )
-  );
-}
+) {}
+
+export const ShrinkShotLive = ShrinkShot.toLayer(
+  Effect.map(
+    Photos,
+    ({ shrink }) =>
+      ({ uri }) =>
+        Effect.orElseSucceed(shrink(uri), () => null)
+  )
+);
 
 const Message = UiSchema.TaggedEnum({
   /** The picture is ready to be sent, or it cannot be. */

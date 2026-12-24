@@ -15,7 +15,10 @@ import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
-import { OfflineCatalogue } from "../../src/catalogue/services/OfflineCatalogue.ts";
+import {
+  OfflineCatalogue,
+  offlineCatalogueLive,
+} from "../../src/catalogue/services/OfflineCatalogue.ts";
 import * as Files from "../../src/native/services/Files.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Sqlite from "../../src/native/services/testing/Sqlite.ts";
@@ -137,7 +140,7 @@ export const makeShelf = Effect.fnUntraced(function* () {
 
   /** One launch of the app. */
   const app = (region: string | null = "FR") =>
-    OfflineCatalogue.layer({
+    offlineCatalogueLive({
       baseUrl: "https://api.example.test",
       token: Effect.succeed(Redacted.make("synthetic")),
     }).pipe(

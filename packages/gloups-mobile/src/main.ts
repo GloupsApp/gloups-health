@@ -27,14 +27,14 @@ import * as SystemBackground from "./native/services/SystemBackground.ts";
 import * as Widget from "./native/services/Widget.ts";
 import * as ReminderCommands from "./reminders/commands.ts";
 import * as OpenedReminders from "./reminders/opened.ts";
-import { Reminders } from "./reminders/Reminders.ts";
+import { RemindersLive } from "./reminders/Reminders.ts";
 import { AppRoute } from "./routes.ts";
 import * as SessionCommands from "./session/commands.ts";
 import { phoneCatalogue } from "./session/phone-catalogue.ts";
-import { Connection } from "./session/services/Connection.ts";
-import { KeptSession } from "./session/services/KeptSession.ts";
-import { OpenJournal } from "./session/services/OpenJournal.ts";
-import { SignInServer } from "./session/services/SignInServer.ts";
+import { connectionLive } from "./session/services/Connection.ts";
+import { KeptSessionLive } from "./session/services/KeptSession.ts";
+import { OpenJournalLive } from "./session/services/OpenJournal.ts";
+import { signInServerLive } from "./session/services/SignInServer.ts";
 import * as LanguageSync from "./sync/language.ts";
 import * as WaitingPhotos from "./sync/WaitingPhotos.ts";
 import * as Telemetry from "./telemetry/Telemetry.ts";
@@ -76,11 +76,11 @@ const services = Layer.mergeAll(
   Layer.provideMerge(phoneCatalogue),
   Layer.provideMerge(
     Layer.mergeAll(
-      Connection.layer({ origin }),
-      KeptSession.layer,
-      OpenJournal.layer,
-      Reminders.layer,
-      SignInServer.layer({ origin }),
+      connectionLive({ origin }),
+      KeptSessionLive,
+      OpenJournalLive,
+      RemindersLive,
+      signInServerLive({ origin }),
       WaitingPhotos.layer
     )
   ),

@@ -44,16 +44,16 @@ export const TimerCapsuleEvents = UiSchema.TaggedEnum({
 });
 
 /** Lets the hand feel that a timer rings. */
-class Buzz extends Command.Service<Buzz>()("TimerCapsule/Buzz", {}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Haptics,
-      ({ play }) =>
-        () =>
-          play("success")
-    )
-  );
-}
+class Buzz extends Command.Service<Buzz>()("TimerCapsule/Buzz", {}) {}
+
+const BuzzLive = Buzz.toLayer(
+  Effect.map(
+    Haptics,
+    ({ play }) =>
+      () =>
+        play("success")
+  )
+);
 
 const soonest = Order.mapInput(
   Num.Order,
@@ -241,4 +241,4 @@ const Capsule = Native.component({
   },
 });
 
-export const TimerCapsule = Capsule.pipe(Component.provide(Buzz.layer));
+export const TimerCapsule = Capsule.pipe(Component.provide(BuzzLive));

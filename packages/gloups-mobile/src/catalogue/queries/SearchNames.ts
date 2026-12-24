@@ -33,39 +33,39 @@ export class SearchNames extends Query.StreamService<SearchNames>()(
     success: Schema.Array(ProductView),
     error: SearchAway,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      OfflineCatalogue,
-      (offline) =>
-        ({ language, text }) =>
-          Stream.fromEffect(offline.search(text)).pipe(
-            Stream.flatMap((local) => {
-              const here = Stream.succeed(local);
+) {}
 
-              if (local.length >= ENOUGH) {
-                return here;
-              }
+export const SearchNamesLive = SearchNames.toLayer(
+  Effect.map(
+    OfflineCatalogue,
+    (offline) =>
+      ({ language, text }) =>
+        Stream.fromEffect(offline.search(text)).pipe(
+          Stream.flatMap((local) => {
+            const here = Stream.succeed(local);
 
-              const codes = new Set(Arr.map(local, ({ barcode }) => barcode));
-              const everywhere = GloupsUI.SearchProducts.get({
-                input: { language, text },
-              }).pipe(
-                Effect.mapBoth({
-                  onFailure: () => SearchAway.make({}),
-                  onSuccess: (found) => [
-                    ...local,
-                    ...Arr.filter(found, ({ barcode }) => !codes.has(barcode)),
-                  ],
-                }),
-                Stream.fromEffect
-              );
+            if (local.length >= ENOUGH) {
+              return here;
+            }
 
-              return Arr.isReadonlyArrayNonEmpty(local)
-                ? Stream.concat(here, everywhere.pipe(Stream.ignore))
-                : everywhere;
-            })
-          )
-    )
-  );
-}
+            const codes = new Set(Arr.map(local, ({ barcode }) => barcode));
+            const everywhere = GloupsUI.SearchProducts.get({
+              input: { language, text },
+            }).pipe(
+              Effect.mapBoth({
+                onFailure: () => SearchAway.make({}),
+                onSuccess: (found) => [
+                  ...local,
+                  ...Arr.filter(found, ({ barcode }) => !codes.has(barcode)),
+                ],
+              }),
+              Stream.fromEffect
+            );
+
+            return Arr.isReadonlyArrayNonEmpty(local)
+              ? Stream.concat(here, everywhere.pipe(Stream.ignore))
+              : everywhere;
+          })
+        )
+  )
+);

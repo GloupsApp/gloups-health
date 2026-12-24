@@ -3,9 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as Agents from "#agents/commands";
-import { EdgeClient } from "#agents/services/EdgeClient";
+import { edgeClientLive } from "#agents/services/EdgeClient";
 import * as Billing from "#billing/commands";
-import { FindPhoto } from "#cards/FindPhoto";
+import { findPhotoLive } from "#cards/FindPhoto";
 import * as Catalogue from "#catalogue/layer";
 import * as Profile from "#profile/commands";
 import { behindTheScreens } from "#sync/behind";
@@ -38,8 +38,8 @@ export const openJournal = (session: PhoneSession) => {
     Connection.pipe(
       Effect.map(({ origin }) =>
         Layer.merge(
-          Agents.layer.pipe(Layer.provide(EdgeClient.layer({ origin, token }))),
-          FindPhoto.layer({ baseUrl: origin, token: Effect.succeed(token) })
+          Agents.layer.pipe(Layer.provide(edgeClientLive({ origin, token }))),
+          findPhotoLive({ baseUrl: origin, token: Effect.succeed(token) })
         )
       ),
       Layer.unwrap

@@ -5,7 +5,10 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 import * as SecureStore from "../../src/native/services/SecureStore.ts";
-import { KeptSession } from "../../src/session/services/KeptSession.ts";
+import {
+  KeptSession,
+  KeptSessionLive,
+} from "../../src/session/services/KeptSession.ts";
 import { answers } from "../sync/journal.ts";
 
 const session = {
@@ -16,7 +19,7 @@ const session = {
 
 /** One launch of the app over a keychain that outlives it. */
 const launched = (keychain: Map<string, string>) =>
-  KeptSession.layer.pipe(Layer.provide(SecureStore.layerTest(keychain)));
+  KeptSessionLive.pipe(Layer.provide(SecureStore.layerTest(keychain)));
 
 const read = (keychain: Map<string, string>) =>
   KeptSession.use((kept) => kept.read).pipe(Effect.provide(launched(keychain)));

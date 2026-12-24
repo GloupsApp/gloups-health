@@ -44,16 +44,16 @@ export class Photos extends Context.Service<
     /** Everything this person ever photographed. */
     removeAll(personId: string): Effect.Effect<void>;
   }
->()('@gloups/server/Photos/Photos') {
-  static readonly layer = Layer.effect(
-    Photos,
-    Effect.gen(function* () {
-      const bucket = yield* Cloudflare.R2.ReadWriteBucket(PhotosBucket);
-      const images = yield* Cloudflare.Images.Images('IMAGES');
-      return yield* photosIn({ bucket, images });
-    }),
-  );
-}
+>()('@gloups/server/Photos/Photos') {}
+
+export const PhotosLive = Layer.effect(
+  Photos,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(PhotosBucket);
+    const images = yield* Cloudflare.Images.Images('IMAGES');
+    return yield* photosIn({ bucket, images });
+  }),
+);
 
 export const photosIn = Effect.fnUntraced(function* ({ bucket, images }: PhotosParts) {
   // Bindings ask for the runtime in their types alone.

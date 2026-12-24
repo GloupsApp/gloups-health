@@ -116,63 +116,63 @@ export class WebAuth extends Context.Service<
   static readonly cameBack = Stream.unwrap(
     this.useSync(({ cameBack }) => cameBack)
   );
+}
 
-  /** Over the API at `baseURL`, or at the page's own origin without one. */
-  static readonly layerAt = (baseURL?: string) =>
-    Layer.sync(WebAuth, () => {
-      const auth = createAuthClient({
-        baseURL,
-        plugins: [oauthProviderClient()],
-      });
-
-      return WebAuth.of({
-        answer: (accept, scope) =>
-          call(() =>
-            auth.$fetch("/oauth2/consent", {
-              body: scope === null ? { accept } : { accept, scope },
-              method: "POST",
-            })
-          ).pipe(Effect.asVoid),
-        cameBack: Stream.suspend(() =>
-          Stream.fromEventListener<PageTransitionEvent>(window, "pageshow")
-        ).pipe(
-          Stream.filter(({ persisted }) => persisted),
-          Stream.as(undefined)
-        ),
-        client: (clientId) =>
-          call(() =>
-            auth.$fetch("/oauth2/public-client", {
-              query: { client_id: clientId },
-            })
-          ).pipe(
-            Effect.flatMap((data) =>
-              Schema.decodeUnknownEffect(PublicClient)(data).pipe(
-                Effect.mapError(() => Refused.make({ code: "UNKNOWN" }))
-              )
-            )
-          ),
-        continueWith: (provider, fromAgent) =>
-          call(() =>
-            auth.signIn.social({
-              callbackURL: returnAddress(fromAgent, globalThis.location),
-              provider,
-            })
-          ).pipe(Effect.map(signedIn)),
-        createAccount: ({ email, password }) =>
-          call(() =>
-            auth.signUp.email({
-              email,
-              name: "",
-              password: Redacted.value(password),
-            })
-          ).pipe(Effect.map(signedIn)),
-        signIn: ({ email, password }) =>
-          call(() =>
-            auth.signIn.email({ email, password: Redacted.value(password) })
-          ).pipe(Effect.map(signedIn)),
-        signOut: call(() => auth.signOut()).pipe(Effect.asVoid),
-      });
+/** Over the API at `baseURL`, or at the page's own origin without one. */
+export const WebAuthAt = (baseURL?: string) =>
+  Layer.sync(WebAuth, () => {
+    const auth = createAuthClient({
+      baseURL,
+      plugins: [oauthProviderClient()],
     });
 
-  static readonly layer = WebAuth.layerAt();
-}
+    return WebAuth.of({
+      answer: (accept, scope) =>
+        call(() =>
+          auth.$fetch("/oauth2/consent", {
+            body: scope === null ? { accept } : { accept, scope },
+            method: "POST",
+          })
+        ).pipe(Effect.asVoid),
+      cameBack: Stream.suspend(() =>
+        Stream.fromEventListener<PageTransitionEvent>(window, "pageshow")
+      ).pipe(
+        Stream.filter(({ persisted }) => persisted),
+        Stream.as(undefined)
+      ),
+      client: (clientId) =>
+        call(() =>
+          auth.$fetch("/oauth2/public-client", {
+            query: { client_id: clientId },
+          })
+        ).pipe(
+          Effect.flatMap((data) =>
+            Schema.decodeUnknownEffect(PublicClient)(data).pipe(
+              Effect.mapError(() => Refused.make({ code: "UNKNOWN" }))
+            )
+          )
+        ),
+      continueWith: (provider, fromAgent) =>
+        call(() =>
+          auth.signIn.social({
+            callbackURL: returnAddress(fromAgent, globalThis.location),
+            provider,
+          })
+        ).pipe(Effect.map(signedIn)),
+      createAccount: ({ email, password }) =>
+        call(() =>
+          auth.signUp.email({
+            email,
+            name: "",
+            password: Redacted.value(password),
+          })
+        ).pipe(Effect.map(signedIn)),
+      signIn: ({ email, password }) =>
+        call(() =>
+          auth.signIn.email({ email, password: Redacted.value(password) })
+        ).pipe(Effect.map(signedIn)),
+      signOut: call(() => auth.signOut()).pipe(Effect.asVoid),
+    });
+  });
+
+export const WebAuthLive = WebAuthAt();

@@ -13,7 +13,7 @@ import { keepLanguageChoice } from "../../src/i18n/choice.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Storage from "../../src/native/services/Storage.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { Reminders, RemindersLive } from "../../src/reminders/Reminders.ts";
 import { answers, date, now, rice } from "../sync/journal.ts";
 
 const item = (
@@ -80,7 +80,7 @@ const phone = (options: Notifications.TestNotifications = {}) => {
   return {
     bodies: () => Arr.map([...scheduled.values()], ({ body }) => body),
     given,
-    launch: Reminders.layer.pipe(
+    launch: RemindersLive.pipe(
       Layer.provide(notifications),
       Layer.provide(
         Locales.layerTest([

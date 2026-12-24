@@ -10,13 +10,13 @@ import {
 export class CatalogueHere extends Query.StreamService<CatalogueHere>()(
   "catalogue/CatalogueHere",
   { success: CatalogueState }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      OfflineCatalogue,
-      ({ state }) =>
-        () =>
-          state
-    )
-  );
-}
+) {}
+
+export const CatalogueHereLive = CatalogueHere.toLayer(
+  Effect.map(
+    OfflineCatalogue,
+    ({ state }) =>
+      () =>
+        state
+  )
+);

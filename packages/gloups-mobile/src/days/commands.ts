@@ -39,46 +39,46 @@ export class Write extends Command.Service<Write>()("days/Write", {
   args: { draft: Draft },
   error: NotKept,
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Outbox,
-      ({ add }) =>
-        ({ draft }) =>
-          Effect.flatMap(newId, (id) => add(draft, id)).pipe(notKept)
-    )
-  );
-}
+}) {}
+
+export const WriteLive = Write.toLayer(
+  Effect.map(
+    Outbox,
+    ({ add }) =>
+      ({ draft }) =>
+        Effect.flatMap(newId, (id) => add(draft, id)).pipe(notKept)
+  )
+);
 
 /** A planned meal was eaten, now and as it was planned. */
 export class EatPlan extends Command.Service<EatPlan>()("days/EatPlan", {
   args: { day: DayId, plan: PlannedMeal },
   error: NotKept,
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(Outbox, ({ add }) =>
-      Effect.fnUntraced(function* ({ day, plan }) {
-        const mealId = yield* newId;
-        const eatenAt = yield* Clock.currentTimeMillis;
+}) {}
 
-        yield* add(
-          {
-            plan,
-            write: EatPlanned.make({
-              eatenAt,
-              from: day,
-              mealId,
-              mealType: plan.mealType,
-              to: day,
-            }),
-          },
-          mealId
-        ).pipe(notKept);
-      })
-    )
-  );
-}
+export const EatPlanLive = EatPlan.toLayer(
+  Effect.map(Outbox, ({ add }) =>
+    Effect.fnUntraced(function* ({ day, plan }) {
+      const mealId = yield* newId;
+      const eatenAt = yield* Clock.currentTimeMillis;
+
+      yield* add(
+        {
+          plan,
+          write: EatPlanned.make({
+            eatenAt,
+            from: day,
+            mealId,
+            mealType: plan.mealType,
+            to: day,
+          }),
+        },
+        mealId
+      ).pipe(notKept);
+    })
+  )
+);
 
 /** Set once the person has been told that a meal is filed by what it holds. */
 const EXPLAINED_KEY = "gloups.momentExplained";
@@ -102,115 +102,115 @@ export class RepeatMeal extends Command.Service<RepeatMeal>()(
       undo: ToastEffect,
     }),
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { add } = yield* Outbox;
-      const { play } = yield* Haptics;
-      const store = yield* KeyValueStore.KeyValueStore;
-      const undo = yield* undoing;
+) {}
 
-      /** Once, to someone the moment may surprise. */
-      const explains = Effect.fnUntraced(function* (
-        mealType: MealType,
-        eatenAt: number
-      ) {
-        const timeZone = yield* phoneZone;
+export const RepeatMealLive = RepeatMeal.toLayer(
+  Effect.gen(function* () {
+    const { add } = yield* Outbox;
+    const { play } = yield* Haptics;
+    const store = yield* KeyValueStore.KeyValueStore;
+    const undo = yield* undoing;
 
-        if (mealTypeForHour(localHour(eatenAt, timeZone)) === mealType) {
-          return false;
-        }
+    /** Once, to someone the moment may surprise. */
+    const explains = Effect.fnUntraced(function* (
+      mealType: MealType,
+      eatenAt: number
+    ) {
+      const timeZone = yield* phoneZone;
 
-        const told = yield* store.get(EXPLAINED_KEY);
-        yield* store.set(EXPLAINED_KEY, "1");
+      if (mealTypeForHour(localHour(eatenAt, timeZone)) === mealType) {
+        return false;
+      }
 
-        return told === undefined;
-      });
+      const told = yield* store.get(EXPLAINED_KEY);
+      yield* store.set(EXPLAINED_KEY, "1");
 
-      return Effect.fnUntraced(function* ({ day, meal, undoFailed }) {
-        const mealId = yield* newId;
-        const eatenAt = yield* Clock.currentTimeMillis;
-        const { mealType, source, spread, title } = meal;
-        // A command is stricter than what was once logged.
-        const write = yield* Schema.decodeEffect(LogMeal)({
-          _tag: "LogMeal",
-          day,
-          eatenAt,
-          items: Arr.map(
-            meal.items,
-            ({ id: _id, unscaled: _unscaled, ...food }) => food
+      return told === undefined;
+    });
+
+    return Effect.fnUntraced(function* ({ day, meal, undoFailed }) {
+      const mealId = yield* newId;
+      const eatenAt = yield* Clock.currentTimeMillis;
+      const { mealType, source, spread, title } = meal;
+      // A command is stricter than what was once logged.
+      const write = yield* Schema.decodeEffect(LogMeal)({
+        _tag: "LogMeal",
+        day,
+        eatenAt,
+        items: Arr.map(
+          meal.items,
+          ({ id: _id, unscaled: _unscaled, ...food }) => food
+        ),
+        mealId,
+        mealType,
+        photos: [],
+        source,
+        spread,
+        title,
+      }).pipe(notKept);
+
+      yield* add({ write }, mealId).pipe(notKept);
+      yield* play("success");
+
+      return {
+        explains: yield* explains(mealType, eatenAt).pipe(
+          Effect.orElseSucceed(() => false)
+        ),
+        kcal: totalsOf(meal).totalKcal,
+        mealType,
+        undo: undo({
+          failed: undoFailed,
+          run: Effect.flatMap(newId, (id) =>
+            add({ write: RemoveMeal.make({ day, mealId }) }, id)
           ),
-          mealId,
-          mealType,
-          photos: [],
-          source,
-          spread,
-          title,
-        }).pipe(notKept);
-
-        yield* add({ write }, mealId).pipe(notKept);
-        yield* play("success");
-
-        return {
-          explains: yield* explains(mealType, eatenAt).pipe(
-            Effect.orElseSucceed(() => false)
-          ),
-          kcal: totalsOf(meal).totalKcal,
-          mealType,
-          undo: undo({
-            failed: undoFailed,
-            run: Effect.flatMap(newId, (id) =>
-              add({ write: RemoveMeal.make({ day, mealId }) }, id)
-            ),
-          }),
-        };
-      });
-    })
-  );
-}
+        }),
+      };
+    });
+  })
+);
 
 /** Sends what waits without its delay, the meals of an earlier build too. */
 export class SendWaiting extends Command.Service<SendWaiting>()(
   "days/SendWaiting"
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { retry } = yield* Outbox;
-      const { convert } = yield* LegacyQueue;
+) {}
 
-      return () => Effect.andThen(retry, convert);
-    })
-  );
-}
+export const SendWaitingLive = SendWaiting.toLayer(
+  Effect.gen(function* () {
+    const { retry } = yield* Outbox;
+    const { convert } = yield* LegacyQueue;
+
+    return () => Effect.andThen(retry, convert);
+  })
+);
 
 /** Gives up a write that waits, and those that make no sense without it. */
 export class ForgetWaiting extends Command.Service<ForgetWaiting>()(
   "days/ForgetWaiting",
   { args: { commandId: Schema.String } }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Outbox,
-      ({ forget }) =>
-        ({ commandId }) =>
-          forget(commandId)
-    )
-  );
-}
+) {}
+
+export const ForgetWaitingLive = ForgetWaiting.toLayer(
+  Effect.map(
+    Outbox,
+    ({ forget }) =>
+      ({ commandId }) =>
+        forget(commandId)
+  )
+);
 
 /** The person has read of what could not be sent. */
 export class AcknowledgeDropped extends Command.Service<AcknowledgeDropped>()(
   "days/AcknowledgeDropped"
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const outbox = yield* Outbox;
-      const legacy = yield* LegacyQueue;
+) {}
 
-      return () => Effect.andThen(outbox.acknowledge, legacy.acknowledge);
-    })
-  );
-}
+export const AcknowledgeDroppedLive = AcknowledgeDropped.toLayer(
+  Effect.gen(function* () {
+    const outbox = yield* Outbox;
+    const legacy = yield* LegacyQueue;
+
+    return () => Effect.andThen(outbox.acknowledge, legacy.acknowledge);
+  })
+);
 
 // What is saved follows the live sheet, and stops with it when nothing was
 // saved yet: both begin again, and the live one says when it has answered.
@@ -229,31 +229,31 @@ const bodyAgain = (person: PersonId) =>
 export class Refresh extends Command.Service<Refresh>()("days/Refresh", {
   args: { day: DayId },
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { flush } = yield* Outbox;
-      const context = yield* Effect.context<
-        | Effect.Services<ReturnType<typeof readAgain>>
-        | Effect.Services<ReturnType<typeof bodyAgain>>
-      >();
+}) {}
 
-      return ({ day }) =>
-        Effect.forkDetach(flush).pipe(
-          Effect.andThen(
-            Effect.all([readAgain(day), bodyAgain(personOf(day))], {
-              concurrency: "unbounded",
-              discard: true,
-            })
-          ),
-          // Without a network it never answers: the pages say so by themselves.
-          Effect.timeout("8 seconds"),
-          Effect.ignore,
-          Effect.provideContext(context)
-        );
-    })
-  );
-}
+export const RefreshLive = Refresh.toLayer(
+  Effect.gen(function* () {
+    const { flush } = yield* Outbox;
+    const context = yield* Effect.context<
+      | Effect.Services<ReturnType<typeof readAgain>>
+      | Effect.Services<ReturnType<typeof bodyAgain>>
+    >();
+
+    return ({ day }) =>
+      Effect.forkDetach(flush).pipe(
+        Effect.andThen(
+          Effect.all([readAgain(day), bodyAgain(personOf(day))], {
+            concurrency: "unbounded",
+            discard: true,
+          })
+        ),
+        // Without a network it never answers: the pages say so by themselves.
+        Effect.timeout("8 seconds"),
+        Effect.ignore,
+        Effect.provideContext(context)
+      );
+  })
+);
 
 /** The day whose raised goal was celebrated. */
 const CELEBRATED_KEY = "gloups.ring.celebrated";
@@ -262,52 +262,52 @@ const CELEBRATED_KEY = "gloups.ring.celebrated";
 export class Celebrate extends Command.Service<Celebrate>()("days/Celebrate", {
   args: { date: Schema.String },
   success: Schema.Boolean,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { play } = yield* Haptics;
-      const store = yield* KeyValueStore.KeyValueStore;
+}) {}
 
-      return Effect.fnUntraced(function* ({ date }) {
-        const last = yield* Effect.orElseSucceed(
-          store.get(CELEBRATED_KEY),
-          () => undefined
-        );
+export const CelebrateLive = Celebrate.toLayer(
+  Effect.gen(function* () {
+    const { play } = yield* Haptics;
+    const store = yield* KeyValueStore.KeyValueStore;
 
-        if (last === date) {
-          return false;
-        }
+    return Effect.fnUntraced(function* ({ date }) {
+      const last = yield* Effect.orElseSucceed(
+        store.get(CELEBRATED_KEY),
+        () => undefined
+      );
 
-        yield* Effect.ignore(store.set(CELEBRATED_KEY, date));
-        yield* play("success");
+      if (last === date) {
+        return false;
+      }
 
-        return true;
-      });
-    })
-  );
-}
+      yield* Effect.ignore(store.set(CELEBRATED_KEY, date));
+      yield* play("success");
+
+      return true;
+    });
+  })
+);
 
 /** Lets the hand feel that it is holding something. */
-export class FeelHold extends Command.Service<FeelHold>()("days/FeelHold") {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Haptics,
-      ({ play }) =>
-        () =>
-          play("step")
-    )
-  );
-}
+export class FeelHold extends Command.Service<FeelHold>()("days/FeelHold") {}
+
+export const FeelHoldLive = FeelHold.toLayer(
+  Effect.map(
+    Haptics,
+    ({ play }) =>
+      () =>
+        play("step")
+  )
+);
 
 /** What the pages of the day run, over the services of whoever is signed in. */
 export const layer = Layer.mergeAll(
-  Write.layer,
-  EatPlan.layer,
-  RepeatMeal.layer,
-  SendWaiting.layer,
-  ForgetWaiting.layer,
-  AcknowledgeDropped.layer,
-  Refresh.layer,
-  Celebrate.layer,
-  FeelHold.layer
+  WriteLive,
+  EatPlanLive,
+  RepeatMealLive,
+  SendWaitingLive,
+  ForgetWaitingLive,
+  AcknowledgeDroppedLive,
+  RefreshLive,
+  CelebrateLive,
+  FeelHoldLive
 );

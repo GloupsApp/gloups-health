@@ -59,38 +59,38 @@ const signIn = Effect.fn("signIn")(function* (way: Way) {
 export class SignIn extends Command.Service<SignIn>()("session/SignIn", {
   args: { way: Way },
   success: SignInAnswer,
-}) {
-  static readonly layer = this.toLayer(
-    overServices(({ way }: { readonly way: Way }) =>
-      signIn(way).pipe(
-        Effect.map((session) => SignInAnswer.Opened({ session })),
-        // A sheet that failed has nothing more to say than a refusal.
-        Effect.catchTag("NativeError", () =>
-          Effect.fail(SignInRefused.make({ trouble: "refused" }))
-        ),
-        Effect.catchTags({
-          SignInCancelled: () => Effect.succeed(SignInAnswer.Cancelled()),
-          SignInRefused: ({ trouble }) =>
-            Effect.succeed(SignInAnswer.Refused({ trouble })),
-        })
-      )
+}) {}
+
+export const SignInLive = SignIn.toLayer(
+  overServices(({ way }: { readonly way: Way }) =>
+    signIn(way).pipe(
+      Effect.map((session) => SignInAnswer.Opened({ session })),
+      // A sheet that failed has nothing more to say than a refusal.
+      Effect.catchTag("NativeError", () =>
+        Effect.fail(SignInRefused.make({ trouble: "refused" }))
+      ),
+      Effect.catchTags({
+        SignInCancelled: () => Effect.succeed(SignInAnswer.Cancelled()),
+        SignInRefused: ({ trouble }) =>
+          Effect.succeed(SignInAnswer.Refused({ trouble })),
+      })
     )
-  );
-}
+  )
+);
 
 /** Whether Apple's sheet can be offered. */
 export class AppleOffered extends Command.Service<AppleOffered>()(
   "session/AppleOffered",
   { success: Schema.Boolean }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      SignInSheets,
-      ({ appleAvailable }) =>
-        () =>
-          appleAvailable
-    )
-  );
-}
+) {}
 
-export const layer = Layer.merge(SignIn.layer, AppleOffered.layer);
+export const AppleOfferedLive = AppleOffered.toLayer(
+  Effect.map(
+    SignInSheets,
+    ({ appleAvailable }) =>
+      () =>
+        appleAvailable
+  )
+);
+
+export const layer = Layer.merge(SignInLive, AppleOfferedLive);

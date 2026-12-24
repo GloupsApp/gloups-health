@@ -38,28 +38,28 @@ export const widthFor = (size: number): PhotoWidth =>
 export class FindPhoto extends Command.Service<FindPhoto>()("cards/FindPhoto", {
   args: { key: Schema.String, width: Schema.optional(PhotoWidth) },
   success: Schema.NullOr(PhotoSource),
-}) {
-  static readonly layer = ({
-    baseUrl,
-    token,
-  }: {
-    /** The API's address, such as `https://api.gloups.app`. */
-    readonly baseUrl: string;
-    readonly token: Effect.Effect<Redacted.Redacted | null>;
-  }) => {
-    const { photos } = HttpApiClient.urlBuilder(EdgeApi, { baseUrl });
+}) {}
 
-    return this.toLayer(({ key, width }) =>
-      Effect.map(token, (session) =>
-        session === null
-          ? null
-          : {
-              authorization: Redacted.make(`Bearer ${Redacted.value(session)}`),
-              uri: photos.read({
-                query: { key, ...(width !== undefined && { width }) },
-              }),
-            }
-      )
-    );
-  };
-}
+export const findPhotoLive = ({
+  baseUrl,
+  token,
+}: {
+  /** The API's address, such as `https://api.gloups.app`. */
+  readonly baseUrl: string;
+  readonly token: Effect.Effect<Redacted.Redacted | null>;
+}) => {
+  const { photos } = HttpApiClient.urlBuilder(EdgeApi, { baseUrl });
+
+  return FindPhoto.toLayer(({ key, width }) =>
+    Effect.map(token, (session) =>
+      session === null
+        ? null
+        : {
+            authorization: Redacted.make(`Bearer ${Redacted.value(session)}`),
+            uri: photos.read({
+              query: { key, ...(width !== undefined && { width }) },
+            }),
+          }
+    )
+  );
+};

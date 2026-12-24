@@ -42,7 +42,7 @@ import { vi } from "vitest";
 
 import {
   Ambient,
-  PaintWindow,
+  PaintWindowLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import { ScanSession } from "../../src/ambient/components/ScanSession.ts";
@@ -296,7 +296,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const open = Effect.fnUntraced(function* (route: AppRoute) {
     const context = yield* layers;
     const App = Component.provide(Screens, [
-      PaintWindow.layer,
+      PaintWindowLive,
       { provider: Ambient, props: () => ({ initial: { ...home, ...around } }) },
       { provider: SignedIn, props: () => ({ person: sam }) },
       ScanSession,

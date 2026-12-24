@@ -41,50 +41,50 @@ export class LogFavorite extends Command.Service<LogFavorite>()(
     success: Schema.Struct({ mealType: MealType, undo: ToastEffect }),
     error: NotKept,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const keep = yield* keeping;
-      const undo = yield* undoing;
-      const { play } = yield* Haptics.Haptics;
+) {}
 
-      return Effect.fnUntraced(function* ({ favorite, person, undoFailed }) {
-        const zone = yield* phoneZone;
-        const at = yield* Clock.currentTimeMillis;
-        const day = dayOf(person, dayKey(at, zone));
-        const mealId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe());
-        const mealType = mealTypeAt(at, zone);
-        const meal = yield* LogMeal.makeEffect({
-          day,
-          eatenAt: at,
-          items: Arr.map(favorite.items, declared),
-          mealId,
-          mealType,
-          photos: [],
-          source: "manual",
-          spread: 0,
-          title: favorite.title,
-        }).pipe(Effect.mapError(refused));
+export const LogFavoriteLive = LogFavorite.toLayer(
+  Effect.gen(function* () {
+    const keep = yield* keeping;
+    const undo = yield* undoing;
+    const { play } = yield* Haptics.Haptics;
 
-        yield* keep({ write: meal });
-        // It only sorts the list: the meal is logged either way.
-        yield* keep({
-          uses: favorite.uses,
-          write: UseFavorite.make({ favoriteId: favorite.id, person }),
-        }).pipe(Effect.ignore);
-        yield* play("success");
+    return Effect.fnUntraced(function* ({ favorite, person, undoFailed }) {
+      const zone = yield* phoneZone;
+      const at = yield* Clock.currentTimeMillis;
+      const day = dayOf(person, dayKey(at, zone));
+      const mealId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe());
+      const mealType = mealTypeAt(at, zone);
+      const meal = yield* LogMeal.makeEffect({
+        day,
+        eatenAt: at,
+        items: Arr.map(favorite.items, declared),
+        mealId,
+        mealType,
+        photos: [],
+        source: "manual",
+        spread: 0,
+        title: favorite.title,
+      }).pipe(Effect.mapError(refused));
 
-        return {
-          mealType,
-          undo: undo({
-            failed: undoFailed,
-            run: keep({ write: RemoveMeal.make({ day, mealId }) }),
-          }),
-        };
-      }, Effect.uninterruptible);
-    })
-  );
-}
+      yield* keep({ write: meal });
+      // It only sorts the list: the meal is logged either way.
+      yield* keep({
+        uses: favorite.uses,
+        write: UseFavorite.make({ favoriteId: favorite.id, person }),
+      }).pipe(Effect.ignore);
+      yield* play("success");
+
+      return {
+        mealType,
+        undo: undo({
+          failed: undoFailed,
+          run: keep({ write: RemoveMeal.make({ day, mealId }) }),
+        }),
+      };
+    }, Effect.uninterruptible);
+  })
+);
 
 /** Gives a favourite another name, or other foods. */
 export class Retouch extends Command.Service<Retouch>()("favorites/Retouch", {
@@ -96,44 +96,44 @@ export class Retouch extends Command.Service<Retouch>()("favorites/Retouch", {
   },
   success: Schema.Void,
   error: NotKept,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      keeping,
-      (keep) => (retouched) =>
-        RetouchFavorite.makeEffect(retouched).pipe(
-          Effect.mapError(refused),
-          Effect.flatMap((write) => keep({ write }))
-        )
-    )
-  );
-}
+}) {}
+
+export const RetouchLive = Retouch.toLayer(
+  Effect.map(
+    keeping,
+    (keep) => (retouched) =>
+      RetouchFavorite.makeEffect(retouched).pipe(
+        Effect.mapError(refused),
+        Effect.flatMap((write) => keep({ write }))
+      )
+  )
+);
 
 export class Unpin extends Command.Service<Unpin>()("favorites/Unpin", {
   args: { person: PersonId, favoriteId: Schema.String },
   success: Schema.Void,
   error: NotKept,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      keeping,
-      (keep) => (favorite) => keep({ write: UnpinFavorite.make(favorite) })
-    )
-  );
-}
+}) {}
+
+export const UnpinLive = Unpin.toLayer(
+  Effect.map(
+    keeping,
+    (keep) => (favorite) => keep({ write: UnpinFavorite.make(favorite) })
+  )
+);
 
 /** Reads the list again, for someone who asks. */
 export class ReadAgain extends Command.Service<ReadAgain>()(
   "favorites/ReadAgain",
   { invalidates: () => [GloupsUI.FavoriteList, SavedFavorites] }
-) {
-  static readonly layer = this.toLayer(() => Effect.void);
-}
+) {}
+
+export const ReadAgainLive = ReadAgain.toLayer(() => Effect.void);
 
 /** Every command of the favourites. */
 export const layer = Layer.mergeAll(
-  LogFavorite.layer,
-  ReadAgain.layer,
-  Retouch.layer,
-  Unpin.layer
+  LogFavoriteLive,
+  ReadAgainLive,
+  RetouchLive,
+  UnpinLive
 );

@@ -138,23 +138,23 @@ const Shoot = Command.make("camera.shoot", {}, () =>
 
 class PickPhoto extends Command.Service<PickPhoto>()("camera/PickPhoto", {
   success: Message,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Photos,
-      ({ pick }) =>
-        () =>
-          pick.pipe(
-            Effect.orElseSucceed(() => null),
-            Effect.map((uri) =>
-              Message.TookShot({
-                shot: uri === null ? null : { depth: null, uri },
-              })
-            )
+}) {}
+
+const PickPhotoLive = PickPhoto.toLayer(
+  Effect.map(
+    Photos,
+    ({ pick }) =>
+      () =>
+        pick.pipe(
+          Effect.orElseSucceed(() => null),
+          Effect.map((uri) =>
+            Message.TookShot({
+              shot: uri === null ? null : { depth: null, uri },
+            })
           )
-    )
-  );
-}
+        )
+  )
+);
 
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
@@ -759,5 +759,5 @@ const Page = Native.component({
 });
 
 export const CameraPage = Page.pipe(
-  Component.provide([Meals.layer, PickPhoto.layer])
+  Component.provide([Meals.layer, PickPhotoLive])
 );
