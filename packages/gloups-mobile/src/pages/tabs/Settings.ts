@@ -47,6 +47,7 @@ import {
   EraseEverything,
   NotErased,
   SignOut,
+  Unsent,
 } from "#session/leaving";
 
 import { expo } from "../../../app.json";
@@ -87,7 +88,7 @@ const Message = UiSchema.TaggedEnum({
   PressedExport: {},
   Exported: { failed: Schema.Boolean },
   PressedSignOut: {},
-  CountedUnsent: { unsent: Schema.Int },
+  CountedUnsent: { unsent: Unsent },
   AnsweredSignOut: { leaves: Schema.Boolean },
   SignedOut: {},
   PressedErase: {},
@@ -382,15 +383,28 @@ export const SettingsTab = Native.component({
     CountedUnsent: ($, { unsent }) => {
       const { language } = $.reads.app;
       const message = () => {
-        if (unsent === 0) {
+        const { areMeals, count } = unsent;
+
+        if (count === 0) {
           return t(language, "home.settings.signOutAlert.keep");
         }
 
-        return unsent === 1
-          ? t(language, "home.settings.signOutAlert.unsentOne")
-          : t(language, "home.settings.signOutAlert.unsentMany", {
-              count: unsent,
-            });
+        if (count === 1) {
+          return t(
+            language,
+            areMeals
+              ? "home.settings.signOutAlert.unsentOne"
+              : "home.settings.signOutAlert.changeOne"
+          );
+        }
+
+        return t(
+          language,
+          areMeals
+            ? "home.settings.signOutAlert.unsentMany"
+            : "home.settings.signOutAlert.changeMany",
+          { count }
+        );
       };
 
       return $.run(
@@ -432,12 +446,14 @@ export const SettingsTab = Native.component({
     NotErased: ($, { why }) => {
       const { language } = $.reads.app;
 
-      return $.evolve({ busy: null }).run(
-        Alert.Alert.make({
-          message: t(language, `account.forget.${why}`),
-          title: t(language, "home.settings.forget.failedTitle"),
-        }).pipe(Command.asNoop)
-      );
+      return $.send(Session, SessionMessage.EraseFailed({ why }))
+        .evolve({ busy: null })
+        .run(
+          Alert.Alert.make({
+            message: t(language, `account.forget.${why}`),
+            title: t(language, "home.settings.forget.failedTitle"),
+          }).pipe(Command.asNoop)
+        );
     },
     Opened: ($, { entry }) => $.run(ENTRIES[entry].open().pipe(Command.asNoop)),
     PickedLanguage: ($, { choice }) =>

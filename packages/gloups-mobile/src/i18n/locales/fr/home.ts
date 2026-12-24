@@ -500,6 +500,10 @@ export const home: Messages<typeof en> = {
       label: "Me déconnecter",
     },
     signOutAlert: {
+      changeMany:
+        "{{count}} modifications faites sans réseau ne sont pas encore envoyées : elles seront perdues.",
+      changeOne:
+        "Une modification faite sans réseau n’est pas encore envoyée : elle sera perdue.",
       keep: "Ton journal reste sur ton compte. Reconnecte-toi pour le retrouver, ici ou sur un autre téléphone.",
       title: "Te déconnecter ?",
       unsentMany:

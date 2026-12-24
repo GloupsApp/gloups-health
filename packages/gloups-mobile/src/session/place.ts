@@ -21,6 +21,14 @@ const isRefused = <A, E extends { readonly _tag: string }>(
 const isFresh = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
   AsyncResult.isSuccess(result) && !result.waiting;
 
+/** What they agreed to, and when. */
+export const consentOf = (me: Sheets["me"]) =>
+  me.pipe(
+    AsyncResult.value,
+    Option.flatMap(({ state }) => state),
+    Option.flatMapNullishOr(({ consent }) => consent)
+  );
+
 /** Whether they ever said who they are, so there is a journal to go back to. */
 export const hasProfile = (body: Sheets["body"]): boolean =>
   body.pipe(
@@ -43,9 +51,8 @@ export const placeOf = ({
   }
 
   const hasAgreed = me.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
-    Option.exists(({ consent }) => consent?.version === CONSENT_VERSION)
+    consentOf,
+    Option.exists(({ version }) => version === CONSENT_VERSION)
   );
 
   if (hasAgreed && hasProfile(body)) {

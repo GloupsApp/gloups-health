@@ -492,6 +492,9 @@ export const home = {
       label: "Sign out",
     },
     signOutAlert: {
+      changeMany:
+        "{{count}} changes made offline haven't been sent yet: they will be lost.",
+      changeOne: "A change made offline hasn't been sent yet: it will be lost.",
       keep: "Your journal stays on your account. Sign back in to find it, here or on another phone.",
       title: "Sign out?",
       unsentMany:

@@ -227,12 +227,18 @@ export interface TestPurchases {
   readonly managementUrl?: string;
   /** How a purchase ends when it is not bought. */
   readonly refusal?: NativeError | PurchaseCancelled;
+  /** Why nothing can be restored. */
+  readonly unreachable?: NativeError;
+  /** Collects whom the store was told of. */
+  readonly told?: string[];
 }
 
 export const layerTest = ({
   price,
   managementUrl,
   refusal,
+  told = [],
+  unreachable,
 }: TestPurchases = {}): Layer.Layer<Purchases> => {
   const offered =
     price === undefined
@@ -242,14 +248,15 @@ export const layerTest = ({
   return Layer.succeed(
     Purchases,
     Purchases.of({
-      signIn: () => Effect.void,
-      signOut: Effect.void,
+      signIn: (personId) => Effect.sync(() => void told.push(`in ${personId}`)),
+      signOut: Effect.sync(() => void told.push("out")),
       monthlyPrice: offered,
       buyMonthly: Effect.andThen(
         offered,
         refusal === undefined ? Effect.void : Effect.fail(refusal)
       ),
-      restore: Effect.void,
+      restore:
+        unreachable === undefined ? Effect.void : Effect.fail(unreachable),
       managementUrl: Effect.succeed(managementUrl ?? null),
     })
   );

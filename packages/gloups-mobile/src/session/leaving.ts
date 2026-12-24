@@ -1,43 +1,54 @@
 import { Outbox } from "@gloups/client/Outbox";
 import { verdictOf } from "@gloups/client/verdict";
-import { madeBy } from "@gloups/client/Write";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Command from "effect/ui/Command";
 
 import { LegacyQueue } from "#sync/LegacyQueue";
+import { bringsMeal, isTheirs, roots } from "#sync/writes";
 
 import type { PhoneSession } from "./services/KeptSession.ts";
 import { overServices } from "./services/over-services.ts";
 import { SignInServer } from "./services/SignInServer.ts";
 
-/** The meals no server has heard of yet, which leaving would lose. */
+/** What leaving would lose: `areMeals` when it is meals and nothing else. */
+export const Unsent = Schema.Struct({
+  areMeals: Schema.Boolean,
+  count: Schema.Int,
+});
+
+/** What they did that no server has heard of yet. */
 export class CountUnsent extends Command.Service<CountUnsent>()(
   "session/CountUnsent",
-  { success: Schema.Int }
+  {
+    success: Unsent,
+  }
 ) {
   static readonly layer = this.toLayer(
     overServices(() =>
       Effect.gen(function* () {
         const outbox = yield* Outbox;
         const legacy = yield* LegacyQueue;
-        const { entries } = yield* outbox.current;
-
-        return (
-          (yield* SubscriptionRef.get(legacy.waiting)) +
-          Arr.countBy(
+        const { entries, unread } = yield* outbox.current;
+        const meals = yield* SubscriptionRef.get(legacy.waiting);
+        const waiting = roots(
+          Arr.filter(
             entries,
-            (entry) =>
-              entry.committed === null &&
-              Arr.some(madeBy(entry), Str.startsWith("meal/"))
+            (entry) => entry.committed === null && isTheirs(entry)
           )
         );
+
+        return {
+          // Nobody knows what a row was that cannot be read.
+          areMeals:
+            Arr.isReadonlyArrayEmpty(unread) && Arr.every(waiting, bringsMeal),
+          count: meals + waiting.length + unread.length,
+        };
       })
     )
   );
@@ -72,7 +83,10 @@ export type NotErased = typeof NotErased.Type;
  */
 export class EraseEverything extends Command.Service<EraseEverything>()(
   "session/EraseEverything",
-  { error: NotErased, success: Schema.Void }
+  {
+    error: NotErased,
+    success: Schema.Void,
+  }
 ) {
   static readonly layer = ({ person }: Pick<PhoneSession, "person">) =>
     this.toLayer(

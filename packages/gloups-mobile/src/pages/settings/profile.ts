@@ -47,6 +47,7 @@ import {
   type Limits,
   limitsOf,
   ProfileDraft,
+  rebased,
   suggestedTarget,
 } from "#profile/draft";
 import { ratesOf } from "#profile/rates";
@@ -323,7 +324,9 @@ const Form = (
             isBelow
               ? "account.profile.floorWarning"
               : "account.profile.floorFact",
-            { floor }
+            {
+              floor,
+            }
           ),
           isBelow
         ).style({ minHeight: 36 }),
@@ -413,17 +416,25 @@ export const ProfilePage = Native.component({
             ? null
             : { ...form, draft: changed({ change, draft: form.draft }) },
       }).viewTransition(makeRoom($.reads.app)),
-    // A fresher profile takes the form's place while nothing was changed.
+    // A fresher profile takes the place of all they have not changed.
     Learned: ($) => {
       const profile = bodyOf($.queries.body)?.profile ?? null;
 
-      if (profile === null || isDirty($.model)) {
+      if (profile === null) {
         return $.model;
       }
 
       const saved = draftOf(profile);
 
-      return $.evolve({ form: () => ({ draft: saved, saved }) });
+      return $.evolve({
+        form: (form) => ({
+          draft:
+            form === null
+              ? saved
+              : rebased({ draft: form.draft, from: form.saved, onto: saved }),
+          saved,
+        }),
+      });
     },
     Leaving: ($, { attempt }) => {
       const { language } = $.reads.app;

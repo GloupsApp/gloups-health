@@ -8,6 +8,7 @@ import * as Predicate from "effect/Predicate";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
+import { POLICY } from "../../src/session/services/policy-notice.ts";
 import {
   type Home,
   kept,
@@ -18,7 +19,7 @@ import {
   soon,
 } from "../app-on-phone.ts";
 import { labelled } from "../kit/bench.ts";
-import { answers } from "../sync/journal.ts";
+import { answers, setClock } from "../sync/journal.ts";
 import { said, saidWith, using } from "./person.ts";
 import { accepted } from "./server.ts";
 
@@ -27,7 +28,7 @@ const answeredBy =
     const home = newHome();
     home.signIn.answer = () => accepted(account);
 
-    return home;
+    return { ...home, stored: {} };
   };
 
 const ada = { email: "ada@example.test", id: "ada" };
@@ -54,6 +55,8 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* sees("account.consent.title");
         yield* press("account.consent.accept");
         yield* sees("account.onboarding.who.title");
+        const store = yield* KeyValueStore.KeyValueStore;
+        yield* store.get("gloups.policy").pipe(answers(POLICY));
         yield* press("common.continue");
         yield* press("common.continue");
         yield* sees("account.onboarding.goal.title");
@@ -66,6 +69,8 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         const bodies = yield* Body;
         const { profile } = yield* bodies.get(Body.ref(PersonId.make("ada")));
         expect(profile).toMatchObject({ goal: "lose", heightCm: 175 });
+        // The store has to know whom a purchase unlocks.
+        expect(home.told).toContain("in ada");
       })
     );
 
@@ -230,5 +235,113 @@ layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
         expect(told(phoneOf)).toBe(1);
       })
     );
+
+    it.effect("is not told again once they left and came back", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { answers: answer, home, press, presses, sees, types } = phoneOf;
+        yield* soon(
+          Effect.sync(() => told(phoneOf)).pipe(
+            Effect.filterOrFail((count) => count === 1)
+          )
+        );
+        yield* answer("common.ok");
+        yield* presses(
+          `${said("home.settings.signOut.label")}, sam@example.test`
+        );
+        yield* answer("home.settings.signOut.label");
+        yield* sees("account.welcome.title");
+
+        home.signIn.answer = () => accepted(samAgain);
+        yield* press("account.welcome.haveAccount");
+        yield* types("account.signIn.email", samAgain.email);
+        yield* types("account.signIn.password", "synthetic");
+        yield* press("account.signIn.submit.signIn");
+        yield* press("home.tabs.addMeal");
+        // The notice, and the question of signing out.
+        expect(told(phoneOf)).toBe(2);
+      })
+    );
   }
 );
+
+layer(phone({ agreed: { at: Date.parse(POLICY) }, home: untold, os: "ios" }), {
+  buildPerTest: true,
+})("someone who agreed to the policy of today, on another phone", (it) => {
+  it.effect("is not told that it changed", () =>
+    Effect.gen(function* () {
+      const phoneOf = yield* using;
+      yield* phoneOf.press("home.tabs.addMeal");
+      expect(told(phoneOf)).toBe(0);
+    })
+  );
+});
+
+layer(
+  phone({
+    home: answeredBy(samAgain),
+    os: "ios",
+    sheets: { google: "google-token" },
+  }),
+  { buildPerTest: true }
+)("someone who signs in with Google", (it) => {
+  it.effect("is known by the token of Google", () =>
+    Effect.gen(function* () {
+      const { home, play, press } = yield* using;
+      yield* press("account.welcome.haveAccount");
+      yield* press("account.google.continue");
+      yield* soon(play.expect(labelled(said("home.tabs.addMeal"))).toExist());
+      expect(home.signIn.asked[0]).toMatchObject({
+        body: '{"idToken":{"token":"google-token"},"provider":"google"}',
+        url: "https://api.example.test/api/auth/sign-in/social",
+      });
+    })
+  );
+});
+
+const scale = {
+  birthYear: 1985,
+  heightCm: 181.4,
+  sex: "female",
+  weightKg: 68,
+} as const;
+
+layer(
+  phone({
+    health: { body: scale },
+    home: answeredBy(ada),
+    os: "ios",
+  }),
+  { buildPerTest: true }
+)("someone whose Health knows their body", (it) => {
+  it.effect("is not asked twice, and hears when nothing was saved", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const phoneOf = yield* using;
+      const { home, press, sees } = phoneOf;
+      yield* signUp(phoneOf);
+      yield* press("account.consent.accept");
+      yield* press("account.onboarding.healthCard.connect");
+      yield* sees("account.onboarding.who.notExpecting");
+      yield* press("common.continue");
+      yield* press("common.continue");
+      yield* sees("account.onboarding.goal.title");
+
+      home.unasked.add("SaveProfile");
+      yield* press("account.onboarding.finish");
+      yield* sees("account.onboarding.saveFailed");
+
+      home.unasked.clear();
+      yield* press("account.onboarding.finish");
+      yield* sees("account.dailyGoal");
+      const bodies = yield* Body;
+      const { profile } = yield* bodies.get(Body.ref(PersonId.make("ada")));
+      expect(profile).toMatchObject({
+        birthYear: 1985,
+        heightCm: 181,
+        sex: "female",
+        weightKg: 68,
+      });
+    })
+  );
+});

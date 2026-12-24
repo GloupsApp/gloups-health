@@ -6,8 +6,11 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { Widget } from "#native/services/Widget";
 import { Reminders } from "#reminders/Reminders";
 
-/** What a phone keeps whoever signs in: the downloaded catalogue and the language chosen. */
-const DEVICE_KEY = /^gloups\.(?:catalog\.|language$)/u;
+/**
+ * What a phone keeps whoever signs in: the downloaded catalogue, the language
+ * chosen, and which privacy policy was read on it.
+ */
+const DEVICE_KEY = /^gloups\.(?:catalog\.|language$|policy$)/u;
 
 /** Every key an account left, whichever build wrote it. */
 const removeKeys = Effect.gen(function* () {

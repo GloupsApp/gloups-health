@@ -3,6 +3,8 @@ import { expect, layer } from "@effect/vitest";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
+import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -11,6 +13,8 @@ import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
+import { NativeError } from "../../src/native/services/Module.ts";
+import { PurchaseCancelled } from "../../src/native/services/Purchases.ts";
 import {
   phone,
   sam as person,
@@ -20,7 +24,7 @@ import {
 } from "../app-on-phone.ts";
 import { labelled, withProp } from "../kit/bench.ts";
 import { said, saidWith, using } from "../session/person.ts";
-import { answers, setClock } from "../sync/journal.ts";
+import { answers, now, setClock } from "../sync/journal.ts";
 
 const alertsOf = ({
   device,
@@ -154,7 +158,128 @@ layer(phone({ os: "ios", purchases: { price: "4,99 €" } }), {
   );
 });
 
+const cannotReach = NativeError.make({
+  cause: "away",
+  method: "test",
+  module: "RNPurchases",
+});
+
+/** The store tells the server that sam pays. */
+const pays = Account.use((accounts) =>
+  accounts.send(
+    RecordStoreEvent.make({
+      paidUntil: null,
+      person,
+      product: "monthly",
+      saidAt: 1,
+      type: "INITIAL_PURCHASE",
+    })
+  )
+);
+
+for (const [name, refusal, says] of [
+  ["that breaks", cannotReach, true],
+  ["they back out of", PurchaseCancelled.make({}), false],
+] as const) {
+  layer(phone({ os: "ios", purchases: { price: "4,99 €", refusal } }), {
+    buildPerTest: true,
+  })(`a purchase ${name}`, (it) => {
+    it.effect(says ? "is told" : "needs no words", () =>
+      Effect.gen(function* () {
+        const sam = yield* using;
+        yield* sam.open("paywall?reason=low");
+        yield* sam.press("account.paywall.subscribe");
+        const failed = sam.play.expect(
+          Locator.text(said("account.paywall.purchaseFailed"))
+        );
+        yield* says ? soon(failed.toExist()) : failed.toBeAbsent();
+        // Either way, it can be tried again.
+        yield* sam.press("account.paywall.subscribe");
+      })
+    );
+  });
+}
+
+layer(phone({ os: "ios" }), { buildPerTest: true })(
+  "a subscription restored",
+  (it) => {
+    it.effect("is back once the server knows of it", () =>
+      Effect.gen(function* () {
+        yield* pays;
+        const sam = yield* using;
+        yield* sam.press("home.settings.links.restore");
+        yield* sam.answers("common.ok");
+        expect(alertsOf(sam)).toMatchObject([
+          { message: said("home.settings.restoreAlert.back") },
+        ]);
+      })
+    );
+  }
+);
+
+layer(phone({ os: "ios", purchases: { unreachable: cannotReach } }), {
+  buildPerTest: true,
+})("a store that cannot be reached", (it) => {
+  it.effect("is not taken for one that holds nothing", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      yield* sam.press("home.settings.links.restore");
+      yield* sam.answers("common.ok");
+      expect(alertsOf(sam)).toMatchObject([
+        { message: said("home.settings.restoreAlert.unreachableApple") },
+      ]);
+    })
+  );
+});
+
+const STORE = "https://apps.example.test/subscriptions";
+
+layer(phone({ os: "ios", purchases: { managementUrl: STORE } }), {
+  buildPerTest: true,
+})("the page of a subscription", (it) => {
+  it.effect("is the store's, and the paywall's when it does not open", () =>
+    Effect.gen(function* () {
+      yield* pays;
+      const sam = yield* using;
+      const manage = `${said("home.settings.subscription.manage")}, ${said("home.settings.subscription.paid")}`;
+      yield* sam.presses(manage);
+      yield* soon(
+        Effect.sync(() => sam.device.log()).pipe(
+          Effect.filterOrFail(
+            Arr.some(
+              (one) => Predicate.isTagged(one, "OpenURL") && one.url === STORE
+            )
+          )
+        )
+      );
+      yield* sam.play.expect(sheets).toHaveCount(0);
+
+      sam.device.setOpenable(() => false);
+      yield* sam.presses(manage);
+      yield* sam.sees("account.paywall.paid.title");
+    })
+  );
+});
+
 layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
+  it.effect("goes back to what was saved when a choice is not", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      const vegan = labelled(said("planning.kitchen.diets.vegan"));
+      const isPicked = () =>
+        sam.play.root.get(vegan).props?.["accessibilityState"];
+      yield* sam.open("settings/kitchen");
+      yield* sam.finds(vegan);
+      const before = isPicked();
+
+      sam.home.unasked.add("SetKitchen");
+      yield* sam.press("planning.kitchen.diets.vegan");
+      yield* sam.sees("account.kitchen.failed");
+      expect(before).toMatchObject({ selected: false });
+      expect(isPicked()).toStrictEqual(before);
+    })
+  );
+
   it.effect("saves each choice as it is made", () =>
     Effect.gen(function* () {
       const sam = yield* using;
@@ -167,7 +292,9 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
       yield* sam.play.fire(
         labelled(said("account.kitchen.dislikes")),
         "endEditing",
-        { value: " coriandre " }
+        {
+          value: " coriandre ",
+        }
       );
 
       yield* soon(
@@ -206,6 +333,47 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
         targetWeightKg: null,
       });
       expect(alertsOf(sam)).toStrictEqual([]);
+    })
+  );
+
+  it.effect("keeps the weight that came while they changed their goal", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+
+      const bodies = yield* Body;
+      yield* bodies
+        .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
+        .pipe(Effect.provideService(CurrentPerson, { personId: person }));
+      yield* sam.finds(Locator.text(/, 72,0\skg$/u));
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+
+      const { profile, weighIns } = yield* bodies.get(Body.ref(person));
+      expect(profile).toMatchObject({ goal: "maintain", weightKg: 72 });
+      expect(Arr.map(weighIns, ({ kg }) => kg)).toStrictEqual([75, 72]);
+    })
+  );
+
+  it.effect("says when it was not saved, and keeps what they changed", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      sam.home.unasked.add("SaveProfile");
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      yield* sam.press("common.save");
+      yield* sam.sees("account.profile.failed");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+
+      sam.home.unasked.clear();
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+      const bodies = yield* Body;
+      const { profile } = yield* bodies.get(Body.ref(person));
+      expect(profile?.goal).toBe("maintain");
     })
   );
 
@@ -334,7 +502,9 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("Health", (it) => {
       yield* sam.play.fire(
         labelled(said("account.health.rows.weight")),
         "change",
-        { checked: false }
+        {
+          checked: false,
+        }
       );
       const store = yield* KeyValueStore.KeyValueStore;
       yield* store.get("gloups.healthPreferences").pipe(

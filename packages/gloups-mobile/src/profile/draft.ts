@@ -12,7 +12,9 @@ import {
 import { Profile, profileBudget } from "@gloups/domain/rules/profile";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
+import * as Equal from "effect/Equal";
 import * as Num from "effect/Number";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -31,6 +33,24 @@ export type ProfileDraft = typeof ProfileDraft.Type;
 export const draftOf = (profile: Profile): ProfileDraft => ({
   ...Struct.omit(profile, ["timeZone"]),
   skippedMoments: Arr.filter(profile.skippedMoments, Schema.is(Moment)),
+});
+
+/**
+ * A draft over what the server holds now: they keep what they changed, and the
+ * rest follows. A weight read from Health meanwhile would otherwise be saved
+ * back as it was, as a weigh-in of its own.
+ */
+export const rebased = ({
+  draft,
+  from,
+  onto,
+}: {
+  readonly draft: ProfileDraft;
+  readonly from: ProfileDraft;
+  readonly onto: ProfileDraft;
+}): ProfileDraft => ({
+  ...onto,
+  ...Rec.filter(draft, (value, field) => !Equal.equals(value, from[field])),
 });
 
 export const RATES = [0.25, 0.5, 0.75] as const;

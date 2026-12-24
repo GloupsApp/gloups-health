@@ -165,14 +165,20 @@ export const layer = Layer.succeed(
   })
 );
 
+/** What a test's sheets answer. */
+export interface TestSheets {
+  readonly apple?: AppleToken;
+  readonly google?: string;
+  /** Collects that Google was told to forget. */
+  readonly told?: string[];
+}
+
 /** Answers with these, for a test. A sheet without an answer was closed. */
 export const layerTest = ({
   apple: appleToken,
   google: googleAnswer,
-}: {
-  readonly apple?: AppleToken;
-  readonly google?: string;
-} = {}): Layer.Layer<SignInSheets> =>
+  told = [],
+}: TestSheets = {}): Layer.Layer<SignInSheets> =>
   Layer.succeed(
     SignInSheets,
     SignInSheets.of({
@@ -185,6 +191,6 @@ export const layerTest = ({
         googleAnswer === undefined
           ? Effect.fail(SignInCancelled.make({}))
           : Effect.succeed(googleAnswer),
-      forgetGoogle: Effect.void,
+      forgetGoogle: Effect.sync(() => void told.push("forget Google")),
     })
   );

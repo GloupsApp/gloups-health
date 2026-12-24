@@ -1,6 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
 import { SavedBody, SavedMe } from "@gloups/client/saved";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -21,7 +22,7 @@ import { StartFrom, TellOfPolicy } from "#session/commands";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
 import { openJournal } from "#session/open-journal";
-import { placeOf } from "#session/place";
+import { consentOf, placeOf } from "#session/place";
 import { PhoneSession } from "#session/services/KeptSession";
 
 import { AppRoute, presentationOf } from "../routes.ts";
@@ -119,7 +120,9 @@ const ScreensView = Native.component({
 
       if (place === "home") {
         return $.set({ hidden: false, placed: true }).run(
-          TellOfPolicy.make().pipe(Command.asNoop)
+          ...Arr.map(me.pipe(consentOf, Option.toArray), ({ givenAt }) =>
+            TellOfPolicy.make({ agreedAt: givenAt }).pipe(Command.asNoop)
+          )
         );
       }
 

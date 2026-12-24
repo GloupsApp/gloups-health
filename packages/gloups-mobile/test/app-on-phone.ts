@@ -1,5 +1,5 @@
 import "./native-views/react-native.ts";
-import * as Domain from "@alchemy.run/domain";
+import * as InMemory from "@alchemy.run/domain/InMemory";
 import type * as Native from "@effect/ui-native/Native";
 import * as NativeRouter from "@effect/ui-native/NativeRouter";
 import { TestDevice } from "@effect/ui-native/testing";
@@ -52,6 +52,7 @@ import { phoneCatalogue } from "../src/session/phone-catalogue.ts";
 import { Connection } from "../src/session/services/Connection.ts";
 import { KeptSession } from "../src/session/services/KeptSession.ts";
 import { OpenJournal } from "../src/session/services/OpenJournal.ts";
+import { POLICY } from "../src/session/services/policy-notice.ts";
 import { CONSENT_VERSION } from "../src/sync/consent.ts";
 import * as WaitingPhotos from "../src/sync/WaitingPhotos.ts";
 import {
@@ -61,6 +62,7 @@ import {
   ORIGIN,
   signInServer,
 } from "./session/server.ts";
+import { now } from "./sync/journal.ts";
 
 export const sheets = Locator.tag("rnsModalScreen");
 
@@ -89,6 +91,12 @@ export interface Home {
   readonly refused: Set<string>;
   /** How erasing an account ends: `unheard` when only the answer is lost. */
   readonly erasing: { ends: "well" | "unasked" | "unheard" };
+  /** What no network carries. */
+  readonly unasked: Set<"DaySheet" | "SaveProfile" | "SetKitchen">;
+  /** The photos the server was asked to remove. */
+  readonly takenBack: string[];
+  /** What the store and Google were told, in order. */
+  readonly told: string[];
   /** What the app wrote on this phone before it starts. */
   readonly stored: Record<string, string>;
 }
@@ -103,7 +111,10 @@ export const newHome = (): Home => ({
   refused: new Set(),
   scheduled: new Map(),
   signIn: answering(),
-  stored: { "gloups.policy": "2027-01" },
+  stored: { "gloups.policy": POLICY },
+  takenBack: [],
+  told: [],
+  unasked: new Set(),
   widget: {},
 });
 
@@ -115,11 +126,12 @@ const away = RpcClientError.RpcClientError.make({
 });
 
 /** The journal of everyone, which each session opens as its own person. */
-const connection = ({ erasing, refused }: Home) =>
+const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
   Layer.effect(
     Connection,
     Effect.gen(function* () {
-      const journal = yield* Effect.context<Layer.Success<typeof model>>();
+      const journal =
+        yield* Effect.context<Layer.Success<ReturnType<typeof modelAt>>>();
 
       return Connection.of({
         open: ({ person }) =>
@@ -137,6 +149,19 @@ const connection = ({ erasing, refused }: Home) =>
 
                 return erasing.ends === "unheard" ? yield* away : receipt;
               }),
+              DaySheet: {
+                ...api.DaySheet,
+                snapshot: (
+                  ...asked: Parameters<typeof api.DaySheet.snapshot>
+                ) =>
+                  unasked.has("DaySheet")
+                    ? away
+                    : api.DaySheet.snapshot(...asked),
+              },
+              SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
+                unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
+              SetKitchen: (...asked: Parameters<typeof api.SetKitchen>) =>
+                unasked.has("SetKitchen") ? away : api.SetKitchen(...asked),
             })).pipe(
               Layer.effect(GloupsApi.Client),
               Layer.provide(GloupsApi.layerClientInProcess),
@@ -157,7 +182,7 @@ const connection = ({ erasing, refused }: Home) =>
             Layer.succeed(
               PhotoServer,
               PhotoServer.of({
-                remove: () => Effect.void,
+                remove: (key) => Effect.sync(() => void takenBack.push(key)),
                 save: () => Effect.void,
               })
             )
@@ -167,19 +192,21 @@ const connection = ({ erasing, refused }: Home) =>
     })
   );
 
-const model = Gloups.layer(GloupsHandlers).pipe(
-  Layer.provideMerge(Domain.InMemory),
-  Layer.provide(Silence)
-);
+/** The journal of everyone, on a server whose clock says `at`. */
+const modelAt = (at: number) =>
+  Gloups.layer(GloupsHandlers).pipe(
+    Layer.provideMerge(
+      Layer.suspend(() => InMemory.make({ now: () => at }).layer)
+    ),
+    Layer.provide(Silence)
+  );
 
 /** Someone who has agreed to what is kept, and said who they are. */
-export const known = (person: PersonId) =>
+const known = (person: PersonId, version = CONSENT_VERSION) =>
   Effect.gen(function* () {
     const accounts = yield* Account;
     const bodies = yield* Body;
-    yield* accounts.send(
-      GiveHealthConsent.make({ person, version: CONSENT_VERSION })
-    );
+    yield* accounts.send(GiveHealthConsent.make({ person, version }));
     yield* bodies.send(
       SaveProfile.make({
         person,
@@ -248,6 +275,10 @@ export interface PhoneOptions {
   /** Built anew for each test. By default, sam is signed in and known. */
   readonly home?: () => Home;
   readonly purchases?: Purchases.TestPurchases;
+  readonly sheets?: SignInSheets.TestSheets;
+  readonly health?: HealthStore.TestHealth;
+  /** What sam agreed to, and when: a server's clock does not move in a test. */
+  readonly agreed?: { readonly at?: number; readonly version?: number };
 }
 
 /** Sam's phone, signed in. */
@@ -268,10 +299,13 @@ export class AtHome extends Context.Service<AtHome, Home>()(
  * app is started by `link` when there is one.
  */
 export const phone = ({
+  agreed = {},
+  health,
   home: makeHome = samsHome,
   link,
   os,
   purchases,
+  sheets: answers,
   windows = [],
 }: PhoneOptions) =>
   Layer.unwrap(
@@ -286,7 +320,7 @@ export const phone = ({
           )
         ),
         Files.layerTest({ entries: home.files }),
-        HealthStore.layerTest({ meals: home.healthMeals }),
+        HealthStore.layerTest({ ...health, meals: home.healthMeals }),
         Haptics.layerTest(),
         KeepAwake.layerTest(),
         Locales.layerTest([
@@ -294,9 +328,9 @@ export const phone = ({
         ]),
         Notifications.layerTest({ scheduled: home.scheduled }),
         Photos.layerTest(null),
-        Purchases.layerTest(purchases),
+        Purchases.layerTest({ ...purchases, told: home.told }),
         keychainOf(home),
-        SignInSheets.layerTest(),
+        SignInSheets.layerTest({ ...answers, told: home.told }),
         Storage.layerMemory.pipe(
           Layer.tap((built) =>
             Effect.orDie(
@@ -325,7 +359,7 @@ export const phone = ({
       return Layer.mergeAll(
         ReminderCommands.layer,
         SessionCommands.layer,
-        Layer.effectDiscard(known(sam))
+        Layer.effectDiscard(known(sam, agreed.version))
       ).pipe(
         Layer.provideMerge(phoneCatalogue),
         Layer.provideMerge(
@@ -333,7 +367,9 @@ export const phone = ({
         ),
         Layer.provideMerge(
           Layer.mergeAll(
-            connection(home).pipe(Layer.provideMerge(model)),
+            connection(home).pipe(
+              Layer.provideMerge(modelAt(agreed.at ?? now))
+            ),
             KeptSession.layer,
             OpenJournal.layer,
             Reminders.layer,

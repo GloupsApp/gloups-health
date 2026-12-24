@@ -27,7 +27,9 @@ export const readSession: Effect.Effect<SessionRead, never, KeptSession> =
 
 export class ReadSession extends Command.Service<ReadSession>()(
   "session/ReadSession",
-  { success: SessionRead }
+  {
+    success: SessionRead,
+  }
 ) {
   static readonly layer = this.toLayer(overServices(() => readSession));
 }
@@ -46,25 +48,33 @@ export class ChangeHands extends Command.Service<ChangeHands>()(
 /** Leaves every screen for `route`, with nothing to go back to. */
 export class StartFrom extends Command.Service<StartFrom>()(
   "session/StartFrom",
-  { args: { route: AppRoute }, success: Schema.Void }
+  {
+    args: { route: AppRoute },
+    success: Schema.Void,
+  }
 ) {
   static readonly layer = this.toLayer(
     overServices(({ route }: { readonly route: AppRoute }) => startFrom(route))
   );
 }
 
-/** Tells once of a change in the privacy policy. */
+/** Tells whoever agreed before the privacy policy changed, once. */
 export class TellOfPolicy extends Command.Service<TellOfPolicy>()(
   "session/TellOfPolicy",
-  { success: Schema.Void }
+  {
+    args: { agreedAt: Schema.Int },
+    success: Schema.Void,
+  }
 ) {
-  static readonly layer = this.toLayer(overServices(() => tellOfPolicy));
+  static readonly layer = this.toLayer(overServices(tellOfPolicy));
 }
 
 /** The person has just had the policy of today in front of them. */
 export class KeepPolicyRead extends Command.Service<KeepPolicyRead>()(
   "session/KeepPolicyRead",
-  { success: Schema.Void }
+  {
+    success: Schema.Void,
+  }
 ) {
   static readonly layer = this.toLayer(overServices(() => keepPolicyRead));
 }

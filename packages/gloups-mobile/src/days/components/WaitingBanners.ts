@@ -1,21 +1,20 @@
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Native from "@effect/ui-native/Native";
-import type { Entry, OutboxState } from "@gloups/client/Outbox";
+import type { OutboxState } from "@gloups/client/Outbox";
 import { Waiting } from "@gloups/client/waiting";
-import { madeBy } from "@gloups/client/Write";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
 import { LegacyMeals, LostMeals } from "#sync/LegacyQueue";
+import { bringsMeal, roots } from "#sync/writes";
 
 import { AcknowledgeDropped, ForgetWaiting, SendWaiting } from "../commands.ts";
 import { Banner } from "./Banner.ts";
@@ -26,10 +25,6 @@ const Message = UiSchema.TaggedEnum({
   Answered: { commandId: Schema.String, forgets: Schema.Boolean },
   PressedGotIt: {},
 });
-
-/** Whether it brings a meal: an edit of one that is there is no meal waiting. */
-const isMeal = (entry: Pick<Entry, "commandId" | "draft">) =>
-  Arr.some(madeBy(entry), Str.startsWith("meal/"));
 
 const count = (meals: AsyncResult.AsyncResult<number, never>) =>
   meals.pipe(
@@ -48,7 +43,9 @@ const droppedWords = ({
   /** The meals of an earlier build among them. */
   readonly lost: number;
 }) => {
-  const total = dropped.length + unread.length + lost;
+  // What a dropped plan took with it is told with the plan.
+  const gone = roots(Arr.map(dropped, ({ entry }) => entry));
+  const total = gone.length + unread.length + lost;
   const reasons = {
     expired: t(language, "home.today.dropped.expired"),
     refused: t(language, "home.today.dropped.refused"),
@@ -64,10 +61,7 @@ const droppedWords = ({
   }
 
   // Nobody knows what a row was that cannot be read.
-  if (
-    Arr.isReadonlyArrayEmpty(unread) &&
-    Arr.every(dropped, ({ entry }) => isMeal(entry))
-  ) {
+  if (Arr.isReadonlyArrayEmpty(unread) && Arr.every(gone, bringsMeal)) {
     return total === 1
       ? {
           body: t(language, "home.today.dropped.bodyOne", {
@@ -160,7 +154,7 @@ export const WaitingBanners = Native.component({
         onSome: ({ dropped, entries, unread }) => {
           const meals = Arr.filter(
             entries,
-            (entry) => entry.committed === null && isMeal(entry)
+            (entry) => entry.committed === null && bringsMeal(entry)
           );
           const [oldest] = meals;
           const total = meals.length + count(h.queries.legacy);

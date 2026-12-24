@@ -4,8 +4,12 @@ import type { Entry, OutboxState } from "@gloups/client/Outbox";
 import { SavedMe } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
 import { newAccount } from "@gloups/domain/Account/Account.state";
+import { EatPlanned } from "@gloups/domain/Day/EatPlanned.command";
 import { NoteHunger } from "@gloups/domain/Day/NoteHunger.command";
+import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
+import { StockUp } from "@gloups/domain/Kitchen/StockUp.command";
 import { utcDay } from "@gloups/domain/rules/calendar";
+import { planOf } from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -23,7 +27,7 @@ import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import { LegacyMeals, LostMeals } from "../../src/sync/LegacyQueue.ts";
 import { phone } from "../cards/phone.ts";
 import { bench } from "../kit/bench.ts";
-import { logged, monday, sam } from "../sync/journal.ts";
+import { date, logged, monday, sam } from "../sync/journal.ts";
 import { at } from "./fixtures.ts";
 import { called, written } from "./locate.ts";
 
@@ -43,6 +47,31 @@ const entry = (
   uploaded: false,
   waitsUntil: null,
 });
+/** A dinner planned with no network, with what it took to make and eat it. */
+const plan = planOf({ title: "Chili", totalKcal: 500 });
+const dish = [
+  entry("p-1", PlanMeal.make({ day: monday, mealType: "dinner", plan })),
+  entry(
+    "p-2",
+    StockUp.make({
+      batchId: null,
+      lines: [],
+      person: sam,
+      plannedFor: { date, mealType: "dinner", title: "Chili" },
+      weekId: null,
+    })
+  ),
+  entry(
+    "p-3",
+    EatPlanned.make({
+      eatenAt: at(19),
+      from: monday,
+      mealId: "m-9",
+      mealType: "dinner",
+      to: monday,
+    })
+  ),
+];
 const hunger = NoteHunger.make({ day: monday, level: "ok" });
 
 const asked: unknown[] = [];
@@ -158,6 +187,12 @@ layer(phone(), { buildPerTest: true })("what was dropped", (it) => {
           "A change couldn't go out",
           "Offline for too long. Make it again if it still counts.",
         ]
+      );
+      yield* says(
+        {
+          dropped: Arr.map(dish, (one) => ({ entry: one, reason: "NotYours" })),
+        },
+        ["A change couldn't go out"]
       );
       yield* says({ lost: 1, unread: [{}] }, [
         "2 changes couldn't go out",

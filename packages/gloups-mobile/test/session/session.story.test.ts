@@ -63,6 +63,30 @@ it.effect("takes a session that ends as it is erased for an erased one", () =>
   })
 );
 
+it.effect("takes a refusal that follows a lost answer for an erasure", () =>
+  Effect.gen(function* () {
+    const story = yield* signedIn;
+    story
+      .send(SessionMessage.AskedToErase())
+      .send(SessionMessage.EraseFailed({ why: "network" }))
+      .send(refused)
+      .expectExact(ChangeHands.make({ erased: true, next: null }))
+      .resolve(ChangeHands, undefined);
+  })
+);
+
+it.effect("keeps Health of an account the server would not erase", () =>
+  Effect.gen(function* () {
+    const story = yield* signedIn;
+    story
+      .send(SessionMessage.AskedToErase())
+      .send(SessionMessage.EraseFailed({ why: "server" }))
+      .send(refused)
+      .expectExact(ChangeHands.make({ erased: false, next: null }))
+      .resolve(ChangeHands, undefined);
+  })
+);
+
 it.effect("keeps Health of whoever gave up erasing and only signs out", () =>
   Effect.gen(function* () {
     const story = yield* signedIn;

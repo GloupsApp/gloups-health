@@ -19,7 +19,7 @@ import { theme } from "#kit/theme";
 import { KeepPolicyRead, StartFrom } from "#session/commands";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
-import { EraseEverything } from "#session/leaving";
+import { EraseEverything, NotErased } from "#session/leaving";
 import { hasProfile } from "#session/place";
 import { CONSENT_VERSION } from "#sync/consent";
 
@@ -34,7 +34,7 @@ const Message = UiSchema.TaggedEnum({
   /** What they answered to erasing everything. */
   Answered: { erases: Schema.Boolean },
   Erased: {},
-  NotErased: {},
+  NotErased: { why: NotErased },
 });
 
 /** Says that something did not go through. */
@@ -79,7 +79,7 @@ export const ConsentPage = Native.component({
             .run(
               EraseEverything.make().pipe(
                 Command.match({
-                  onFailure: () => Message.NotErased(),
+                  onFailure: (why) => Message.NotErased({ why }),
                   onSuccess: () => Message.Erased(),
                 })
               )
@@ -124,10 +124,10 @@ export const ConsentPage = Native.component({
           : AppRoute.Onboarding.replace()
         ).pipe(Command.asNoop)
       ),
-    NotErased: ($) =>
-      $.evolve({ erasing: false }).run(
-        said($.reads.app.language, "eraseFailed")
-      ),
+    NotErased: ($, { why }) =>
+      $.send(Session, SessionMessage.EraseFailed({ why }))
+        .evolve({ erasing: false })
+        .run(said($.reads.app.language, "eraseFailed")),
     NotKept: ($) =>
       $.evolve({ saving: false }).run(said($.reads.app.language, "saveFailed")),
     PressedPrivacy: ($) =>
