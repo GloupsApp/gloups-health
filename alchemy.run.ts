@@ -44,7 +44,9 @@ export default Alchemy.Stack(
       }).pipe(adopt(true));
     }
 
-    const api = yield* Api;
+    // Production's API and web app outlive their declarations: a deploy that
+    // drops them forgets them, and they keep serving.
+    const api = yield* Api.pipe(RemovalPolicy.retain(prod));
 
     const revenueCatProjectId = yield* Config.String(
       "REVENUECAT_PROJECT_ID"
@@ -103,7 +105,7 @@ export default Alchemy.Stack(
               strictPort: true,
             },
           }
-    );
+    ).pipe(RemovalPolicy.retain(prod));
 
     const frontProps = {
       assets: {

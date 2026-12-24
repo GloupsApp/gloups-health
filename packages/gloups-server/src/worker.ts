@@ -2,6 +2,7 @@ import * as Axiom from '@alchemy.run/axiom';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Drizzle from '@alchemy.run/drizzle/Postgres';
 import * as Alchemy from 'alchemy';
+import { RemovalPolicy } from 'alchemy/RemovalPolicy';
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, String as Str } from 'effect';
 import { Etag, HttpPlatform, HttpRouter, HttpServerResponse } from 'effect/http';
 import { KeepProducerAlive } from './ai/sse';
@@ -193,5 +194,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
             Layer.unwrap,
           ),
     ]),
+    // The stack retains this Worker in production, and that would spread to every resource declared here.
+    Effect.provideService(RemovalPolicy, 'destroy'),
   ),
 ) {}

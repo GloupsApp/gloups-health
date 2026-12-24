@@ -50,14 +50,16 @@ export const NeonDb = Effect.gen(function* () {
 /**
  * Edge connection pooler in front of Neon Postgres. Caching stays disabled so
  * Better Auth sessions, OAuth grants, and health logs are never stale.
+ * Production retains it on removal: the retained API Worker reads through it.
  */
 export const Hyperdrive = Effect.gen(function* () {
+  const { stage } = yield* Alchemy.Stack;
   const db = yield* NeonDb;
   return yield* Cloudflare.Hyperdrive.Connection('GloupsHyperdrive', {
     origin: db.origin,
     dev: db.pooledOrigin,
     caching: { disabled: true },
-  });
+  }).pipe(RemovalPolicy.retain(stage === 'prod'));
 });
 
 /** EU-resident R2 bucket for user meal photos and resized thumbnails. */
