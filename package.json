@@ -59,12 +59,14 @@
       "@emnapi/runtime": "1.11.3"
     },
     "cross-spawn": "7.1.2",
+    "css-select": "7.0.0",
     "deepmerge": "npm:@stackline/deepmerge@1.1.0",
     "glob": "14.0.3",
     "minimatch": "11.0.12",
     "nx": {
       "undici": "7.30.1"
     },
+    "parse5": "8.1.1",
     "react": "19.3.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vitest": "5.1.2",
