@@ -199,17 +199,37 @@ export const healthSyncLive = (person: PersonId) =>
         );
       });
 
-      const running =
-        yield* SynchronizedRef.make<Fiber.Fiber<HealthRead | null> | null>(
-          null
-        );
-      const read = ({ force }: { readonly force: boolean }) =>
+      interface Reading {
+        readonly fiber: Fiber.Fiber<HealthRead | null>;
+        readonly isForced: boolean;
+      }
+      const running = yield* SynchronizedRef.make<Reading | null>(null);
+      /** The read under way, or one that begins. */
+      const reading = (force: boolean) =>
         SynchronizedRef.modifyEffect(running, (before) =>
-          (before !== null && before.pollUnsafe() === undefined
+          (before !== null && before.fiber.pollUnsafe() === undefined
             ? Effect.succeed(before)
-            : Effect.forkIn(readNow(force), scope)
-          ).pipe(Effect.map((fiber) => [fiber, fiber]))
-        ).pipe(Effect.flatMap(Fiber.join), Effect.provideContext(context));
+            : readNow(force).pipe(
+                Effect.forkIn(scope),
+                Effect.map((fiber): Reading => ({ fiber, isForced: force }))
+              )
+          ).pipe(Effect.map((one) => [one, one]))
+        );
+      const read = Effect.fnUntraced(function* ({
+        force,
+      }: {
+        readonly force: boolean;
+      }) {
+        for (;;) {
+          const { fiber, isForced } = yield* reading(force);
+          const answer = yield* Fiber.join(fiber);
+
+          // One that nobody asked for may have found it too soon to read.
+          if (answer !== null || isForced || !force) {
+            return answer;
+          }
+        }
+      }, Effect.provideContext(context));
 
       const agreed = SavedMe.changes({ person }).pipe(
         Stream.map(hasAgreed),
