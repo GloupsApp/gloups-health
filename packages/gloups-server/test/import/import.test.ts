@@ -332,12 +332,21 @@ describe('the new server, once open', () => {
     }),
   );
 
-  run('names who asked to be forgotten since, so that going back does not bring them back', () =>
+  run('names who asked to be forgotten and what was closed since, so that going back brings none of it back', () =>
     Effect.gen(function* () {
       const open = yield* deployed('open');
       const { headers } = yield* signIn(open, bob);
       const journal = yield* app(open, headers['set-auth-token'] ?? '');
       yield* journal.EraseAccount({ person: PersonId.make(bob) });
+      // Ada sends her assistant away, and signs out.
+      const bearer = { authorization: `Bearer ${yield* signed}` };
+      const sentAway = yield* HttpClientRequest.delete(`${open}/api/me/agents/agent-1`, { headers: bearer }).pipe(
+        HttpClient.execute,
+        Effect.provide(FetchHttpClient.layer),
+      );
+      expect(sentAway.status).toBe(204);
+      const out = yield* send('POST', `${open}/api/auth/sign-out`, { headers: bearer, json: {} });
+      expect(out.status).toBe(200);
 
       // Nobody writes any more while the list is read and used.
       const origin = yield* deployed('importing');
@@ -345,9 +354,14 @@ describe('the new server, once open', () => {
       expect(erased.code).toBe(0);
       expect(erased.out).toContain('1 of 3 people asked the new server to forget them');
       expect(erased.out).toContain("DELETE FROM users WHERE id IN ('bob');");
+      expect(erased.out).toContain('4 sign-ins and permissions of assistants ended there');
+      expect(erased.out).toContain("DELETE FROM session WHERE id IN ('s-1');");
+      for (const [table, id] of [['access_token', 'at-1'], ['refresh_token', 'rt-1'], ['consent', 'g-1']]) {
+        expect(erased.out).toContain(`DELETE FROM oauth_${table} WHERE id IN ('${id}');`);
+      }
       yield* sql(erased.out);
       const none = yield* importing('--erased', '--api', origin);
-      expect(none.out).toContain('Nobody has to be erased in the old database.');
+      expect(none.out).toContain('Nothing has to be erased in the old database.');
 
       // What the new server wrote by itself or for anyone since the import does not go unseen.
       const later = yield* importing('--verify', '--api', origin, '--without-photos');

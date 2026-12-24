@@ -1,11 +1,11 @@
 import type { PersonHistory } from '@gloups/domain/Import/import-events';
-import { Array as Arr, Config, Console, DateTime, Effect, Order, Result, String as Str } from 'effect';
+import { Array as Arr, Config, Console, DateTime, Effect, Order, pipe, Result, String as Str } from 'effect';
 import { COPIED, type Copied, PAGE, type Row } from '../../src/Cutover/CutoverApi.ts';
 import { type CopiedRows, copiedRows, digestRows } from './copied-rows.ts';
 import { rehearsal, remoteApi } from './door.ts';
 import { checkPerson, movePerson } from './move.ts';
 import { peopleOf, type PersonToMove } from './people.ts';
-import { readSource, type Source } from './source.ts';
+import { READ, readSource, type Source } from './source.ts';
 import { ImportStopped } from './stopped.ts';
 
 /** How many people move at once. Each is a few requests at a time. */
@@ -211,10 +211,18 @@ export const checked = Effect.fn('checked')(function* (target: Target) {
   yield* Console.log('Everything is the same.');
 });
 
+/** What lets someone in, or an assistant. What came of another goes first. */
+const LETS_IN = ['oauthAccessToken', 'oauthRefreshToken', 'oauthConsent', 'session'] as const;
+
+const deleteFrom = (table: string, ids: readonly unknown[]) =>
+  `DELETE FROM ${table} WHERE id IN (${Arr.join(Arr.map(ids, (id) => `'${Str.replaceAll(String(id), "'", "''")}'`), ', ')});`;
+
 /**
- * Who asked the new server to forget them, among those the old one still knows.
- * It asks each one's own journal: an account that is only missing proves
- * nothing, and erasing it would lose it for good.
+ * What going back must not bring back, as statements for the old database. The
+ * people who asked the new server to forget them: each one's own journal is
+ * asked, since an account that is only missing proves nothing, and erasing it
+ * would lose it for good. And the sign-ins and the permissions of assistants
+ * that are over there: losing one of those costs a sign-in at most.
  */
 export const erased = Effect.fn('erased')(function* (target: Target) {
   const source = yield* readSource();
@@ -225,9 +233,22 @@ export const erased = Effect.fn('erased')(function* (target: Target) {
     (some) => api.journal.erased({ payload: { people: some } }),
     { concurrency: 1 },
   ).pipe(Effect.map(Arr.flatten));
+  const over = yield* Effect.forEach(
+    LETS_IN,
+    Effect.fnUntraced(function* (table) {
+      const rows = yield* rowsKept(api, table);
+      const kept = new Set(Arr.map(rows, ({ id }) => id));
+      const ids = pipe(source.rows[table], Arr.map(({ id }) => String(id)), Arr.filter((id) => !kept.has(id)));
+      return { ids, name: READ[table] };
+    }),
+    { concurrency: 1 },
+  );
+  const ended = Arr.reduce(over, 0, (sum, { ids }) => sum + ids.length);
+
   const now = yield* DateTime.now;
   yield* Console.log(`-- ${DateTime.formatIso(now)}: ${gone.length} of ${many(people.length, 'person', 'people')} asked the new server to forget them.`);
-  if (gone.length === 0) return yield* Console.log('-- Nobody has to be erased in the old database.');
-  const ids = Arr.map(gone, (id) => `'${Str.replaceAll(id, "'", "''")}'`);
-  yield* Console.log(`DELETE FROM users WHERE id IN (${Arr.join(ids, ', ')});`);
+  yield* Console.log(`-- ${many(ended, 'sign-in or permission of an assistant', 'sign-ins and permissions of assistants')} ended there.`);
+  if (gone.length + ended === 0) return yield* Console.log('-- Nothing has to be erased in the old database.');
+  const statements = Arr.filter([{ ids: gone, name: READ.user }, ...over], ({ ids }) => ids.length > 0);
+  for (const { ids, name } of statements) yield* Console.log(deleteFrom(name, ids));
 });

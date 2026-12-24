@@ -172,6 +172,13 @@ The tools are in [`Tools.ts`](src/Agents/Tools.ts): `get_day`, `log_meal` and
 token. A refused scope comes back as a tool error, not a protocol error. Tool
 arguments never reach logs, metrics or span attributes.
 
+`get_day` keeps the shape agents were built on, and
+[`Answers.ts`](src/Agents/Answers.ts) empties what the grant does not cover:
+planned meals need `plan:read`, the weight review needs `body:read`, and
+activity, hunger and skipped meals have no scope, so no agent gets them. The
+consent page and the privacy policy say what each scope opens: change all three
+together.
+
 To try it, run the stack and add the server to an MCP client, for example:
 
 ```sh

@@ -32,7 +32,7 @@ const patched = Effect.fnUntraced(function* (...patches: readonly string[]) {
 const expected = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const runbook = yield* fs.readFileString(`${ROOT}docs/cutover.md`);
-  const [, list] = /It must delete (.*?)\*\*nothing else\*\*/su.exec(runbook) ?? [];
+  const [, list] = /It must delete (.*?)\*\*nothing\s+else\*\*/su.exec(runbook) ?? [];
   return Arr.map([...Str.matchAll(/`([^`]+)`/gu)(list ?? '')], ([, name]) => name ?? '');
 });
 
