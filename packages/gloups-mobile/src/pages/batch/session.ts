@@ -727,8 +727,6 @@ const BatchSessionPageNoDeps = Native.component({
 
     if (session === null) {
       return page.children(
-        // Nothing cooks any more, unless nobody could say.
-        !isUnreached(cooking) && TimerAlerts(h, { props: { alerts: [] } }),
         Body(h).children(
           Back(h),
           !leaving &&

@@ -376,7 +376,7 @@ export const planning: Messages<typeof en> = {
     },
   },
   session: {
-    alert: "{{what}} : le minuteur a sonné",
+    alert: "Minuteur terminé : {{what}}",
     boxing: "Mise en boîtes · {{boxes}} boîtes",
     cancel: "Annuler ce batch",
     cancelAlert: {
