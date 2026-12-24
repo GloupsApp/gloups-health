@@ -601,6 +601,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
   it.effect("takes no question of the card while it answers another", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
+      yield* profiled();
       yield* Effect.gen(function* () {
         const page = yield* open();
         const card = "Weekly challenge: No challenge this week yet";
