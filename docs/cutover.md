@@ -101,14 +101,8 @@ The plan of step 2 proves it, and says what to do if it is not so.
 
 - The Cloudflare account is on Workers Paid (dashboard, Workers & Pages, Plans).
   The free plan allows too few database queries for the import.
-- The token GitHub deploys with may write D1. This gives it that right. It is
-  the one command here that acts with your own Cloudflare account: if there is no
-  Alchemy profile named `admin` yet, `bun alchemy profile edit --profile admin --add
-  Cloudflare --add GitHub` makes it, and signs you in.
-
-  ```sh
-  bun alchemy deploy --config stacks/github.ts --profile admin
-  ```
+- The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
+  Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 
 - These twelve settings exist, or production refuses to deploy: the secrets
   `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_SECRET`,

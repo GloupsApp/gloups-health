@@ -12,6 +12,9 @@ const GITHUB_REPOSITORY = "gloups-health";
  *
  *   bun alchemy deploy --config stacks/github.ts --profile admin
  *
+ * Signing in through the browser is not enough: Cloudflare lets only an API token
+ * that may create tokens do so.
+ *
  * Mints a least-privilege Cloudflare API token scoped to what Gloups deploys
  * and stores it alongside the Cloudflare account ID as GitHub Actions secrets.
  */
