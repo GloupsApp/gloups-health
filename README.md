@@ -56,6 +56,21 @@ To mint a scoped Cloudflare CI token and push `CLOUDFLARE_API_TOKEN` and
 bun alchemy deploy --config stacks/github.ts --profile admin
 ```
 
+## Release the app
+
+The [Release app](.github/workflows/release-app.yml) workflow builds the app on EAS
+and hands it to the testers: TestFlight's internal group on iOS, and a draft of the
+internal track on Google Play, to publish in the Play Console. It never submits to
+review.
+
+```sh
+gh workflow run release-app.yml -f platform=ios   # or android, or both
+```
+
+It releases `main`, or the branch given with `--ref`, and needs the secrets
+`EXPO_TOKEN`, an access token of the Expo account, and `GOOGLE_PLAY_KEY`, the JSON
+key of the Google Play service account.
+
 ## Install and verify
 
 Use the versions of Bun and Node pinned in the [CI workflow](.github/workflows/ci.yml),
