@@ -11,7 +11,7 @@ import { DismissReading } from '@gloups/domain/Day/DismissReading.command';
 import { EatPlanned } from '@gloups/domain/Day/EatPlanned.command';
 import { EditMeal } from '@gloups/domain/Day/EditMeal.command';
 import { LogMeal } from '@gloups/domain/Day/LogMeal.command';
-import { dayOf } from '@gloups/domain/Day/Day.id';
+import { type DayId, dayOf } from '@gloups/domain/Day/Day.id';
 import { DayMeal } from '@gloups/domain/Day/Meal';
 import { MoveMeal } from '@gloups/domain/Day/MoveMeal.command';
 import { NoteFast } from '@gloups/domain/Day/NoteFast.command';
@@ -32,12 +32,15 @@ import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.comm
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
 import { RemoveShoppingItems } from '@gloups/domain/Kitchen/RemoveShoppingItems.command';
 import { RetouchFavorite } from '@gloups/domain/Kitchen/RetouchFavorite.command';
+import { fittedPlan } from '@gloups/domain/Kitchen/fitted';
 import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
 import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
 import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
-import { PlannedMeal } from '@gloups/domain/rules/planned';
+import { MealType } from '@gloups/domain/rules/meal';
+import { foodFromPlan, PlannedMeal } from '@gloups/domain/rules/planned';
 import * as Arr from 'effect/Array';
 import * as Match from 'effect/Match';
+import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 
 const onBody = [WeighIn, CorrectWeighIn, DeleteWeighIn, SyncHealth, SetTimeZone] as const;
@@ -125,6 +128,9 @@ const plan = (day: string, mealType: string) => `plan/${day}/${mealType}`;
 const weight = ({ at }: { readonly at: number }) => [`weight/${at}`];
 // What is on a list decides what a later write does to it, so all of them go in order.
 const SHOPPING = 'shopping';
+/** What a change to the plans of these days is about: each of their moments, and the list, which holds what they need. */
+export const plansOn = (days: readonly DayId[]): string[] =>
+  Arr.flatMap(days, (day) => [SHOPPING, ...Arr.map(MealType.literals, (mealType) => plan(day, mealType))]);
 const line = ({ itemId }: { readonly itemId: string }) => [SHOPPING, `line/${itemId}`];
 const favorite = ({ favoriteId }: { readonly favoriteId: string }) => ['favorites', `favorite/${favoriteId}`];
 
@@ -194,6 +200,30 @@ export function madeBy({ commandId, draft: { write } }: { readonly commandId: st
     default:
       return [];
   }
+}
+
+/**
+ * The meal a plan became, once the server has no such plan any more: another
+ * phone planned something else, or the boxes of a session came in its place. It
+ * was eaten all the same.
+ */
+export function eatenAnyway(draft: Draft): Draft | null {
+  if (!('plan' in draft)) return null;
+  const { eatenAt, mealId, mealType, to } = draft.write;
+  // An old plan may be longer than what is accepted now, or have no name.
+  const plan = { ...draft.plan, ...fittedPlan(draft.plan) };
+  const said = {
+    day: to,
+    mealId,
+    eatenAt,
+    mealType,
+    source: 'manual',
+    title: plan.title,
+    spread: 0,
+    photos: [],
+    items: [foodFromPlan(plan)],
+  } as const;
+  return LogMeal.makeOption(said).pipe(Option.map((write) => ({ write })), Option.getOrNull);
 }
 
 /** Where the photos a write names are kept. */

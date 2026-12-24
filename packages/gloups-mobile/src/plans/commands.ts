@@ -1,5 +1,5 @@
-import { type Entry, newId, NotKept, Outbox } from "@gloups/client/Outbox";
-import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
+import { newId, NotKept, Outbox } from "@gloups/client/Outbox";
+import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import { EatPlanned } from "@gloups/domain/Day/EatPlanned.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
@@ -7,11 +7,9 @@ import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
 import { StartOver } from "@gloups/domain/Kitchen/StartOver.command";
 import { PersonId } from "@gloups/domain/Person.id";
 import { dishOf, PlannedMeal } from "@gloups/domain/rules/planned";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
-import { isTagged } from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
@@ -24,22 +22,17 @@ import {
   REPLY_TIMEOUT,
 } from "./runs.ts";
 
-/** Whether this puts a meal on one of these days, or on the list for it. */
-const isPlanFor =
-  ({ days }: StartOver) =>
-  ({ committed, draft: { write } }: Entry): boolean =>
-    committed === null &&
-    ((isTagged(write, "PlanMeal") && Arr.contains(days, write.day)) ||
-      (isTagged(write, "StockUp") &&
-        write.plannedFor !== null &&
-        Arr.some(days, (day) => dateOf(day) === write.plannedFor?.date)));
-
 /**
- * Tells the server what cannot wait for a network. Once it began it goes to its
- * end, even if the screen closes.
+ * Tells the server what cannot wait for a network, after what the person did to
+ * those days before. Once it began it goes to its end, even if the screen
+ * closes.
  */
 export class Tell extends Command.Service<Tell>()("plans/Tell", {
-  args: { said: Schema.Union([ConfirmBatch, CallOffBatch, StartOver]) },
+  args: {
+    /** The days whose plans it changes: none for a proposal thrown away. */
+    days: Schema.Array(DayId),
+    said: Schema.Union([ConfirmBatch, CallOffBatch, StartOver]),
+  },
   error: Schema.TaggedStruct("NotTold", {
     /** The server said no: a session is gone. Nobody answered, otherwise. */
     refused: Schema.Boolean,
@@ -50,35 +43,17 @@ export class Tell extends Command.Service<Tell>()("plans/Tell", {
 const TellLive = Tell.toLayer(
   Effect.gen(function* () {
     const api = yield* GloupsApi.Client;
-    const outbox = yield* Outbox;
+    const { inTurn } = yield* Outbox;
 
-    /** Sent after the week was cleared, a meal that waits would come back. */
-    const sendPlans = Effect.fnUntraced(function* (one: StartOver) {
-      const { entries } = yield* outbox.current;
-
-      if (!Arr.some(entries, isPlanFor(one))) {
-        return;
-      }
-
-      yield* outbox.retry;
-      const { entries: left } = yield* outbox.current;
-
-      if (Arr.some(left, isPlanFor(one))) {
-        return yield* Effect.fail("a meal still waits" as const);
-      }
-    });
-
-    return Effect.fnUntraced(function* ({ said }) {
+    return Effect.fnUntraced(function* ({ days, said }) {
       const commandId = yield* newId;
       const sent = Match.valueTags(said, {
         CallOffBatch: (one) => api.CallOffBatch(one, { commandId }),
         ConfirmBatch: (one) => api.ConfirmBatch(one, { commandId }),
-        StartOver: (one) =>
-          Effect.andThen(sendPlans(one), api.StartOver(one, { commandId })),
+        StartOver: (one) => api.StartOver(one, { commandId }),
       });
 
-      yield* sent.pipe(
-        Effect.timeout(REPLY_TIMEOUT),
+      yield* inTurn(days, Effect.timeout(sent, REPLY_TIMEOUT)).pipe(
         Effect.catchTag("BatchNotFound", () =>
           Effect.fail({ _tag: "NotTold" as const, refused: true })
         ),
@@ -86,7 +61,7 @@ const TellLive = Tell.toLayer(
           Effect.fail({ _tag: "NotTold" as const, refused: false })
         )
       );
-    }, Effect.uninterruptible);
+    });
   })
 );
 

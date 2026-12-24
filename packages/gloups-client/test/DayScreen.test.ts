@@ -1,4 +1,5 @@
 import { totalsOf } from '@gloups/domain/rules/meal';
+import * as Turns from '@gloups/domain/testing/turns';
 import { expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
@@ -77,9 +78,7 @@ it.effect('a meal logged on the screen counts at once, with a network or not', (
     yield* play.click(log);
     yield* play.expect(eaten).toHaveText('130 kcal');
     // The server in this process answers when it can.
-    const sent = play.expect(waiting).toHaveText('0');
-    const later = TestClock.withLive(Effect.sleep('10 millis'));
-    yield* Effect.retry(sent, { times: 500, while: () => Effect.as(later, true) });
+    yield* Turns.eventually(play.expect(waiting).toHaveText('0'));
 
     phone.network.trouble = () => 'away';
     yield* play.click(log);

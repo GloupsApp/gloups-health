@@ -1,11 +1,14 @@
 import { expect, layer as suite } from "@effect/vitest";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
+import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
+import { planOf } from "@gloups/domain/rules/planned";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
@@ -316,6 +319,30 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       yield* statusOf(run).pipe(
         Effect.map((status) => expect(status).toBe("writing"))
       );
+    })
+  );
+
+  it.effect("fills its days after what the person planned there before", () =>
+    Effect.gen(function* () {
+      const { did, network, press, went } = yield* read;
+      network.up = false;
+      yield* did({
+        write: PlanMeal.make({
+          day: dayOf(sam, "2026-12-22"),
+          mealType: "lunch",
+          plan: planOf({ title: "Leek soup", totalKcal: 300 }),
+        }),
+      });
+
+      // The network is back, and the soup waits a minute to be sent again.
+      network.up = true;
+      yield* press("Plan the boxes and groceries");
+      yield* holds(() => {
+        expect(went).toContainEqual(["replaced", AppRoute.BatchSession()]);
+      });
+      yield* TestClock.adjust("2 minutes");
+      yield* settled;
+      yield* eventually(plansOn("2026-12-22"), ["Chili", "Roast chicken"]);
     })
   );
 

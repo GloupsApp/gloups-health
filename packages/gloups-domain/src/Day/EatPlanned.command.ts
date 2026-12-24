@@ -18,7 +18,7 @@ export class PlanEaten extends Domain.Event('PlanEaten', { mealType: MealType, m
 
 /**
  * The plan became a meal, on its own day or another. Said twice, the first meal
- * stands: the plan names it in `doneMealId`.
+ * stands: the plan names it in `doneMealId`, for as long as that plan is there.
  */
 export class EatPlanned extends Domain.Command('EatPlanned', {
   middleware: [Session, Throttle],

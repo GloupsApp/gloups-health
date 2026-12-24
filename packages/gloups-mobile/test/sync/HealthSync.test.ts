@@ -209,6 +209,34 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
+    it.effect("reads for who asks during a read that finds it too soon", () =>
+      Effect.gen(function* () {
+        const { firstRead, launch } = yield* signedIn;
+        const { asked, store } = watch();
+        yield* Effect.gen(function* () {
+          const { read } = yield* HealthSync;
+          yield* firstRead;
+
+          const [quiet, wanted, too] = yield* Effect.all(
+            [
+              read({ force: false }),
+              read({ force: true }),
+              read({ force: true }),
+            ],
+            { concurrency: "unbounded" }
+          );
+          expect(quiet).toBeNull();
+          expect(wanted).toStrictEqual({
+            status: "synced",
+            days: 1,
+            weights: 1,
+          });
+          expect(too).toStrictEqual(wanted);
+          expect(asked.days).toStrictEqual([14, 14]);
+        }).pipe(Effect.provide(launch(store)));
+      })
+    );
+
     it.effect("reads nothing before the person connected Health", () =>
       Effect.gen(function* () {
         const { launch, store: kept } = yield* signedIn;

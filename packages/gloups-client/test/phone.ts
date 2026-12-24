@@ -12,11 +12,11 @@ import { ReadingPlate } from '@gloups/domain/Reading/ReadingPlate.policy';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
 import { Silence } from '@gloups/domain/testing/silence';
+import * as Turns from '@gloups/domain/testing/turns';
 import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
 import { expect } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Equal from 'effect/Equal';
 import { dual } from 'effect/Function';
 import * as Latch from 'effect/Latch';
 import * as Layer from 'effect/Layer';
@@ -26,7 +26,6 @@ import * as Rec from 'effect/Record';
 import * as RpcClientError from 'effect/rpc/RpcClientError';
 import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
-import * as TestClock from 'effect/testing/TestClock';
 
 import { Outbox, OutboxLive } from '../src/Outbox.ts';
 import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
@@ -268,11 +267,9 @@ export const resembles: {
  * Waits for what the outbox does by itself. Its waits are on the test's clock,
  * but the server in this process answers when it can.
  */
-export const eventually = Effect.fnUntraced(function* <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown) {
-  for (let turn = 0; turn < 500; turn += 1) {
-    const found = yield* read;
-    if (Equal.equals(found, expected)) return;
-    yield* TestClock.withLive(Effect.sleep('10 millis'));
-  }
-  yield* answers(read, expected);
-});
+export const eventually: {
+  (expected: unknown): <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<void, E, R>;
+  <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown): Effect.Effect<void, E, R>;
+} = dual(2, <A, E, R>(read: Effect.Effect<A, E, R>, expected: unknown) =>
+  read.pipe(answers(expected), Turns.eventually),
+);
