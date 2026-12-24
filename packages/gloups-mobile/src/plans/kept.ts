@@ -30,7 +30,7 @@ export class ReadChoices extends Command.Service<ReadChoices>()(
   { success: Choices }
 ) {}
 
-export const ReadChoicesLive = ReadChoices.toLayer(
+const ReadChoicesLive = ReadChoices.toLayer(
   Effect.map(
     KeyValueStore.KeyValueStore,
     (store) => () =>
@@ -48,7 +48,7 @@ export class KeepChoices extends Command.Service<KeepChoices>()(
   { args: { choices: Choices } }
 ) {}
 
-export const KeepChoicesLive = KeepChoices.toLayer(
+const KeepChoicesLive = KeepChoices.toLayer(
   Effect.map(
     KeyValueStore.KeyValueStore,
     (store) =>
@@ -114,7 +114,7 @@ export class ReadProgress extends Command.Service<ReadProgress>()(
   { args: { person: PersonId }, success: Schema.NullOr(Progress) }
 ) {}
 
-export const ReadProgressLive = ReadProgress.toLayer(
+const ReadProgressLive = ReadProgress.toLayer(
   Effect.map(
     KeyValueStore.KeyValueStore,
     (phone) =>
@@ -133,7 +133,7 @@ export class KeepProgress extends Command.Service<KeepProgress>()(
   { args: { person: PersonId, progress: Progress } }
 ) {}
 
-export const KeepProgressLive = KeepProgress.toLayer(
+const KeepProgressLive = KeepProgress.toLayer(
   Effect.map(KeyValueStore.KeyValueStore, (phone) =>
     Effect.fnUntraced(
       function* ({ person, progress }) {

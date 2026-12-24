@@ -47,7 +47,7 @@ export class AddLine extends Command.Service<AddLine>()("shopping/AddLine", {
   success: Schema.Void,
 }) {}
 
-export const AddLineLive = AddLine.toLayer(
+const AddLineLive = AddLine.toLayer(
   Effect.map(Outbox, ({ add }) =>
     Effect.fnUntraced(
       function* ({ name, person }) {

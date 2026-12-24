@@ -64,7 +64,7 @@ export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
   success: AgentsMessage,
 }) {}
 
-export const SignOutLive = SignOut.toLayer(
+const SignOutLive = SignOut.toLayer(
   Effect.gen(function* makeSignOut() {
     const auth = yield* WebAuth;
 

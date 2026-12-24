@@ -12,7 +12,7 @@ import { shotName, shotsFolder } from "../shots.ts";
 import { FILL } from "./look.ts";
 
 /** Says where the picture just taken of a meal is, on this phone. */
-export class FindShot extends Command.Service<FindShot>()("meals/FindShot", {
+class FindShot extends Command.Service<FindShot>()("meals/FindShot", {
   args: { mealId: Schema.String },
   success: Schema.NullOr(Schema.String),
 }) {}

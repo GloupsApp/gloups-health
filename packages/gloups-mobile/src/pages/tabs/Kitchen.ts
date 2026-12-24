@@ -511,7 +511,7 @@ const Tools = (
  * The week ahead, day by day. It fills all at once, day by day or in one batch
  * session, or slot by slot: every slot opens the same sheet.
  */
-export const KitchenTabNoDeps = Native.component({
+const KitchenTabNoDeps = Native.component({
   name: "KitchenTab",
   model: Schema.Struct({
     /** Null until the clock is read. */

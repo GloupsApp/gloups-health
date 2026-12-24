@@ -25,7 +25,7 @@ const Message = UiSchema.TaggedEnum({
   MovedKeyboard: { height: Schema.Finite },
 });
 
-export const AddFieldEvents = UiSchema.TaggedEnum({
+const AddFieldEvents = UiSchema.TaggedEnum({
   Added: { name: Schema.String },
   /** They are in the shop, and scan what they take. */
   Shopped: {},

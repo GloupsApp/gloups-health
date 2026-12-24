@@ -80,7 +80,7 @@ interface Importing<Id, Event> {
 const written = Schema.encodeEffect(Schema.fromJsonString(History));
 
 /** Names what a history holds: one thing changed in it gives another. */
-export const historyDigest = (history: History) => written(history).pipe(Effect.orDie, Effect.flatMap((text) => Effect.promise(() => digestOf(text))));
+const historyDigest = (history: History) => written(history).pipe(Effect.orDie, Effect.flatMap((text) => Effect.promise(() => digestOf(text))));
 
 /** Brings histories in, through the journal hosted here. Nothing wakes for them: no policy, no saga. */
 export const bringer = Effect.gen(function* () {

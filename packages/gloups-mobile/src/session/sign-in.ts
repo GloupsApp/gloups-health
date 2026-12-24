@@ -61,7 +61,7 @@ export class SignIn extends Command.Service<SignIn>()("session/SignIn", {
   success: SignInAnswer,
 }) {}
 
-export const SignInLive = SignIn.toLayer(
+const SignInLive = SignIn.toLayer(
   overServices(({ way }: { readonly way: Way }) =>
     signIn(way).pipe(
       Effect.map((session) => SignInAnswer.Opened({ session })),
@@ -84,7 +84,7 @@ export class AppleOffered extends Command.Service<AppleOffered>()(
   { success: Schema.Boolean }
 ) {}
 
-export const AppleOfferedLive = AppleOffered.toLayer(
+const AppleOfferedLive = AppleOffered.toLayer(
   Effect.map(
     SignInSheets,
     ({ appleAvailable }) =>

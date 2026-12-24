@@ -63,7 +63,7 @@ export const initial = Effect.gen(function* () {
 });
 
 /** The window shows behind every transition: in the dark it must not flash. */
-export class PaintWindow extends Command.Service<PaintWindow>()(
+class PaintWindow extends Command.Service<PaintWindow>()(
   "ambient/PaintWindow",
   { args: { scheme: Scheme } }
 ) {}

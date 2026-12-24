@@ -96,7 +96,7 @@ export const ringOf = ({
     },
   };
 };
-export type RingOf = ReturnType<typeof ringOf>;
+type RingOf = ReturnType<typeof ringOf>;
 
 /** The part of the turn where each meal ended, but the last: the arc ends there. */
 export const notchesOf = ({

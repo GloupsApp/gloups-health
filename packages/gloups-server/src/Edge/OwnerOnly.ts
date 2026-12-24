@@ -4,7 +4,7 @@ import { HttpServerRequest } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
 
 /** The request does not carry the owner's secret. */
-export class OwnerRefused extends Schema.TaggedError<OwnerRefused, { readonly brand: unique symbol }>()(
+class OwnerRefused extends Schema.TaggedError<OwnerRefused, { readonly brand: unique symbol }>()(
   'OwnerRefused',
   {},
   { httpApiStatus: 401 },

@@ -35,7 +35,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const WeighInsEvents = UiSchema.TaggedEnum({
+const WeighInsEvents = UiSchema.TaggedEnum({
   Corrected: { at: Schema.Int, kg: Schema.Finite },
   Removed: { weight: WeighIn },
 });

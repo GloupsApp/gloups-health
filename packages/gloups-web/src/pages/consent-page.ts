@@ -44,7 +44,7 @@ export const ConsentMessage = UiSchema.TaggedEnum({
 });
 
 /** What an agent says about itself, shown before anyone lets it in. */
-export class GetPublicClient extends Query.Service<GetPublicClient>()(
+class GetPublicClient extends Query.Service<GetPublicClient>()(
   "agents/GetPublicClient",
   {
     args: { clientId: Schema.String },
@@ -54,7 +54,7 @@ export class GetPublicClient extends Query.Service<GetPublicClient>()(
   }
 ) {}
 
-export const GetPublicClientLive = GetPublicClient.toLayer(
+const GetPublicClientLive = GetPublicClient.toLayer(
   Effect.gen(function* makeGetPublicClient() {
     const auth = yield* WebAuth;
 
@@ -71,7 +71,7 @@ export class DecideConsent extends Command.Service<DecideConsent>()(
   }
 ) {}
 
-export const DecideConsentLive = DecideConsent.toLayer(
+const DecideConsentLive = DecideConsent.toLayer(
   Effect.gen(function* makeDecideConsent() {
     const auth = yield* WebAuth;
 

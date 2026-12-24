@@ -213,7 +213,7 @@ const Actions = (
  * The list, aisle by aisle in the order a shop is walked, what tonight needs
  * tagged. Nothing empties itself: clearing is the person's own gesture.
  */
-export const CoursesPageNoDeps = Native.component({
+const CoursesPageNoDeps = Native.component({
   name: "CoursesPage",
   /** The clock is null until it is read. */
   model: Schema.Struct({ now: Schema.NullOr(Now) }),

@@ -28,7 +28,7 @@ import { LegacyQueue } from "#sync/LegacyQueue";
 import { phoneZone } from "#sync/moments";
 
 /** The phone could not store it, so nothing was kept. */
-export const NotKept = Schema.TaggedStruct("NotKept", {});
+const NotKept = Schema.TaggedStruct("NotKept", {});
 const notKept = Effect.mapError(() => NotKept.make({}));
 
 /** An id nothing else has. */
@@ -41,7 +41,7 @@ export class Write extends Command.Service<Write>()("days/Write", {
   success: Schema.Void,
 }) {}
 
-export const WriteLive = Write.toLayer(
+const WriteLive = Write.toLayer(
   Effect.map(
     Outbox,
     ({ add }) =>
@@ -57,7 +57,7 @@ export class EatPlan extends Command.Service<EatPlan>()("days/EatPlan", {
   success: Schema.Void,
 }) {}
 
-export const EatPlanLive = EatPlan.toLayer(
+const EatPlanLive = EatPlan.toLayer(
   Effect.map(Outbox, ({ add }) =>
     Effect.fnUntraced(function* ({ day, plan }) {
       const mealId = yield* newId;
@@ -104,7 +104,7 @@ export class RepeatMeal extends Command.Service<RepeatMeal>()(
   }
 ) {}
 
-export const RepeatMealLive = RepeatMeal.toLayer(
+const RepeatMealLive = RepeatMeal.toLayer(
   Effect.gen(function* () {
     const { add } = yield* Outbox;
     const { play } = yield* Haptics;
@@ -174,7 +174,7 @@ export class SendWaiting extends Command.Service<SendWaiting>()(
   "days/SendWaiting"
 ) {}
 
-export const SendWaitingLive = SendWaiting.toLayer(
+const SendWaitingLive = SendWaiting.toLayer(
   Effect.gen(function* () {
     const { retry } = yield* Outbox;
     const { convert } = yield* LegacyQueue;
@@ -189,7 +189,7 @@ export class ForgetWaiting extends Command.Service<ForgetWaiting>()(
   { args: { commandId: Schema.String } }
 ) {}
 
-export const ForgetWaitingLive = ForgetWaiting.toLayer(
+const ForgetWaitingLive = ForgetWaiting.toLayer(
   Effect.map(
     Outbox,
     ({ forget }) =>
@@ -203,7 +203,7 @@ export class AcknowledgeDropped extends Command.Service<AcknowledgeDropped>()(
   "days/AcknowledgeDropped"
 ) {}
 
-export const AcknowledgeDroppedLive = AcknowledgeDropped.toLayer(
+const AcknowledgeDroppedLive = AcknowledgeDropped.toLayer(
   Effect.gen(function* () {
     const outbox = yield* Outbox;
     const legacy = yield* LegacyQueue;
@@ -231,7 +231,7 @@ export class Refresh extends Command.Service<Refresh>()("days/Refresh", {
   success: Schema.Void,
 }) {}
 
-export const RefreshLive = Refresh.toLayer(
+const RefreshLive = Refresh.toLayer(
   Effect.gen(function* () {
     const { flush } = yield* Outbox;
     const context = yield* Effect.context<

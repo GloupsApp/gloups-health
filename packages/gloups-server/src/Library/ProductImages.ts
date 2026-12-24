@@ -43,7 +43,7 @@ export const ProductImagesLive = Layer.effect(
   }),
 );
 
-export const productImagesIn = Effect.fnUntraced(function* ({ bucket, http, addressOf }: ProductImagesParts) {
+const productImagesIn = Effect.fnUntraced(function* ({ bucket, http, addressOf }: ProductImagesParts) {
   // Bindings ask for the runtime in their types alone.
   const runtime = yield* Layer.build(RuntimeContext.phantom);
   const client = askingOpenFoodFacts(http);

@@ -43,7 +43,7 @@ export class LogFavorite extends Command.Service<LogFavorite>()(
   }
 ) {}
 
-export const LogFavoriteLive = LogFavorite.toLayer(
+const LogFavoriteLive = LogFavorite.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeping;
     const undo = yield* undoing;
@@ -98,7 +98,7 @@ export class Retouch extends Command.Service<Retouch>()("favorites/Retouch", {
   error: NotKept,
 }) {}
 
-export const RetouchLive = Retouch.toLayer(
+const RetouchLive = Retouch.toLayer(
   Effect.map(
     keeping,
     (keep) => (retouched) =>
@@ -115,7 +115,7 @@ export class Unpin extends Command.Service<Unpin>()("favorites/Unpin", {
   error: NotKept,
 }) {}
 
-export const UnpinLive = Unpin.toLayer(
+const UnpinLive = Unpin.toLayer(
   Effect.map(
     keeping,
     (keep) => (favorite) => keep({ write: UnpinFavorite.make(favorite) })
@@ -128,7 +128,7 @@ export class ReadAgain extends Command.Service<ReadAgain>()(
   { invalidates: () => [GloupsUI.FavoriteList, SavedFavorites] }
 ) {}
 
-export const ReadAgainLive = ReadAgain.toLayer(() => Effect.void);
+const ReadAgainLive = ReadAgain.toLayer(() => Effect.void);
 
 /** Every command of the favourites. */
 export const layer = Layer.mergeAll(

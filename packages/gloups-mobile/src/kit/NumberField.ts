@@ -18,7 +18,7 @@ const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
 });
 
-export const NumberFieldEvents = UiSchema.TaggedEnum({
+const NumberFieldEvents = UiSchema.TaggedEnum({
   Changed: { value: Schema.Finite },
 });
 

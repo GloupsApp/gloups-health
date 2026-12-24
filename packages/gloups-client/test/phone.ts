@@ -65,7 +65,7 @@ export const subscribed = Effect.gen(function* () {
   );
 });
 
-export const away = RpcClientError.RpcClientError.make({
+const away = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({ message: 'away', cause: 'away' }),
 });
 
@@ -81,7 +81,7 @@ interface View {
 }
 
 /** The network between the phone and the server, as a test bends it. */
-export class Network {
+class Network {
   /** Every command that left the phone, by its id. */
   readonly sent: string[] = [];
   /** Asked before each command. A read, which has no name here, only goes when nothing is wrong. */
@@ -134,7 +134,7 @@ export class Network {
 }
 
 /** The files of the phone, and the photos the server has. */
-export class Photos {
+class Photos {
   readonly files = new Map<string, Uint8Array>();
   readonly kept = new Set<string>();
   /** How long an upload is on its way, before the server has the photo. */

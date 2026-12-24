@@ -32,9 +32,7 @@ export class ReadSession extends Command.Service<ReadSession>()(
   }
 ) {}
 
-export const ReadSessionLive = ReadSession.toLayer(
-  overServices(() => readSession)
-);
+const ReadSessionLive = ReadSession.toLayer(overServices(() => readSession));
 
 /** Empties the phone, and hands it to `next` or to nobody. */
 export class ChangeHands extends Command.Service<ChangeHands>()(
@@ -45,7 +43,7 @@ export class ChangeHands extends Command.Service<ChangeHands>()(
   }
 ) {}
 
-export const ChangeHandsLive = ChangeHands.toLayer(overServices(changeHands));
+const ChangeHandsLive = ChangeHands.toLayer(overServices(changeHands));
 
 /** Leaves every screen for `route`, with nothing to go back to. */
 export class StartFrom extends Command.Service<StartFrom>()(
@@ -56,7 +54,7 @@ export class StartFrom extends Command.Service<StartFrom>()(
   }
 ) {}
 
-export const StartFromLive = StartFrom.toLayer(
+const StartFromLive = StartFrom.toLayer(
   overServices(({ route }: { readonly route: AppRoute }) => startFrom(route))
 );
 
@@ -69,9 +67,7 @@ export class TellOfPolicy extends Command.Service<TellOfPolicy>()(
   }
 ) {}
 
-export const TellOfPolicyLive = TellOfPolicy.toLayer(
-  overServices(tellOfPolicy)
-);
+const TellOfPolicyLive = TellOfPolicy.toLayer(overServices(tellOfPolicy));
 
 /** The person has just had the policy of today in front of them. */
 export class KeepPolicyRead extends Command.Service<KeepPolicyRead>()(
@@ -81,7 +77,7 @@ export class KeepPolicyRead extends Command.Service<KeepPolicyRead>()(
   }
 ) {}
 
-export const KeepPolicyReadLive = KeepPolicyRead.toLayer(
+const KeepPolicyReadLive = KeepPolicyRead.toLayer(
   overServices(() => keepPolicyRead)
 );
 

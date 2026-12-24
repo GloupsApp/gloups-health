@@ -77,7 +77,7 @@ export class ReadBody extends Command.Service<ReadBody>()("profile/ReadBody", {
   success: BodyRead,
 }) {}
 
-export const ReadBodyLive = ReadBody.toLayer(overServices(() => readBody));
+const ReadBodyLive = ReadBody.toLayer(overServices(() => readBody));
 
 /** Shows Health's sheet, which only a press may do, then reads the body. */
 export class ConnectBody extends Command.Service<ConnectBody>()(
@@ -85,7 +85,7 @@ export class ConnectBody extends Command.Service<ConnectBody>()(
   { success: BodyRead }
 ) {}
 
-export const ConnectBodyLive = ConnectBody.toLayer(
+const ConnectBodyLive = ConnectBody.toLayer(
   overServices(() =>
     Effect.flatMap(connectHealth, (granted) =>
       granted ? readBody : Effect.succeed({ body: null, offered: false })

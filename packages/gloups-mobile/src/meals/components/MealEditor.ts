@@ -47,7 +47,7 @@ const Message = UiSchema.TaggedEnum({
   PressedPin: { itemId: Schema.String },
 });
 
-export const MealEditorEvents = UiSchema.TaggedEnum({
+const MealEditorEvents = UiSchema.TaggedEnum({
   /** The meal is going to another day. */
   Moving: { day: DayId },
   /** The proposal on this food was taken: it no longer holds. */

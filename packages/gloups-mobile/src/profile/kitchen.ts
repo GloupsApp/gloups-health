@@ -26,7 +26,7 @@ export class SaveKitchen extends Command.Service<SaveKitchen>()(
   }
 ) {}
 
-export const saveKitchenLive = (person: PersonId) =>
+const saveKitchenLive = (person: PersonId) =>
   SaveKitchen.toLayer(
     Effect.gen(function* () {
       const api = yield* GloupsApi.Client;
@@ -51,7 +51,7 @@ export class SavePantry extends Command.Service<SavePantry>()(
   { args: { pantry: Schema.Array(Schema.String) }, success: Schema.Void }
 ) {}
 
-export const savePantryLive = (person: PersonId) =>
+const savePantryLive = (person: PersonId) =>
   SavePantry.toLayer(
     overServices(({ pantry }: { readonly pantry: readonly string[] }) =>
       Outbox.use(({ add }) =>

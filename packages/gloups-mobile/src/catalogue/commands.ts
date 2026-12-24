@@ -49,7 +49,7 @@ export class Feel extends Command.Service<Feel>()("catalogue/Feel", {
   args: { how: Schema.Literals(["success", "warning"]) },
 }) {}
 
-export const FeelLive = Feel.toLayer(
+const FeelLive = Feel.toLayer(
   Effect.map(
     Haptics,
     ({ play }) =>
@@ -64,7 +64,7 @@ export class CloseAll extends Command.Service<CloseAll>()(
   {}
 ) {}
 
-export const CloseAllLive = CloseAll.toLayer(
+const CloseAllLive = CloseAll.toLayer(
   Effect.map(Router.Router, (router) =>
     Effect.fnUntraced(function* () {
       while (router.location().index > 0) {
@@ -84,7 +84,7 @@ export class BackToScanner extends Command.Service<BackToScanner>()(
   {}
 ) {}
 
-export const BackToScannerLive = BackToScanner.toLayer(
+const BackToScannerLive = BackToScanner.toLayer(
   Effect.map(Router.Router, (router) =>
     Effect.fnUntraced(function* () {
       yield* router.back;
@@ -105,7 +105,7 @@ export class HearOf extends Command.Service<HearOf>()("catalogue/HearOf", {
   success: Schema.NullOr(OfflineManifest),
 }) {}
 
-export const HearOfLive = HearOf.toLayer(
+const HearOfLive = HearOf.toLayer(
   Effect.map(
     GloupsUI.OfflineManifest,
     (ask) =>
@@ -120,7 +120,7 @@ export class FetchCatalogue extends Command.Service<FetchCatalogue>()(
   { args: { manifest: OfflineManifest } }
 ) {}
 
-export const FetchCatalogueLive = FetchCatalogue.toLayer(
+const FetchCatalogueLive = FetchCatalogue.toLayer(
   Effect.map(
     OfflineCatalogue,
     ({ fetch }) =>
@@ -134,7 +134,7 @@ export class RemoveCatalogue extends Command.Service<RemoveCatalogue>()(
   {}
 ) {}
 
-export const RemoveCatalogueLive = RemoveCatalogue.toLayer(
+const RemoveCatalogueLive = RemoveCatalogue.toLayer(
   Effect.map(
     OfflineCatalogue,
     ({ remove }) =>
@@ -153,7 +153,7 @@ export class LookUp extends Command.Service<LookUp>()("catalogue/LookUp", {
   error: ReadProduct.error,
 }) {}
 
-export const LookUpLive = LookUp.toLayer(
+const LookUpLive = LookUp.toLayer(
   // Through the cache: the page of a product just scanned shows it at once.
   Effect.map(
     Effect.context<ReadProduct>(),
@@ -199,7 +199,7 @@ export class TakeOffList extends Command.Service<TakeOffList>()(
   }
 ) {}
 
-export const TakeOffListLive = TakeOffList.toLayer(
+const TakeOffListLive = TakeOffList.toLayer(
   Effect.map(Outbox, (outbox) =>
     Effect.fnUntraced(function* ({ itemId, name, person }) {
       const added = yield* newId;
@@ -251,7 +251,7 @@ export class LogProduct extends Command.Service<LogProduct>()(
   }
 ) {}
 
-export const LogProductLive = LogProduct.toLayer(
+const LogProductLive = LogProduct.toLayer(
   Effect.gen(function* () {
     const keep = yield* Effect.map(Outbox, keepIn);
     const scope = yield* Effect.scope;

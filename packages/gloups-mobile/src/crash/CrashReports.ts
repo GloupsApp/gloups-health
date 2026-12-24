@@ -84,7 +84,7 @@ const globals = globalThis as unknown as {
   readonly _sentryDebugIds?: Readonly<Record<string, string>>;
 };
 
-export const layer: Layer.Layer<CrashReports> = Layer.effect(
+const layer: Layer.Layer<CrashReports> = Layer.effect(
   CrashReports,
   Effect.gen(function* () {
     const services = yield* Effect.context();

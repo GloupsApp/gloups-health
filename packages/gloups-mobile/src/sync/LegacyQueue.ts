@@ -479,7 +479,7 @@ export const LostMealsLive = LostMeals.toLayer(
 );
 
 /** The person has read of them. */
-export class ForgetLostMeals extends Command.Service<ForgetLostMeals>()(
+class ForgetLostMeals extends Command.Service<ForgetLostMeals>()(
   "sync/ForgetLostMeals",
   { success: Schema.Void }
 ) {}

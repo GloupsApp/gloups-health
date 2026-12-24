@@ -66,7 +66,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const SlotSheetEvents = UiSchema.TaggedEnum({
+const SlotSheetEvents = UiSchema.TaggedEnum({
   Closed: {},
   /** Ideas are wanted for this moment, under the run of `again` if it was lost. */
   Asked: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },

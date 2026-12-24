@@ -52,7 +52,7 @@ const Message = UiSchema.TaggedEnum({
   Said: { fasted: Schema.Boolean },
 });
 
-export const AbsentMomentEvents = UiSchema.TaggedEnum({
+const AbsentMomentEvents = UiSchema.TaggedEnum({
   /** They went without it, or take that back. */
   Said: { fasted: Schema.Boolean },
 });

@@ -38,7 +38,7 @@ export class Tell extends Command.Service<Tell>()("plans/Tell", {
   success: Schema.Void,
 }) {}
 
-export const TellLive = Tell.toLayer(
+const TellLive = Tell.toLayer(
   Effect.map(GloupsApi.Client, (api) =>
     Effect.fnUntraced(function* ({ said }) {
       const commandId = yield* newId;
@@ -68,7 +68,7 @@ export class EatPlan extends Command.Service<EatPlan>()("plans/EatPlan", {
   success: Schema.Void,
 }) {}
 
-export const EatPlanLive = EatPlan.toLayer(
+const EatPlanLive = EatPlan.toLayer(
   Effect.map(Outbox, ({ add }) =>
     Effect.fnUntraced(
       function* ({ date, person, plan }) {

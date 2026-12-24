@@ -49,7 +49,7 @@ export class ReadOffer extends Command.Service<ReadOffer>()(
   { success: Offer }
 ) {}
 
-export const ReadOfferLive = ReadOffer.toLayer(
+const ReadOfferLive = ReadOffer.toLayer(
   overServices(() =>
     Effect.flatMap(Purchases, ({ managementUrl, monthlyPrice }) =>
       Effect.all(
@@ -77,7 +77,7 @@ export class BuyMonthly extends Command.Service<BuyMonthly>()(
   { success: Bought }
 ) {}
 
-export const buyMonthlyLive = (person: PersonId) =>
+const buyMonthlyLive = (person: PersonId) =>
   BuyMonthly.toLayer(
     overServices(() =>
       Purchases.use(({ buyMonthly }) => buyMonthly).pipe(
@@ -104,7 +104,7 @@ export class RestorePurchases extends Command.Service<RestorePurchases>()(
   { success: Restored }
 ) {}
 
-export const restorePurchasesLive = (person: PersonId) =>
+const restorePurchasesLive = (person: PersonId) =>
   RestorePurchases.toLayer(
     overServices(() =>
       Purchases.use(({ restore }) => restore).pipe(

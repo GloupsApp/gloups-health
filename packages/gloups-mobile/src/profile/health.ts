@@ -26,7 +26,7 @@ export class ReadHealthLink extends Command.Service<ReadHealthLink>()(
   { success: HealthLink }
 ) {}
 
-export const ReadHealthLinkLive = ReadHealthLink.toLayer(
+const ReadHealthLinkLive = ReadHealthLink.toLayer(
   overServices(() =>
     Effect.all(
       {
@@ -45,7 +45,7 @@ export class ConnectHealth extends Command.Service<ConnectHealth>()(
   { success: Schema.Boolean }
 ) {}
 
-export const ConnectHealthLive = ConnectHealth.toLayer(
+const ConnectHealthLive = ConnectHealth.toLayer(
   overServices(() => connectHealth)
 );
 
@@ -59,7 +59,7 @@ export class KeepHealthChoices extends Command.Service<KeepHealthChoices>()(
   }
 ) {}
 
-export const KeepHealthChoicesLive = KeepHealthChoices.toLayer(
+const KeepHealthChoicesLive = KeepHealthChoices.toLayer(
   overServices(({ preferences }: { readonly preferences: HealthPreferences }) =>
     Effect.ignore(keepHealthPreferences(preferences))
   )

@@ -23,7 +23,7 @@ export class ReadLanguages extends Command.Service<ReadLanguages>()(
   { success: Languages }
 ) {}
 
-export const ReadLanguagesLive = ReadLanguages.toLayer(
+const ReadLanguagesLive = ReadLanguages.toLayer(
   overServices(() =>
     Effect.gen(function* () {
       const locales = yield* Locales;
@@ -50,7 +50,7 @@ export class ChooseLanguage extends Command.Service<ChooseLanguage>()(
   }
 ) {}
 
-export const ChooseLanguageLive = ChooseLanguage.toLayer(
+const ChooseLanguageLive = ChooseLanguage.toLayer(
   overServices(({ choice }: { readonly choice: LanguageChoice }) =>
     Effect.gen(function* () {
       const locales = yield* Locales;

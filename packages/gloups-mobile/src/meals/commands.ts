@@ -45,7 +45,7 @@ import { shotName, shotsFolder } from "./shots.ts";
 import { again, Known } from "./usual.ts";
 
 /** The phone could not store it, so nothing was kept. */
-export const NotKept = Schema.TaggedStruct("NotKept", {});
+const NotKept = Schema.TaggedStruct("NotKept", {});
 
 const newName = Effect.sync(() => SecureRandom.uuidV4Unsafe());
 
@@ -107,7 +107,7 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
   error: NotKept,
 }) {}
 
-export const LogKnownLive = LogKnown.toLayer(
+const LogKnownLive = LogKnown.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeper;
     const haptics = yield* Haptics;
@@ -194,7 +194,7 @@ export class DeleteMeal extends Command.Service<DeleteMeal>()(
   }
 ) {}
 
-export const DeleteMealLive = DeleteMeal.toLayer(
+const DeleteMealLive = DeleteMeal.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeper;
     const haptics = yield* Haptics;
@@ -259,7 +259,7 @@ export class ChangeMeal extends Command.Service<ChangeMeal>()(
   }
 ) {}
 
-export const ChangeMealLive = ChangeMeal.toLayer(
+const ChangeMealLive = ChangeMeal.toLayer(
   Effect.map(keeper, (keep) =>
     Effect.fn("meals/ChangeMeal")(
       function* (change) {
@@ -310,7 +310,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
   error: NotKept,
 }) {}
 
-export const AskMealLive = AskMeal.toLayer(
+const AskMealLive = AskMeal.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeper;
     const files = yield* Files;
@@ -392,7 +392,7 @@ export class AskAgain extends Command.Service<AskAgain>()("meals/AskAgain", {
   error: NotKept,
 }) {}
 
-export const AskAgainLive = AskAgain.toLayer(
+const AskAgainLive = AskAgain.toLayer(
   Effect.map(keeper, (keep) =>
     Effect.fn("meals/AskAgain")(
       function* ({ aim, ...asked }) {
@@ -413,7 +413,7 @@ export const AskAgainLive = AskAgain.toLayer(
 /** Sends now what the server broke on, without its wait. */
 export class SendNow extends Command.Service<SendNow>()("meals/SendNow", {}) {}
 
-export const SendNowLive = SendNow.toLayer(
+const SendNowLive = SendNow.toLayer(
   Effect.map(
     Outbox,
     ({ retry }) =>
@@ -434,7 +434,7 @@ export class LetGo extends Command.Service<LetGo>()("meals/LetGo", {
   },
 }) {}
 
-export const LetGoLive = LetGo.toLayer(
+const LetGoLive = LetGo.toLayer(
   Effect.map(Outbox, ({ add, forget }) =>
     Effect.fn("meals/LetGo")(function* ({ commandId, day, readingId }) {
       if (commandId !== null) {
@@ -464,7 +464,7 @@ export class ReadTips extends Command.Service<ReadTips>()("meals/ReadTips", {
   success: Schema.Array(MealTip),
 }) {}
 
-export const ReadTipsLive = ReadTips.toLayer(
+const ReadTipsLive = ReadTips.toLayer(
   Effect.map(
     GloupsApi.Client,
     (api) => (meal) =>
@@ -484,7 +484,7 @@ export class Pin extends Command.Service<Pin>()("meals/Pin", {
   error: NotKept,
 }) {}
 
-export const PinLive = Pin.toLayer(
+const PinLive = Pin.toLayer(
   Effect.map(keeper, (keep) =>
     Effect.fn("meals/Pin")(
       function* ({ itemId, meal, person }) {
@@ -510,7 +510,7 @@ export class Unpin extends Command.Service<Unpin>()("meals/Unpin", {
   error: NotKept,
 }) {}
 
-export const UnpinLive = Unpin.toLayer(
+const UnpinLive = Unpin.toLayer(
   Effect.map(
     keeper,
     (keep) => (unpinned) =>

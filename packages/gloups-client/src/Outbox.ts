@@ -47,7 +47,7 @@ export const Entry = Schema.Struct({
 export type Entry = typeof Entry.Type;
 
 /** A write the server will not take, for the person to hear of. */
-export const Dropped = Schema.Struct({
+const Dropped = Schema.Struct({
   entry: Entry,
   /**
    * The name of the refusal, `Expired` after a week, or `Broken` when the server
@@ -55,7 +55,6 @@ export const Dropped = Schema.Struct({
    */
   reason: Schema.String,
 });
-export type Dropped = typeof Dropped.Type;
 
 const Row = Schema.Union([Entry, Dropped]);
 

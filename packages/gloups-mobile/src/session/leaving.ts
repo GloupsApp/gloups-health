@@ -30,7 +30,7 @@ export class CountUnsent extends Command.Service<CountUnsent>()(
   }
 ) {}
 
-export const CountUnsentLive = CountUnsent.toLayer(
+const CountUnsentLive = CountUnsent.toLayer(
   overServices(() =>
     Effect.gen(function* () {
       const outbox = yield* Outbox;
@@ -59,7 +59,7 @@ export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
   success: Schema.Void,
 }) {}
 
-export const signOutLive = ({ token }: Pick<PhoneSession, "token">) =>
+const signOutLive = ({ token }: Pick<PhoneSession, "token">) =>
   SignOut.toLayer(
     overServices(() =>
       Effect.gen(function* () {
@@ -89,7 +89,7 @@ export class EraseEverything extends Command.Service<EraseEverything>()(
   }
 ) {}
 
-export const eraseEverythingLive = ({ person }: Pick<PhoneSession, "person">) =>
+const eraseEverythingLive = ({ person }: Pick<PhoneSession, "person">) =>
   EraseEverything.toLayer(
     overServices(() =>
       Effect.gen(function* () {

@@ -25,7 +25,7 @@ export class LogWeight extends Command.Service<LogWeight>()(
   }
 ) {}
 
-export const LogWeightLive = LogWeight.toLayer(
+const LogWeightLive = LogWeight.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeping;
     const { writeWeight } = yield* HealthMeals;
@@ -51,7 +51,7 @@ export class CorrectWeight extends Command.Service<CorrectWeight>()(
   }
 ) {}
 
-export const CorrectWeightLive = CorrectWeight.toLayer(
+const CorrectWeightLive = CorrectWeight.toLayer(
   Effect.map(
     keeping,
     (keep) => (reading) => keep({ write: CorrectWeighIn.make(reading) })
@@ -77,7 +77,7 @@ export class RemoveWeight extends Command.Service<RemoveWeight>()(
   }
 ) {}
 
-export const RemoveWeightLive = RemoveWeight.toLayer(
+const RemoveWeightLive = RemoveWeight.toLayer(
   Effect.gen(function* () {
     const keep = yield* keeping;
     const undo = yield* undoing;
@@ -105,7 +105,7 @@ export class ReadScrubHint extends Command.Service<ReadScrubHint>()(
   { success: Schema.Boolean }
 ) {}
 
-export const ReadScrubHintLive = ReadScrubHint.toLayer(
+const ReadScrubHintLive = ReadScrubHint.toLayer(
   Effect.map(
     KeyValueStore.KeyValueStore,
     (store) => () =>
@@ -120,7 +120,7 @@ export class ForgetScrubHint extends Command.Service<ForgetScrubHint>()(
   "weights/ForgetScrubHint"
 ) {}
 
-export const ForgetScrubHintLive = ForgetScrubHint.toLayer(
+const ForgetScrubHintLive = ForgetScrubHint.toLayer(
   Effect.map(
     KeyValueStore.KeyValueStore,
     (store) => () => Effect.ignore(store.set(SCRUBBED_KEY, "1"))

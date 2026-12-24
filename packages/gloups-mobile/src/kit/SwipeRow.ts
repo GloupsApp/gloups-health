@@ -38,7 +38,7 @@ const Message = UiSchema.TaggedEnum({
   Picked: { name: Schema.String },
 });
 
-export const SwipeRowEvents = UiSchema.TaggedEnum({
+const SwipeRowEvents = UiSchema.TaggedEnum({
   Picked: { name: Schema.String },
 });
 

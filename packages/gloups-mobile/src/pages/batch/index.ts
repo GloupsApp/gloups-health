@@ -591,7 +591,7 @@ const Model = Schema.Struct({
  * swappable, and the week its boxes fill. The week and the cooking day are
  * chosen on the week page; saying yes plans every box and fills the list.
  */
-export const BatchPageNoDeps = Native.component({
+const BatchPageNoDeps = Native.component({
   name: "BatchPage",
   model: Model,
   message: Message,

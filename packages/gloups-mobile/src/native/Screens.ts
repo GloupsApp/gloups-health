@@ -14,7 +14,7 @@ import { nativeView } from "./view.ts";
 const fill = { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 };
 
 /** How a screen arrives: `modal` is the page sheet, which a swipe closes. */
-export type Presentation = "push" | "modal" | "fullScreenModal";
+type Presentation = "push" | "modal" | "fullScreenModal";
 
 export interface ScreenOptions {
   readonly presentation: Presentation;

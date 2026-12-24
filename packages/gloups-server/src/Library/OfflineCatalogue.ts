@@ -44,7 +44,7 @@ export const OfflineCatalogueLive = Layer.effect(
   }),
 );
 
-export const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
+const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
   // Bindings ask for the runtime in their types alone.
   const runtime = yield* Layer.build(RuntimeContext.phantom);
 

@@ -54,7 +54,7 @@ export class SignIn extends Command.Service<SignIn>()("session/SignIn", {
   success: SignInMessage,
 }) {}
 
-export const SignInLive = SignIn.toLayer(
+const SignInLive = SignIn.toLayer(
   Effect.gen(function* makeSignIn() {
     const auth = yield* WebAuth;
 
@@ -75,7 +75,7 @@ export class ContinueWith extends Command.Service<ContinueWith>()(
   }
 ) {}
 
-export const ContinueWithLive = ContinueWith.toLayer(
+const ContinueWithLive = ContinueWith.toLayer(
   Effect.gen(function* makeContinueWith() {
     const auth = yield* WebAuth;
 

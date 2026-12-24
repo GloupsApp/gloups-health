@@ -27,7 +27,7 @@ export function pemBody(pem: string) {
 }
 
 /** The key given is not the one Apple hands out: pasted in part, or another file. */
-export class AppleKeyRefused extends Schema.TaggedError<AppleKeyRefused, { readonly brand: unique symbol }>()(
+class AppleKeyRefused extends Schema.TaggedError<AppleKeyRefused, { readonly brand: unique symbol }>()(
   'AppleKeyRefused',
   {},
 ) {}

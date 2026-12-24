@@ -21,7 +21,7 @@ const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
 });
 
-export const TypeCodeEvents = UiSchema.TaggedEnum({
+const TypeCodeEvents = UiSchema.TaggedEnum({
   Closed: {},
   Entered: { barcode: Schema.String },
 });

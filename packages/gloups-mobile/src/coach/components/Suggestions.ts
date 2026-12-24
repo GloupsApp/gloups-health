@@ -22,7 +22,7 @@ import { followUps, Suggestion, suggestionsFor } from "../suggestions.ts";
 
 const Message = UiSchema.TaggedEnum({ Pressed: { suggestion: Suggestion } });
 
-export const SuggestionsEvents = UiSchema.TaggedEnum({
+const SuggestionsEvents = UiSchema.TaggedEnum({
   Picked: { suggestion: Suggestion },
 });
 

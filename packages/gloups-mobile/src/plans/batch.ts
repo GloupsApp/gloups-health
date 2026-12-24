@@ -123,7 +123,7 @@ export const boxedDays = ({
   }));
 
 /** A run of steps, by their place; `during` when they fill a cooking that goes on by itself. */
-export interface Run {
+interface Run {
   readonly steps: readonly number[];
   readonly during: boolean;
 }

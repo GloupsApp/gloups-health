@@ -38,7 +38,7 @@ const Message = UiSchema.TaggedEnum({
   PressedDone: { step: Schema.Int },
 });
 
-export const TimerCapsuleEvents = UiSchema.TaggedEnum({
+const TimerCapsuleEvents = UiSchema.TaggedEnum({
   /** The step of a timer is done. */
   Done: { step: Schema.Int },
 });

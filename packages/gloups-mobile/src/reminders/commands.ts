@@ -21,7 +21,7 @@ export class ReadReminders extends Command.Service<ReadReminders>()(
   { success: ReminderSetting }
 ) {}
 
-export const ReadRemindersLive = ReadReminders.toLayer(
+const ReadRemindersLive = ReadReminders.toLayer(
   Effect.map(
     Reminders,
     ({ isBlocked, isOn }) =>
@@ -39,7 +39,7 @@ export class SetReminders extends Command.Service<SetReminders>()(
   { args: { on: Schema.Boolean }, success: Schema.Boolean }
 ) {}
 
-export const SetRemindersLive = SetReminders.toLayer(
+const SetRemindersLive = SetReminders.toLayer(
   Effect.map(
     Reminders,
     ({ turnOff, turnOn }) =>
@@ -54,7 +54,7 @@ export class ReadOffer extends Command.Service<ReadOffer>()(
   { success: Schema.Boolean }
 ) {}
 
-export const ReadOfferLive = ReadOffer.toLayer(
+const ReadOfferLive = ReadOffer.toLayer(
   Effect.gen(function* () {
     const { wasSet } = yield* Reminders;
     const store = yield* KeyValueStore.KeyValueStore;
@@ -74,7 +74,7 @@ export class AnswerOffer extends Command.Service<AnswerOffer>()(
   { args: { yes: Schema.Boolean }, success: Schema.Void }
 ) {}
 
-export const AnswerOfferLive = AnswerOffer.toLayer(
+const AnswerOfferLive = AnswerOffer.toLayer(
   Effect.gen(function* () {
     const { isBlocked, turnOn } = yield* Reminders;
     const store = yield* KeyValueStore.KeyValueStore;

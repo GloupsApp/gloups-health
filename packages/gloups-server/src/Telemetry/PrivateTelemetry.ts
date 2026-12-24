@@ -138,7 +138,7 @@ const privateMetric = ({ name, description, unit, gauge, sum, histogram }: OtlpM
 });
 
 /** Writes only what is listed, whoever recorded the rest. */
-export const privately = (
+const privately = (
   format: OtlpSerialization.OtlpSerialization['Service'],
 ): OtlpSerialization.OtlpSerialization['Service'] => ({
   ...format,
@@ -182,7 +182,7 @@ const continuesOurs = (name: string) => Str.startsWith(name, 'Domain.') && !isLi
  * off. A call that brings one belongs to the request it came in, which RPC and
  * MCP leave as a link, and a request starts its own.
  */
-export const ownTraces = (tracer: Tracer.Tracer): Tracer.Tracer =>
+const ownTraces = (tracer: Tracer.Tracer): Tracer.Tracer =>
   Tracer.make({
     span(options) {
       const claimed = Option.exists(options.parent, ({ _tag }) => _tag === 'ExternalSpan');
