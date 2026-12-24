@@ -20,7 +20,7 @@ export interface Row {
   readonly title: string;
   readonly detail: string;
   readonly level: string;
-  readonly tone: "good" | "watch" | "bad";
+  readonly tone: "good" | "watch" | "bad" | "neutral";
   /** Nutrient rows open their own page; the derived ones have nothing more to say. */
   readonly nutrient: NutrientKey | null;
 }
@@ -83,32 +83,24 @@ const levelKey = (finding: NutrientFinding) => {
 const novaTone = (group: number): Row["tone"] =>
   group >= 3 ? "watch" : "good";
 
-/** Flagged as soon as one additive is, unchecked while any is unread. */
-type AdditiveState = "flagged" | "unchecked" | "clear";
-
-const additiveState = (flagged: number, unread: number): AdditiveState => {
-  if (flagged > 0) {
-    return "flagged";
-  }
-
-  if (unread > 0) {
-    return "unchecked";
-  }
-
-  return "clear";
-};
-
-const ADDITIVE_LEVEL = {
-  clear: "details.nutrients.additives.levelClear",
-  flagged: "details.nutrients.additives.levelWatch",
-  unchecked: "details.nutrients.additives.levelUnchecked",
+/** The first of these that one additive is: one with no verdict is never clear. */
+const ADDITIVES = {
+  flagged: { level: "details.nutrients.additives.levelWatch", tone: "bad" },
+  unread: {
+    level: "details.nutrients.additives.levelUnchecked",
+    tone: "watch",
+  },
+  unknown: {
+    level: "details.nutrients.additives.levelUnknown",
+    tone: "neutral",
+  },
+  clear: { level: "details.nutrients.additives.levelClear", tone: "good" },
 } as const;
 
-const ADDITIVE_TONE = {
-  clear: "good",
-  flagged: "bad",
-  unchecked: "watch",
-} as const satisfies Record<AdditiveState, Row["tone"]>;
+const isFlagged = ({ risk }: AdditiveFacts): boolean =>
+  risk === "high" || risk === "moderate";
+
+const codeOf = ({ code }: AdditiveFacts): string => Str.toUpperCase(code);
 
 /** NOVA groups 1 to 4, in plain words; anything else reads as processed. */
 const novaLabel = (group: number, language: Language): string => {
@@ -131,64 +123,111 @@ const formatValue = (finding: NutrientFinding, language: Language): string => {
 };
 
 /**
- * What is known of the additives. An additive whose verdict could not be
- * read is never counted as clear: until every one is read, the row only says
- * what is known and that the rest is unchecked.
+ * What the EFSA says of the additives, whether someone may eat too much of
+ * them. Its silence is no verdict, and neither is one that could not be read.
  */
 const additiveRow = (
   facts: readonly AdditiveFacts[],
   language: Language
 ): Row => {
-  const flagged = Arr.filter(
-    facts,
-    (one) => one.risk === "high" || one.risk === "moderate"
-  );
+  const flagged = Arr.filter(facts, isFlagged);
+  const unread = Arr.filter(facts, ({ risk }) => risk === "unread").length;
+  const unknown = Arr.filter(facts, ({ risk }) => risk === "unknown").length;
+  const count = facts.length;
 
-  const unread = Arr.filter(facts, (one) => one.risk === "unread");
+  const state = () => {
+    if (flagged.length > 0) {
+      return "flagged";
+    }
 
-  const named = t(language, "details.nutrients.additives.flagged", {
-    codes: Arr.join(
-      Arr.map(flagged, (one) => Str.toUpperCase(one.code)),
+    if (unread > 0) {
+      return "unread";
+    }
+
+    return unknown > 0 ? "unknown" : "clear";
+  };
+
+  const detail = () => {
+    if (unread === count) {
+      return t(language, "details.nutrients.additives.allUnchecked", { count });
+    }
+
+    if (unknown === count) {
+      return t(language, "details.nutrients.additives.allUnknown");
+    }
+
+    if (state() === "clear") {
+      return t(language, "details.nutrients.additives.noneFlagged");
+    }
+
+    return Arr.join(
+      [
+        ...(flagged.length > 0
+          ? [
+              t(language, "details.nutrients.additives.flagged", {
+                codes: Arr.join(Arr.map(flagged, codeOf), ", "),
+              }),
+            ]
+          : []),
+        ...(unread > 0
+          ? [
+              t(language, "details.nutrients.additives.unchecked", {
+                count: unread,
+              }),
+            ]
+          : []),
+        ...(unknown > 0
+          ? [
+              t(language, "details.nutrients.additives.unknown", {
+                count: unknown,
+              }),
+            ]
+          : []),
+      ],
       ", "
-    ),
-    count: flagged.length,
-  });
+    );
+  };
 
-  const unchecked = t(language, "details.nutrients.additives.unchecked", {
-    count: unread.length,
-  });
-
-  const noneFlagged = t(language, "details.nutrients.additives.noneFlagged");
-
-  let detail = noneFlagged;
-
-  if (flagged.length > 0) {
-    detail = unread.length > 0 ? `${named}, ${unchecked}` : named;
-  } else if (unread.length === facts.length) {
-    detail = t(language, "details.nutrients.additives.allUnchecked", {
-      count: facts.length,
-    });
-  } else if (unread.length > 0) {
-    detail = `${noneFlagged}, ${unchecked}`;
-  }
-
-  const state = additiveState(flagged.length, unread.length);
+  const { level, tone } = ADDITIVES[state()];
 
   return {
-    detail,
+    detail: detail(),
     icon: "M7 7h10v10H7zM10 4v3M14 4v3M10 17v3M14 17v3",
     key: "additives",
-    level: t(language, ADDITIVE_LEVEL[state]),
+    level: t(language, level),
     nutrient: null,
     title:
-      facts.length === 1
+      count === 1
         ? t(language, "details.nutrients.additives.titleOne")
-        : t(language, "details.nutrients.additives.titleMany", {
-            count: facts.length,
-          }),
-    tone: ADDITIVE_TONE[state],
+        : t(language, "details.nutrients.additives.titleMany", { count }),
+    tone,
   };
 };
+
+/** The opinion behind each additive that is flagged, to read in the browser. */
+export const opinionsOn: Written<
+  Pick<ProductView, "additiveFacts">,
+  Language,
+  { readonly name: string; readonly url: string }[]
+> = dual(
+  2,
+  ({ additiveFacts }: Pick<ProductView, "additiveFacts">, language: Language) =>
+    Arr.flatMap(additiveFacts, (one) =>
+      // The address comes from a public database.
+      isFlagged(one) &&
+      one.sourceUrl !== null &&
+      /^https?:\/\//u.test(one.sourceUrl)
+        ? [
+            {
+              name: t(language, "details.nutrients.additives.opinion", {
+                code: codeOf(one),
+              }),
+              url: one.sourceUrl,
+            },
+          ]
+        : []
+    )
+);
 
 /** The label's figures, how far it is from the kitchen, its additives and its label. */
 export type Rated = Pick<

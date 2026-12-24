@@ -1,4 +1,5 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
 import { SavedMe } from "@gloups/client/saved";
 import { Language } from "@gloups/domain/rules/language";
@@ -53,6 +54,7 @@ const Message = UiSchema.TaggedEnum({
   PressedDescribe: {},
   PressedLog: {},
   PressedNutrient: { key: NutrientKey },
+  PressedOpinion: { url: Schema.String },
   PressedOther: { barcode: Schema.String },
   PressedPhoto: {},
   PressedRetry: {},
@@ -262,6 +264,8 @@ export const ProductPage = Native.component({
             }),
       PressedNutrient: ({ key }) =>
         $.run(AppRoute.Nutrient.push({ params: { key } }).pipe(Command.asNoop)),
+      PressedOpinion: ({ url }) =>
+        $.run(Linking.Open.make({ url }).pipe(Command.asNoop)),
       PressedOther: ({ barcode: other }) =>
         $.run(
           AppRoute.Product.replace({ search: { barcode: other } }).pipe(
@@ -341,6 +345,7 @@ export const ProductPage = Native.component({
               .children(
                 Verdict(h, {
                   onNutrient: (key) => Message.PressedNutrient({ key }),
+                  onOpinion: (url) => Message.PressedOpinion({ url }),
                   product,
                 }),
                 Alternatives(h, {

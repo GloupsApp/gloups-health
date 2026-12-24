@@ -163,16 +163,19 @@ export const details: Messages<typeof en> = {
     additives: {
       allUnchecked_one: "Pas encore vérifié",
       allUnchecked_other: "Pas encore vérifiés",
-      flagged_one: "{{codes}} à surveiller",
-      flagged_other: "{{codes}} à surveiller",
+      allUnknown: "Pas d'avis de l'EFSA",
+      flagged: "L'EFSA voit un risque de manger trop de {{codes}}",
       levelClear: "SANS ALERTE",
       levelUnchecked: "NON VÉRIFIÉ",
+      levelUnknown: "SANS AVIS",
       levelWatch: "À SURVEILLER",
-      noneFlagged: "Aucun à surveiller",
+      noneFlagged: "L'EFSA ne voit pas de risque d'en manger trop",
+      opinion: "Avis de l'EFSA sur {{code}}",
       titleMany: "{{count}} additifs",
       titleOne: "Un additif",
       unchecked_one: "{{count}} non vérifié",
       unchecked_other: "{{count}} non vérifiés",
+      unknown: "{{count}} sans avis de l'EFSA",
     },
     label: {
       energy: "Calories",
@@ -222,6 +225,11 @@ export const details: Messages<typeof en> = {
   sources: {
     choice: "Notre choix",
     figures: {
+      additives: {
+        title: "Additifs",
+        words:
+          "L'EFSA, l'autorité européenne de sécurité des aliments, fixe combien d'un additif on peut manger par jour, et dit si certains risquent d'en manger plus. On lit ses avis via Open Food Facts. Les points qu'un additif enlève sont notre choix : quelques-uns sans avis, tous quand le risque est élevé, et la note s'arrête alors à {{ceiling}}.",
+      },
       adults: {
         title: "Réservé aux adultes",
         words:

@@ -349,7 +349,7 @@ export const logging = {
   },
   productVerdict: {
     capped:
-      "Score capped at 49 because of {{additive}}. This limit is our own.",
+      "Score capped at {{ceiling}} because of {{additive}}. This limit is our own.",
     ingredients: "Ingredients",
     instead: "Instead",
     learnMore: "{{title}}, learn more",
@@ -367,6 +367,7 @@ export const logging = {
     sameAisle: "same aisle",
     scoreLabel: "Score {{value}} out of 100, {{band}}",
     summary: "{{negative}}, {{positive}}",
+    unknown: "No verdict",
     view: "View {{name}}",
   },
   products: {

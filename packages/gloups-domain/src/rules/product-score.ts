@@ -53,7 +53,7 @@ const NUTRITION_POINTS = new Map([
 ]);
 
 /** One additive the EFSA flags for overexposure keeps the product out of "good". */
-const HIGH_RISK_CEILING = 49;
+export const HIGH_RISK_CEILING = 49;
 const MODERATE_PENALTY = 8;
 const UNKNOWN_PENALTY = 2;
 const UNKNOWN_PENALTY_FLOOR = 6;

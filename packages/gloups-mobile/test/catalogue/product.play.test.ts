@@ -147,13 +147,22 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
 
   it.effect("reads the catalogue on the phone before the network", () =>
     Effect.gen(function* () {
-      const { open, shelf, shop } = yield* makeAisle();
+      const { device, open, shelf, shop } = yield* makeAisle();
       yield* shelf.holdFrench({ rows: [ham] });
       shop.away = true;
       const { play } = yield* open(page(ham.barcode));
       yield* soon(play.expect(words("Jambon cuit")).toExist());
 
       yield* play.expect(labelled("Score 14 out of 100, Bad")).toExist();
+
+      // The authority that judged an additive is one press away.
+      yield* press(play)("EFSA opinion on E250, on efsa.example.test");
+      expect(device.log()).toContainEqual(
+        expect.objectContaining({
+          _tag: "OpenURL",
+          url: "https://efsa.example.test/e250",
+        })
+      );
     })
   );
 });

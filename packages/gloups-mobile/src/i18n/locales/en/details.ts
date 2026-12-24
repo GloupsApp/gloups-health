@@ -159,16 +159,19 @@ export const details = {
     additives: {
       allUnchecked_one: "Not checked yet",
       allUnchecked_other: "Not checked yet",
-      flagged_one: "{{codes}} to watch",
-      flagged_other: "{{codes}} to watch",
+      allUnknown: "No EFSA opinion",
+      flagged: "EFSA sees a risk of eating too much {{codes}}",
       levelClear: "CLEAR",
       levelUnchecked: "UNCHECKED",
+      levelUnknown: "UNKNOWN",
       levelWatch: "WATCH",
-      noneFlagged: "None to watch",
+      noneFlagged: "EFSA sees no risk of eating too much",
+      opinion: "EFSA opinion on {{code}}",
       titleMany: "{{count}} additives",
       titleOne: "One additive",
       unchecked_one: "{{count}} unchecked",
       unchecked_other: "{{count}} unchecked",
+      unknown: "{{count}} with no EFSA opinion",
     },
     label: {
       energy: "Calories",
@@ -217,6 +220,11 @@ export const details = {
   sources: {
     choice: "Our own choice",
     figures: {
+      additives: {
+        title: "Additives",
+        words:
+          "EFSA, the European Food Safety Authority, sets how much of an additive someone can eat each day, and says whether some people may eat more. We read its opinions through Open Food Facts. The points an additive takes off are our choice: a few when there is no opinion, all of them at a high risk, and the score then stops at {{ceiling}}.",
+      },
       adults: {
         title: "Adults only",
         words:

@@ -353,7 +353,7 @@ export const logging: Messages<typeof en> = {
   },
   productVerdict: {
     capped:
-      "Note limitée à 49 à cause de {{additive}}. Cette limite est la nôtre.",
+      "Note limitée à {{ceiling}} à cause de {{additive}}. Cette limite est la nôtre.",
     ingredients: "Ingrédients",
     instead: "À la place",
     learnMore: "{{title}}, en savoir plus",
@@ -372,6 +372,7 @@ export const logging: Messages<typeof en> = {
     sameAisle: "même rayon",
     scoreLabel: "Note {{value}} sur 100, {{band}}",
     summary: "{{negative}}, {{positive}}",
+    unknown: "Sans verdict",
     view: "Voir {{name}}",
   },
   products: {

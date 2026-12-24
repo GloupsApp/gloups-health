@@ -16,6 +16,7 @@ import {
   PROTEIN_G_PER_KG,
 } from "@gloups/domain/rules/nutrition";
 import {
+  HIGH_RISK_CEILING,
   MAX_ADDITIVES,
   MAX_NUTRITION,
   MAX_ORGANIC,
@@ -59,6 +60,14 @@ export const SOURCES = {
     },
     name: "EFSA, average energy requirements",
     url: "https://www.efsa.europa.eu/en/press/news/130110",
+  },
+  additives: {
+    fr: {
+      name: "EFSA, additifs alimentaires",
+      url: "https://www.efsa.europa.eu/fr/topics/topic/food-additives",
+    },
+    name: "EFSA, food additives",
+    url: "https://www.efsa.europa.eu/en/topics/topic/food-additives",
   },
   ansesFat: onlyInFrench({
     english: "Anses, fats",
@@ -212,7 +221,7 @@ type SourceId = keyof typeof SOURCES;
 
 /** Where an address leads, short enough to be read aloud. */
 export const siteOf = (url: string): string =>
-  Str.replace(url, /^https:\/\/(?:www\.)?([^/]+).*$/u, "$1");
+  Str.replace(url, /^https?:\/\/(?:www\.)?([^/]+).*$/u, "$1");
 
 /** The page of a source for whoever reads this language. */
 export const pageOf = ({
@@ -380,6 +389,11 @@ export const SECTIONS = [
           organic: String(MAX_ORGANIC),
           processing: String(MAX_PROCESSING),
         }),
+      }),
+      figure("additives", {
+        ours: true,
+        sources: ["additives"],
+        values: () => ({ ceiling: String(HIGH_RISK_CEILING) }),
       }),
       figure("processing", { sources: ["nova"] }),
       nutrient("salt", ["whoSodium"]),
