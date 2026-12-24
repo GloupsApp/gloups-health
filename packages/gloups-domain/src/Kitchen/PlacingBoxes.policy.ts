@@ -28,10 +28,14 @@ export class PlacingBoxes extends Domain.Policy('PlacingBoxes', {
 
 export const PlacingBoxesLive = PlacingBoxes.toLayer(
   Effect.gen(function* () {
+    const cookings = yield* Cooking;
     const days = yield* Day;
     const lists = yield* ShoppingList;
 
     const place = Effect.fn('PlacingBoxes.place')(function* (person: PersonId, { batch, language }: BatchConfirmed) {
+      // Told late: called off since, or its person is forgotten and nothing would take the boxes away again.
+      const { current } = yield* cookings.get(person);
+      if (current === null) return;
       const batchId = batch.id;
       const { recipes } = batch;
       yield* Effect.forEach(

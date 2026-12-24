@@ -1,3 +1,4 @@
+import * as Domain from '@alchemy.run/domain';
 import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
@@ -11,21 +12,25 @@ import { type DayId, dayOf } from '../src/Day/Day.id.ts';
 import { PlanEaten } from '../src/Day/EatPlanned.command.ts';
 import { MealPlanned } from '../src/Day/PlanMeal.command.ts';
 import { PlanRemoved, RemovePlan } from '../src/Day/RemovePlan.command.ts';
+import { DeleteCooking } from '../src/Erasure/Forget.rewrite.ts';
 import { AskKitchen, KitchenAsked, KitchenRunStarted, RecipeNotFound } from '../src/Kitchen/AskKitchen.command.ts';
 import { BatchNotFound } from '../src/Kitchen/BatchNotFound.rejection.ts';
 import { BatchCalledOff, CallOffBatch } from '../src/Kitchen/CallOffBatch.command.ts';
 import { BatchConfirmed, ConfirmBatch } from '../src/Kitchen/ConfirmBatch.command.ts';
 import { currentAt, draftAt } from '../src/Kitchen/Cooking.state.ts';
 import type { CookingSession } from '../src/Kitchen/CookingSession.ts';
+import { Cooking } from '../src/Kitchen/Cooking.aggregate.ts';
 import { CookingSheet } from '../src/Kitchen/CookingSheet.view.ts';
-import { BatchDrafted } from '../src/Kitchen/DraftBatch.command.ts';
+import { BatchDrafted, DraftBatch } from '../src/Kitchen/DraftBatch.command.ts';
 import { RunEnded } from '../src/Kitchen/EndRun.command.ts';
 import { RunFailed } from '../src/Kitchen/FailRun.command.ts';
 import { KitchenRun } from '../src/Kitchen/KitchenRun.aggregate.ts';
 import { KitchenRunId } from '../src/Kitchen/KitchenRun.id.ts';
+import { PlacingBoxes, PlacingBoxesLive } from '../src/Kitchen/PlacingBoxes.policy.ts';
 import { ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItem.command.ts';
 import { RunRestarted } from '../src/Kitchen/RestartRun.command.ts';
 import { PantrySet } from '../src/Kitchen/SetPantry.command.ts';
+import { ShoppingList } from '../src/Kitchen/ShoppingList.aggregate.ts';
 import { StartOver } from '../src/Kitchen/StartOver.command.ts';
 import { ShoppingItemsAdded } from '../src/Kitchen/StockUp.command.ts';
 import { PartWritten } from '../src/Kitchen/WritePart.command.ts';
@@ -48,6 +53,7 @@ import {
   storyWith,
   toldBatch,
 } from './Kitchen.fixtures.ts';
+import { toldLate } from './told-late.ts';
 
 const wednesday = dayOf(sam, '2026-12-23');
 const runId = KitchenRunId.make('sam.b-1');
@@ -70,16 +76,16 @@ const confirmed = BatchConfirmed.make({ batch: session, language: 'fr' });
 const confirm = ConfirmBatch.make({ person: sam, batchId: 'b-1', language: 'fr' });
 const callOff = CallOffBatch.make({ person: sam, batchId: 'b-1' });
 
-const boxed = ({ mealType, recipe: index, storage }: BatchBox) => {
+const boxed = ({ mealType, recipe: index, storage }: BatchBox, batchId = 'b-1') => {
   const recipe = dishes.recipes[index];
   if (recipe === undefined) throw new RangeError('no such dish');
-  const plan = boxPlan({ batchId: 'b-1', recipe, storage, language: 'fr' });
+  const plan = boxPlan({ batchId, recipe, storage, language: 'fr' });
   return MealPlanned.make({ plan: { ...plan, mealType, doneMealId: null } });
 };
 const boxesOn = (day: DayId) =>
   Arr.map(
     Arr.filter(session.boxes, ({ date }) => dayOf(sam, date) === day),
-    boxed,
+    (box) => boxed(box),
   );
 
 const line = { checked: false, plannedFor: null, weekId: null, batchId: 'b-1' };
@@ -110,6 +116,17 @@ const underWay = [
 ] as const;
 
 const asked = (id: string) => QuestionReserved.make({ runId: `kitchen/${id}`, week: '2026-12-21' });
+
+/** A session, its days and its list, with nobody to write one. */
+class Placing extends Domain.Model('Placing', {
+  aggregates: [Cooking, Day, ShoppingList],
+  policies: [PlacingBoxes],
+  rewrites: [DeleteCooking],
+}) {}
+
+/** What puts the boxes there is told of a session only once this was done. */
+const placing = <E, R>(meanwhile: Effect.Effect<unknown, E, R>) =>
+  Story.make(Placing, { layer: toldLate({ policy: PlacingBoxes, live: PlacingBoxesLive, meanwhile }) });
 
 describe('a cooking session', () => {
   it.effect('is written dish by dish, then proposed, with nothing planned', () => {
@@ -207,6 +224,52 @@ describe('a cooking session', () => {
       }),
     ),
   );
+
+  it.effect('puts nothing anywhere when who said yes was forgotten before it could', () => {
+    const forget = Cooking.use((cookings) => cookings.rewrite(sam, DeleteCooking.make()));
+    return placing(forget)(
+      asSam,
+      Story.given(cooking, drafted),
+      Story.when(confirm),
+      Story.state(cooking, Cooking.definition.initial),
+      Story.then(Day.ref(tuesday)),
+      Story.then(Day.ref(wednesday)),
+      Story.then(shopping),
+    );
+  });
+
+  it.effect('still finds its days when another was said yes to before it could', () => {
+    const { minutes, recipes, steps } = session;
+    const first = { ...session, shopping: [] };
+    const slots = [{ date: '2026-12-28', mealType: 'lunch' }] as const;
+    const second = {
+      ...first,
+      id: 'b-2',
+      writtenBy: 'b-2',
+      slots,
+      boxes: dealBoxes({ recipes, slots, cookDate }),
+    };
+    const plan = { recipes, steps, shopping: [] };
+    const draft = DraftBatch.make({ person: sam, batchId: 'b-2', minutes, request: { ...request, slots }, plan });
+    const yes = ConfirmBatch.make({ person: sam, batchId: 'b-2', language: 'fr' });
+    const another = Cooking.use((cookings) =>
+      Effect.andThen(cookings.send(draft, { commandId: 'draft' }), cookings.send(yes, { commandId: 'yes' })),
+    );
+    return placing(another)(
+      asSam,
+      Story.given(cooking, BatchDrafted.make({ batch: first })),
+      Story.when(confirm),
+      Story.then(
+        cooking,
+        BatchConfirmed.make({ batch: first, language: 'fr' }),
+        BatchDrafted.make({ batch: second }),
+        BatchConfirmed.make({ batch: second, language: 'fr' }),
+      ),
+      Story.then(Day.ref(tuesday), ...boxesOn(tuesday)),
+      Story.then(Day.ref(wednesday), ...boxesOn(wednesday)),
+      Story.then(Day.ref(dayOf(sam, '2026-12-28')), ...Arr.map(second.boxes, (box) => boxed(box, 'b-2'))),
+    );
+  });
 
   it.effect('called off with a box eaten, leaves that one and the shopping', () =>
     story(
