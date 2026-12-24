@@ -315,12 +315,14 @@ const Hero = (
         id: "photo",
         onPress: Message.PressedPhoto(),
       })
-        .prop(
-          "accessibilityLabel",
-          count > 1
-            ? t(language, "logging.meal.photosLabel", { count })
-            : t(language, "logging.productScreen.enlarge")
-        )
+        .props({
+          accessibilityLabel:
+            count > 1
+              ? t(language, "logging.meal.photosLabel", { count })
+              : t(language, "logging.productScreen.enlarge"),
+          // A drawing leads nowhere.
+          accessible: photo !== undefined,
+        })
         .children(
           photo === undefined
             ? DishArt(h, { mealType, radius: 0, size: HERO - 40, title })

@@ -9,12 +9,13 @@ it("names each macro in the language it is asked for", () => {
       key,
       label("en"),
       label("fr"),
+      short("en"),
       short("fr"),
     ])
   ).toStrictEqual([
-    ["protein", "Protein", "Protéines", "Prot"],
-    ["carb", "Carbs", "Glucides", "Gluc"],
-    ["fat", "Fat", "Lipides", "Lip"],
-    ["fiber", "Fiber", "Fibres", "Fibres"],
+    ["protein", "Protein", "Protéines", "Prot.", "Prot."],
+    ["carb", "Carbs", "Glucides", "Carbs", "Gluc."],
+    ["fat", "Fat", "Lipides", "Fat", "Lip."],
+    ["fiber", "Fiber", "Fibres", "Fiber", "Fibres"],
   ]);
 });

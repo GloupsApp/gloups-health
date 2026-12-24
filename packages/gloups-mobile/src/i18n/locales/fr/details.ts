@@ -108,13 +108,13 @@ export const details: Messages<typeof en> = {
   macros: {
     carb: {
       label: "Glucides",
-      short: "Gluc",
+      short: "Gluc.",
       what: "Le carburant du cerveau et de l'effort. Ce n'est pas un plafond à craindre : c'est ce qui reste une fois les protéines et les lipides posés.",
       where: "Pain, pâtes, riz, pommes de terre, fruits, sucre.",
     },
     fat: {
       label: "Lipides",
-      short: "Lip",
+      short: "Lip.",
       what: "Nécessaires aux hormones et à l'absorption des vitamines A, D, E et K. Descendre trop bas se paie, même en perte de poids.",
       where: "Huile, beurre, fromage, oléagineux, avocat, poisson gras.",
     },
@@ -127,7 +127,7 @@ export const details: Messages<typeof en> = {
     },
     protein: {
       label: "Protéines",
-      short: "Prot",
+      short: "Prot.",
       what: "Elles réparent le muscle et calent la faim. C'est le macro à ne pas rater quand tu perds du poids : c'est lui qui décide si tu perds du gras ou du muscle.",
       where: "Viande, poisson, œufs, laitages, légumineuses, tofu.",
     },
