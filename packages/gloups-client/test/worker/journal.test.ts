@@ -2,27 +2,35 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
 import * as Test from '@alchemy.run/test/Bun';
 import { dayOf } from '@gloups/domain/Day/Day.id';
+import { PlanMeal } from '@gloups/domain/Day/PlanMeal.command';
 import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import type { ShoppingState } from '@gloups/domain/Kitchen/Shopping.state';
+import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
 import { PersonId } from '@gloups/domain/Person.id';
+import { addDays } from '@gloups/domain/rules/calendar';
+import { planOf } from '@gloups/domain/rules/planned';
 import * as Alchemy from 'alchemy';
 import { expect } from 'bun:test';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
+import * as Equal from 'effect/Equal';
 import * as Fiber from 'effect/Fiber';
 import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
+import * as Rec from 'effect/Record';
 import * as Redacted from 'effect/Redacted';
 import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 
 import { Outbox } from '../../src/Outbox.ts';
+import { shownShopping } from '../../src/overlay.ts';
 import { signedIn } from '../../src/phone.ts';
 import { PhotoFiles, PhotoUnreadable } from '../../src/photos.ts';
-import { SavedDay } from '../../src/saved.ts';
+import { SavedDay, SavedShopping } from '../../src/saved.ts';
 import { logged, rice } from '../fixtures.ts';
 import JournalProbe from './journal.worker.ts';
 
@@ -67,6 +75,7 @@ const works = <A, E>(name: string, body: Effect.Effect<A, E, Scope.Scope>) =>
 const sam = PersonId.make('0b8f6a44-9f0e-4d51-8f0b-2f4f0b6f3f11');
 const alex = PersonId.make('1c9f6a44-9f0e-4d51-8f0b-2f4f0b6f3f22');
 const monday = dayOf(sam, '2026-12-21');
+const wednesday = dayOf(sam, '2026-12-23');
 
 /** How much rice the day holds, null when it holds no meal. */
 const riceOf = (result: AsyncResult.AsyncResult<typeof SavedDay.success.Type, unknown>) =>
@@ -104,6 +113,76 @@ works(
       const { dropped, entries } = yield* outbox.current;
       expect([dropped.length, Arr.filter(entries, ({ committed }) => committed === null).length]).toEqual([0, 0]);
     }).pipe(Effect.provide(phoneOf({ person: sam })));
+  }),
+);
+
+works(
+  'a dish planned in the place of another leaves on every phone the list the first one showed',
+  Effect.gen(function* () {
+    const dish = (title: string, names: readonly string[]) => ({
+      plan: PlanMeal.make({ day: wednesday, mealType: 'dinner', plan: planOf({ title, totalKcal: 500 }) }),
+      needs: StockUp.make({
+        person: sam,
+        lines: Arr.map(names, (name) => ({ name, quantity: null, alternative: null, usedFor: null })),
+        plannedFor: { date: '2026-12-23', mealType: 'dinner', title },
+        batchId: null,
+        weekId: null,
+      }),
+    });
+    const stew = dish('Stew', ['Lentils', 'Carrots']);
+    const soup = dish('Soup', ['Carrots', 'Leeks']);
+    const writes = { 's-1': stew.plan, 's-2': stew.needs, 's-3': soup.plan, 's-4': soup.needs };
+    const first = yield* Layer.build(phoneOf({ person: sam }));
+    const other = yield* Layer.build(phoneOf({ person: sam }));
+
+    const shown = yield* Effect.gen(function* () {
+      const outbox = yield* Outbox;
+      const drafts = Arr.map(Rec.toEntries(writes), ([commandId, write], at) => ({
+        commandId,
+        at,
+        draft: { write },
+        uploaded: false,
+        sent: false,
+        tries: 0,
+        waitsUntil: null,
+        committed: null,
+      }));
+      const list = shownShopping({ person: sam, sheet: Option.none(), entries: drafts });
+      yield* Effect.forEach(drafts, ({ commandId, draft }) => outbox.add(draft, commandId), {
+        concurrency: 1,
+        discard: true,
+      });
+      yield* outbox.flush;
+      expect((yield* outbox.current).dropped).toEqual([]);
+      return list;
+    }).pipe(Effect.provide(first));
+    expect(Arr.map(shown.items, ({ id, name }) => [id, name])).toEqual([
+      ['s-4.0', 'Carrots'],
+      ['s-4.1', 'Leeks'],
+    ]);
+
+    const isShown = (list: ShoppingState) => Equal.equals(list, shown);
+    const list = yield* SavedShopping.changes({ person: sam }).pipe(
+      Stream.map((result) => result.pipe(AsyncResult.value, Option.flatMap(({ state }) => state))),
+      Stream.filter(Option.exists(isShown)),
+      Stream.runHead,
+      Effect.timeout('30 seconds'),
+      Effect.provide(other),
+    );
+    expect(Option.flatten(list)).toEqual(Option.some(shown));
+
+    // A week is the sheets of its seven days, all followed at once.
+    const week = Arr.makeBy(7, (n) => dayOf(sam, addDays('2026-12-21', n)));
+    const plans = yield* Effect.forEach(week, (day) => SavedDay.get({ day }), { concurrency: 'unbounded' }).pipe(
+      Effect.map(
+        Arr.map(({ state }) =>
+          Option.match(state, { onNone: () => [], onSome: (day) => Arr.map(day.plans, ({ title }) => title) }),
+        ),
+      ),
+      Effect.timeout('30 seconds'),
+      Effect.provide(other),
+    );
+    expect(plans).toEqual([[], [], ['Soup'], [], [], [], []]);
   }),
 );
 

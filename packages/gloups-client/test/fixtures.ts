@@ -2,6 +2,7 @@ import { AskEstimate } from '@gloups/domain/Day/AskEstimate.command';
 import { dayOf } from '@gloups/domain/Day/Day.id';
 import { LogMeal } from '@gloups/domain/Day/LogMeal.command';
 import { PersonId } from '@gloups/domain/Person.id';
+import type { Favorite } from '@gloups/domain/rules/favorite';
 import type { Food } from '@gloups/domain/rules/meal';
 
 export const sam = PersonId.make('sam');
@@ -19,6 +20,15 @@ export const food = ({ kcal, name }: { readonly name: string; readonly kcal: num
 });
 export const rice = food({ name: 'Rice', kcal: 130 });
 export const chicken = food({ name: 'Chicken', kcal: 200 });
+
+/** A meal of rice, as someone pins it. */
+export const copyOf = (title: string): Omit<Favorite, 'id'> => ({
+  kind: 'meal',
+  title,
+  items: [{ name: rice.name, hidden: false, portion: rice.portion }],
+  sourceMealId: null,
+  sourceItemId: null,
+});
 
 export const logged = (said: Partial<LogMeal> & Pick<LogMeal, 'mealId'>) =>
   LogMeal.make({

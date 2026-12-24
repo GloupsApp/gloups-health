@@ -11,7 +11,7 @@ import * as Query from 'effect/ui/Query';
 import { GloupsUI } from './GloupsUI.ts';
 import { Outbox } from './Outbox.ts';
 import { SAVED_WITHIN } from './storage.ts';
-import { bodyStream, dayStream } from './Write.ts';
+import { bodyStream, dayStream, favoritesStream, shoppingStream } from './Write.ts';
 
 /** The entry's values, ending as it fails. A failure still being looked into again is not one yet. */
 const valuesOf = <A, E, R>(changes: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>) =>
@@ -102,5 +102,64 @@ export class SavedMe extends Query.StreamService<SavedMe>()('gloups/SavedMe', {
 }) {
   static readonly layer = SavedMe.toLayer(({ person }) =>
     followed(GloupsUI.Me.changes({ key: person }), SavedMe.peek({ person })),
+  );
+}
+
+/** The shopping list, and what is always at home. */
+export class SavedShopping extends Query.StreamService<SavedShopping>()('gloups/SavedShopping', {
+  args: { person: PersonId },
+  success: GloupsUI.ShoppingSheet.SnapshotSchema,
+  error: GloupsUI.ShoppingSheet.error,
+  persist: true,
+}) {
+  static readonly layer = SavedShopping.toLayer(
+    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+      followed(GloupsUI.ShoppingSheet.changes({ key: person }), SavedShopping.peek({ person })).pipe(
+        tellingOutbox(outbox, shoppingStream(person)),
+      ),
+    ),
+  );
+}
+
+/** What the person pinned. */
+export class SavedFavorites extends Query.StreamService<SavedFavorites>()('gloups/SavedFavorites', {
+  args: { person: PersonId },
+  success: GloupsUI.FavoriteList.SnapshotSchema,
+  error: GloupsUI.FavoriteList.error,
+  persist: true,
+}) {
+  static readonly layer = SavedFavorites.toLayer(
+    Effect.map(Outbox, (outbox) => ({ person }: { readonly person: PersonId }) =>
+      followed(GloupsUI.FavoriteList.changes({ key: person }), SavedFavorites.peek({ person })).pipe(
+        tellingOutbox(outbox, favoritesStream(person)),
+      ),
+    ),
+  );
+}
+
+/** The cooking sessions, for whoever cooks with no network. `draftAt` and `currentAt` say what still counts. */
+export class SavedCooking extends Query.StreamService<SavedCooking>()('gloups/SavedCooking', {
+  args: { person: PersonId },
+  success: GloupsUI.CookingSheet.SnapshotSchema,
+  error: GloupsUI.CookingSheet.error,
+  persist: true,
+}) {
+  static readonly layer = SavedCooking.toLayer(({ person }) =>
+    followed(GloupsUI.CookingSheet.changes({ key: person }), SavedCooking.peek({ person })),
+  );
+}
+
+/**
+ * What the person eats again and again, with all that a repeat needs. It says
+ * nothing of what waits: the outbox cannot know when it has caught up.
+ */
+export class SavedHabits extends Query.StreamService<SavedHabits>()('gloups/SavedHabits', {
+  args: { person: PersonId },
+  success: GloupsUI.Habits.SnapshotSchema,
+  error: GloupsUI.Habits.error,
+  persist: true,
+}) {
+  static readonly layer = SavedHabits.toLayer(({ person }) =>
+    followed(GloupsUI.Habits.changes({ key: person }), SavedHabits.peek({ person })),
   );
 }

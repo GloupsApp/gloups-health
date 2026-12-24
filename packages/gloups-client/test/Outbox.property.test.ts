@@ -10,9 +10,8 @@ import * as Schema from 'effect/Schema';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { shownBody, shownDay } from '../src/overlay.ts';
 import { draftOf, tags } from './drafts.ts';
-import { type Held, hold, onServer } from './held.ts';
+import { type Held, hold, onServer, shownOver, undated } from './held.ts';
 import { monday, sam, tuesday } from './fixtures.ts';
 import { answers, makePhone, Server, summary, type Trouble } from './phone.ts';
 
@@ -44,7 +43,8 @@ const isAccident = (what: Step['what']): what is (typeof accidents)[number] => A
 /** Writes on different meals can land in another order than they were made in. */
 const sorted = <A, B>(items: readonly A[], by: (item: A) => B, order: Order.Order<B>): A[] =>
   Arr.sort(items, Order.mapInput(order, by));
-const inOrder = ({ body, monday: one, tuesday: two }: Held) => {
+const inOrder = (held: Held) => {
+  const { body, monday: one, tuesday: two, ...lists } = undated(held);
   const day = ({ meals, plans, reading, fasted, hunger }: DayState) => ({
     hunger,
     meals: sorted(meals, ({ id }) => id, Order.String),
@@ -54,6 +54,7 @@ const inOrder = ({ body, monday: one, tuesday: two }: Held) => {
   });
   const { activity, deleted, weighIns, ...rest } = body;
   return {
+    ...lists,
     monday: day(one),
     tuesday: day(two),
     body: {
@@ -69,14 +70,20 @@ const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
   const api = yield* GloupsApi.Client;
   const phone = yield* makePhone;
 
-  const look = Effect.gen(function* () {
-    const sheet = <State>({ cursor, state }: { readonly cursor: number; readonly state: State | null }) =>
-      Option.some({ cursor, state: Option.fromNullishOr(state) });
-    const one = yield* api.DaySheet.snapshot(monday);
-    const two = yield* api.DaySheet.snapshot(tuesday);
-    const body = yield* api.BodySheet.snapshot(sam);
-    return { monday: sheet(one), tuesday: sheet(two), body: sheet(body) };
+  const sheet = <State>({ cursor, state }: { readonly cursor: number; readonly state: State | null }) => ({
+    cursor,
+    state: Option.fromNullishOr(state),
   });
+  const look = Effect.all(
+    {
+      monday: Effect.map(api.DaySheet.snapshot(monday), sheet),
+      tuesday: Effect.map(api.DaySheet.snapshot(tuesday), sheet),
+      body: Effect.map(api.BodySheet.snapshot(sam), sheet),
+      shopping: Effect.map(api.ShoppingSheet.snapshot(sam), sheet),
+      favorites: Effect.map(api.FavoriteList.snapshot(sam), sheet),
+    },
+    { concurrency: 1 },
+  );
   let sheets = yield* look;
   let count = 0;
   const broken = new Set<string>();
@@ -91,18 +98,14 @@ const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
   };
 
   const live = Effect.fnUntraced(function* (outbox: Outbox['Service'], todo: readonly Step[]) {
-    const shown = Effect.map(outbox.current, ({ entries }): Held => ({
-      monday: shownDay({ day: monday, sheet: sheets.monday, entries }),
-      tuesday: shownDay({ day: tuesday, sheet: sheets.tuesday, entries }),
-      body: shownBody({ person: sam, sheet: sheets.body, entries }),
-    }));
+    const shown = Effect.map(outbox.current, ({ entries }) => shownOver({ sheets, entries }));
     const lookAgain = Effect.gen(function* () {
       sheets = yield* look;
-      const cursors = Option.all(sheets);
-      if (Option.isNone(cursors)) return;
-      yield* outbox.seen(`Day/${monday}`, cursors.value.monday.cursor);
-      yield* outbox.seen(`Day/${tuesday}`, cursors.value.tuesday.cursor);
-      yield* outbox.seen(`Body/${sam}`, cursors.value.body.cursor);
+      yield* outbox.seen(`Day/${monday}`, sheets.monday.cursor);
+      yield* outbox.seen(`Day/${tuesday}`, sheets.tuesday.cursor);
+      yield* outbox.seen(`Body/${sam}`, sheets.body.cursor);
+      yield* outbox.seen(`ShoppingList/${sam}`, sheets.shopping.cursor);
+      yield* outbox.seen(`Favorites/${sam}`, sheets.favorites.cursor);
     });
 
     for (const [at, { choice, isMonday, what }] of todo.entries()) {
@@ -110,7 +113,7 @@ const useApp = Effect.fnUntraced(function* (steps: readonly Step[]) {
       if (!isAccident(what)) {
         const day = isMonday ? monday : tuesday;
         const state = isMonday ? before.monday : before.tuesday;
-        const draft = draftOf[what]({ day, state, body: before.body, fresh: `n-${count}`, choice });
+        const draft = draftOf[what]({ ...before, day, state, fresh: `n-${count}`, choice });
         if (draft !== null) yield* outbox.add(draft, `c-${count}`);
         count += 1;
         continue;

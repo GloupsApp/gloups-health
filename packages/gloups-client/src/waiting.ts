@@ -6,7 +6,7 @@ import * as Query from 'effect/ui/Query';
 import { Outbox, OutboxState } from './Outbox.ts';
 import { Draft } from './Write.ts';
 
-/** What waits on this phone, for `shownDay`, `shownBody` and the banner. */
+/** What waits on this phone, for the `shown…` functions and the banner. */
 export class Waiting extends Query.StreamService<Waiting>()('gloups/Waiting', { success: OutboxState }) {
   static readonly layer = Waiting.toLayer(Effect.map(Outbox, ({ changes }) => () => changes));
 }

@@ -5,6 +5,14 @@ import { Day } from '@gloups/domain/Day/Day.aggregate';
 import { NoteHunger } from '@gloups/domain/Day/NoteHunger.command';
 import { RemoveMealItem } from '@gloups/domain/Day/RemoveMealItem.command';
 import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
+import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
+import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
+import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
+import { Favorites } from '@gloups/domain/Kitchen/Favorites.aggregate';
+import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
+import { ShoppingList } from '@gloups/domain/Kitchen/ShoppingList.aggregate';
+import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
+import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { Unauthorized } from '@gloups/domain/Session.middleware';
 import { Throttled } from '@gloups/domain/Throttle.middleware';
 import { describe, expect, it } from '@effect/vitest';
@@ -17,7 +25,7 @@ import * as Rec from 'effect/Record';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { asked, logged, monday, sam } from './fixtures.ts';
+import { asked, copyOf, logged, monday, sam } from './fixtures.ts';
 import { answers, eventually, makePhone, resembles, restore, Server, stored, subscribed, summary } from './phone.ts';
 
 const resized = (mealId: string, quantity = 200) => ({
@@ -364,6 +372,93 @@ describe('a write someone gives up', () => {
         phone.network.trouble = () => null;
         yield* outbox.flush;
         yield* resembles(mondayMeals, [{ id: 'm-1', items: [{ portion: { quantity: 200 } }, {}] }]);
+      }),
+    ),
+  );
+});
+
+describe('the shopping list', () => {
+  const add = (itemId: string) => ({
+    write: AddShoppingItem.make({ person: sam, itemId, name: `Line ${itemId}`, quantity: null }),
+  });
+  const tick = (itemId: string) => ({ write: CheckShoppingItem.make({ person: sam, itemId, checked: true }) });
+  const emptied = { write: ClearShopping.make({ person: sam, onlyChecked: false }) };
+  const stocked = {
+    write: StockUp.make({
+      person: sam,
+      lines: [{ name: 'Cod', quantity: null, alternative: null, usedFor: null }],
+      plannedFor: null,
+      batchId: null,
+      weekId: null,
+    }),
+  };
+  const listed = Effect.gen(function* () {
+    const lists = yield* ShoppingList;
+    return Arr.map((yield* lists.get(sam)).items, ({ checked, id }) => [id, checked]);
+  });
+
+  phoneTest('takes its writes in the order they were made, even when the server broke on one', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        let isBroken = true;
+        phone.network.trouble = (_, id) => (id === 'c-1' && isBroken ? 'defect' : null);
+        yield* addAll(outbox, { 'c-1': add('i-1'), 'c-2': emptied, 'c-3': add('i-2'), 'c-4': hungry });
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2', 'c-3'], dropped: [] });
+        isBroken = false;
+        yield* TestClock.adjust('1 minute');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        yield* answers(listed, [['i-2', false]]);
+      }),
+    ),
+  );
+
+  phoneTest('loses with a write given up what was done to its lines, and nothing else', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, {
+          'c-1': add('i-1'),
+          'c-2': tick('i-1'),
+          'c-3': stocked,
+          'c-4': tick('c-3.0'),
+          'c-5': add('i-2'),
+          'c-6': tick('i-2'),
+        });
+        yield* outbox.forget('c-1');
+        yield* answers(summary(outbox), { waiting: ['c-3', 'c-4', 'c-5', 'c-6'], dropped: [] });
+        yield* outbox.forget('c-3');
+        yield* answers(summary(outbox), { waiting: ['c-5', 'c-6'], dropped: [] });
+        phone.network.trouble = () => null;
+        yield* outbox.flush;
+        yield* answers(listed, [['i-2', true]]);
+      }),
+    ),
+  );
+});
+
+describe('a favourite', () => {
+  const uses = (favoriteId: string, times: number) => ({
+    write: UseFavorite.make({ person: sam, favoriteId }),
+    uses: times,
+  });
+  const pin = (id: string) => ({ write: PinFavorite.make({ person: sam, favorite: { ...copyOf('Rice'), id } }) });
+
+  phoneTest('is pinned and used with no network, each use once though an answer was lost', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.network.trouble = () => 'away';
+        yield* addAll(outbox, { 'c-1': pin('f-1'), 'c-2': uses('f-1', 0), 'c-3': pin('f-2'), 'c-4': uses('f-2', 0) });
+        yield* outbox.forget('c-3');
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+        let losses = 2;
+        phone.network.trouble = () => (losses-- > 0 ? 'lost reply' : null);
+        yield* outbox.flush;
+        yield* outbox.flush;
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: [], dropped: [] });
+        const favorites = yield* Favorites;
+        yield* resembles(favorites.get(sam), { favorites: [{ id: 'f-1', uses: 1 }] });
       }),
     ),
   );
