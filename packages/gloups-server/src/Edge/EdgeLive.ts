@@ -1,8 +1,8 @@
 import { AgentNotConnected, EdgeApi, SignedInPerson } from '@gloups/contracts';
 import { PersonId } from '@gloups/domain/Person.id';
 import * as Http from 'alchemy/Http';
-import { Effect, Layer } from 'effect';
-import { HttpRouter, HttpServerResponse } from 'effect/http';
+import { ByteSize, Effect, Layer } from 'effect';
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { SignedWebhookLive, StoreEvents } from '../Billing/StoreEvents.ts';
 import { AgentGrants } from '../Identity/AgentGrants.ts';
@@ -45,6 +45,12 @@ const EventsEdge = HttpApiBuilder.group(
   }),
 );
 
+/**
+ * All that is not a photo is a few lines. A body is read whole before anyone
+ * looks at who sent it, and the requests of a Worker share its memory.
+ */
+const SmallBodies = Layer.succeed(HttpServerRequest.MaxBodySize, ByteSize.kibibytes(64));
+
 /** The policy lives on the website. Older apps still open this address. */
 const Privacy = HttpRouter.add(
   'GET',
@@ -59,7 +65,10 @@ const Privacy = HttpRouter.add(
  */
 export const EdgeLive = Layer.mergeAll(
   HttpApiBuilder.layer(EdgeApi).pipe(
-    Layer.provide([AgentsEdge, CatalogueEdge, EventsEdge, PhotosEdge, StoreEvents]),
+    Layer.provide([
+      Layer.mergeAll(AgentsEdge, CatalogueEdge, EventsEdge, StoreEvents).pipe(Layer.provide(SmallBodies)),
+      PhotosEdge,
+    ]),
     Layer.provide([RateLimitLive, SignedInLive, SignedWebhookLive]),
   ),
   Fallback,

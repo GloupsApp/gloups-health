@@ -420,6 +420,15 @@ describe('anyone', () => {
     }),
   );
 
+  run('is not listened to for longer than what they may say takes', () =>
+    Effect.gen(function* () {
+      const long = { ...body, more: Str.repeat('x', 70_000) };
+      yield* gives(statusOf('POST', '/api/telemetry/mobile', { json: long }), 413);
+      const headers = { authorization: STORE_SECRET };
+      yield* gives(statusOf('POST', '/billing/webhook', { headers, json: long }), 413);
+    }),
+  );
+
   run('is sent to the policy on the website', () =>
     Effect.gen(function* () {
       const moved = yield* send('GET', '/privacy');
