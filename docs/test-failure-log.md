@@ -10,10 +10,13 @@ When a test fails, it either caught something or it didn't:
 - **Change detector**: the code was right, and the test failed only because it
   restates the implementation: a snapshot, a mock call order, a copy string, or
   a private shape. The fix is in the test.
+- **Tool fault**: the code and the test were both right, and what runs them
+  failed: a simulator, a runner, a download. The fix is in the setup.
 
 ## After 2026-12-24
 
-1. Delete each test file whose rows are all change detectors.
+1. Delete each test file whose rows are all change detectors. A tool fault says
+   nothing about the test, so skip those rows, and keep a file that has no other.
 2. Add the pattern those files share to [`AGENTS.md`](../AGENTS.md) as banned,
    so new tests don't repeat it.
 3. Keep every test for authorization, privacy, migrations or concurrency, even
@@ -88,3 +91,12 @@ When a test fails, it either caught something or it didn't:
 | 2026-12-24 | `packages/gloups-ai/test/engine/capture.test.ts`                     | keeps what a call is made through, and not the span it was built in                                   | Change detector   | It counted three services. Claude's client is now inside `Models`, so there are two.                                                                             |
 | 2026-12-24 | `packages/gloups-server/test/worker/settings.test.ts`                | a deploy of production without its secrets stops before anything is created, and names them           | Change detector   | Production no longer needs the key of Claude, unless Claude answers.                                                                                             |
 | 2026-12-24 | `packages/gloups-server/test/worker/agents.test.ts`                  | leaves one trace a call, down to the day it writes on                                                 | Caught regression | The agents' server, now built by the first request, kept that request's context: when it named a session, no later call left a trace. It keeps the Worker's own. |
+| Date       | Test file                                                            | Test                                                                                                  | Kind              | Why                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------   |
+| Date       | Test file                                                            | Test                                                                                                  | Kind              | Why                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------   |
+| Date       | Test file                                                            | Test                                                                                                  | Kind              | Why                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------                        | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------             |
+| 2026-12-24 | `packages/gloups-server/test/worker/library.test.ts`                 | its deploy, before any test (`MigrationError`)                                                        | Tool fault        | Its deploy asked for one database through a workerd that stopped as it finished with another. One now outlives every deploy.                                     |
+| 2026-12-24 | `packages/gloups-server/test/worker/edge.test.ts`                    | its deploy, before any test (`BetterAuthMigrationError`)                                              | Tool fault        | The same as `library.test.ts`, between the accounts' migration and the library's.                                                                                |
+| 2026-12-24 | `packages/gloups-server/test/worker/worker.test.ts`                  | its deploy, before any test (`BetterAuthMigrationError`)                                              | Tool fault        | Most likely the same as `library.test.ts`. Its log keeps no line of the deploy to show it.                                                                       |

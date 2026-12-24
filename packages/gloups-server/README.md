@@ -310,7 +310,9 @@ bun run nx run @gloups/server:typecheck
 Most rules are tested in memory, in the domain. A test goes in `test/worker` when
 memory cannot show it: D1, R2, cookies, WebSockets, OAuth, telemetry.
 `test:worker` gives Alchemy an empty Cloudflare identity, so a mistake cannot
-reach the real account. Run it through that script.
+reach the real account. Run it through that script. The script also loads
+[`storage-owner.ts`](test/storage-owner.ts), without which a deploy can lose its
+local databases halfway.
 
 Bun's own compiler is not enough here: installing patches TypeScript with
 `@effect/tsgo`, which `typecheck` and the type-aware Effect rules of `lint` use.
