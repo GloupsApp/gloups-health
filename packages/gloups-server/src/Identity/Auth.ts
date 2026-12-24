@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { BetterAuth } from '@alchemy.run/better-auth';
 import { CloudflareD1 } from '@alchemy.run/better-auth/CloudflareD1';
-import { oauthProvider } from '@better-auth/oauth-provider';
 import { AGENT_SCOPES, type AgentScope, OFFLINE_ACCESS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gloups/contracts';
 import { PersonId } from '@gloups/domain/Person.id';
 import type { BetterAuthPlugin } from 'better-auth';
@@ -57,12 +56,14 @@ const inRequest = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
  * yes. Their tokens are opaque and kept as digests, bound to the MCP endpoint,
  * and refreshed rather than long-lived.
  */
-function agentAccess({ hash, resource, web }: {
+const agentAccess = Effect.fnUntraced(function* ({ hash, resource, web }: {
   readonly web: URL;
   readonly resource: string;
   /** How a token is kept. */
   readonly hash: (token: string) => Promise<string>;
 }) {
+  // A tenth of what the Worker would load at its start, which has a second to last.
+  const { oauthProvider } = yield* Effect.promise(() => import('@better-auth/oauth-provider'));
   return oauthProvider({
     loginPage: new URL('/sign-in', web).href,
     consentPage: new URL('/consent', web).href,
@@ -85,7 +86,7 @@ function agentAccess({ hash, resource, web }: {
     disableJwtPlugin: true,
     storeTokens: { hash },
   });
-}
+});
 
 /** One link per identity at a provider, which Better Auth checks before it writes but does not enforce. */
 const oneLinkPerIdentity: BetterAuthPlugin = {
@@ -172,10 +173,10 @@ const makeBetterAuth = Effect.fn('Auth.betterAuth')(function* (settings: Setting
   // The deploy makes the tables of what it finds here. A preview learns where
   // its web is only once both are deployed, and needs the agents' ones then.
   const deploying = globalThis.__ALCHEMY_RUNTIME__ !== true;
-  const agents = webUrl.pipe(
+  const agents = yield* webUrl.pipe(
     Option.orElse(() => (deploying ? Option.some(apiUrl) : Option.none())),
-    Option.map((web) => agentAccess({ web, resource, hash })),
     Option.toArray,
+    Effect.forEach((web) => agentAccess({ web, resource, hash }), { concurrency: 1 }),
   );
   const trusted = Arr.getSomes([
     Option.map(webUrl, (web) => web.origin),

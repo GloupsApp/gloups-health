@@ -48,6 +48,23 @@ export const routesTo = (address: string) =>
     return moved ? [{ pattern: `${new URL(address).hostname}/*` }] : [];
   }).pipe(Effect.orDie);
 
+/**
+ * How the code is put together, to start within the second Cloudflare gives.
+ * `start.test.ts` holds its size, and loads every file it makes.
+ */
+const FAST_START = {
+  preserveEntrySignatures: 'strict',
+  output: {
+    // By default each module is wrapped in a function that runs it on demand, which V8 reads twice.
+    strictExecutionOrder: false,
+    // Effect notes where each function is defined, by the hundred as the code loads. For the
+    // first of them in a file, workerd reads that whole file again to work out the line.
+    banner: 'globalThis.Object.defineProperty(globalThis.Error,"stackTraceLimit",{get(){},set(){},configurable:true});',
+    footer:
+      'globalThis.Object.defineProperty(globalThis.Error,"stackTraceLimit",{value:10,writable:true,enumerable:true,configurable:true});',
+  },
+} as const;
+
 /** Workers AI, asked for by whoever needs it: a Worker that asks for it is bound to the real account. */
 const workersAi = Effect.suspend(() => Cloudflare.Workers.AI().asEffect());
 
@@ -128,7 +145,9 @@ export default class GloupsWorker extends Cloudflare.Worker<GloupsWorker>()(
     const { stage } = yield* Alchemy.Stack;
     return {
       main: import.meta.url,
-      compatibility: { flags: ['nodejs_compat'], date: '2026-08-31' },
+      build: FAST_START,
+      // The older registry compiles at the start even the files that only a later `import()` loads.
+      compatibility: { flags: ['nodejs_compat', 'new_module_registry'], date: '2026-08-31' },
       // Cloudflare's own logs keep full addresses, and apply no allowlist.
       observability: { enabled: false },
       placement: EU_PLACEMENT,
