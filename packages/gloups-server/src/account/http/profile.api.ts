@@ -1,4 +1,4 @@
-import { DateTime, Effect, Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import {
   ADULT_AGE,
@@ -8,7 +8,9 @@ import {
   kitchenSchema,
   sexSchema,
   timeZoneSchema,
+  ageFromBirthYear,
   between,
+  integerAtLeast,
   integerBetween,
   list,
 } from '@gloups/contracts';
@@ -16,9 +18,12 @@ import { Authenticated, Throttled } from '../../http/middleware';
 import { QuotaState } from '../../http/schemas';
 import { BadRequestBody, UnauthorizedBody } from '../../http/errors';
 
-const Profile = Schema.Struct({
+export const Profile = Schema.Struct({
   sex: sexSchema,
-  birthYear: integerBetween(1920, DateTime.toDate(DateTime.nowUnsafe()).getFullYear() - ADULT_AGE),
+  // Asked of the clock each time: while a Worker loads, Cloudflare says it is 1970.
+  birthYear: integerAtLeast(1920).check(
+    Schema.makeFilter((year) => ageFromBirthYear(year) >= ADULT_AGE, { message: 'not_an_adult' }),
+  ),
   heightCm: integerBetween(100, 250),
   weightKg: between(30, 400),
   activityLevel: activityLevelSchema,
