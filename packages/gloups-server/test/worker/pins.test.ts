@@ -4,8 +4,9 @@ import * as Test from '@alchemy.run/test/Bun';
 import * as Alchemy from 'alchemy';
 import type { ResourceBinding, ResourceLike } from 'alchemy';
 import { tryFindProviderRegistrationByType } from 'alchemy/Provider';
+import type { StackServices } from 'alchemy/Stack';
 import { PlatformServices } from 'alchemy/Util/PlatformServices';
-import { Array as Arr, Cause, type Config, Effect, Exit, Option, Record as Rec, type Scope, String as Str } from 'effect';
+import { Array as Arr, Cause, type Config, Effect, Exit, type Layer, Option, Record as Rec, type Scope, String as Str } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import { configured, SECRETS } from '../stack.ts';
 
@@ -15,7 +16,7 @@ const {
   providers,
 }: {
   readonly gloups: Effect.Effect<unknown, Config.ConfigError, Scope.Scope>;
-  readonly providers: Parameters<typeof Alchemy.build>[0]['providers'];
+  readonly providers: Layer.Layer<never, never, StackServices>;
 } = await import(new URL('../../../../alchemy.run.ts', import.meta.url).pathname);
 
 /** All that a stage declares, by logical id. */
