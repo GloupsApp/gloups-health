@@ -504,6 +504,7 @@ for (const os of PLATFORMS) {
                   body: "Body",
                   data: { href: "/batch/session" },
                   sound: "default",
+                  threadIdentifier: "gloups.timers",
                   title: "Title",
                 },
                 identifier: "gloups.timer.2",

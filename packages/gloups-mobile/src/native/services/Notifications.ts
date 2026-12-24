@@ -40,6 +40,13 @@ export interface Alert extends Pick<
 
 const TIMER = "gloups.timer.";
 
+/**
+ * What the alerts of the timers are grouped under. Android 16 puts those of an
+ * app that names no group in one of its own, and only the first of them then
+ * rings: the second dish would burn in silence.
+ */
+const TIMERS = "gloups.timers";
+
 /** The alert of a timer, by the place of its step. */
 export const timerId = (step: number): string => `${TIMER}${step}`;
 
@@ -98,6 +105,7 @@ interface Scheduler {
       readonly body: string;
       readonly data: { readonly href: string };
       readonly sound?: "default";
+      readonly threadIdentifier?: string;
     },
     trigger:
       | {
@@ -285,7 +293,7 @@ const service = Layer.succeed(
           "at" in planned
             ? native.scheduleNotificationAsync(
                 id,
-                { ...content, sound: "default" },
+                { ...content, sound: "default", threadIdentifier: TIMERS },
                 {
                   type: "date",
                   timestamp: planned.at,
