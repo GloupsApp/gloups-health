@@ -1,6 +1,7 @@
 import * as Arr from 'effect/Array';
 import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
+import * as Order from 'effect/Order';
 import * as Rec from 'effect/Record';
 import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
@@ -51,6 +52,8 @@ const orNull = <S extends Schema.Constraint>(schema: S) =>
   Schema.NullOr(schema).pipe(Schema.catchDecoding(() => Effect.succeedSome(null)));
 
 const positive = Schema.Finite.check(Schema.isGreaterThan(0));
+
+export const MACROS = ['proteinG', 'carbG', 'fatG', 'fiberG', 'alcoholG'] as const;
 
 /** The figures an older version did not write yet. */
 const { alcoholG, fiberG, grams, ...portion } = Portion.fields;
@@ -154,6 +157,8 @@ export const TABLES = {
     totalKcal: Schema.Int,
     kcalLow: Schema.Int,
     kcalHigh: Schema.Int,
+    // A meal is the sum of its lines: these are read to be held against them.
+    ...Struct.pick(Portion.fields, MACROS),
     model: Meal.fields.model,
     scale: Meal.fields.scale,
     // The way back to what was served divides by both.
@@ -295,7 +300,12 @@ function rowsThatFail(rows: PersonRows, fits: (table: Table, raw: RawRow) => boo
   );
 }
 
-/** The rows of a person, or those that are not what they should be: another person's, or a value the model has no word for. */
+/**
+ * The rows of a person, or those that are not what they should be: another
+ * person's, or a value the model has no word for. Each table is in the order of
+ * its names: a database gives its rows in any, and the same person must always
+ * make the same events.
+ */
 export function readPerson(rows: PersonRows): Result.Result<Person, UnmappedRow[]> {
   const unmapped = rowsThatFail(
     rows,
@@ -303,7 +313,10 @@ export function readPerson(rows: PersonRows): Result.Result<Person, UnmappedRow[
       (raw['userId'] === undefined || raw['userId'] === rows.user['id']) &&
       Result.isSuccess(Schema.decodeUnknownResult(TABLES[table])(raw)),
   );
-  return unmapped.length > 0
-    ? Result.fail(unmapped)
-    : Result.mapError(Schema.decodeUnknownResult(PersonSchema)(rows), () => unmapped);
+  if (unmapped.length > 0) return Result.fail(unmapped);
+  const { user, ...tables } = rows;
+  const sorted = Rec.map(tables, (some, table) =>
+    Arr.sort(some, Order.mapInput(Order.String, (raw: RawRow) => nameOf(table, raw).id)),
+  );
+  return Result.mapError(Schema.decodeUnknownResult(PersonSchema)({ ...sorted, user }), () => unmapped);
 }

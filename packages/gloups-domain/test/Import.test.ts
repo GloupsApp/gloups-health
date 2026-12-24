@@ -4,6 +4,7 @@ import * as Arr from 'effect/Array';
 import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Num from 'effect/Number';
 import * as Order from 'effect/Order';
 import * as Rec from 'effect/Record';
 import * as Stream from 'effect/Stream';
@@ -22,7 +23,7 @@ import { byUse } from '../src/Kitchen/Favorites.state.ts';
 import { PersonId } from '../src/Person.id.ts';
 import { addDays } from '../src/rules/calendar.ts';
 import { daySummary } from '../src/rules/day.ts';
-import { totalsOf } from '../src/rules/meal.ts';
+import { type Portion, totalsOf } from '../src/rules/meal.ts';
 import { analysesState, questionsState } from '../src/rules/quota.ts';
 import { Session } from '../src/Session.middleware.ts';
 import { Throttle } from '../src/Throttle.middleware.ts';
@@ -41,8 +42,8 @@ const LEFT: Readonly<Partial<Record<keyof typeof golden.columns, readonly string
   user: ['email', 'emailVerified', 'name', 'image', 'updatedAt'],
   // There was one store, and there still is.
   subscription: ['provider'],
-  // Added up from the lines; and the name the phone gave a send, which is now the meal's own.
-  meal: ['proteinG', 'carbG', 'fatG', 'fiberG', 'alcoholG', 'requestId'],
+  // The name the phone gave a send, which is now the meal's own.
+  meal: ['requestId'],
   // No screen of the new app says which photo shows which food, or when it was taken.
   mealItem: ['photoId'],
   mealPhoto: ['takenAt'],
@@ -114,6 +115,15 @@ const figuresOf = ({ kcalHigh: _high, kcalLow: _low, ...figures }: Readonly<Reco
     'model', 'scale', 'scaleFactor', 'eatenShare',
   ]);
 
+/** An old meal with the macros of its lines: a scanned drink held its ethanol on its line alone. */
+const addedUp = <Meal extends { readonly items: readonly Portion[] }>(meal: Meal) => {
+  const { kcalHigh: _high, kcalLow: _low, totalKcal: _kcal, ...macros } = totalsOf({
+    items: Arr.map(meal.items, (portion) => ({ portion })),
+    spread: 0,
+  });
+  return { ...meal, ...macros };
+};
+
 describe.each([kept.ada, kept.bob] as const)('%s, brought in', (person) => {
   const old = golden.people[person];
 
@@ -136,6 +146,7 @@ describe.each([kept.ada, kept.bob] as const)('%s, brought in', (person) => {
         });
         expect<unknown>(file).toEqual({
           ...old.export,
+          meals: Arr.map(old.export.meals, addedUp),
           // What an older version left out is written out, as the old app read it.
           plannedMeals: Arr.map(old.export.plannedMeals, (plan) => ({
             ...plan,
@@ -162,10 +173,11 @@ describe.each([kept.ada, kept.bob] as const)('%s, brought in', (person) => {
             Effect.gen(function* () {
               const day = yield* days.get(dayOf(PersonId.make(person), date));
               const { adjustment, meals, planned, ...figures } = daySummary({ date, day, body, now });
-              const { adjustment: oldVerdict, meals: oldMeals, planned: oldPlans, ...oldFigures } = old.days[
+              const { adjustment: oldVerdict, meals: shown, planned: oldPlans, ...oldFigures } = old.days[
                 date as '2026-12-10'
               ];
-              expect(figures).toEqual(oldFigures);
+              const oldMeals = Arr.map(shown, addedUp);
+              expect(figures).toEqual({ ...oldFigures, alcoholG: Num.sumAll(Arr.map(oldMeals, ({ alcoholG }) => alcoholG)) });
               expect(adjustment).toEqual(oldVerdict === null ? null : Struct.omit(oldVerdict, ['id']));
               expect(Arr.map(planned, ({ title }) => title)).toEqual(Arr.map(oldPlans, ({ title }) => title));
               expect(Arr.map(meals, figuresOf)).toEqual(Arr.map(oldMeals, figuresOf));
@@ -173,9 +185,11 @@ describe.each([kept.ada, kept.bob] as const)('%s, brought in', (person) => {
                 expect(meal.eatenAt).toBe(Date.parse(was.eatenAt));
                 expect(Math.abs(meal.kcalLow - was.kcalLow)).toBeLessThanOrEqual(1);
                 expect(Math.abs(meal.kcalHigh - was.kcalHigh)).toBeLessThanOrEqual(1);
-                expect(Arr.map(meal.items, ({ id: _id, ...item }) => ({ ...item, unscaled: undefined }))).toEqual(
-                  Arr.map(was.items, Struct.omit(['id', 'photoId'])),
-                );
+                // The old server left the alternatives of a rescaled meal behind: they follow it now.
+                const left = meal.eatenShare === 1 && meal.scaleFactor === 1 ? [] : (['alternatives'] as const);
+                expect(
+                  Arr.map(meal.items, (item) => ({ ...Struct.omit(item, ['id', ...left]), unscaled: undefined })),
+                ).toEqual(Arr.map(was.items, Struct.omit(['id', 'photoId', ...left])));
               }
             }),
           { concurrency: 1, discard: true },
@@ -294,7 +308,7 @@ describe('ada, brought in', () => {
           { name: 'Riz', unit: 'g', saidQuantity: 200, realQuantity: 120, at: Date.parse('2026-12-09T12:00:00.000Z') },
           { name: 'Crème', unit: 'g', saidQuantity: 30, realQuantity: 0, at: Date.parse('2026-11-15T12:00:00.000Z') },
         ]);
-        expect(Arr.map(meals, ({ id }) => id)).toEqual(['photo', 'plate', 'evening', 'late', 'water', 'old']);
+        expect(Arr.map(meals, ({ id }) => id)).toEqual(['photo', 'plate', 'evening', 'beer', 'late', 'water', 'old']);
       }),
     ),
   );
@@ -323,14 +337,42 @@ describe('ada, brought in', () => {
         const api = yield* GloupsApi.Client;
         const day = dayOf(ada, '2026-12-10');
         // Half of it was left. All eaten after all, it counts twice as much, and the plate is still the smaller one.
-        yield* api.SetEatenShare({ day, mealId: 'photo', share: 'all' });
         const days = yield* Day;
+        const butter = (kcal: number) => ({ alternatives: [{ name: 'Beurre', kcal }] });
+        const before = yield* days.get(day);
+        expect(before.meals).toMatchObject([{ items: [{}, butter(156), {}] }]);
+        yield* api.SetEatenShare({ day, mealId: 'photo', share: 'all' });
         const { meals, plans } = yield* days.get(day);
-        expect(meals).toMatchObject([{ eatenShare: 1, scaleFactor: 1.42, items: [{ portion: { quantity: 300 } }, {}, {}] }]);
+        expect(meals).toMatchObject([
+          { eatenShare: 1, scaleFactor: 1.42, items: [{ portion: { quantity: 300 } }, butter(312), {}] },
+        ]);
         expect(Arr.map(plans, ({ doneMealId, mealType }) => [mealType, doneMealId])).toEqual([
           ['lunch', 'photo'],
           ['dinner', null],
         ]);
+
+        // On the plate as it was read, the other food counts what the model gave it, as it did on the old server.
+        yield* api.RescaleMeal({ day, mealId: 'photo', size: 'asIs' });
+        yield* api.SwapMealItem({ day, mealId: 'photo', itemId: 'photo.1', name: 'Beurre' });
+        const swapped = yield* days.get(day);
+        expect(swapped.meals).toMatchObject([{ items: [{}, { name: 'Beurre', portion: { kcal: 220 } }, {}] }]);
+      }),
+    ),
+  );
+
+  it.live('can still eat what she planned, once the meal it had become is gone', () =>
+    brought(ada, () =>
+      Effect.gen(function* () {
+        const api = yield* GloupsApi.Client;
+        const day = dayOf(ada, '2026-12-08');
+        const eatenAt = Date.parse('2026-12-08T11:30:00.000Z');
+        yield* api.EatPlanned({ from: day, to: day, mealId: 'again', eatenAt, mealType: 'lunch' });
+        const days = yield* Day;
+        const eaten = yield* days.get(day);
+        expect(eaten).toMatchObject({
+          meals: [{ id: 'again', title: 'Soupe' }],
+          plans: [{ mealType: 'lunch', doneMealId: 'again' }],
+        });
       }),
     ),
   );
@@ -408,10 +450,11 @@ describe('someone else, brought in', () => {
 describe('the events', () => {
   it.effect('are the same in whatever order the rows come', () =>
     Effect.gen(function* () {
-      const rows = rowsOf(ada);
-      const { coachMessage, mealItem, mealPhoto, shoppingItem } = rows;
-      const shuffled = Rec.map({ coachMessage, mealItem, mealPhoto, shoppingItem }, Arr.reverse);
-      const histories = yield* historiesOf({ ...rows, ...shuffled });
+      const kept = rowsOf(ada);
+      // A food added once another was taken out took the place of the last one.
+      const rows = { ...kept, mealItem: changed({ rows: kept.mealItem, id: 'photo-3', position: 1 }) };
+      const { user, ...tables } = rows;
+      const histories = yield* historiesOf({ user, ...Rec.map(tables, Arr.reverse) });
       const same = yield* historiesOf(rows);
       const byId = Order.mapInput(Order.String, ({ aggregate, id }: (typeof same)[number]) => `${aggregate}/${id}`);
       expect(Arr.sort(histories, byId)).toEqual(Arr.sort(same, byId));
@@ -507,6 +550,9 @@ describe('a row that does not fit', () => {
     ['a meal nobody finished reading', 'meal photo', (rows) => ({ meal: changed({ rows: rows.meal, id: 'photo', status: 'pending' }) })],
     ['a share of nothing', 'meal photo', (rows) => ({ meal: changed({ rows: rows.meal, id: 'photo', eatenShare: 0 }) })],
     ['a meal that is not the sum of its lines', 'meal photo', (rows) => ({ meal: changed({ rows: rows.meal, id: 'photo', totalKcal: 731 }) })],
+    ['a meal with more protein than its lines', 'meal photo', (rows) => ({ meal: changed({ rows: rows.meal, id: 'photo', proteinG: 99 }) })],
+    ['a meal with less ethanol than its lines, that was not scanned', 'meal beer', (rows) => ({ meal: changed({ rows: rows.meal, id: 'beer', source: 'manual' }) })],
+    ['a scanned drink with some other ethanol', 'meal beer', (rows) => ({ meal: changed({ rows: rows.meal, id: 'beer', alcoholG: 3 }) })],
     ['a meal without a line', 'meal water', (rows) => ({ mealItem: Arr.filter(rows.mealItem, ({ id }) => id !== 'water-1') })],
     ['a line of no meal', 'mealItem stray', (rows) => ({ mealItem: [...rows.mealItem, { ...rows.mealItem[0], id: 'stray', mealId: 'none' }] })],
     ["someone else's photo", 'mealPhoto p-1', (rows) => ({ mealPhoto: changed({ rows: rows.mealPhoto, id: 'p-1', key: 'bob/1.jpg' }) })],

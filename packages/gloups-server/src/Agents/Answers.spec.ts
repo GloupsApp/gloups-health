@@ -2,12 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import { daySummarySchema } from '@gloups/contracts';
 import { unknownBody } from '@gloups/domain/Body/Body.state';
 import { emptyDay } from '@gloups/domain/Day/Day.state';
+import { rescaledLine } from '@gloups/domain/Day/figures';
 import { newMeal } from '@gloups/domain/Day/Meal';
 import { PersonId } from '@gloups/domain/Person.id';
 import { daySummary } from '@gloups/domain/rules/day';
-import { declared } from '@gloups/domain/rules/meal';
+import { declared, eatenShares } from '@gloups/domain/rules/meal';
 import { planOf } from '@gloups/domain/rules/planned';
-import { Effect, Schema } from 'effect';
+import { Array as Arr, Effect, Schema } from 'effect';
 import { dayAnswer } from './Answers.ts';
 
 const person = PersonId.make('synthetic-person');
@@ -31,11 +32,19 @@ const meal = newMeal({
   photos: [`${person}/m-1/0.jpg`, `${person}/1757000000000-ab12.jpg`],
   foods: [rice],
 });
+/** Weighed in kilos, and most of it left: the share rounds to nothing, which the answer has no room for. */
+const pinch = newMeal({
+  ...meal,
+  id: 'm-2',
+  eatenAt: eatenAt + 60_000,
+  foods: [declared({ ...rice, portion: { ...rice.portion, quantity: 0.1, unit: 'kg' } })],
+});
+const left = { scaleFactor: 1, eatenShare: eatenShares.mostLeft };
 const summary = daySummary({
   date: DATE,
   day: {
     ...emptyDay,
-    meals: [meal],
+    meals: [meal, { ...pinch, ...left, items: Arr.map(pinch.items, rescaledLine(left)) }],
     plans: [
       { mealType: 'dinner', ...planOf({ title: 'Soup', totalKcal: 400, ingredients: [{ name: 'Leek', quantity: null, alternative: null }] }) },
       { mealType: 'lunch', ...planOf({ title: 'Rice', totalKcal: 230, doneMealId: 'm-1' }) },
@@ -67,8 +76,13 @@ describe('a day an agent reads', () => {
         kcalLow: 207,
         kcalHigh: 253,
       },
+      { id: 'm-2' },
     ]);
     expect(Bun.inspect(answer)).not.toContain(person);
+  }));
+
+  it('says some of a food was eaten when its share rounds to nothing', answered((answer) => {
+    expect(answer.meals?.[1]).toMatchObject({ eatenShare: 0.25, items: [{ quantity: 0.1, unit: 'kg', kcal: 58 }] });
   }));
 
   it('names what is planned by its day and its moment', answered((answer) => {

@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
 import { lineOn, rescaledLine, resizedLine, type Scaling, swappedLine } from '../src/Day/figures.ts';
+import { FoodInput } from '../src/Day/limits.ts';
 import type { DayLine } from '../src/Day/Meal.ts';
 import { eatenShares, scaleSizes } from '../src/rules/meal.ts';
 import { food, other, portion } from './Day.fixtures.ts';
@@ -33,6 +34,16 @@ const Answers = Schema.Array(
     }),
   ]),
 ).check(Schema.isMaxLength(8));
+
+/** What can be said of a line again and again, with no reason to it. */
+const Resizes = Schema.Array(
+  Schema.Struct({
+    quantity: Schema.Literals([1e-300, 1e-9, 0.1, 3, 10_000]),
+    unit: Schema.Literals(['g', 'piece']),
+    scaleFactor: Schema.Literals([scaleSizes.smaller, scaleSizes.asIs, scaleSizes.larger]),
+    eatenShare: Schema.Literals([eatenShares.all, eatenShares.mostLeft]),
+  }),
+).check(Schema.isMaxLength(12));
 
 const answered = (line: DayLine, answers: typeof Answers.Type) =>
   Arr.reduce(answers, { line, scaling: served }, (before, answer) => {
@@ -83,6 +94,23 @@ describe('a food changed on a meal already rescaled', () => {
     expect(line.portion).toMatchObject({ quantity: 100, grams: 100, kcal: 96 });
     expect(rescaledLine(line, served).portion).toMatchObject({ quantity: 200, grams: 200, kcal: 192 });
   });
+
+  it.effect.prop(
+    'never grows past what a meal can be logged with, however often it is resized',
+    { given: Line, resizes: Resizes },
+    ({ given: { carbG, kcal, proteinG, quantity }, resizes }) =>
+      Effect.sync(() => {
+        const first = lineOn({ ...apple, portion: { ...portion({ kcal, quantity }), proteinG, carbG } }, served);
+        const { line } = Arr.reduce(resizes, { line: first }, (before, { quantity: next, unit, ...scaling }) => ({
+          line: resizedLine(rescaledLine(before.line, scaling), { quantity: next, unit, scaling }),
+        }));
+        // Its share left is said back: what was served is the most there is.
+        const { alternatives, portion: whole } = rescaledLine(line, served);
+        const fits = Schema.is(Schema.Struct({ portion: FoodInput.fields.portion, alternatives: FoodInput.fields.alternatives }));
+        expect(fits({ portion: line.portion, alternatives: line.alternatives })).toBe(true);
+        expect(fits({ portion: whole, alternatives })).toBe(true);
+      }),
+  );
 
   it('keeps an unknown weight unknown', () => {
     const slice = { ...apple, portion: { ...portion({ kcal: 95, quantity: 1 }), grams: null } };
