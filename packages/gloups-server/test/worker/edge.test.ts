@@ -20,6 +20,7 @@ import {
   String as Str,
 } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
+import { GONE } from './edge.gone.ts';
 import EdgeProbe from './edge.worker.ts';
 import { pointsOf, type Received, spansOf, valueOf } from './telemetry.otlp.ts';
 
@@ -458,20 +459,6 @@ describe('an agent looking for its way in', () => {
 });
 
 describe('an app from before the rebuild', () => {
-  /** What it called: where its unsent meals go, and what lies beside the addresses that still answer. */
-  const GONE = [
-    'POST /analysis/text',
-    'POST /analysis/photo',
-    'POST /meals',
-    'POST /catalog/log',
-    'GET /catalog/barcode/3033710065967',
-    'GET /catalog/offline/manifest',
-    'GET /me',
-    'GET /days/2026-12-21',
-    'PATCH /meals/1',
-    'DELETE /me/agents/1',
-  ];
-
   // Its queue drops a meal on nearly any 4xx, and keeps it on a 503.
   run('is told to come back later, so it keeps its unsent meals', () =>
     Effect.gen(function* () {
