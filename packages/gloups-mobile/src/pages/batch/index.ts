@@ -478,7 +478,8 @@ const Answers = (
     h.view
       .style({
         flexDirection: "row",
-        gap: space.xxl,
+        columnGap: space.xxl,
+        flexWrap: "wrap",
         justifyContent: "center",
       })
       .children(

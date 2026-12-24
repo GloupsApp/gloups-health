@@ -771,7 +771,9 @@ const CoachPageNoDeps = Native.component({
               : undefined
           )
           .children(
-            largeText && compass,
+            // Over the turns: the page scrolls to its end, where the last
+            // answer has to be.
+            largeText && [compass, ByAi(h)],
             isKnown &&
               turns.length === 0 &&
               Text(h, "label", "inkSecondary")
@@ -821,8 +823,7 @@ const CoachPageNoDeps = Native.component({
                 },
               }),
             lost === false ? refusal : lost,
-            // Under the last answer, where the page scrolls to.
-            largeText && [suggestions, ByAi(h)]
+            largeText && suggestions
           ),
         Composer(h, {
           above: !largeText && suggestions,

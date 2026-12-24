@@ -79,14 +79,15 @@ export const BudgetCard = Native.component({
               .style(fill)
               .children(t(language, "account.dailyGoal")),
             // It keeps its room while empty, so the figure beside it stays put.
-            Text(h, "meta", "inkSecondary")
-              .prop("numberOfLines", 1)
-              .style(largeText ? {} : { textAlign: "right", width: 76 })
-              .children(
-                movedKcal === 0
-                  ? ""
-                  : `${movedKcal > 0 ? "+" : ""}${formatCalories(movedKcal, language)}`
-              ),
+            (movedKcal !== 0 || !largeText) &&
+              Text(h, "meta", "inkSecondary")
+                .prop("numberOfLines", 1)
+                .style(largeText ? {} : { textAlign: "right", width: 76 })
+                .children(
+                  movedKcal === 0
+                    ? ""
+                    : `${movedKcal > 0 ? "+" : ""}${formatCalories(movedKcal, language)}`
+                ),
             AnimatedNumber(h, {
               props: { value: kcal },
               view: ({ shown }) =>

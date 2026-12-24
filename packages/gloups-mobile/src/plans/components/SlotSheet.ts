@@ -20,6 +20,7 @@ import { CookingLoader } from "#drawings/Cooking";
 import { formatCalories, formatFreeAgain } from "#format/format";
 import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { Chip } from "#kit/Chip";
@@ -511,7 +512,7 @@ export const SlotSheet = Native.component({
       t(language, `logging.mealMoment.spoken.${moment}`);
 
     const title = h.view
-      .style({ alignItems: "center", flexDirection: "row", gap: space.md })
+      .style({ alignItems: "center", gap: space.md, ...beside(h).row })
       .children(
         Heading(h, "bodyStrong")
           .style({ flexShrink: 1 })

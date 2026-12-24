@@ -28,7 +28,7 @@ and in French.
 - [ ] A product with an additive EFSA flags has a link to its opinion, which opens
       in the browser.
 - [ ] In the coach, in large text (`accessibility-medium` and up), "An AI writes
-      these answers" goes over the link to the sources, both at the end of the
+      these answers" goes over the link to the sources, both at the start of the
       conversation, and the field stays in sight.
 - [ ] In the last step of the set-up, the answers are still there once it is
       closed, and the link, the goal and Finish fit on a small iPhone, in large
