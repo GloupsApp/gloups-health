@@ -13,8 +13,8 @@ import { type Declaration, declaredBy } from '../stack.ts';
 
 /**
  * The most a start may read, in characters of the bundle. At 3,900,000 some
- * deploys were refused and some were not. Before raising it, load with `import()` what few
- * requests need, as `Agents/Mcp.ts` and `@gloups/ai` do.
+ * deploys were refused and some were not. Before raising it, load with
+ * `import()` what few requests need, as `Agents/Mcp.ts` and `@gloups/ai` do.
  */
 const MOST = 2_450_000;
 
