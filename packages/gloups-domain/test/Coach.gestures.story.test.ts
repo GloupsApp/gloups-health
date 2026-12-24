@@ -16,14 +16,14 @@ import { CoachThread } from '../src/Coach/CoachThread.aggregate.ts';
 import { CoachTurn } from '../src/Coach/CoachTurn.aggregate.ts';
 import { CoachTurnSheet } from '../src/Coach/CoachTurnSheet.view.ts';
 import { Conversation } from '../src/Coach/Conversation.view.ts';
-import { type Gesture, KeepCoachGesture, MealTouched } from '../src/Coach/KeepCoachGesture.command.ts';
+import { type Gesture, KeepCoachGesture, MealChanged, MealTouched } from '../src/Coach/KeepCoachGesture.command.ts';
 import { CoachAnalysisReserved, ReserveCoachAnalysis } from '../src/Coach/ReserveCoachAnalysis.command.ts';
 import { SetLever } from '../src/Coach/SetLever.command.ts';
 import { TurnClosed } from '../src/Coach/TurnClosed.rejection.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
 import { dayOf } from '../src/Day/Day.id.ts';
 import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
-import { linesOf, newMeal } from '../src/Day/Meal.ts';
+import { linesOf, newMeal, plateOf } from '../src/Day/Meal.ts';
 import { MealNotFound } from '../src/Day/MealNotFound.rejection.ts';
 import { MealCorrected } from '../src/Day/RecordEstimate.command.ts';
 import { MealRemoved, RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
@@ -459,13 +459,32 @@ describe('a gesture', () => {
     coach()(Story.given(turn, asked(), began()), keep(remove), Story.rejected(MealNotFound.make())),
   );
 
+  it.effect('leaves a meal alone that was changed while the model was putting it right', () => {
+    const read = meal({ id: 'm-1', eatenAt: noon, foods: [rice] });
+    return coach()(
+      Story.given(today, MealLogged.make({ meal: { ...read, title: 'Leftovers' } })),
+      Story.given(turn, asked(), began()),
+      keep({
+        _tag: 'Fix',
+        mealId: 'm-1',
+        words: 'du café',
+        title: 'Café',
+        mealType: 'snack',
+        spread: 0,
+        items: [milk],
+        corrects: plateOf(read),
+      }),
+      Story.rejected(MealChanged.make()),
+    );
+  });
+
   it.effect('puts a meal right as it counts now, whatever was said to be left on the plate', () => {
     const half = { ...meal({ id: 'm-1', eatenAt: noon, foods: [rice] }), eatenShare: 0.5 };
     const items = linesOf({ meal: half, foods: [milk] });
     return coach()(
       Story.given(today, MealLogged.make({ meal: half })),
       Story.given(turn, asked(), began()),
-      keep({ _tag: 'Fix', mealId: 'm-1', words: 'du café', title: 'Café', mealType: 'snack', spread: 0, items: [milk] }),
+      keep({ _tag: 'Fix', mealId: 'm-1', words: 'du café', title: 'Café', mealType: 'snack', spread: 0, items: [milk], corrects: plateOf(half) }),
       Story.then(
         today,
         MealCorrected.make({

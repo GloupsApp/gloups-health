@@ -155,7 +155,7 @@ export const logging = {
         title: "That didn’t work",
       },
       nofood: {
-        body: "Nothing was logged. Analysis not counted.",
+        body: "Nothing was logged. The first five of these a day aren’t counted.",
         title: "I don’t see anything to eat",
       },
       queued: {
@@ -175,7 +175,7 @@ export const logging = {
         title: "Gloups is swamped",
       },
       unreadable: {
-        body: "Too dark, too blurry or out of frame. Analysis not counted.",
+        body: "Too dark, too blurry or out of frame. The first five of these a day aren’t counted.",
         title: "I can’t read this plate",
       },
     },
@@ -223,6 +223,8 @@ export const logging = {
       pin: "Keep as a favorite",
       unpin: "Remove from favorites",
     },
+    changedMeanwhile:
+      "You changed the meal while your correction was being read, so your changes stayed and the correction was left out. Say it again if it still holds.",
     more: "More actions",
     photos: "{{count}} photos",
     photosLabel: "See the {{count}} photos",

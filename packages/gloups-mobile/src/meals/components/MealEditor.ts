@@ -87,6 +87,9 @@ const change = (
 const letGo = (day: DayId, { commandId, readingId }: Reread) =>
   LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop);
 
+const troubleOf = ({ state }: Reread) =>
+  state === "changed" ? "changedMeanwhile" : "saveFailed";
+
 const ended = (reread: Reread | null) =>
   reread === null || reread.state === "going"
     ? undefined
@@ -126,7 +129,8 @@ export const MealEditor = Native.component({
     adding: Schema.Boolean,
     /** The food just taken off, while it can come back. */
     removed: Schema.NullOr(DayLine),
-    failed: Schema.Boolean,
+    /** What went wrong last, null when nothing did. */
+    failed: Schema.NullOr(Schema.Literals(["saveFailed", "changedMeanwhile"])),
   }),
   message: Message,
   events: MealEditorEvents,
@@ -134,15 +138,17 @@ export const MealEditor = Native.component({
   reads: { app: Ambient },
 }).make({
   init: ($) => {
-    const first = $.set({ adding: false, failed: false, removed: null });
+    const first = $.set({ adding: false, failed: null, removed: null });
     const { day, reread } = $.props;
 
     // It ended while nobody looked.
     return reread === null || reread.state === "going"
       ? first
-      : $.set({ adding: false, failed: true, removed: null }).run(
-          letGo(day, reread)
-        );
+      : $.set({
+          adding: false,
+          failed: troubleOf(reread),
+          removed: null,
+        }).run(letGo(day, reread));
   },
   onPropsChange: ({ reread }, before) =>
     reread?.state === before.reread?.state ? undefined : ended(reread),
@@ -162,7 +168,7 @@ export const MealEditor = Native.component({
 
       const edited = $.evolve({
         adding: false,
-        failed: false,
+        failed: null,
         removed: () => removed,
       })
         .viewTransition(makeRoom($.reads.app))
@@ -184,13 +190,15 @@ export const MealEditor = Native.component({
         : edited.emit(MealEditorEvents.Moving({ day: to }));
     },
     Ended: ($, { reread }) => {
-      const told = $.evolve({ failed: true }).run(letGo($.props.day, reread));
+      const told = $.evolve({ failed: troubleOf(reread) }).run(
+        letGo($.props.day, reread)
+      );
 
       return reread.state === "quota"
         ? told.emit(MealEditorEvents.RanOut())
         : told;
     },
-    Failed: ($) => $.evolve({ failed: true }),
+    Failed: ($) => $.evolve({ failed: "saveFailed" }),
     Kept: ($) => $.model,
     ForgotRemoved: ($) => $.evolve({ removed: () => null }),
     PressedAdd: ($) => $.evolve({ adding: true }),
@@ -236,7 +244,7 @@ export const MealEditor = Native.component({
       .children(
         Text(h, "caption", "inkOnSurface")
           .prop("role", "alert")
-          .children(t(language, "logging.meal.saveFailed"))
+          .children(t(language, `logging.meal.${failed ?? "saveFailed"}`))
       );
 
     const plate = MealPlate(h, {
@@ -261,7 +269,7 @@ export const MealEditor = Native.component({
     });
 
     const body = h.view.children(
-      (failed || h.props.failed) && !correcting && trouble,
+      (failed !== null || h.props.failed) && !correcting && trouble,
       correcting
         ? CorrectionSheet(h, {
             onEmit: {

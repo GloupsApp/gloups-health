@@ -202,6 +202,7 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
       scale: 'a fork',
       model: 'a-model',
       items: [rice],
+      corrects: null,
     }),
     fail: FailEstimate.make({ ...run, reason: 'no_food' }),
     dismiss: DismissReading.make({ day, readingId }),
@@ -243,7 +244,7 @@ it.effect('takes what is resized, added or read later as it counts by then, so a
       const run = { day: monday, readingId, attempt: 1 };
       yield* send(RestartReading.make(run));
       const said = { title: 'Read', mealType: 'lunch', eatenAt: noon, spread: 0.1, model: 'a-model' } as const;
-      yield* send(RecordEstimate.make({ ...run, ...said, scale: 'a fork', items }));
+      yield* send(RecordEstimate.make({ ...run, ...said, scale: 'a fork', items, corrects: null }));
     });
     const counts = (...kcals: readonly number[]) =>
       Effect.map(days.get(monday), ({ meals }) => {

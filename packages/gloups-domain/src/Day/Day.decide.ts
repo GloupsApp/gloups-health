@@ -19,7 +19,7 @@ import { rescaledLine, resizedLine, swappedLine } from './figures.ts';
 import { ItemNotFound } from './ItemNotFound.rejection.ts';
 import { LastItem } from './LastItem.rejection.ts';
 import { type LogMeal, MealLogged } from './LogMeal.command.ts';
-import { arePhotosOf, type DayMeal, isNamed, lineAfter, linesOf, namedLines, newMeal, saidOf, titleOf } from './Meal.ts';
+import { arePhotosOf, type DayMeal, isNamed, isStill, lineAfter, linesOf, namedLines, newMeal, saidOf, titleOf } from './Meal.ts';
 import { MealNotFound } from './MealNotFound.rejection.ts';
 import { FastNoted, type NoteFast } from './NoteFast.command.ts';
 import { HungerNoted, type NoteHunger } from './NoteHunger.command.ts';
@@ -245,6 +245,9 @@ export const decideDay = {
     const meal: DayMeal | null = Option.getOrNull(Arr.findFirst(day.meals, (one) => one.id === mealId));
     // Never so: a meal takes its readings with it.
     if (meal === null) return [];
+    if (command.corrects !== null && !isStill({ meal, read: command.corrects })) {
+      return [EstimateFailed.make({ readingId, reason: 'changed' })];
+    }
     const items = linesOf({ meal, foods: command.items });
     const nextLine = lineAfter({ meal, foods: command.items });
     return aim._tag === 'MoreFoods'

@@ -18,7 +18,7 @@ export type CoachMeal = typeof CoachMeal.Type;
 /** A gesture that was not made, and why, in a closed list: the coach words it. */
 export class ActionRefused extends Schema.TaggedError<ActionRefused, { readonly brand: unique symbol }>()(
   'ActionRefused',
-  { reason: Schema.Literals(['quota_exhausted', 'meal_not_found', 'no_food', 'failed']) },
+  { reason: Schema.Literals(['quota_exhausted', 'meal_not_found', 'meal_changed', 'no_food', 'failed']) },
 ) {}
 
 /**

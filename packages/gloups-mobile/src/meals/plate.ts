@@ -24,6 +24,8 @@ export type Trouble =
   | "error";
 
 const FAILED: Readonly<Record<ReadingFailure, Trouble>> = {
+  // Of a meal that was there, never of a new one: `rereadOf` tells it.
+  changed: "error",
   no_food: "nofood",
   unavailable: "unavailable",
   unreadable: "unreadable",
@@ -176,7 +178,13 @@ export const Reread = Schema.Struct({
   kind: Schema.Literals(["foods", "whole"]),
   /** What was written. */
   says: Schema.String,
-  state: Schema.Literals(["going", "failed", "quota"]),
+  state: Schema.Literals([
+    "going",
+    "failed",
+    "quota",
+    /** The person changed the meal meanwhile, and their change stands. */
+    "changed",
+  ]),
   /** What to let go of once an end is told: the write, or the reading. */
   commandId: Schema.NullOr(Schema.String),
   readingId: Schema.NullOr(Schema.String),
@@ -187,6 +195,14 @@ const saidIn = (aim: Aim): Pick<Reread, "kind" | "says"> => ({
   kind: Predicate.isTagged(aim, "MoreFoods") ? "foods" : "whole",
   says: isNew(aim) ? "" : aim.text,
 });
+
+const endOf = (failed: ReadingFailure | null): Reread["state"] => {
+  if (failed === null) {
+    return "going";
+  }
+
+  return failed === "changed" ? "changed" : "failed";
+};
 
 /** The question about a meal that is there, null when there is none. */
 export const rereadOf = (asked: Asked): Reread | null => {
@@ -214,7 +230,7 @@ export const rereadOf = (asked: Asked): Reread | null => {
       ...saidIn(aim),
       commandId: null,
       readingId: id,
-      state: failed === null ? ("going" as const) : ("failed" as const),
+      state: endOf(failed),
     }),
   });
 };

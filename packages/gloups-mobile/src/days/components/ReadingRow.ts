@@ -15,6 +15,8 @@ import { MealRow, PICTURE } from "../../cards/MealRow.ts";
 
 /** Why nothing came of it, in the words of the page that shows it whole. */
 const FAILED = {
+  // Never of a new meal, the only kind shown here.
+  changed: "logging.log.trouble.error.title",
   no_food: "logging.log.trouble.nofood.title",
   unavailable: "logging.log.trouble.unavailable.title",
   unreadable: "logging.log.trouble.unreadable.title",

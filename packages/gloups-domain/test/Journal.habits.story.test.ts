@@ -94,6 +94,7 @@ describe('Habits, the meals', () => {
           scale: null,
           model: 'a-model',
           items: [food({ name: 'Soup', kcal: 60 })],
+          corrects: null,
         }),
       );
       yield* days.send(LogMeal.make({ ...meal, ...plain, title: 'Rice', items: [rice, chicken, butter, pear] }));

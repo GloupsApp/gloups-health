@@ -5,7 +5,7 @@ import * as Rec from 'effect/Record';
 import { isDayId } from '../src/Day/Day.id.ts';
 import { photosFor, stillMade, unreadOf } from '../src/Day/Day.state.ts';
 import { rescaledLine, resizedLine, swappedLine } from '../src/Day/figures.ts';
-import { arePhotosOf, lineAfter, linesOf, saidOf, titleOf } from '../src/Day/Meal.ts';
+import { arePhotosOf, isStill, lineAfter, linesOf, saidOf, titleOf } from '../src/Day/Meal.ts';
 import { photosOf, sourceOf } from '../src/Day/Reading.ts';
 import { personOf } from '../src/owned.ts';
 import { declared } from '../src/rules/meal.ts';
@@ -34,6 +34,7 @@ it.effect(`a day keeps its rules after ${proof}`, () =>
         titleOf,
         saidOf,
         arePhotosOf,
+        isStill,
         photosOf,
         photosFor,
         sourceOf,

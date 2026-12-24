@@ -15,7 +15,7 @@ import { type AiCode, AiFailure } from '../src/Ai/Failure.ts';
 import type { MealReader } from '../src/Ai/MealReader.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';
 import { ProfileSaved } from '../src/Body/SaveProfile.command.ts';
-import { FoodsAdded } from '../src/Day/AddFoods.command.ts';
+import { AddFoods, FoodsAdded } from '../src/Day/AddFoods.command.ts';
 import { AskEstimate, EstimateAsked } from '../src/Day/AskEstimate.command.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
 import { dayOf } from '../src/Day/Day.id.ts';
@@ -23,11 +23,12 @@ import { DaySheet } from '../src/Day/DaySheet.view.ts';
 import { DismissReading, ReadingDismissed } from '../src/Day/DismissReading.command.ts';
 import { EstimateFailed } from '../src/Day/FailEstimate.command.ts';
 import { LogMeal, MealLogged } from '../src/Day/LogMeal.command.ts';
-import { newMeal } from '../src/Day/Meal.ts';
+import { newMeal, saidOf } from '../src/Day/Meal.ts';
 import { MealMovedAway, MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { type Aim, runOf } from '../src/Day/Reading.ts';
 import { MealCorrected } from '../src/Day/RecordEstimate.command.ts';
 import { MealRemoved, RemoveMeal } from '../src/Day/RemoveMeal.command.ts';
+import { MealItemRemoved, RemoveMealItem } from '../src/Day/RemoveMealItem.command.ts';
 import { ReadingRestarted } from '../src/Day/RestartReading.command.ts';
 import { FoodSpotted } from '../src/Day/SpotFood.command.ts';
 import { PhotoStore } from '../src/PhotoStore.external.ts';
@@ -385,6 +386,52 @@ describe('ReadingPlate, on a meal that is there', () => {
             image: plate,
           },
         ]),
+    );
+  });
+
+  it.effect('keeps what was done to the meal while the model was reading it, and says so', () => {
+    const { story } = reading({ correction: () => Effect.succeed(estimated({ title: 'Twice the rice' })) });
+    const wine = food({ name: 'Wine', kcal: 120, confidence: 1 });
+    return story(
+      ...start,
+      Story.given(day, lunchLogged),
+      ask({ aim: correction }),
+      Story.call(PhotoStore.read, { key: 'sam/m-1/0.jpg' }),
+      // The writes that waited behind the question arrive a moment after it.
+      Story.when(RemoveMealItem.make({ day: monday, mealId: 'm-1', itemId: 'm-1.1' })),
+      Story.when(AddFoods.make({ day: monday, mealId: 'm-1', items: [{ name: 'Wine', hidden: false, portion: wine.portion }] })),
+      Story.succeed(PhotoStore.read, plate),
+      Story.then(
+        day,
+        asked({ aim: correction }),
+        begun(),
+        MealItemRemoved.make({ mealId: 'm-1', itemId: 'm-1.1', said: saidOf(chicken), choice: false }),
+        FoodsAdded.make({ mealId: 'm-1', readingId: null, items: [{ ...wine, id: 'm-1.2', unscaled: null }], nextLine: 3 }),
+        failed('changed'),
+      ),
+      Story.then(account, reserved(), wasted()),
+      // Asked again, it reads the meal as it is now.
+      ask({ aim: correction, readingId: 'r-2' }),
+      ...photoArrives(),
+      Story.then(
+        day,
+        asked({ aim: correction, readingId: 'r-2' }),
+        begun('r-2'),
+        MealCorrected.make({
+          mealId: 'm-1',
+          readingId: 'r-2',
+          words: 'it was a bigger plate',
+          title: 'Twice the rice',
+          mealType: 'lunch',
+          spread: 0.2,
+          items: [
+            { ...rice, id: 'm-1.3', unscaled: null },
+            { ...chicken, id: 'm-1.4', unscaled: null },
+          ],
+          nextLine: 5,
+        }),
+      ),
+      Story.then(account, reserved('r-2')),
     );
   });
 

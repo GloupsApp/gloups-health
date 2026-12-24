@@ -158,7 +158,7 @@ export const logging: Messages<typeof en> = {
         title: "Ça n'a pas marché",
       },
       nofood: {
-        body: "Rien n'a été noté. Analyse non comptée.",
+        body: "Rien n'a été noté. Les cinq premières de la journée ne sont pas comptées.",
         title: "Je ne vois rien à manger",
       },
       queued: {
@@ -178,7 +178,7 @@ export const logging: Messages<typeof en> = {
         title: "Gloups est débordé",
       },
       unreadable: {
-        body: "Trop sombre, trop flou ou hors cadre. Analyse non comptée.",
+        body: "Trop sombre, trop flou ou hors cadre. Les cinq premières de la journée ne sont pas comptées.",
         title: "Je n'arrive pas à lire cette assiette",
       },
     },
@@ -226,6 +226,8 @@ export const logging: Messages<typeof en> = {
       pin: "Garder en favori",
       unpin: "Retirer des favoris",
     },
+    changedMeanwhile:
+      "Tu as modifié le repas pendant que ta correction était lue : tes changements sont gardés, pas la correction. Redis-la si elle vaut toujours.",
     more: "Plus d'actions",
     photos: "{{count}} photos",
     photosLabel: "Voir les {{count}} photos",

@@ -253,6 +253,40 @@ it.effect("a sentence corrects it, and the button says so meanwhile", () =>
   )
 );
 
+it.effect("a meal changed while a sentence was read keeps the change", () =>
+  onPhone(({ model, network }) =>
+    Effect.gen(function* () {
+      yield* elsewhere(dinner);
+      const { play, press, shows } = yield* page();
+      yield* shows(text("438"));
+      yield* press("More actions");
+      yield* play.fire(text("Correct in a sentence"), "press", touch);
+      yield* press("Smaller");
+      yield* eventually(
+        Effect.sync(() => model.asked),
+        ["correct: smaller"]
+      );
+
+      network.up = false;
+      yield* press("Show the details of Basmati rice");
+      yield* press("Less");
+      yield* shows(text("170 g"));
+      network.up = true;
+      yield* Outbox.use(({ retry }) => retry);
+      yield* eventually(quantities, [170, 120]);
+
+      yield* model.ends({ foods: [chicken], title: "Chicken" });
+      yield* shows(text(/your changes stayed/u));
+      yield* eventually(quantities, [170, 120]);
+      yield* eventually(titles, ["Chicken curry"]);
+      yield* eventually(
+        Effect.map(today, ({ reading }) => reading.length),
+        0
+      );
+    })
+  )
+);
+
 it.effect(
   "one that is gone says so, and one opened by an old link is found",
   () =>

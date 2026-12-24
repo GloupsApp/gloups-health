@@ -166,6 +166,11 @@ describe("a question about a meal that is there", () => {
       says: "smaller",
       state: "failed",
     });
+    const changed = { ...failed, failed: "changed" as const };
+    expect(rereadOf(seen({ day: { reading: [changed] } }))).toMatchObject({
+      readingId: "r2",
+      state: "changed",
+    });
     expect(
       rereadOf(seen({ entries: [entry({ waitsUntil: now + 1 }, correction)] }))
     ).toMatchObject({ commandId: "c1", state: "quota" });

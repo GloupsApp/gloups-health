@@ -225,6 +225,7 @@ const link = (used: number, paid = false) =>
             analyses: {
               ids: Arr.makeBy(used, String),
               on: utcDay(at(12)),
+              wasted: 0,
             },
             plan: { ...newAccount.plan, paid },
           }),
