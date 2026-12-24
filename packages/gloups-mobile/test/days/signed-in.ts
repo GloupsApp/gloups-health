@@ -6,11 +6,11 @@ import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import type { LogMeal } from "@gloups/domain/Day/LogMeal.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
+import * as Turns from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
 
@@ -76,8 +76,9 @@ export const tellBody = (command: Parameters<Body["Service"]["send"]>[0]) =>
 export const remembered = (dates: readonly string[]) =>
   GloupsApi.Client.use((api) =>
     eventually(
-      Effect.map(api.MealHistory({ words: null }), ({ entries }) =>
-        Arr.map(entries, (day) => day.date)
+      Effect.map(
+        api.MealHistory({ words: null }, { take: 60 }),
+        ({ entries }) => Arr.map(entries, (day) => day.date)
       ),
       dates
     )
@@ -119,7 +120,6 @@ export const launchOn = Effect.fnUntraced(function* (
       Layer.provideMerge(Layer.merge(Haptics.layerTest(), holding([biscuits])))
     )
   );
-  const later = TestClock.withLive(Effect.sleep("10 millis"));
 
   /** Opens a page, in English and without motion unless said otherwise. */
   const open = Effect.fnUntraced(function* <R>(
@@ -140,16 +140,10 @@ export const launchOn = Effect.fnUntraced(function* (
     );
     /** The journal answers when it can: an expectation is tried again. */
     const shows = (locator: Locator.Locator, count?: number) =>
-      TestHost.settle.pipe(
-        Effect.andThen(
-          count === undefined
-            ? drawn.play.expect(locator).toExist()
-            : drawn.play.expect(locator).toHaveCount(count)
-        ),
-        // One that is not met is thrown.
-        Effect.sandbox,
-        Effect.retry({ times: 200, while: () => Effect.as(later, true) }),
-        Effect.catch(Effect.failCause)
+      Turns.eventually(
+        count === undefined
+          ? drawn.play.expect(locator).toExist()
+          : drawn.play.expect(locator).toHaveCount(count)
       );
 
     return {

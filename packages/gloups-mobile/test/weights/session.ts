@@ -5,6 +5,7 @@ import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { ProfileSaved } from "@gloups/domain/Body/SaveProfile.command";
 import { WeighedIn } from "@gloups/domain/Body/WeighIn.command";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
+import { turn } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -95,7 +96,7 @@ export const breaks = (store: KeyValueStore.KeyValueStore) => {
 /** Lets go on what runs by itself: the journal answers when it can. */
 const pass = Effect.gen(function* () {
   yield* TestClock.adjust("100 millis");
-  yield* TestClock.withLive(Effect.sleep("10 millis"));
+  yield* turn;
   yield* TestHost.settle;
 });
 
@@ -103,7 +104,7 @@ const pass = Effect.gen(function* () {
 const patiently = Effect.fnUntraced(function* <A, E, R>(
   check: Effect.Effect<A, E, R>
 ) {
-  for (let turn = 0; turn < 200; turn += 1) {
+  for (let tries = 0; tries < 200; tries += 1) {
     const exit = yield* Effect.exit(check);
 
     if (Exit.isSuccess(exit)) {

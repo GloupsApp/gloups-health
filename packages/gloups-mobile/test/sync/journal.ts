@@ -15,10 +15,10 @@ import { PersonId } from "@gloups/domain/Person.id";
 import { declared, type Food } from "@gloups/domain/rules/meal";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import * as Turns from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
@@ -250,21 +250,11 @@ export const eventually = Effect.fnUntraced(function* <A, E, R>(
   read: Effect.Effect<A, E, R>,
   expected: unknown
 ) {
-  for (let turn = 0; turn < 300; turn += 1) {
-    const found = yield* read;
-
-    if (Equal.equals(found, expected)) {
-      return;
-    }
-
-    yield* TestClock.withLive(Effect.sleep("10 millis"));
-  }
-
-  yield* read.pipe(answers(expected));
+  yield* read.pipe(answers(expected), Turns.eventually);
 });
 
 /** Long enough for something to have gone wrong. */
-export const aMoment = TestClock.withLive(Effect.sleep("150 millis"));
+export const aMoment = Turns.settled;
 
 /** What logs a meal known already, with nobody to give a picture. */
 export const logging = LogKnownLive.pipe(

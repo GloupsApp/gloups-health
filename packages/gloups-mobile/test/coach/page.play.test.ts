@@ -6,6 +6,7 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { MealLogged } from "@gloups/domain/Day/LogMeal.command";
 import { newMeal } from "@gloups/domain/Day/Meal";
 import { quotaWeek } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -202,11 +203,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* page.ask("Am I on track?");
         // The network answers a moment after the sheet has gone.
         yield* Effect.forkChild(
-          gate.pipe(
-            Deferred.succeed<void>(undefined),
-            Effect.delay("50 millis"),
-            TestClock.withLive
-          )
+          settled.pipe(Effect.andThen(Deferred.succeed(gate, undefined)))
         );
       }).pipe(Effect.scoped, Effect.provide(phone.app()));
       yield* eventually(
@@ -623,6 +620,8 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         );
         const card = "Weekly challenge: Log every meal, kept 0 days out of 7";
         yield* page.shows(labelled(card));
+        // The card is there before the coach is done with the question.
+        yield* page.shows(labelled("Your coach: Done."));
         yield* page.press(card);
         yield* page.play.expect(labelled("Monday, to come, today")).toExist();
         yield* page.press("Check in on my challenge");

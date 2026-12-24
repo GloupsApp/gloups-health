@@ -20,6 +20,9 @@ other import.
 Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 A package whose tests host the whole model takes its outside systems from
 `@gloups/domain/testing/silence`, where nobody ever answers.
+It waits for it with `@gloups/domain/testing/turns`, which counts work and never
+time: a digest or a file is on another thread, and a busy machine keeps it there
+for as long as it likes.
 
 ## Conventions
 

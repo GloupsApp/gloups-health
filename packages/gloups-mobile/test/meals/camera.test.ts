@@ -213,24 +213,25 @@ it.effect("a plate being sent is kept, though its page is left", () =>
         true
       );
       yield* TestHost.settle;
-      yield* Effect.forkChild(press("Analyze the photo"));
-      yield* aMoment;
+      yield* press("Analyze the photo");
       const left = yield* Effect.forkChild(Scope.close(stay, Exit.void));
       yield* aMoment;
       yield* Deferred.succeed(kept, undefined);
-      yield* aMoment;
-      yield* TestHost.settle;
-      yield* Fiber.join(left);
-      const folders = Effect.sync(() =>
-        Arr.sort(
-          Arr.map([...on.files.keys()], Str.replace(/[^/]+$/u, "")),
-          Order.String
+      // The page is gone, and what it began goes on as the phone settles.
+      const folders = Effect.andThen(
+        TestHost.settle,
+        Effect.sync(() =>
+          Arr.sort(
+            Arr.map([...on.files.keys()], Str.replace(/[^/]+$/u, "")),
+            Order.String
+          )
         )
       );
       yield* eventually(folders, [
         "file:///cache/plates/",
         "file:///documents/pending/",
       ]);
+      yield* Fiber.join(left);
     })
   )
 );

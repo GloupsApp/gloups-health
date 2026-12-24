@@ -1,13 +1,15 @@
 import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
+import { addDays } from "@gloups/domain/rules/calendar";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { logged } from "../sync/journal.ts";
+import { date, eventually, logged } from "../sync/journal.ts";
 import { eachOf, earlier, today } from "./journal-page.ts";
 import { called, firstOf, written } from "./locate.ts";
 import { elsewhere, remembered, world } from "./signed-in.ts";
@@ -37,7 +39,9 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
       const days = Arr.range(1, 40);
       const { play, shows } = yield* today(
         eachOf({ days }).pipe(
-          Effect.andThen(TestClock.withLive(Effect.sleep("200 millis")))
+          Effect.andThen(
+            remembered(Arr.map(days, (one) => addDays(date, -one)))
+          )
         )
       );
       yield* shows(called(/^Yesterday, 130 calories/u));
@@ -50,9 +54,17 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
         yield* play
           .fire(page, "scroll", scrolled(y))
           .pipe(Effect.andThen(play.expectIgnored().pipe(Effect.ignoreCause)));
-        yield* TestHost.settle;
-        yield* TestClock.withLive(Effect.sleep("10 millis"));
-        yield* TestHost.settle;
+        // Nobody scrolls past what is there: the days before come first.
+        yield* eventually(
+          TestHost.settle.pipe(
+            Effect.andThen(
+              Effect.sync(() =>
+                Arr.map(play.root.pending(), ({ _tag }) => _tag)
+              )
+            )
+          ),
+          []
+        );
 
         for (const name of Locator.all(play.root.get(page), names)) {
           seen.add(name.props?.["accessibilityLabel"]);
@@ -94,7 +106,7 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
       yield* shows(called(/^Yesterday, 130 calories/u));
       yield* elsewhere(earlier({ days: 1, mealId: "other" }));
       yield* remembered(["2026-12-20"]);
-      yield* TestClock.withLive(Effect.sleep("100 millis"));
+      yield* settled;
       const control = Locator.tag("refreshControl");
       yield* play.fire(control, "refresh", {});
       yield* shows(called(/^Yesterday, 260 calories/u));

@@ -16,6 +16,7 @@ import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { PersonId } from "@gloups/domain/Person.id";
 import { Session, Unauthorized } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
@@ -435,14 +436,4 @@ export const app = Effect.gen(function* () {
 
 /** Waits for what the journal answers when it can. */
 export const soon = <A, E, R>(step: Effect.Effect<A, E, R>) =>
-  TestHost.settle.pipe(
-    Effect.andThen(step),
-    // An expectation that is not met is thrown.
-    Effect.sandbox,
-    Effect.retry({
-      times: 300,
-      while: () =>
-        Effect.sleep("10 millis").pipe(Effect.as(true), TestClock.withLive),
-    }),
-    Effect.catch(Effect.failCause)
-  );
+  TestHost.settle.pipe(Effect.andThen(step), eventually);

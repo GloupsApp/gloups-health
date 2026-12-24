@@ -2,6 +2,7 @@
 // test makes speak.
 import * as InMemory from "@alchemy.run/domain/InMemory";
 import type * as Native from "@effect/ui-native/Native";
+import { expect } from "@effect/vitest";
 import type { Estimation, EstimationItem } from "@gloups/domain/Ai/Estimation";
 import { AiFailure } from "@gloups/domain/Ai/Failure";
 import { MealReader } from "@gloups/domain/Ai/MealReader";
@@ -16,6 +17,7 @@ import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import type { Food } from "@gloups/domain/rules/meal";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -24,7 +26,6 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { Locator, TestHost } from "effect/ui/testing";
 
@@ -277,19 +278,18 @@ export const openIn =
         ...drawn,
         /** Waits for something the journal brings: it answers when it can. */
         shows: (locator: Locator.Locator) =>
-          Effect.gen(function* () {
-            for (let turn = 0; turn < 200; turn += 1) {
-              yield* TestHost.settle;
-
-              if (play.root.all(locator).length > 0) {
-                return;
-              }
-
-              yield* TestClock.withLive(Effect.sleep("10 millis"));
-            }
-
-            yield* play.expect(locator).toExist();
-          }),
+          TestHost.settle.pipe(
+            // Any number of them will do.
+            Effect.andThen(
+              Effect.sync(() => {
+                expect(
+                  play.root.all(locator).length,
+                  locator.description
+                ).toBeGreaterThan(0);
+              })
+            ),
+            eventually
+          ),
       };
     });
 

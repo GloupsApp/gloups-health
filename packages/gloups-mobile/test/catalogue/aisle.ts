@@ -22,6 +22,7 @@ import {
 } from "@gloups/domain/rules/product";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
+import { eventually } from "@gloups/domain/testing/turns";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -354,13 +355,9 @@ type Fires = Pick<Play.Play<never, never, never, never>, "fire">;
 export const press = (play: Fires) => (label: string) =>
   play.fire(labelled(label), "press", { x: 0, y: 0 });
 
-/** Tries a check again until it holds: the journal answers when it can. */
+/**
+ * Tries a check again until it holds: the journal answers when it can. The
+ * screen is only drawn again as it settles.
+ */
 export const soon = <A, E, R>(check: Effect.Effect<A, E, R>) =>
-  check.pipe(
-    Effect.sandbox,
-    Effect.retry({
-      times: 300,
-      while: () =>
-        TestClock.withLive(Effect.sleep("10 millis")).pipe(Effect.as(true)),
-    })
-  );
+  TestHost.settle.pipe(Effect.andThen(check), eventually);

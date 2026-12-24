@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     "./*": "./src/*.ts",
-    "./testing/silence": "./test/silence.ts"
+    "./testing/silence": "./test/silence.ts",
+    "./testing/turns": "./test/turns.ts"
   },
   "scripts": {
     "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings .",
