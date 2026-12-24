@@ -46,7 +46,8 @@ const PLACES = {
   android: {
     bundle: /\/assets\/index\.android\.bundle$/u,
     map: /\/index\.android\.bundle\.map$/u,
-    symbols: /\/com\.android\.tools\.build\.debugsymbols\/.+\.dbg$/u,
+    symbols:
+      /\/com\.android\.tools\.build\.(?:debugsymbols\/.+\.dbg|obfuscation\/proguard\.map)$/u,
   },
   ios: {
     bundle: /\.app\/main\.jsbundle$/u,
@@ -116,9 +117,12 @@ export const artifactBundle = Effect.fn("artifactBundle")(function* ({
 
 /** The files of a release unpacked in `folder`, ready to send. */
 export const symbolsOf = Effect.fn("symbolsOf")(function* ({
+  build,
   folder,
   platform,
 }: {
+  /** The id of the EAS build, which its crashes carry on Android. */
+  readonly build: string;
   readonly folder: string;
   readonly platform: Platform;
 }) {
@@ -176,10 +180,11 @@ export const symbolsOf = Effect.fn("symbolsOf")(function* ({
     sourceMap,
     // Read one at a time as they are sent: together they fill the memory.
     symbols: Arr.map(symbols, (file) =>
-      Effect.map(fs.readFile(file), (bytes): SymbolFile => ({
-        bytes,
-        name: path.basename(file),
-      }))
+      Effect.map(fs.readFile(file), (bytes): SymbolFile =>
+        path.basename(file) === "proguard.map"
+          ? { bytes, debugId: build, name: `/proguard/${build}.txt` }
+          : { bytes, name: path.basename(file) }
+      )
     ),
   };
 });

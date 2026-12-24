@@ -42,7 +42,7 @@ const validate = (dsn) => {
 };
 
 /** `source`, which starts Sentry as the app starts, whatever it did before. */
-const startSentry = (source, { dsn, language, release }) => {
+const startSentry = (source, { build, dsn, language, release }) => {
   const { anchor, imports } = NATIVE[language];
   const clean = source.replace(PREVIOUS, "").replace(imports, "");
 
@@ -55,7 +55,8 @@ const startSentry = (source, { dsn, language, release }) => {
     "utf-8"
   )
     .replace("__DSN__", JSON.stringify(dsn))
-    .replace("__RELEASE__", JSON.stringify(release));
+    .replace("__RELEASE__", JSON.stringify(release))
+    .replace("__BUILD__", JSON.stringify(build));
 
   return `${imports}${clean.replace(anchor, (match) => `${match}\n${start}`)}`;
 };
@@ -73,6 +74,8 @@ module.exports = function withCrashReporting(config) {
 
   const dsn = validate(address);
   const release = `gloups-mobile.${config.version}`;
+  // The UUID of a build on EAS, which scripts/upload-symbols.ts knows too.
+  const build = process.env.EAS_BUILD_ID || null;
 
   const write = (language) => (file) => {
     if (file.modResults.language !== language) {
@@ -80,6 +83,7 @@ module.exports = function withCrashReporting(config) {
     }
 
     file.modResults.contents = startSentry(file.modResults.contents, {
+      build,
       dsn,
       language,
       release,

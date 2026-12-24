@@ -12,6 +12,7 @@ import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -26,7 +27,10 @@ export class SentryServer extends Context.Service<
   {
     /** The chunks it holds, by checksum. */
     readonly chunks: Map<string, Uint8Array>;
-    /** The files it put together, by name, or by release for a source map. */
+    /**
+     * The files it put together, by name and by the debug id given, or by
+     * release for a source map.
+     */
     readonly files: Map<string, Uint8Array>;
     /** The number of chunks of each request that sent some. */
     readonly sent: number[];
@@ -51,7 +55,11 @@ const Bundle = Schema.Struct({
 
 const DebugFiles = Schema.Record(
   Schema.String,
-  Schema.Struct({ chunks: Request.fields.chunks, name: Schema.String })
+  Schema.Struct({
+    chunks: Request.fields.chunks,
+    debug_id: Schema.optionalKey(Schema.String),
+    name: Schema.String,
+  })
 );
 
 const checksumOf = (bytes: Uint8Array) =>
@@ -154,9 +162,15 @@ const routes = Layer.mergeAll(
       const files = yield* HttpServerRequest.schemaBodyJson(DebugFiles);
       const answers = yield* Effect.forEach(
         Record.toEntries(files),
-        ([checksum, { chunks, name }]) =>
+        ([checksum, { chunks, debug_id, name }]) =>
           Effect.map(
-            assemble(name, { checksum, chunks }),
+            assemble(
+              Arr.join(
+                Arr.filter([name, debug_id], Predicate.isNotUndefined),
+                " "
+              ),
+              { checksum, chunks }
+            ),
             (answer) => [checksum, answer] as const
           ),
         { concurrency: 1 }

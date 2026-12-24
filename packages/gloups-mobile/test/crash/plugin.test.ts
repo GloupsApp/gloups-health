@@ -96,7 +96,7 @@ for (const { platform, react, start } of [
 
         expect(source).toContain(`options.dsn = "${DSN}"`);
         expect(source).toContain('= "gloups-mobile.1.2.3"');
-        expect(source).not.toMatch(/__DSN__|__RELEASE__/u);
+        expect(source).not.toMatch(/__[A-Z]+__/u);
         expect(source).toContain(react);
         expect(Str.split(source, react)[0]).toContain(start);
       })
@@ -136,6 +136,19 @@ const givenAddress = (address: string) => {
 
   return configured;
 };
+
+it.effect("a build of EAS names its mapping by its own id, on Android", () =>
+  Effect.gen(function* () {
+    const { after: local } = yield* prebuilt("android", [DSN]);
+    vi.stubEnv("EAS_BUILD_ID", "2f3eb934-d339-4b64-89cf-1becb87b00be");
+    const { after: onEas } = yield* prebuilt("android", [DSN]);
+
+    expect(local[0]).toContain("options.proguardUuid = null");
+    expect(onEas[0]).toContain(
+      'options.proguardUuid = "2f3eb934-d339-4b64-89cf-1becb87b00be"'
+    );
+  })
+);
 
 describe("an address", () => {
   it("is of the European region over HTTPS, or of this computer", () => {

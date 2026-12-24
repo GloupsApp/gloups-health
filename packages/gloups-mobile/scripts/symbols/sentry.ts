@@ -13,6 +13,8 @@ const project_id_or_slug = "gloups-mobile";
 
 export interface SymbolFile {
   readonly name: string;
+  /** For a file that does not hold its own. */
+  readonly debugId?: string;
   readonly bytes: Uint8Array;
 }
 
@@ -161,7 +163,7 @@ export const uploadBundle = Effect.fn("uploadBundle")(function* ({
   });
 });
 
-/** One native library's symbols: a dSYM's DWARF, or Android's `.so.dbg`. */
+/** A dSYM's DWARF, an Android library's `.so.dbg`, or the names R8 changed. */
 export const uploadDebugFile = Effect.fn("uploadDebugFile")(function* (
   file: SymbolFile
 ) {
@@ -170,7 +172,9 @@ export const uploadDebugFile = Effect.fn("uploadDebugFile")(function* (
   yield* deliver({
     assemble: ({ checksum, chunks }) =>
       Sentry.assembleProjectDebugFiles({
-        body: { [checksum]: { chunks, name: file.name } },
+        body: {
+          [checksum]: { chunks, debug_id: file.debugId, name: file.name },
+        },
         organization_id_or_slug,
         project_id_or_slug,
       }).pipe(

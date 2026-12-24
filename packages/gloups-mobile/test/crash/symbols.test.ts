@@ -101,6 +101,15 @@ describe("a file sent to Sentry", () => {
     }).pipe(Effect.provide(layer))
   );
 
+  it.live("keeps the debug id it is given", () =>
+    Effect.gen(function* () {
+      const server = yield* SentryServer;
+      yield* uploadDebugFile({ ...file(1), debugId: DEBUG_ID });
+
+      expect([...server.files.keys()]).toStrictEqual([`Gloups ${DEBUG_ID}`]);
+    }).pipe(Effect.provide(layer))
+  );
+
   it.live("belongs to its release and its build, for a source map", () =>
     Effect.gen(function* () {
       const server = yield* SentryServer;
@@ -186,11 +195,16 @@ describe("a source map's bundle", () => {
 const APP = "packages/gloups-mobile";
 const SYMBOLS =
   "BUNDLE-METADATA/com.android.tools.build.debugsymbols/arm64-v8a/libgloups.so.dbg";
+const MAPPING =
+  "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map";
+
+const BUILD = "2f3eb934-d339-4b64-89cf-1becb87b00be";
 
 const RELEASES = {
   android: {
     "base/assets/index.android.bundle": `HBC\0sentry-dbid-${DEBUG_ID}\0`,
     [SYMBOLS]: "elf",
+    [MAPPING]: "a -> b",
     [`${APP}/android/app/build/index.android.bundle.map`]: "{}",
   },
   ios: {
@@ -228,14 +242,19 @@ const found = Effect.fnUntraced(
       ).pipe(Stream.pipeThroughChannel(Zip.encode()), Stream.run(fs.sink(zip)));
     }
 
-    const { sourceMap, symbols } = yield* symbolsOf({ folder, platform });
+    const { sourceMap, symbols } = yield* symbolsOf({
+      build: BUILD,
+      folder,
+      platform,
+    });
     const read = yield* Effect.all(symbols, { concurrency: 1 });
 
     return {
       sourceMap: sourceMap.name,
-      symbols: Arr.map(read, ({ bytes, name }) => [
+      symbols: Arr.map(read, ({ bytes, debugId, name }) => [
         name,
         Buffer.from(bytes).toString("utf-8"),
+        debugId,
       ]),
     };
   },
@@ -250,26 +269,37 @@ describe("the files of a release", () => {
 
       expect(release).toStrictEqual({
         sourceMap: "main.jsbundle.map",
-        symbols: [["Gloups", "macho"]],
+        symbols: [["Gloups", "macho", undefined]],
       });
     })
   );
 
-  it.effect("are its map and its libraries' symbols, on Android", () =>
-    Effect.gen(function* () {
-      const release = yield* found("android", RELEASES.android);
+  it.effect(
+    "are its map and its libraries' symbols and R8's names, on Android",
+    () =>
+      Effect.gen(function* () {
+        const release = yield* found("android", RELEASES.android);
 
-      expect(release).toStrictEqual({
-        sourceMap: "index.android.bundle.map",
-        symbols: [["libgloups.so.dbg", "elf"]],
-      });
-    })
+        expect(release).toStrictEqual({
+          sourceMap: "index.android.bundle.map",
+          symbols: expect.arrayContaining([
+            ["libgloups.so.dbg", "elf", undefined],
+            [`/proguard/${BUILD}.txt`, "a -> b", BUILD],
+          ]),
+        });
+      })
   );
 
   it.effect("are not sent when one is not there, or cannot be used", () =>
     Effect.gen(function* () {
       const stripped = yield* Effect.flip(
-        found("android", Record.remove(RELEASES.android, SYMBOLS))
+        found(
+          "android",
+          Record.filter(
+            RELEASES.android,
+            (_, name) => name !== SYMBOLS && name !== MAPPING
+          )
+        )
       );
       const nameless = yield* Effect.flip(
         found("android", {

@@ -6,6 +6,8 @@ if (!BuildConfig.DEBUG) {
 io.sentry.react.RNSentrySDK.init(this) { options ->
   options.dsn = __DSN__
   options.release = __RELEASE__
+  // R8 renames the classes: this names the mapping that gives them back.
+  options.proguardUuid = __BUILD__
   options.isSendDefaultPii = false
   options.isSendClientReports = false
   options.isEnableAutoSessionTracking = false

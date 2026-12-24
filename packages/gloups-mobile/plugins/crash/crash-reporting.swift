@@ -14,6 +14,7 @@ do {
   options.enableAutoSessionTracking = false
   options.enableAutoPerformanceTracing = false
   options.enableCaptureFailedRequests = false
+  options.enableSwizzling = false
   options.enableLogs = false
   options.enableMemoryIntrospection = false
   options.maxCacheItems = 20

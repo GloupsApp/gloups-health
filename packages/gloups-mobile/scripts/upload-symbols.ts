@@ -45,6 +45,7 @@ const Build = Schema.Struct({
     applicationArchiveUrl: Schema.String,
     buildArtifactsUrl: Schema.String,
   }),
+  id: Schema.String,
   platform: Schema.Literals(["ANDROID", "IOS"]),
 });
 
@@ -152,7 +153,11 @@ const command = Command.make(
     yield* download(buildArtifactsUrl, `${folder}/artifacts.tar.gz`);
     yield* run("tar", "-xzf", `${folder}/artifacts.tar.gz`, "-C", folder);
 
-    const { sourceMap, symbols } = yield* symbolsOf({ folder, platform });
+    const { sourceMap, symbols } = yield* symbolsOf({
+      build: build.id,
+      folder,
+      platform,
+    });
 
     yield* uploadBundle({
       dist: build.appBuildVersion,
