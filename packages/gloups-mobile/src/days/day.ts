@@ -1,0 +1,125 @@
+// A day as a page shows it: its sheet and the body's, as saved or live, and
+// over them what the person wrote that the server has not said back yet.
+import type { Entry } from "@gloups/client/Outbox";
+import { shownBody, shownDay } from "@gloups/client/overlay";
+import { SavedBody, SavedDay } from "@gloups/client/saved";
+import { Waiting } from "@gloups/client/waiting";
+import type { BodyState } from "@gloups/domain/Body/Body.state";
+import { dayOf } from "@gloups/domain/Day/Day.id";
+import type { DayState } from "@gloups/domain/Day/Day.state";
+import type { PersonId } from "@gloups/domain/Person.id";
+import { type DaySummary, daySummary } from "@gloups/domain/rules/day";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Query from "effect/ui/Query";
+
+interface ReadsPerson {
+  readonly reads: { readonly person: PersonId };
+}
+
+/** The queries of whoever draws something the person's writes change. */
+export const personal = {
+  body: {
+    query: SavedBody,
+    args: ({ reads }: ReadsPerson) => ({ person: reads.person }),
+  },
+  outbox: { query: Waiting, args: () => ({}) },
+};
+
+/** The arguments of a day's sheet, or of none while its date is not known. */
+export const sheetOf = ({
+  date,
+  person,
+}: {
+  readonly date: string | undefined;
+  readonly person: PersonId;
+}) => (date === undefined ? undefined : { day: dayOf(person, date) });
+
+/** Why a day is not there, or may be out of date. */
+export type Trouble = "network" | "server" | "unknown";
+
+/** Null for an answer, and while one is on its way. */
+export const troubleOf = (
+  result: AsyncResult.AsyncResult<unknown, { readonly _tag: string }>
+): Trouble | null => {
+  if (!AsyncResult.isFailure(result) || result.waiting) {
+    return null;
+  }
+
+  // Nobody answered, for all a phone can tell: it has no better name for it.
+  return result.cause.pipe(
+    Cause.findErrorOption,
+    Option.match({
+      onNone: () => "unknown",
+      onSome: (error) => {
+        if (Predicate.isTagged(error, "Unknown")) {
+          return "network";
+        }
+
+        return Predicate.isTagged(error, "TimedOut") ? "server" : "unknown";
+      },
+    })
+  );
+};
+
+interface Asked {
+  readonly person: PersonId;
+  readonly date: string;
+  readonly now: number;
+  readonly queries: {
+    readonly body: Query.Result<typeof SavedBody>;
+    readonly day: Query.Result<typeof SavedDay>;
+    readonly outbox: Query.Result<typeof Waiting>;
+  };
+}
+
+export interface ShownDay {
+  readonly body: BodyState;
+  readonly day: DayState;
+  readonly entries: readonly Entry[];
+  readonly summary: DaySummary;
+}
+
+export interface ReadDay {
+  /** Null until all of it was read once, on this phone or from the server. */
+  readonly shown: ShownDay | null;
+  /** Why reading ended. With something shown, that may be out of date. */
+  readonly trouble: Trouble | null;
+  /** What is shown was saved, and nobody has answered since. */
+  readonly waiting: boolean;
+}
+
+export const readDay = ({
+  date,
+  now,
+  person,
+  queries: { body, day, outbox },
+}: Asked): ReadDay => ({
+  shown: Option.all({
+    body: AsyncResult.value(body),
+    day: AsyncResult.value(day),
+    outbox: AsyncResult.value(outbox),
+  }).pipe(
+    Option.map(({ body: bodySheet, day: daySheet, outbox: { entries } }) => {
+      const state = {
+        body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
+        day: shownDay({
+          day: dayOf(person, date),
+          entries,
+          sheet: Option.some(daySheet),
+        }),
+      };
+
+      return {
+        ...state,
+        entries,
+        summary: daySummary({ ...state, date, now }),
+      };
+    }),
+    Option.getOrNull
+  ),
+  trouble: troubleOf(day) ?? troubleOf(body),
+  waiting: day.waiting || body.waiting,
+});

@@ -1,0 +1,291 @@
+import { TestDevice } from "@effect/ui-native/testing";
+import { expect, layer } from "@effect/vitest";
+import { GloupsUI } from "@gloups/client/GloupsUI";
+import { Outbox } from "@gloups/client/Outbox";
+import { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
+import { dayOf } from "@gloups/domain/Day/Day.id";
+import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
+import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
+import { planOf } from "@gloups/domain/rules/planned";
+import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
+import { TestHost } from "effect/ui/testing";
+
+import { logged, monday, now, sam } from "../sync/journal.ts";
+import { eachOf, tabOn, today } from "./journal-page.ts";
+import { called, written } from "./locate.ts";
+import {
+  elsewhere,
+  launch,
+  profiled,
+  remembered,
+  tell,
+  visited,
+  world,
+} from "./signed-in.ts";
+
+const dinner = PlanMeal.make({
+  day: monday,
+  mealType: "dinner",
+  plan: planOf({ title: "Lentils", totalKcal: 500 }),
+});
+
+/** Lets some seconds pass, and the page answer to each. */
+const seconds = (count: number) =>
+  TestClock.adjust("1 second").pipe(
+    Effect.andThen(TestHost.settle),
+    Effect.andThen(TestClock.withLive(Effect.sleep("10 millis"))),
+    Effect.repeat({ times: count - 1 })
+  );
+
+const nothing = Effect.void;
+
+layer(world, { buildPerTest: true })("today", (it) => {
+  it.effect("says where the day starts when there is nothing in it", () =>
+    Effect.gen(function* () {
+      const { play, shows } = yield* today(nothing);
+      yield* shows(written("Your day starts here"));
+      yield* shows(written("cal to eat"));
+      yield* play.expect(written("Monday, December 21")).toExist();
+      yield* play.expect(called("Offline")).toBeAbsent();
+    })
+  );
+
+  it.effect("shows what is eaten, also by what others tell the server", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* today(elsewhere({ mealId: "m-1" }));
+      yield* shows(called(/^Rice, 130 calories, lunch at/u));
+      yield* elsewhere({ mealId: "m-2", title: "Soup" });
+      yield* shows(called(/^Soup, 130 calories, lunch at/u));
+      yield* shows(called(/^2,146 calories left of your 2,406/u));
+    })
+  );
+
+  it.effect("opens a meal, a past day, and adds to that day", () =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* today(
+        elsewhere({ mealId: "m-1" }).pipe(
+          Effect.andThen(eachOf({ days: [1] })),
+          Effect.andThen(remembered(["2026-12-21", "2026-12-20"]))
+        )
+      );
+      yield* shows(called("Yesterday, 130 calories of 2,406 calories"));
+      yield* shows(called(/^Rice, 130 calories, lunch at/u), 2);
+      yield* press("Yesterday, 130 calories of 2,406 calories");
+      yield* press("Add a meal, Yesterday");
+      yield* press("Journal");
+
+      expect(Arr.takeRight(visited, 3)).toMatchObject([
+        { _tag: "Day", params: { date: "2026-12-20" } },
+        { _tag: "Camera", search: { date: "2026-12-20" } },
+        { _tag: "History" },
+      ]);
+    })
+  );
+
+  it.effect("opens a meal on its own day", () =>
+    Effect.gen(function* () {
+      const { press } = yield* today(eachOf({ days: [1] }));
+      yield* press(/^Rice, 130 calories, lunch at/u);
+      expect(visited).toMatchObject([
+        {
+          _tag: "Meal",
+          params: { id: "past-1" },
+          search: { date: "2026-12-20" },
+        },
+      ]);
+    })
+  );
+
+  it.effect("logs the usual breakfast in one press, and takes it back", () =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* today(
+        eachOf({ days: [1, 2, 3], mealType: "breakfast", title: "Oats" })
+      );
+      const usual = called("Add your usual breakfast, Oats, 130 calories");
+      yield* shows(usual, 1);
+      yield* press("Add your usual breakfast, Oats, 130 calories");
+      yield* shows(usual, 0);
+      // By the clock it would be a lunch: that is said once.
+      yield* shows(
+        written(
+          "Added to breakfast, 130 cal. Filed by what it contains, not by the time: tap the meal’s moment to change it."
+        )
+      );
+      yield* press("Undo");
+      yield* shows(usual, 1);
+    })
+  );
+
+  it.effect("says a planned dinner was eaten", () =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* today(tell(dinner));
+      yield* press("Planned dinner, Lentils, 500 calories");
+      yield* press("I ate it");
+      yield* shows(called(/^Lentils, 500 calories, dinner at/u));
+      yield* shows(called("Planned dinner, Lentils, 500 calories"), 0);
+    })
+  );
+
+  it.effect("takes a planned dinner off the day", () =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* today(tell(dinner));
+      const device = yield* TestDevice.TestDevice;
+      yield* press("Planned dinner, Lentils, 500 calories");
+      yield* press("Remove this planned meal");
+      device.answerAlert("Remove");
+      yield* shows(called("Planned dinner, Lentils, 500 calories"), 0);
+      yield* shows(called("I ate it"), 0);
+    })
+  );
+
+  it.effect("keeps a skipped breakfast, and gives the question back", () =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* today(eachOf({ days: [1] }));
+      yield* press("I didn’t eat");
+      yield* shows(written("Breakfast skipped"));
+      yield* press("Undo, breakfast skipped");
+      yield* shows(written("No breakfast logged"));
+    })
+  );
+
+  it.effect("shows a meal logged with no network, and the banner to it", () =>
+    Effect.gen(function* () {
+      const { app, network, press, shows } = yield* today(nothing);
+      yield* shows(written("Your day starts here"));
+      network.up = false;
+      yield* Context.get(app, Outbox).add(
+        { write: logged({ mealId: "m-1" }) },
+        "c-1"
+      );
+      yield* Context.get(app, Outbox).add(
+        { write: logged({ mealId: "m-2" }) },
+        "c-2"
+      );
+      yield* shows(called(/^Rice, 130 calories, lunch at/u), 2);
+      yield* shows(written("2 meals waiting"));
+
+      const device = yield* TestDevice.TestDevice;
+      yield* press("Forget this meal");
+      device.answerAlert("Forget");
+      yield* shows(written("1 meal waiting"));
+
+      network.up = true;
+      yield* press("Send now");
+      yield* shows(written("1 meal waiting"), 0);
+      yield* shows(called(/^Rice, 130 calories, lunch at/u), 1);
+    })
+  );
+
+  it.effect("tells of a meal the server refused, until it was read", () =>
+    Effect.gen(function* () {
+      const { app, press, shows } = yield* today(nothing);
+      yield* Context.get(app, Outbox).add(
+        {
+          write: RemoveMeal.make({
+            day: dayOf(sam, "not a day"),
+            mealId: "m-1",
+          }),
+        },
+        "c-1"
+      );
+      yield* shows(written("A change couldn't go out"));
+      yield* press("Got it");
+      yield* shows(written("A change couldn't go out"), 0);
+    })
+  );
+
+  it.effect("holds a plate being read where its meal will be", () =>
+    Effect.gen(function* () {
+      const { app, network, press, shows } = yield* today(nothing);
+      network.up = false;
+      yield* Context.get(app, Outbox).add(
+        {
+          write: AskEstimate.make({
+            aim: {
+              _tag: "NewMeal",
+              evidence: {
+                _tag: "Words",
+                spoken: false,
+                text: "a bowl of rice",
+              },
+            },
+            day: monday,
+            eatenAt: now,
+            language: "en",
+            mealId: "m-1",
+            readingId: "r-1",
+          }),
+        },
+        "c-1"
+      );
+      yield* shows(called("“a bowl of rice”, Waiting for a connection"));
+      yield* press("“a bowl of rice”, Waiting for a connection");
+      expect(Arr.last(visited)).toMatchObject({
+        value: { _tag: "Log", search: { meal: "m-1" } },
+      });
+    })
+  );
+
+  it.effect("says it is offline once that has lasted, over the saved day", () =>
+    Effect.gen(function* () {
+      const phone = yield* launch;
+      yield* profiled();
+      yield* elsewhere({ mealId: "m-1" });
+      const rice = called(/^Rice, 130 calories, lunch at/u);
+      const { shows } = yield* phone.open(tabOn(phone));
+      yield* shows(rice);
+
+      phone.network.up = false;
+      yield* GloupsUI.DaySheet.invalidate({ key: monday }).pipe(
+        Effect.provide(phone.app)
+      );
+      yield* TestHost.settle;
+      yield* shows(written("Offline"), 0);
+      yield* seconds(12);
+      yield* shows(written("Offline"));
+      yield* shows(rice);
+
+      phone.network.up = true;
+      yield* seconds(6);
+      yield* shows(written("Offline"), 0);
+    })
+  );
+
+  it.effect("says why there is no day, and looks again when asked", () =>
+    Effect.gen(function* () {
+      const phone = yield* launch;
+      yield* profiled();
+      phone.network.up = false;
+      const { press, shows } = yield* phone.open(tabOn(phone));
+      yield* shows(written("Your day didn't load"));
+      phone.network.up = true;
+      yield* press("Try again");
+      yield* shows(written("Your day starts here"));
+    })
+  );
+
+  it.effect("offers the kitchen while the evening is open", () =>
+    Effect.gen(function* () {
+      const page = yield* today(elsewhere({ mealId: "m-1" }));
+      const offer = called("Nothing planned tonight, see ideas");
+      yield* page.play.expect(offer).toBeAbsent();
+      yield* TestClock.adjust("8 hours");
+      yield* page.shows(offer);
+      yield* page.press("Nothing planned tonight, see ideas");
+      expect(page.said()).toStrictEqual(["kitchen"]);
+    })
+  );
+
+  it.effect("starts another day at midnight", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* today(elsewhere({ mealId: "m-1" }));
+      yield* shows(called(/^Rice, 130 calories, lunch at/u), 1);
+      yield* TestClock.adjust("1 day");
+      yield* shows(written("Tuesday, December 22"));
+      yield* shows(called("Yesterday, 130 calories of 2,406 calories"));
+    })
+  );
+});

@@ -542,6 +542,10 @@ export const home: Messages<typeof en> = {
     dropped: {
       bodyMany: "Note-les à nouveau s'ils comptent encore.",
       bodyOne: "{{reason}} Note-le à nouveau.",
+      changeBodyMany: "Refais-les si elles comptent encore.",
+      changeBodyOne: "Refais-la si elle compte encore.",
+      changeMany: "{{count}} modifications n'ont pas pu partir",
+      changeOne: "Une modification n'a pas pu partir",
       expired: "Resté trop longtemps hors ligne.",
       gotIt: "Compris",
       refused: "Refusé par le serveur.",
