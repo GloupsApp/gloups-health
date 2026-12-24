@@ -212,6 +212,46 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
+    it.effect(
+      "is sent though a food says nothing of what it does not know",
+      () =>
+        Effect.gen(function* () {
+          const { launch } = yield* phoneWith([
+            typed("m-1", {
+              items: [
+                {
+                  name: "Omelette",
+                  quantity: 2,
+                  unit: "eggs",
+                  kcal: 180,
+                  proteinG: 13,
+                  carbG: 1,
+                  fatG: 14,
+                },
+              ],
+            }),
+          ]);
+          const written = yield* convertsTo(["m-1"]).pipe(
+            Effect.andThen(Outbox.use(({ current }) => current)),
+            Effect.provide(launch)
+          );
+          expect(written.entries).toMatchObject([
+            {
+              draft: {
+                write: {
+                  items: [
+                    {
+                      hidden: false,
+                      portion: { grams: null, fiberG: 0, alcoholG: 0 },
+                    },
+                  ],
+                },
+              },
+            },
+          ]);
+        })
+    );
+
     it.effect("is sent once, whatever happens after", () =>
       Effect.gen(function* () {
         const { launch, network, queue, store } = yield* phoneWith([
