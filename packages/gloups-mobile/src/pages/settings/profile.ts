@@ -39,7 +39,6 @@ import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import { saveProfile } from "#profile/commands";
 import { BudgetCard } from "#profile/components/BudgetCard";
 import { Details, Panel } from "#profile/components/Details";
 import { GoalCard } from "#profile/components/GoalCard";
@@ -60,6 +59,7 @@ import {
   suggestedTarget,
 } from "#profile/draft";
 import { ratesOf } from "#profile/rates";
+import { SaveProfile } from "#profile/save";
 import { SignedIn } from "#session/components/SignedIn";
 import { AskAgain } from "#session/refresh";
 import { PhoneTime, ReadTime } from "#sync/clock";
@@ -538,11 +538,10 @@ export const ProfilePage = Native.component({
       return form === null || moment === null || saving === "now"
         ? $.model
         : $.evolve({ saving: "now" }).run(
-            saveProfile({
+            SaveProfile.make({
               // Not all of it: the profile kept here may be days old, and its
               // weight would be saved as one of now.
               said: changesIn({ draft: form.draft, from: form.saved }),
-              person: $.reads.person,
               timeZone: moment.zone,
             }).pipe(
               Command.match({

@@ -91,7 +91,10 @@ export interface ShownDay {
 }
 
 interface ReadDay {
-  /** Null until all of it was read once, on this phone or from the server. */
+  /**
+   * Null until all of it was read once, on this phone or from the server, and
+   * says who they are: a day without a profile has a goal that is not theirs.
+   */
   readonly shown: ShownDay | null;
   /** Why reading ended. With something shown, that may be out of date. */
   readonly trouble: Trouble | null;
@@ -141,8 +144,18 @@ export const readDay = ({
           return null;
         }
 
+        const known = shownBody({
+          entries,
+          person,
+          sheet: Option.some(bodySheet),
+        });
+
+        if (known.profile === null) {
+          return null;
+        }
+
         const state = {
-          body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
+          body: known,
           day: shownDay({ day: id, entries, sheet }),
         };
 

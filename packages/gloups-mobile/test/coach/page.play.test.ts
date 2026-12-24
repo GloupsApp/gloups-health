@@ -22,6 +22,7 @@ import {
   eventually,
   monday,
   now,
+  profiled,
   rice,
   sam,
 } from "../sync/journal.ts";
@@ -603,6 +604,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
   it.effect("pins the challenge of the week, and asks about it", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
+      yield* profiled();
       const days = yield* Day;
       yield* days.import(monday, [], { commandId: "none" }).pipe(Effect.ignore);
       yield* Effect.gen(function* () {

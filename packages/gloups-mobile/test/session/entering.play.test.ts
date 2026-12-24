@@ -1,5 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
+import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { PersonId } from "@gloups/domain/Person.id";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
@@ -19,8 +21,9 @@ import {
   sheets,
   soon,
 } from "../app-on-phone.ts";
+import { called } from "../days/locate.ts";
 import { labelled } from "../kit/bench.ts";
-import { answers, setClock } from "../sync/journal.ts";
+import { answers, now, setClock } from "../sync/journal.ts";
 import { said, saidWith, using } from "./person.ts";
 import { accepted } from "./server.ts";
 
@@ -33,6 +36,9 @@ const answeredBy =
   };
 
 const ada = { email: "ada@example.test", id: "ada" };
+
+const rate = (kg: string) =>
+  saidWith("account.onboarding.goal.rate")({ rate: kg });
 
 const signUp = Effect.fnUntraced(function* ({
   press,
@@ -70,6 +76,81 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         expect(profile).toMatchObject({ goal: "lose", heightCm: 175 });
         // The store has to know whom a purchase unlocks.
         expect(home.told).toContain("in ada");
+      })
+    );
+
+    it.effect("is shown no goal but their own, however late it comes", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, home, play, press, sees } = phoneOf;
+        const person = PersonId.make("ada");
+        const bodies = yield* Body;
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("common.continue");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+
+        // The server takes the profile, and the phone does not hear of it yet.
+        home.late.add("BodySheet");
+        yield* press("account.onboarding.finish");
+        yield* soon(
+          bodies
+            .get(Body.ref(person))
+            .pipe(Effect.filterOrFail(({ profile }) => profile !== null))
+        );
+        yield* TestClock.adjust("2 seconds");
+        yield* sees("account.onboarding.goal.title");
+
+        // It is not held there for ever, but no other goal stands in.
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.today.loading")));
+        yield* play.expect(called(/2\s000/u)).toBeAbsent();
+        expect(home.widget.day).toBeUndefined();
+
+        home.late.clear();
+        yield* bodies
+          .send(WeighIn.make({ at: now + 60_000, kg: 74, person }))
+          .pipe(Effect.provideService(CurrentPerson, { personId: person }));
+        yield* finds(
+          called(saidWith("home.ring.goalLabel")({ kcal: "1 772" }))
+        );
+      })
+    );
+
+    it.effect("starts on a pace that does not warn, until they pick one", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { play, press, presses, sees } = phoneOf;
+        const tooFast = Locator.text(/^C'est plus d'un quart/u);
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("account.sex.female");
+        yield* press("common.continue");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+        const isPicked = (kg: string) =>
+          play.root.get(labelled(rate(kg))).props?.["accessibilityState"];
+        expect(isPicked("0,25")).toMatchObject({ selected: true });
+        yield* play.expect(tooFast).toBeAbsent();
+
+        yield* presses(rate("0,5"));
+        yield* play.expect(tooFast).toExist();
+        yield* press("common.back");
+        yield* play.fire(
+          labelled(
+            saidWith("account.onboarding.inCentimeters")({
+              label: said("account.measure.height"),
+            })
+          ),
+          "input",
+          { value: "174" }
+        );
+        yield* press("common.continue");
+        expect(isPicked("0,5")).toMatchObject({ selected: true });
       })
     );
 

@@ -25,13 +25,12 @@ import { MacroPage } from "../../src/pages/macro.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { biscuits } from "../catalogue/held.ts";
 import { say } from "../kit/bench.ts";
-import { date, logged, sam } from "../sync/journal.ts";
+import { date, logged, profiled, sam } from "../sync/journal.ts";
 import { eachOf, earlier, tabOn } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
 import {
   elsewhere,
   launch,
-  profiled,
   remembered,
   tell,
   tellBody,

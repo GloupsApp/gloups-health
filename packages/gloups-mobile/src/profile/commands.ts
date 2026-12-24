@@ -1,5 +1,3 @@
-import { GloupsUI } from "@gloups/client/GloupsUI";
-import type { PersonId } from "@gloups/domain/Person.id";
 import { Sex } from "@gloups/domain/rules/nutrition";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,25 +9,11 @@ import type { PhoneSession } from "#session/services/KeptSession";
 import { overServices } from "#session/services/over-services";
 import { connectHealth, isHealthConnected } from "#sync/health-settings";
 
-import type { ProfileDraft } from "./draft.ts";
 import { exportJournalLive } from "./export.ts";
 import * as HealthCommands from "./health.ts";
 import * as KitchenCommands from "./kitchen.ts";
 import * as LanguageCommands from "./language.ts";
-
-/** Says what they changed, or everything the first time. */
-export const saveProfile = ({
-  person,
-  said,
-  timeZone,
-}: {
-  readonly said: Partial<ProfileDraft>;
-  readonly person: PersonId;
-  readonly timeZone: string;
-}) =>
-  GloupsUI.SaveProfile.make({
-    input: { person, profile: { ...said, timeZone } },
-  });
+import * as SaveCommands from "./save.ts";
 
 /** What Health holds of a body, each part null when it does not say. */
 export const KnownBody = Schema.Struct({
@@ -88,5 +72,6 @@ export const layer = (session: PhoneSession) =>
     HealthCommands.layer,
     KitchenCommands.layer(session.person),
     LanguageCommands.layer,
-    ReadBodyLive
+    ReadBodyLive,
+    SaveCommands.layer(session.person)
   );

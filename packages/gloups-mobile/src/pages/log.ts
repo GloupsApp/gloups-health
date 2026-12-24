@@ -613,18 +613,21 @@ const Page = Native.component({
         )
       );
       const isToday = dateOf(day) === dayKey(at.now, at.zone);
-      const left = isToday
-        ? daySummary({
-            body: shownBody({
-              entries: entriesOf(h.queries.outbox),
-              person,
-              sheet: sheetOf(h.queries.body),
-            }),
-            date: dateOf(day),
-            day: state,
-            now: at.now,
-          }).remainingKcal
-        : null;
+      const theirs = shownBody({
+        entries: entriesOf(h.queries.outbox),
+        person,
+        sheet: sheetOf(h.queries.body),
+      });
+      // Without a profile, the goal would not be theirs.
+      const left =
+        isToday && theirs.profile !== null
+          ? daySummary({
+              body: theirs,
+              date: dateOf(day),
+              day: state,
+              now: at.now,
+            }).remainingKcal
+          : null;
       const isNearlySpent =
         analyses !== null &&
         analyses.remaining !== null &&

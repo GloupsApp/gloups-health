@@ -28,12 +28,7 @@ import { Segmented } from "#kit/Segmented";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import {
-  ConnectBody,
-  KnownBody,
-  ReadBody,
-  saveProfile,
-} from "#profile/commands";
+import { ConnectBody, KnownBody, ReadBody } from "#profile/commands";
 import { MeasureRow } from "#profile/components/MeasureRow";
 import {
   budgetOf,
@@ -51,8 +46,8 @@ import {
   startingPace,
   youngestYear,
 } from "#profile/draft";
+import { SaveProfile } from "#profile/save";
 import { StartFrom } from "#session/commands";
-import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ReadTime } from "#sync/clock";
 import { ReadHealth } from "#sync/HealthSync";
 
@@ -733,7 +728,7 @@ export const OnboardingPage = Native.component({
     saving: Schema.Literals(["no", "now", "failed", "done"]),
   }),
   message: Message,
-  reads: { app: Ambient, person: SignedIn },
+  reads: { app: Ambient },
 }).make({
   init: ($) =>
     $.set({ asked: null, health: "hidden", saving: "no", step: 0 }).run(
@@ -777,9 +772,8 @@ export const OnboardingPage = Native.component({
       return asked === null || saving === "now"
         ? $.model
         : $.evolve({ saving: "now" }).run(
-            saveProfile({
+            SaveProfile.make({
               said: asked.draft,
-              person: $.reads.person,
               timeZone: asked.moment.zone,
             }).pipe(
               Command.match({

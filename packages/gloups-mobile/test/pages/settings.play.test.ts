@@ -451,6 +451,19 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
         .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
         .pipe(Effect.provideService(CurrentPerson, { personId: person }));
       yield* sam.press("common.save");
+      const saved = Effect.map(
+        bodies.get(Body.ref(person)),
+        ({ profile }) => profile
+      );
+      yield* soon(
+        saved.pipe(
+          Effect.filterOrFail((profile) => profile?.goal === "maintain")
+        )
+      );
+      // The page stays while Today would still show the goal of before.
+      yield* TestClock.adjust("5 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      yield* TestClock.adjust("5 seconds");
       yield* soon(sam.play.expect(sheets).toHaveCount(0));
 
       const { profile, weighIns } = yield* bodies.get(Body.ref(person));

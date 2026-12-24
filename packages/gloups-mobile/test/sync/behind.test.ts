@@ -46,6 +46,7 @@ import {
   makePhone,
   monday,
   now,
+  profiled,
   sam,
   setClock,
 } from "./journal.ts";
@@ -105,9 +106,31 @@ const tick = TestClock.adjust("1 second");
 layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
   "behind the screens",
   (it) => {
+    it.effect("the widget waits for a goal that is theirs", () =>
+      Effect.gen(function* () {
+        const { launch, widget } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          yield* tick;
+          yield* aMoment;
+          yield* tick;
+          expect(widget.day).toBeUndefined();
+
+          yield* profiled();
+          yield* eventually(
+            Effect.andThen(
+              tick,
+              Effect.sync(() => widget.day?.budget)
+            ),
+            2406
+          );
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
     it.effect("Health and the widget follow what is eaten today", () =>
       Effect.gen(function* () {
         const { launch, meals, widget } = yield* signedIn;
+        yield* profiled();
         yield* Effect.gen(function* () {
           const eaten = Effect.andThen(
             tick,
@@ -123,9 +146,9 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           );
           expect(widget.day).toStrictEqual({
             date,
-            budget: 2000,
+            budget: 2406,
             eaten: 130,
-            remaining: 1870,
+            remaining: 2276,
             moved: 0,
             usual: 0,
             bonus: 0,
@@ -139,6 +162,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       () =>
         Effect.gen(function* () {
           const { launch, meals, network, widget } = yield* signedIn;
+          yield* profiled();
           yield* Effect.gen(function* () {
             const eaten = Effect.andThen(
               tick,
@@ -285,6 +309,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
     it.effect("all move to the next day at midnight", () =>
       Effect.gen(function* () {
         const { launch, widget } = yield* signedIn;
+        yield* profiled();
         yield* Effect.gen(function* () {
           const day = Effect.andThen(
             tick,
@@ -468,6 +493,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       Effect.gen(function* () {
         const { files, launch, launched, scheduled, store, widget } =
           yield* signedIn;
+        yield* profiled();
         yield* store.set("gloups.language", "fr");
         yield* store.set("gloups.catalog.country", "fr");
         yield* store.set("gloups.ring.celebrated", date);

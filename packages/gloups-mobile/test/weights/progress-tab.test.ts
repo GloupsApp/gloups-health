@@ -21,6 +21,7 @@ import { AppRoute } from "../../src/routes.ts";
 import { HealthSync } from "../../src/sync/HealthSync.ts";
 import { labelled } from "../kit/bench.ts";
 import {
+  aMoment,
   date,
   eventually,
   makePhone,
@@ -29,7 +30,7 @@ import {
   sam,
 } from "../sync/journal.ts";
 import { plain } from "./reports.ts";
-import { breaks, onPage, phone, weighed } from "./session.ts";
+import { breaks, onPage, phone, unweighed, weighed } from "./session.ts";
 
 const page = (h: Look<never>) => ProgressTab(h, {});
 
@@ -118,10 +119,20 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
     )
   );
 
-  it.effect("says what is missing to someone who never weighed in", () =>
+  it.effect("counts against no goal while it does not know theirs", () =>
     onPage(page, {}, ({ play, shows }) =>
       Effect.gen(function* () {
-        yield* shows(Locator.text("No weigh-in yet"));
+        yield* Effect.repeat(aMoment, { times: 2 });
+        yield* shows(Locator.tag("activityIndicator"));
+        yield* play.expect(Locator.text("Your week")).toBeAbsent();
+      })
+    )
+  );
+
+  it.effect("says what is missing to someone who never weighed in", () =>
+    onPage(page, { seed: unweighed }, ({ play, shows }) =>
+      Effect.gen(function* () {
+        yield* shows(Locator.text("3 more weigh-ins to draw your path"));
         yield* play.expect(heard(/^Weight curve/u)).toBeAbsent();
         yield* play.expect(heard(/weigh-ins/u)).toBeAbsent();
         yield* play.expect(labelled("Why your weight moves")).toBeAbsent();
@@ -290,7 +301,7 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
   it.effect("leaves a reading of Health to Health", () => {
     const weights: WeightReading[] = [{ at: now, kg: 73.1 }];
 
-    return onPage(page, { weights }, ({ play, shows, tap }) =>
+    return onPage(page, { seed: unweighed, weights }, ({ play, shows, tap }) =>
       Effect.gen(function* () {
         yield* sync;
         yield* tap("Your weigh-ins, 1");

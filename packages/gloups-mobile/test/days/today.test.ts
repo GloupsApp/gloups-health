@@ -22,6 +22,7 @@ import {
   logged,
   monday,
   now,
+  profiled,
   sam,
 } from "../sync/journal.ts";
 import { breaks } from "../weights/session.ts";
@@ -31,7 +32,6 @@ import {
   elsewhere,
   launch,
   launchOn,
-  profiled,
   remembered,
   tell,
   visited,

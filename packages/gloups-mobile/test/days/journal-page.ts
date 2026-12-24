@@ -7,8 +7,8 @@ import * as Component from "effect/ui/Component";
 import type { Look } from "../../src/kit/theme.ts";
 import { TodayTab } from "../../src/pages/tabs/Today.ts";
 import { type Said, say } from "../kit/bench.ts";
-import { date, now, sam } from "../sync/journal.ts";
-import { elsewhere, launch, profiled } from "./signed-in.ts";
+import { date, now, profiled, sam } from "../sync/journal.ts";
+import { elsewhere, launch } from "./signed-in.ts";
 
 /** A meal of that many days ago. */
 export const earlier = ({

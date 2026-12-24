@@ -64,6 +64,17 @@ export const phone = Layer.mergeAll(
   )
 );
 
+/** Sam said who they are that long ago. */
+const described = (since: number) => ({
+  at: DateTime.makeUnsafe(since),
+  event: ProfileSaved.make({ profile }),
+});
+
+/** Sam said who they are, and never weighed in. */
+export const unweighed = Body.use((bodies) =>
+  bodies.import(sam, [described(now)], { commandId: "import:sam" })
+);
+
 /** Sam has weighed in each morning for `days` days, down to 73 kg or so. */
 export const weighed = Effect.fnUntraced(function* (days: number) {
   const bodies = yield* Body;
@@ -71,10 +82,7 @@ export const weighed = Effect.fnUntraced(function* (days: number) {
   yield* bodies.import(
     sam,
     [
-      {
-        at: DateTime.makeUnsafe(since),
-        event: ProfileSaved.make({ profile }),
-      },
+      described(since),
       ...Arr.map(readings({ days }), ({ at, kg }) => ({
         at: DateTime.makeUnsafe(at),
         event: WeighedIn.make({ at, kg }),

@@ -1,7 +1,6 @@
 // A page of the day on the phone of someone signed in, over the whole journal.
 import type * as Native from "@effect/ui-native/Native";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
-import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import type { LogMeal } from "@gloups/domain/Day/LogMeal.command";
@@ -81,28 +80,6 @@ export const remembered = (dates: readonly string[]) =>
       ),
       dates
     )
-  );
-
-/** Someone of 80 kilos who holds their weight. */
-export const profiled = (said: Partial<SaveProfile["profile"]> = {}) =>
-  tellBody(
-    SaveProfile.make({
-      person: sam,
-      profile: {
-        activityLevel: "light",
-        birthYear: 1990,
-        expecting: false,
-        goal: "maintain",
-        heightCm: 180,
-        rateKgPerWeek: 0,
-        sex: "male",
-        skippedMoments: [],
-        targetWeightKg: null,
-        timeZone: "UTC",
-        weightKg: 80,
-        ...said,
-      },
-    })
   );
 
 /** One launch of the app, on a phone it may have run on before, with all that goes on behind its pages. */
