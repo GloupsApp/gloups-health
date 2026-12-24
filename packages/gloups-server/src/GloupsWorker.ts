@@ -1,0 +1,135 @@
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
+import { AiLive } from '@gloups/ai';
+import { AiScripted } from '@gloups/ai/scripted';
+import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
+import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import * as Alchemy from 'alchemy';
+import { RemovalPolicy } from 'alchemy/RemovalPolicy';
+import { ByteSize, Effect, Layer, String as Str } from 'effect';
+import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { McpLive } from './Agents/Mcp.ts';
+import { EdgeLive } from './Edge/EdgeLive.ts';
+import { Healthz, HealthzUntraced } from './Edge/Healthz.ts';
+import { RateLimits, ThrottleLive } from './Edge/RateLimits.ts';
+import { AccountDirectoryLive } from './Identity/AccountDirectory.ts';
+import { AgentGrants } from './Identity/AgentGrants.ts';
+import { Auth } from './Identity/Auth.ts';
+import { SessionLive } from './Identity/Session.ts';
+import { CatalogueLive } from './Library/Catalogue.ts';
+import { EstimateCacheLive } from './Library/EstimateCache.ts';
+import { OfflineCatalogue } from './Library/OfflineCatalogue.ts';
+import { ProductImages } from './Library/ProductImages.ts';
+import { Photos } from './Photos/Photos.ts';
+import { PhotoStoreLive } from './Photos/PhotoStore.ts';
+import { cutover, PROD_API_URL, Settings } from './Settings.ts';
+import { SpendLedgerLive } from './Spend/SpendLedger.ts';
+import { observeRequests } from './Telemetry/Metrics.ts';
+import { MobileEvents } from './Telemetry/MobileEvents.ts';
+import { PrivateTelemetry } from './Telemetry/PrivateTelemetry.ts';
+
+/** Frankfurt, near the databases. Where the code runs is a matter of speed: storage has its own rule. */
+export const EU_PLACEMENT = { mode: 'targeted', region: 'aws:eu-central-1' } as const;
+
+/**
+ * The routes that bring one of production's addresses to a new Worker once the
+ * data moves. A route goes before the custom domain the old Worker holds, so
+ * without it the old one answers again.
+ */
+export const routesTo = (address: string) =>
+  Effect.gen(function* () {
+    const { stage } = yield* Alchemy.Stack;
+    const moved = stage === 'prod' && (yield* cutover(stage)) !== 'off';
+    return moved ? [{ pattern: `${new URL(address).hostname}/*` }] : [];
+  }).pipe(Effect.orDie);
+
+/** Production and its rehearsal ask the real model. A preview and a local run cost nothing, and need no key. */
+const Ai = Effect.map(Alchemy.Stage, (stage) => (stage === 'prod' || stage === 'staging' ? AiLive : AiScripted)).pipe(
+  Layer.unwrap,
+);
+
+/** What the journal reaches outside itself. */
+const Ports = Layer.mergeAll(Ai, CatalogueLive, PhotoStoreLive).pipe(
+  Layer.provide([EstimateCacheLive, SpendLedgerLive]),
+);
+
+const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
+  Layer.provideMerge(Auth.layer),
+  Layer.provideMerge(ThrottleLive),
+  Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide(Ports))),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      AccountDirectoryLive,
+      HealthzUntraced,
+      MobileEvents.layer,
+      OfflineCatalogue.layer,
+      Photos.layer,
+      ProductImages.layer,
+      RateLimits.layer,
+    ),
+  ),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provideMerge(Cloudflare.D1.QueryDatabaseBinding),
+  Layer.provide([
+    Cloudflare.AnalyticsEngine.WriteDatasetBinding,
+    Cloudflare.Images.ImagesBinding,
+    Cloudflare.R2.ReadWriteBucketBinding,
+    Cloudflare.Workers.RateLimitBinding,
+    // Where the journal is kept. Another jurisdiction would start it empty.
+    DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' }),
+  ]),
+  // What production protects with this Worker is people's data, not the telemetry's.
+  Layer.provideMerge(PrivateTelemetry.pipe(Layer.provide(Layer.succeed(RemovalPolicy, 'destroy')))),
+  Layer.provideMerge(Settings.layer),
+);
+
+/** The largest command is a meal of a hundred foods, under half of this. */
+const JOURNAL_LIMIT = ByteSize.mebibytes(1);
+
+const Journal = Effect.map(GloupsApi, ({ fetch }) =>
+  HttpRouter.add(
+    '*',
+    '/api/*',
+    Effect.provideService(fetch, HttpServerRequest.MaxBodySize, JOURNAL_LIMIT),
+  ),
+).pipe(Layer.unwrap);
+
+/** While production's data moves, nobody writes. Phones keep what waits on a 503. */
+const Closed = HttpRouter.add(
+  '*',
+  '/*',
+  HttpServerResponse.jsonUnsafe(
+    { statusCode: 503, message: 'moving' },
+    { status: 503, headers: { 'retry-after': '300' } },
+  ),
+);
+
+/**
+ * Gloups' API: the health journal on Durable Objects, and beside it accounts,
+ * photos, the catalogue and the agents' door. Its logical id, the model's name
+ * and the jurisdiction above are fixed for good: with another, the journal
+ * would start empty.
+ */
+export default class GloupsWorker extends Cloudflare.Worker<GloupsWorker>()(
+  'Gloups',
+  Effect.gen(function* () {
+    const { stage } = yield* Alchemy.Stack;
+    return {
+      main: import.meta.url,
+      compatibility: { flags: ['nodejs_compat'], date: '2026-08-31' },
+      // Cloudflare's own logs keep full addresses, and apply no allowlist.
+      observability: { enabled: false },
+      placement: EU_PLACEMENT,
+      routes: yield* routesTo(PROD_API_URL),
+      // Where a local run is told that it answers.
+      ...(Str.startsWith(stage, 'dev') ? { dev: { port: 3000, strictPort: true } } : {}),
+    };
+  }),
+  Effect.gen(function* () {
+    const { cutover: moving } = yield* Settings;
+    const answer = yield* (
+      moving === 'open' ? Layer.mergeAll(EdgeLive, Journal, McpLive) : Layer.merge(Closed, Healthz)
+    ).pipe(HttpRouter.toHttpEffect, Effect.orDie);
+    return { fetch: observeRequests(answer).pipe(Effect.orDie) };
+  }).pipe(Effect.provide(Hosted)),
+) {}

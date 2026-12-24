@@ -154,7 +154,11 @@ const socialProviders = Effect.fn('Auth.socialProviders')(function* ({ google, a
 const makeBetterAuth = Effect.fn('Auth.betterAuth')(function* (settings: SettingsRead, resource: string) {
   const { apiUrl, apple, webUrl } = settings;
   const context = yield* Effect.context<never>();
+  // The deploy makes the tables of what it finds here. A preview learns where
+  // its web is only once both are deployed, and needs the agents' ones then.
+  const deploying = globalThis.__ALCHEMY_RUNTIME__ !== true;
   const agents = webUrl.pipe(
+    Option.orElse(() => (deploying ? Option.some(apiUrl) : Option.none())),
     Option.map((web) => agentAccess({ web, resource })),
     Option.toArray,
   );

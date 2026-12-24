@@ -33,6 +33,7 @@ export default Alchemy.Stack(
             "Workers Scripts Write",
             "Workers R2 Storage Write",
             "Workers KV Storage Write",
+            "D1 Write",
             "Workers Observability Write",
             "Workers Tail Read",
             "Hyperdrive Write",
