@@ -127,6 +127,12 @@ To stop here: do nothing. Nothing has changed.
 
 ## 2. Put the new server beside the old one
 
+**Hold the merge until the day of step 8 is chosen, and steps 3 to 7 can follow
+within days.** From the merge to step 8 the old server runs on, but GitHub can no
+longer change it: a deploy of code from before the merge is refused, since it
+would delete the new server. Whatever the old server or the old app still needs
+goes to `main` before.
+
 First [look at the plan](#looking-at-a-plan) of the branch that is about to be
 merged. Expect:
 
@@ -135,6 +141,12 @@ merged. Expect:
 - **Nothing** as delete or replace. If anything is, **stop** and do not merge.
   If it is one of those four, production does not know yet that it keeps them:
   deploy `main` as it is, before the merge, and look again.
+
+Name the last commit that has the old server and the old app:
+
+```sh
+git fetch origin && git tag before-rebuild origin/main && git push origin before-rebuild
+```
 
 Then merge the rebuild. The merge deploys production. When it is green, the old
 server still answers (`curl` above: `401`), and the new one waits, closed.
@@ -151,7 +163,41 @@ CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN=<token with D1 Write> \
 
 Expect a last line such as `612345 products loaded in 41 imports`.
 
-To stop here: do nothing. The new server is closed, and nobody reaches it.
+To stop here: do nothing. The new server is closed, and nobody reaches it. The
+old one can stay as it is for as long as you like, with the two limits below.
+
+### Until step 8: no new secrets
+
+**Do not change any of the ten settings of step 1.** A deploy gives a new value to
+the new server only, and the old one keeps what it had. With a new
+`REVENUECAT_WEBHOOK_SECRET`, the store would also sign with it at once, and the
+old server would refuse every purchase and renewal. A new `BETTER_AUTH_SECRET`
+would sign everyone out in step 8.
+
+If one has leaked and must change, give it to the old server first. In the
+Cloudflare dashboard, Workers & Pages, open the Worker whose domain is
+`api.gloups.app`, then Settings, Variables and Secrets. Edit the one with the same
+name, type the bare value, and Deploy. Then change it in GitHub and **deploy
+production**, within the hour: the store sends again what was refused in between.
+
+### Until step 8: a fault in the old server
+
+Open its Worker in the dashboard, Workers & Pages: the one whose domain is
+`api.gloups.app`, or `my.gloups.app` for the web.
+
+- It came with a recent deploy: Deployments, the three dots of the version before,
+  Rollback. If a secret was changed since that version, look at it again after.
+- It needs new code, in the API: work it out and test it on a branch from
+  `before-rebuild`. Then make the same change by hand with Edit code, and Deploy.
+  What is there is the built code, with the names of the source still in it. Its
+  secrets, its database and its address stay as they are. Nobody has done this
+  yet.
+- It needs new code, in the web: its pages are built files that cannot be edited
+  there. Roll back, or go on to step 8.
+
+The old app is built from `before-rebuild` too, on this Mac, with the
+`release:ios` of that commit. Step 8 hands out the latest build there is: after an
+old one, upload the new one of step 5 again.
 
 ## 3. Rehearse on this machine
 
@@ -318,7 +364,22 @@ To stop here: destroy the copy. Production never noticed.
   agreed in between is never told.
 
 - Upload the new build to TestFlight, but **do not give it to the testers yet**.
-  It only knows the new server. Turn off automatic distribution for the group.
+  It only knows the new server. In App Store Connect, turn off automatic
+  distribution for the group `Gloups health checks`, then:
+
+  ```sh
+  (cd packages/gloups-mobile && bun run upload:ios)
+  ```
+
+  Not `release:ios`: that one also gives the build to the group. On Android,
+  `bun run release:android` only leaves a draft in Play, to publish in step 8.
+
+- See that the command which gives it to them will work. It only reads:
+
+  ```sh
+  (cd packages/gloups-mobile && fastlane ios check)
+  ```
+
 - Ask the testers to open the app they have once, with a connection, and to wait
   a minute, so that the meals waiting in it are sent.
 - Tell them when Gloups will be closed, and for how long.
@@ -420,7 +481,13 @@ Then finish:
 - Merge `rebuild/pl-11-privacy`, squashed into one commit. The merge deploys
   production, which stays open. Its day is today's, and the one in the build you
   are about to hand out: if not, see step 5.
-- Give the new build to the testers.
+- Give the new build to the testers: the group `Gloups health checks` gets the
+  latest one that was uploaded. On Android, publish the draft in Play.
+
+  ```sh
+  (cd packages/gloups-mobile && fastlane ios hand_out)
+  ```
+
 - In RevenueCat, Integrations, Webhooks, open the latest events and send again
   each one that failed during the move.
 - Forget the secrets of the move:
