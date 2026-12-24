@@ -17,10 +17,18 @@ const camera = Locator.tag("expo:ExpoCamera");
 const scanner = AppRoute.Scanner({ search: {} });
 const shopping = AppRoute.Scanner({ search: { mode: "shop" } });
 
+/** A product nobody gave a grade. */
+const unrated: typeof ham = {
+  ...ham,
+  barcode: "3017620422027",
+  grade: null,
+  name: "Sel fin",
+};
+
 /** The scanner, with what the camera sees. */
 const scanning = Effect.fnUntraced(function* (route: AppRoute = scanner) {
   const aisle = yield* makeAisle();
-  yield* aisle.shelf.holdFrench({ rows: [ham] });
+  yield* aisle.shelf.holdFrench({ rows: [ham, unrated] });
   const shown = yield* aisle.open(route);
   yield* soon(shown.play.expect(camera).toExist());
 
@@ -205,10 +213,12 @@ layer(aislePhone, { buildPerTest: true })("the products compared", (it) => {
   it.effect("are ranked by their mark, and cleared at once", () =>
     Effect.gen(function* () {
       const { play, see } = yield* scanning();
-      yield* see(ham.barcode);
+      yield* see(unrated.barcode);
       yield* soon(play.expect(words("1 product")).toExist());
-      yield* see(skyr.barcode);
+      yield* see(ham.barcode);
       yield* soon(play.expect(words("2 products")).toExist());
+      yield* see(skyr.barcode);
+      yield* soon(play.expect(words("3 products")).toExist());
       yield* press(play)("Compare the scanned products");
 
       const labels = Arr.filter(
@@ -218,7 +228,11 @@ layer(aislePhone, { buildPerTest: true })("the products compared", (it) => {
         ),
         (label) => Str.startsWith("View")(String(label))
       );
-      expect(labels).toStrictEqual(["View Plain skyr", "View Jambon cuit"]);
+      expect(labels).toStrictEqual([
+        "View Plain skyr",
+        "View Jambon cuit",
+        "View Sel fin",
+      ]);
       yield* play
         .expect(words(/^The best of the bunch is Plain skyr, excellent at 90/u))
         .toExist();
