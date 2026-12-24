@@ -182,7 +182,10 @@ export const GoalCard = <Msg>(
               : "account.profile.atYourPace"
           )
         ),
-        Text(h, "meta").children(arrives())
+        // Two dates take two lines.
+        Text(h, "meta")
+          .style({ flexShrink: 1, textAlign: "right" })
+          .children(arrives())
       )
   );
 };
