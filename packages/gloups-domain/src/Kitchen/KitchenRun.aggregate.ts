@@ -1,4 +1,5 @@
 import * as Domain from '@alchemy.run/domain';
+import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 
 import { mustOwn } from '../owned.ts';
@@ -25,7 +26,10 @@ export class KitchenRun extends Domain.Aggregate('KitchenRun', {
   events: [KitchenAsked],
   keyOf: (command) => command.run,
   transitions: {
-    WhatIsOverStaysAsItIs: ({ before, events }) => before.status === 'writing' || events.length === 0,
+    /** Nothing is recorded but on an open run, and the question that opens one. */
+    WhatIsOverStaysAsItIs: ({ before, events }) =>
+      before.status === 'writing' ||
+      Arr.every(events, ({ _tag }) => before.status === 'unasked' && _tag === 'KitchenAsked'),
   },
   decide: {
     CancelRun: Effect.fn(function* ({ parts, status }, { run }) {
