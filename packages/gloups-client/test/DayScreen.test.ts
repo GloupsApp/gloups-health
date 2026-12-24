@@ -1,7 +1,9 @@
 import { totalsOf } from '@gloups/domain/rules/meal';
-import { it } from '@effect/vitest';
+import { expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
+import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
 import * as Num from 'effect/Number';
 import * as Option from 'effect/Option';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
@@ -14,11 +16,12 @@ import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { TestHost } from 'effect/ui/testing';
 import * as UiSchema from 'effect/ui/UiSchema';
 
+import { Outbox } from '../src/Outbox.ts';
 import { shownDay } from '../src/overlay.ts';
 import { SavedDay } from '../src/saved.ts';
 import { Keep, Waiting } from '../src/waiting.ts';
 import { logged, monday, rice, sam } from './fixtures.ts';
-import { makePhone, Server } from './phone.ts';
+import { eventually, makePhone, Server } from './phone.ts';
 
 const Message = UiSchema.TaggedEnum({ ClickedLog: {}, Kept: {}, NotKept: {} });
 
@@ -82,5 +85,29 @@ it.effect('a meal logged on the screen counts at once, with a network or not', (
     yield* play.click(log);
     yield* play.expect(eaten).toHaveText('260 kcal');
     yield* play.expect(waiting).toHaveText('1');
+  }).pipe(Effect.scoped, Effect.provide([TestHost.layer(), Server])),
+);
+
+it.effect('a meal logged on a screen that closes at once is kept and sent', () =>
+  Effect.gen(function* () {
+    const phone = yield* makePhone;
+    const app = yield* Layer.build(phone.app(sam));
+    // The phone is slow to store it, and nothing of the app but the screen is gone meanwhile.
+    phone.disk.writing = Effect.sleep('20 millis');
+    const Screen = DayScreen.pipe(Component.provide(Layer.succeedContext(app)));
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(Screen, {});
+        yield* play.click(log);
+      }),
+    );
+    phone.disk.writing = Effect.void;
+    yield* TestClock.adjust('1 second');
+    const outbox = Context.get(app, Outbox);
+    yield* eventually(
+      Effect.map(outbox.current, ({ entries }) => Arr.map(entries, ({ commandId, committed }) => [commandId, committed?.length])),
+      [['m-0', 1]],
+    );
+    expect(phone.network.sent).toEqual(['m-0']);
   }).pipe(Effect.scoped, Effect.provide([TestHost.layer(), Server])),
 );

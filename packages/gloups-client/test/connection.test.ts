@@ -125,6 +125,11 @@ describe('an answer that is not the Api’s', () => {
       yield* log.pipe(verdict, answers({ _tag: 'Away' }), Effect.provide(page));
       yield* log.pipe(verdict, answers({ _tag: 'Away' }), Effect.provide(nobody));
       yield* save.pipe(verdict, answers({ _tag: 'Away' }), Effect.provide(nobody));
+      yield* save.pipe(verdict, answers({ _tag: 'Away' }), Effect.provide(page));
+      const strangers = [() => new Response(null), () => Response.json({ hello: 'you' }), () => Response.json('kept')];
+      for (const answer of strangers) {
+        yield* save.pipe(verdict, answers({ _tag: 'Away' }), Effect.provide(over(answer)));
+      }
     }),
   );
 });

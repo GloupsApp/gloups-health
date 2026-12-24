@@ -10,6 +10,7 @@ import * as Query from 'effect/ui/Query';
 
 import { GloupsUI } from './GloupsUI.ts';
 import { Outbox } from './Outbox.ts';
+import { SAVED_WITHIN } from './storage.ts';
 import { bodyStream, dayStream } from './Write.ts';
 
 /** The entry's values, ending as it fails. A failure still being looked into again is not one yet. */
@@ -47,14 +48,17 @@ const followed = <A, E extends { readonly _tag: string }, R, R2>(
 };
 
 /**
- * Tells the outbox what a sheet shows, once it shows it: said before, the write
- * would leave the screen for as long as the sheet takes to get there.
+ * Tells the outbox what a sheet shows, once it is stored too: said before, an
+ * app killed in between would start again without the write. A later sheet
+ * speaks for the one before.
  */
 const tellingOutbox =
   (outbox: Outbox['Service'], stream: string) =>
   <A extends { readonly cursor: number }, E, R>(sheets: Stream.Stream<A, E, R>) =>
-    Stream.flatMap(sheets, (sheet) =>
-      Stream.concat(Stream.succeed(sheet), Stream.fromEffectDrain(outbox.seen(stream, sheet.cursor))),
+    Stream.switchMap(sheets, (sheet) =>
+      outbox
+        .seen(stream, sheet.cursor)
+        .pipe(Effect.delay(SAVED_WITHIN), Stream.fromEffectDrain, (telling) => Stream.concat(Stream.succeed(sheet), telling)),
     );
 
 /** One day. What was last seen of it shows at once, with no network too. */

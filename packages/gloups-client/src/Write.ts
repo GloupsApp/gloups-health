@@ -121,7 +121,10 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
   WeighIn: weight,
   CorrectWeighIn: weight,
   DeleteWeighIn: weight,
-  SyncHealth: ({ weights }) => Arr.flatMap(weights, weight),
+  SyncHealth: ({ activity, weights }) => [
+    ...Arr.map(activity, ({ date }) => `activity/${date}`),
+    ...Arr.flatMap(weights, weight),
+  ],
 });
 
 /** The name of the meal a write brings about, if it does. */

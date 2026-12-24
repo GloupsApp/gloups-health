@@ -42,7 +42,7 @@ afterAll(destroy(Stack));
 
 const NoPhotos = Layer.succeed(
   PhotoFiles,
-  PhotoFiles.of({ read: () => PhotoUnreadable.make(), remove: () => Effect.void }),
+  PhotoFiles.of({ read: () => PhotoUnreadable.make(), remove: () => Effect.void, removeAll: Effect.void }),
 );
 
 /** The app of someone, signed in with this token, on a phone that has just been bought. */

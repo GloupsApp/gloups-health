@@ -1,14 +1,17 @@
 import { SignedOut, TooManyRequests } from '@gloups/contracts';
+import { QuotaExhausted } from '@gloups/domain/Account/QuotaExhausted.rejection';
 import { Day } from '@gloups/domain/Day/Day.aggregate';
 import { describe, expect, it } from '@effect/vitest';
+import * as Deferred from 'effect/Deferred';
 import * as Effect from 'effect/Effect';
 import type * as Layer from 'effect/Layer';
+import * as Schema from 'effect/Schema';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
 import { photoKey, PhotoRefused } from '../src/photos.ts';
 import { asked, logged, monday, photographed } from './fixtures.ts';
-import { answers, eventually, makePhone, resembles, Server, summary } from './phone.ts';
+import { answers, eventually, makePhone, resembles, restore, Server, summary } from './phone.ts';
 
 const KEY = 'sam/m-1/0.jpg';
 const FILE = 'plate-1.jpg';
@@ -156,6 +159,73 @@ describe('a photo of a plate', () => {
       yield* outbox.flush;
       expect(photos.kept).toEqual(new Set([KEY]));
     }),
+  );
+
+  phoneTest('stays on the phone, with its write, when whoever answered was not the server', (outbox, phone) =>
+    Effect.gen(function* () {
+      phone.photos.fails = yield* Schema.decodeUnknownEffect(Schema.String)(0).pipe(Effect.flip);
+      yield* outbox.add(plate, 'c-1');
+      yield* outbox.flush;
+      yield* answers(summary(outbox), { waiting: ['c-1'], dropped: [] });
+      expect(phone.photos.files.size).toBe(1);
+    }),
+  );
+
+  phoneTest('still on its way when the account signs out leaves nothing behind', (outbox, { network, photos }) =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      photos.uploading = Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(gate)));
+      yield* outbox.add(plate, 'c-1');
+      yield* Deferred.await(started);
+      yield* outbox.clear;
+      yield* Deferred.succeed(gate, undefined);
+      yield* outbox.flush;
+      expect(photos.kept).toEqual(new Set());
+      expect(photos.files.size).toBe(0);
+      expect(network.sent).toEqual([]);
+    }),
+  );
+
+  phoneTest('goes when the account signs out, whatever becomes of the others', (outbox, { network, photos }) =>
+    Effect.gen(function* () {
+      network.trouble = () => ({ fails: QuotaExhausted.make({ resetsAt: 1 }) });
+      const ids = ['m-1', 'm-2', 'm-3'];
+      for (const id of ids) {
+        photos.files.set(`${id}.jpg`, new Uint8Array([1]));
+        yield* outbox.add({ write: photographed(id), photo: `${id}.jpg` }, id);
+      }
+      yield* outbox.flush;
+      expect(photos.kept.size).toBe(3);
+      photos.stuck.add('sam/m-1/0.jpg');
+      yield* outbox.clear;
+      expect(photos.kept).toEqual(new Set(['sam/m-1/0.jpg']));
+    }),
+  );
+
+  it.effect('of a write that can no longer be read goes when that was told, or the account signs out', () =>
+    Effect.gen(function* () {
+      const { network, photos, run, store } = yield* makePhone;
+      network.trouble = () => 'away';
+      const strand = Effect.gen(function* () {
+        photos.files.set(FILE, new Uint8Array([1]));
+        yield* run((outbox) => outbox.add(plate, 'c-1'));
+        yield* restore(store, () => ({ entries: [], unread: [{ draft: { photo: FILE, write: { _tag: 'Unheard' } } }] }));
+      });
+      yield* strand;
+      yield* run((outbox) =>
+        Effect.gen(function* () {
+          yield* outbox.flush;
+          expect(photos.files.size).toBe(1);
+          yield* outbox.acknowledge;
+          expect(photos.files.size).toBe(0);
+        }),
+      );
+      yield* strand;
+      photos.files.set('nobody-knows.jpg', new Uint8Array([1]));
+      yield* run((outbox) => outbox.clear);
+      expect(photos.files.size).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(Server)),
   );
 
   phoneTest('goes with the account that signs out', (outbox, { network, photos }) =>

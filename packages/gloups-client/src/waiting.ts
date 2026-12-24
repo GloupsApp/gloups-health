@@ -14,7 +14,12 @@ export class Waiting extends Query.StreamService<Waiting>()('gloups/Waiting', { 
 /** The phone could not store the write, so nothing was kept. */
 const NotKept = Schema.TaggedStruct('NotKept', {});
 
-/** Keeps a write. It shows from `Waiting` at once: a screen has nothing to do with the success. */
+/**
+ * Keeps a write. It shows from `Waiting` at once: a screen has nothing to do
+ * with the success. Once it runs, it ends even if the screen closes. One still
+ * queued goes with its screen, so a sheet that closes as it saves leaves this
+ * to the component that opened it.
+ */
 export class Keep extends Command.Service<Keep>()('gloups/Keep', {
   args: { draft: Draft, commandId: Schema.String },
   success: Schema.Void,

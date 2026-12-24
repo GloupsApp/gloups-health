@@ -3,6 +3,7 @@ import { Account } from '@gloups/domain/Account/Account.aggregate';
 import { RecordStoreEvent } from '@gloups/domain/Account/RecordStoreEvent.command';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
+import { SignedOut } from '@gloups/contracts';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import type { PersonId } from '@gloups/domain/Person.id';
 import { Session } from '@gloups/domain/Session.middleware';
@@ -19,6 +20,7 @@ import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import * as Predicate from 'effect/Predicate';
 import * as Rec from 'effect/Record';
 import * as RpcClientError from 'effect/rpc/RpcClientError';
+import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as TestClock from 'effect/testing/TestClock';
 
@@ -120,6 +122,10 @@ export class Network {
 export class Photos {
   readonly files = new Map<string, Uint8Array>();
   readonly kept = new Set<string>();
+  /** How long an upload is on its way, before the server has the photo. */
+  uploading: Effect.Effect<void> = Effect.void;
+  /** The photos the server fails to remove. */
+  readonly stuck = new Set<string>();
   /** What the next calls of the server fail with. */
   fails: Effect.Error<ReturnType<PhotoServer['Service']['save']>> | null = null;
 
@@ -133,6 +139,7 @@ export class Photos {
             return photo === undefined ? PhotoUnreadable.make() : Effect.succeed(photo);
           }),
         remove: (file) => Effect.sync(() => void this.files.delete(file)),
+        removeAll: Effect.sync(() => this.files.clear()),
       }),
     ),
     Layer.succeed(
@@ -141,12 +148,15 @@ export class Photos {
         save: (key) =>
           Effect.suspend(() => {
             if (this.fails !== null) return Effect.fail(this.fails);
-            this.kept.add(key);
-            return Effect.void;
+            return Effect.andThen(
+              this.uploading,
+              Effect.sync(() => void this.kept.add(key)),
+            );
           }),
         remove: (key) =>
           Effect.suspend(() => {
             if (this.fails !== null && this.fails._tag !== 'PhotoRefused') return Effect.fail(this.fails);
+            if (this.stuck.has(key)) return SignedOut.make();
             this.kept.delete(key);
             return Effect.void;
           }),
@@ -158,7 +168,17 @@ export class Photos {
 /** A phone: its storage, its files and its network, which outlive the app. */
 export const makePhone = Effect.gen(function* () {
   const services = yield* Layer.build(KeyValueStore.layerMemory);
-  const store = Context.get(services, KeyValueStore.KeyValueStore);
+  const memory = Context.get(services, KeyValueStore.KeyValueStore);
+  /** What a write to the storage waits for: a test makes the phone slow with it. */
+  const disk: { writing: Effect.Effect<void> } = { writing: Effect.void };
+  const store = {
+    ...memory,
+    set: (key: string, value: string | Uint8Array) =>
+      Effect.andThen(
+        Effect.suspend(() => disk.writing),
+        memory.set(key, value),
+      ),
+  };
   const network = new Network();
   const photos = new Photos();
   /** All the app keeps for someone, over this phone. Each one built is a launch of the app. */
@@ -182,7 +202,7 @@ export const makePhone = Effect.gen(function* () {
         ),
       );
   /** `run` is one run of the app, from its start to its end. */
-  return { store, network, photos, app, over, run: over(store) };
+  return { store, disk, network, photos, app, over, run: over(store) };
 });
 
 /** The ids of what still waits, and of what was dropped with the reason. */
@@ -191,6 +211,27 @@ export const summary = (outbox: Outbox['Service']) =>
     waiting: Arr.flatMap(entries, (one) => (one.committed === null ? [one.commandId] : [])),
     dropped: Arr.map(dropped, ({ entry, reason }) => [entry.commandId, reason]),
   }));
+
+/** What the phone stored of the outbox, and the same with this done to it. */
+const Rows = Schema.fromJsonString(
+  Schema.Struct({
+    entries: Schema.Array(Schema.Unknown),
+    dropped: Schema.Array(Schema.Unknown),
+    unread: Schema.Array(Schema.Unknown),
+    unwanted: Schema.Array(Schema.String),
+  }),
+);
+const STORED = 'gloups.p.sam.outbox';
+export const stored = (store: KeyValueStore.KeyValueStore) =>
+  store.get(STORED).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Rows)));
+export const restore = Effect.fnUntraced(function* (
+  store: KeyValueStore.KeyValueStore,
+  change: (rows: typeof Rows.Type) => Partial<typeof Rows.Type>,
+) {
+  const rows = yield* stored(store);
+  const text = yield* Schema.encodeEffect(Rows)({ ...rows, ...change(rows) });
+  yield* store.set(STORED, text);
+});
 
 /** Runs this, and expects it to answer that. */
 export const answers: {

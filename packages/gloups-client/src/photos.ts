@@ -41,6 +41,8 @@ export class PhotoFiles extends Context.Service<
     readonly read: (file: string) => Effect.Effect<Uint8Array, PhotoUnreadable>;
     /** Frees a file nothing waits for any more. One that is gone is fine. */
     readonly remove: (file: string) => Effect.Effect<void>;
+    /** Frees every file, those nothing names any more too: their person signs out. */
+    readonly removeAll: Effect.Effect<void>;
   }
 >()('@gloups/client/photos/PhotoFiles') {}
 

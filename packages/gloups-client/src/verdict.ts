@@ -43,6 +43,8 @@ function ofError(error: unknown): Verdict {
     case 'Unauthorized':
     case 'SignedOut':
     case 'TimeoutError':
+    // A yes that is not in our words: a wall in front of the server answered.
+    case 'SchemaError':
       return { _tag: 'Away' };
     case 'Throttled':
     case 'TooManyRequests':

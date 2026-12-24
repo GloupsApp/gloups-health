@@ -12,6 +12,7 @@ import * as Str from 'effect/String';
 import * as TestClock from 'effect/testing/TestClock';
 
 import { Outbox } from '../src/Outbox.ts';
+import { shownDay } from '../src/overlay.ts';
 import { SavedBody, SavedDay, SavedMe } from '../src/saved.ts';
 import { hold } from './held.ts';
 import { alex, logged, monday, sam } from './fixtures.ts';
@@ -115,19 +116,36 @@ describe('a sheet being followed', () => {
     }).pipe(Effect.scoped, Effect.provide(Server)),
   );
 
-  it.effect('takes from the outbox what it shows', () =>
+  it.effect('takes from the outbox what it shows, once the phone has stored it', () =>
     Effect.gen(function* () {
       const phone = yield* makePhone;
+      const killed = yield* makePhone;
       yield* Effect.gen(function* () {
         const outbox = yield* Outbox;
         yield* outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1');
         yield* outbox.flush;
         yield* resembles(outbox.current, { entries: [{ commandId: 'c-1' }] });
         const following = yield* SavedDay.changes(day).pipe(Stream.runDrain, Effect.forkChild);
+        yield* eventually(seen, { meals: ['m-1'], waiting: false });
+        yield* TestClock.withLive(Effect.sleep('50 millis'));
+        for (const key of yield* phone.store.keys) {
+          yield* killed.store.set(key, (yield* phone.store.get(key)) ?? '');
+        }
+
+        yield* TestClock.adjust('2 seconds');
         yield* eventually(Effect.map(outbox.current, ({ entries }) => entries.length), 0);
         yield* answers(seen, { meals: ['m-1'], waiting: false });
         yield* Fiber.interrupt(following);
       }).pipe(Effect.provide(phone.app(sam)));
+
+      // Killed in that second, the app still has the meal when it starts with no network.
+      yield* killed.network.goAway;
+      const shown = Effect.gen(function* () {
+        const { entries } = yield* Effect.flatMap(Outbox, ({ current }) => current);
+        const sheet = yield* Effect.map(SavedDay.peek(day), AsyncResult.value);
+        return Arr.map(shownDay({ day: monday, sheet, entries }).meals, ({ id }) => id);
+      });
+      yield* answers(shown.pipe(Effect.provide(killed.app(sam))), ['m-1']);
     }).pipe(Effect.scoped, Effect.provide(Server)),
   );
 });

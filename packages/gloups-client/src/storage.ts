@@ -1,4 +1,5 @@
 import type { PersonId } from '@gloups/domain/Person.id';
+import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
@@ -18,5 +19,8 @@ export function personStore(
   );
 }
 
+/** How long after it was shown a sheet is stored: `QueryPersistence` writes once a second. */
+export const SAVED_WITHIN = Duration.seconds(2);
+
 /** Keeps the `Saved…` queries, for whoever opens the app with no network. */
-export const savedQueries = QueryPersistence.layerKvs({ prefix: 'saved', maxAge: '30 days' });
+export const savedQueries = QueryPersistence.layerKvs({ prefix: 'saved', maxAge: '7 days' });

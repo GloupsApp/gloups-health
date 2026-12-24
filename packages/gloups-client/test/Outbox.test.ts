@@ -1,4 +1,6 @@
 import { QuotaExhausted } from '@gloups/domain/Account/QuotaExhausted.rejection';
+import { Body } from '@gloups/domain/Body/Body.aggregate';
+import { SyncHealth } from '@gloups/domain/Body/SyncHealth.command';
 import { Day } from '@gloups/domain/Day/Day.aggregate';
 import { NoteHunger } from '@gloups/domain/Day/NoteHunger.command';
 import { RemoveMealItem } from '@gloups/domain/Day/RemoveMealItem.command';
@@ -12,12 +14,11 @@ import * as Effect from 'effect/Effect';
 import type * as Layer from 'effect/Layer';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import * as Rec from 'effect/Record';
-import * as Schema from 'effect/Schema';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { asked, logged, monday } from './fixtures.ts';
-import { answers, eventually, makePhone, resembles, Server, subscribed, summary } from './phone.ts';
+import { asked, logged, monday, sam } from './fixtures.ts';
+import { answers, eventually, makePhone, resembles, restore, Server, stored, subscribed, summary } from './phone.ts';
 
 const resized = (mealId: string, quantity = 200) => ({
   write: ResizeMealItem.make({ day: monday, mealId, itemId: `${mealId}.0`, quantity }),
@@ -109,24 +110,51 @@ describe('the outbox', () => {
     }),
   );
 
-  phoneTest('still sends the rest when one stored write can no longer be read', (phone) =>
+  phoneTest('still sends the rest when one stored write can no longer be read, which it keeps and tells', (phone) =>
     Effect.gen(function* () {
-      phone.network.trouble = () => 'away';
+      const { network, store } = phone;
+      network.trouble = () => 'away';
       yield* phone.run((outbox) =>
         addAll(outbox, { 'c-1': { write: logged({ mealId: 'm-1' }) }, 'c-2': { write: logged({ mealId: 'm-2' }) } }),
       );
-      const Rows = Schema.fromJsonString(Schema.Struct({ entries: Schema.Array(Schema.Unknown) }));
-      const key = 'gloups.p.sam.outbox';
-      const { entries } = yield* phone.store.get(key).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Rows)));
-      const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
-          entries: [{ commandId: 'from-a-newer-app' }, entries[1]],
-          dropped: [],
-          unwanted: [],
-        });
-      yield* phone.store.set(key, text);
-      phone.network.trouble = () => null;
-      yield* phone.run((outbox) => outbox.flush);
+      const [first] = (yield* stored(store)).entries;
+      const strange = { commandId: 'c-1', from: 'another version of the app' };
+      yield* restore(store, ({ entries }) => ({ entries: [strange, entries[1]] }));
+      network.trouble = () => null;
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* outbox.flush;
+          yield* resembles(outbox.current, { unread: [strange] });
+        }),
+      );
       yield* resembles(mondayMeals, [{ id: 'm-2' }]);
+      yield* resembles(stored(store), { unread: [strange] });
+
+      // A version that reads it sends it.
+      yield* restore(store, () => ({ unread: [first] }));
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* outbox.flush;
+          yield* resembles(outbox.current, { unread: [] });
+        }),
+      );
+      yield* resembles(mondayMeals, [{ id: 'm-2' }, { id: 'm-1' }]);
+    }),
+  );
+
+  phoneTest('is told only once of what can no longer be read', (phone) =>
+    Effect.gen(function* () {
+      phone.network.trouble = () => 'away';
+      yield* phone.run((outbox) => outbox.add({ write: logged({ mealId: 'm-1' }) }, 'c-1'));
+      yield* restore(phone.store, () => ({ entries: [], dropped: [{ reason: 'Unfit', from: 'another version' }] }));
+      yield* phone.run((outbox) =>
+        Effect.gen(function* () {
+          yield* resembles(outbox.current, { entries: [], dropped: [], unread: [{ reason: 'Unfit' }] });
+          yield* outbox.acknowledge;
+          yield* resembles(outbox.current, { unread: [] });
+        }),
+      );
+      yield* answers(phone.store.keys, []);
     }),
   );
 
@@ -336,6 +364,30 @@ describe('a write someone gives up', () => {
         phone.network.trouble = () => null;
         yield* outbox.flush;
         yield* resembles(mondayMeals, [{ id: 'm-1', items: [{ portion: { quantity: 200 } }, {}] }]);
+      }),
+    ),
+  );
+});
+
+describe('a health sync', () => {
+  const synced = (steps: number, weights: readonly { at: number; kg: number }[] = []) => ({
+    write: SyncHealth.make({ person: sam, activity: [{ date: '2026-12-21', activeKcal: steps, steps }], weights }),
+  });
+
+  phoneTest('the server broke on holds back a later one of the same day', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        let isBroken = true;
+        phone.network.trouble = (_, id) => (id === 'c-1' && isBroken ? 'defect' : null);
+        yield* addAll(outbox, { 'c-1': synced(100), 'c-2': synced(900) });
+        yield* outbox.flush;
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+        isBroken = false;
+        yield* TestClock.adjust('1 minute');
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        const bodies = yield* Body;
+        const { activity } = yield* bodies.get(sam);
+        expect(activity).toMatchObject([{ steps: 900, activeKcal: 900 }]);
       }),
     ),
   );

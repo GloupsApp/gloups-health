@@ -26,7 +26,9 @@ with all of it. The app gives it a `KeyValueStore`, an `HttpClient` and
 
 A screen reads `SavedDay` and `Waiting`, draws `shownDay(…)`, and writes with
 `Keep`. It names the meal and the command itself. Never use a command id again
-with another input.
+with another input. A write that has begun is stored even if its screen closes,
+but one still queued goes with it. So a sheet or a composer that closes as it
+saves hands its draft to the component that opened it, which runs `Keep`.
 
 `SetKitchen`, `SaveProfile` and `GiveHealthConsent` need an answer, so they go
 through `GloupsUI`. So do `AcknowledgeReview` and `UndoReview`: they name no
@@ -36,7 +38,7 @@ review, and days later they would act on one the person never saw.
 
 | Answer | The write | The others |
 | --- | --- | --- |
-| None, no session, or a status of 502 and up | waits | wait; it tries again in a minute |
+| None, one that is not in our words (the page of a hotel's network), no session, or a status of 502 and up | waits | wait; it tries again in a minute |
 | `Throttled` or 429 | waits | wait a minute, whoever asks |
 | `QuotaExhausted` | waits until `resetsAt`, with later writes on the same meal | go on |
 | A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal |
@@ -47,7 +49,12 @@ outbox until `acknowledge`. A photo goes before its write, and is removed from
 the server when that write is dropped or given up, unless another write names it
 or the server may hold the meal.
 
-A write that landed stays until its sheet has caught up, so no figure steps back.
+A stored write that this version of the app cannot read is kept as it is, under
+`unread`, and tried again at each start. The banner tells of it with what was
+dropped, and `acknowledge` lets both go.
+
+A write that landed stays until its sheet has caught up and is stored, so no
+figure steps back, not even in an app that is killed.
 `shownDay` runs what waits through the domain's own rules, decisions included.
 
 The outbox sends by itself at the start, after each write, and when a wait is
@@ -56,7 +63,8 @@ and `retry` when the person asks or has just subscribed.
 
 ## Signing out
 
-In this order: `Outbox.clear`, which forgets what waits and frees its files;
+In this order: `Outbox.clear`, which forgets what waits, stops what is on its
+way, frees every file and removes from the server the photos of meals never sent;
 close the Layer, which saves as it closes; then erase the storage.
 
 ## Checks

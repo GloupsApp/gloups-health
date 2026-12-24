@@ -5,6 +5,7 @@ import * as Context from 'effect/Context';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
+import * as Fiber from 'effect/Fiber';
 import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
 import * as Order from 'effect/Order';
@@ -53,16 +54,23 @@ export const Dropped = Schema.Struct({
 });
 export type Dropped = typeof Dropped.Type;
 
+const Row = Schema.Union([Entry, Dropped]);
+
 export const OutboxState = Schema.Struct({
   /** Oldest first. */
   entries: Schema.Array(Entry),
   dropped: Schema.Array(Dropped),
   /** The keys of photos that arrived for a meal that never will. */
   unwanted: Schema.Array(Schema.String),
+  /**
+   * What this version of the app cannot read, as it was stored. It is tried
+   * again at each start, for a version that can, until the person was told.
+   */
+  unread: Schema.Array(Schema.Unknown),
 });
 export type OutboxState = typeof OutboxState.Type;
 
-const empty: OutboxState = { entries: [], dropped: [], unwanted: [] };
+const empty: OutboxState = { entries: [], dropped: [], unwanted: [], unread: [] };
 
 /** A server that keeps breaking on one entry: how long it waits each time, before it is given up. */
 const PATIENCE = [
@@ -80,14 +88,17 @@ const COMMAND_TIMEOUT = Duration.seconds(30);
 const PHOTO_TIMEOUT = Duration.minutes(2);
 
 const KEY = 'outbox';
-/** Rows are read one by one: one that a newer app cannot read must not take the others with it. */
+/** Rows are read one by one: one that this app cannot read must not take the others with it. */
 const Saved = Schema.fromJsonString(
   Schema.Struct({
     entries: Schema.Array(Schema.Unknown),
     dropped: Schema.Array(Schema.Unknown),
     unwanted: Schema.Array(Schema.String),
+    unread: Schema.Array(Schema.Unknown),
   }),
 );
+/** All that is asked of a row this app cannot read: the file it keeps. */
+const Photographed = Schema.Struct({ draft: Schema.Struct({ photo: Schema.String }) });
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(OutboxState));
 
@@ -98,13 +109,28 @@ function readable<S extends Schema.Constraint & { readonly DecodingServices: nev
   return Arr.getSomes(Arr.map(rows, (row) => Schema.decodeUnknownOption(schema)(row)));
 }
 
+/** What was stored, each row where this app can read it. */
+function restored(saved: typeof Saved.Type): OutboxState {
+  // What an earlier version could not read is older than all it wrote since.
+  const rows = [...saved.unread, ...saved.entries, ...saved.dropped];
+  return {
+    entries: readable(Entry, rows),
+    dropped: readable(Dropped, rows),
+    unwanted: saved.unwanted,
+    unread: Arr.filter(rows, (row) => !Option.isSome(Schema.decodeUnknownOption(Row)(row))),
+  };
+}
+
 const waiting = (entry: Entry) => entry.committed === null;
 
 /** The files something still waits for. */
-function filesOf({ entries }: OutboxState): string[] {
-  return Arr.flatMap(entries, ({ committed, draft }) =>
-    committed === null && 'photo' in draft && draft.photo !== undefined ? [draft.photo] : [],
-  );
+function filesOf({ entries, unread }: OutboxState): string[] {
+  return [
+    ...Arr.flatMap(entries, ({ committed, draft }) =>
+      committed === null && 'photo' in draft && draft.photo !== undefined ? [draft.photo] : [],
+    ),
+    ...Arr.map(readable(Photographed, unread), ({ draft }) => draft.photo),
+  ];
 }
 
 /** The key of the photo an entry brings. */
@@ -222,7 +248,7 @@ export class Outbox extends Context.Service<
     readonly retry: Effect.Effect<void>;
     /** Gives up a write that waits, and those that make no sense without it. */
     readonly forget: (commandId: string) => Effect.Effect<void>;
-    /** The person has read what was dropped. */
+    /** The person has read what was dropped, and what this app could not read. */
     readonly acknowledge: Effect.Effect<void>;
     /** The sheet of this stream shows everything up to `cursor`. */
     readonly seen: (stream: string, cursor: number) => Effect.Effect<void>;
@@ -241,16 +267,13 @@ export class Outbox extends Context.Service<
 
       // A phone that cannot read must not go on: the next write would replace what waits.
       const text = yield* Effect.orDie(store.get(KEY));
-      const saved = Option.getOrElse(Schema.decodeUnknownOption(Saved)(text), () => empty);
-      const state = yield* SubscriptionRef.make<OutboxState>({
-        entries: readable(Entry, saved.entries),
-        dropped: readable(Dropped, saved.dropped),
-        unwanted: saved.unwanted,
-      });
+      const state = yield* SubscriptionRef.make(
+        Schema.decodeUnknownOption(Saved)(text).pipe(Option.match({ onNone: () => empty, onSome: restored })),
+      );
       const current = SubscriptionRef.get(state);
 
       const save = (next: OutboxState) =>
-        next.entries.length + next.dropped.length + next.unwanted.length === 0
+        Arr.every([next.entries, next.dropped, next.unwanted, next.unread], Arr.isReadonlyArrayEmpty)
           ? store.remove(KEY)
           : encode(next).pipe(
               Effect.orDie,
@@ -291,7 +314,15 @@ export class Outbox extends Context.Service<
           ),
         );
 
-      /** Sends an entry, its photo first. Null when it was forgotten meanwhile. */
+      /** Ends once nobody wants the entry any more: it was given up, or its person signed out. */
+      const isForgotten = (commandId: string) =>
+        SubscriptionRef.changes(state).pipe(
+          Stream.filter(({ entries }) => !Arr.some(entries, (one) => one.commandId === commandId)),
+          Stream.runHead,
+          Effect.as(null),
+        );
+
+      /** Sends an entry, its photo first. */
       const deliver = Effect.fn('Outbox.deliver')(function* (entry: Entry) {
         const { commandId, draft, uploaded } = entry;
         const key = photoOf(entry);
@@ -300,8 +331,6 @@ export class Outbox extends Context.Service<
           yield* photos.save(key, photo).pipe(Effect.timeout(PHOTO_TIMEOUT));
         }
         yield* update((before) => updated(before, commandId, { uploaded: true, sent: true }));
-        const { entries } = yield* current;
-        if (!Arr.some(entries, (one) => one.commandId === commandId)) return null;
         const { _tag, ...input } = draft.write;
         const send = api[_tag] as Send;
         const { commits } = yield* send(input, { commandId }).pipe(Effect.timeout(COMMAND_TIMEOUT));
@@ -353,7 +382,7 @@ export class Outbox extends Context.Service<
           const left = yield* current;
           const next = nextOf(left, now);
           if (next === null) return null;
-          const outcome = yield* Effect.exit(deliver(next));
+          const outcome = yield* deliver(next).pipe(Effect.raceFirst(isForgotten(next.commandId)), Effect.exit);
           if (Exit.isSuccess(outcome)) {
             yield* update((before) => landed(before, next, outcome.value));
             continue;
@@ -390,7 +419,11 @@ export class Outbox extends Context.Service<
           paused ?? (Arr.isArrayNonEmpty(waits) ? Arr.min(waits, Order.Number) : null),
         );
       }).pipe((all) => sending.withPermit(all), Effect.withSpan('Outbox.flush'));
-      const flushSoon = flush.pipe(Effect.forkIn(scope), Effect.asVoid);
+      // It takes its turn at once, so whoever asks next waits behind it.
+      const flushSoon = flush.pipe(Effect.forkIn(scope, { startImmediately: true }), Effect.asVoid);
+      /** Ends what it began, whatever becomes of the screen that asked for it. */
+      const toTheEnd = <A, E>(work: Effect.Effect<A, E>) =>
+        work.pipe(Effect.forkIn(scope), Effect.flatMap(Fiber.join));
 
       yield* SubscriptionRef.changes(alarm).pipe(
         Stream.switchMap((at) =>
@@ -433,7 +466,7 @@ export class Outbox extends Context.Service<
             Effect.fail,
           );
           yield* flushSoon;
-        }),
+        }, toTheEnd),
         flush,
         retry: Ref.set(calmUntil, 0).pipe(
           Effect.andThen(
@@ -445,8 +478,8 @@ export class Outbox extends Context.Service<
           Effect.andThen(flush),
         ),
         forget: (commandId) =>
-          update((before) => without(before, withFollowers(before, commandId))).pipe(Effect.andThen(flushSoon)),
-        acknowledge: update((before) => ({ ...before, dropped: [] })),
+          update((before) => without(before, withFollowers(before, commandId))).pipe(Effect.andThen(flushSoon), toTheEnd),
+        acknowledge: update((before) => ({ ...before, dropped: [], unread: [] })).pipe(toTheEnd),
         seen: (stream, cursor) =>
           Effect.flatMap(current, (before) =>
             isAwaited(before, stream) ? update((now) => shownUpTo(now, stream, cursor)) : Effect.void,
@@ -456,10 +489,12 @@ export class Outbox extends Context.Service<
             without(before, Arr.filter(before.entries, waiting)),
           );
           yield* update(() => empty);
-          yield* Effect.forEach(unwanted, (key) => photos.remove(key), { concurrency: 4, discard: true }).pipe(
-            Effect.timeout('5 seconds'),
-            Effect.ignore,
-          );
+          yield* files.removeAll;
+          // Once nothing is on its way any more: a photo that arrives later would stay for ever.
+          yield* Effect.forEach(unwanted, (key) => Effect.ignore(photos.remove(key)), {
+            concurrency: 4,
+            discard: true,
+          }).pipe((all) => sending.withPermit(all), Effect.timeout('5 seconds'), Effect.ignore);
         }).pipe(Effect.withSpan('Outbox.clear')),
       });
     }),
