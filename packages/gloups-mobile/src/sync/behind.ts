@@ -1,0 +1,179 @@
+import { Outbox, type OutboxState } from "@gloups/client/Outbox";
+import { shownBody, shownDay } from "@gloups/client/overlay";
+import { SavedBody, SavedDay, SavedMe } from "@gloups/client/saved";
+import { streamsOf } from "@gloups/client/Write";
+import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
+import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
+import type { PersonId } from "@gloups/domain/Person.id";
+import { daySummary } from "@gloups/domain/rules/day";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
+import { identity } from "effect/Function";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
+
+import { Widget } from "#native/services/Widget";
+import { Reminders } from "#reminders/Reminders";
+
+import { HealthMeals } from "./HealthMeals.ts";
+import { HealthReadAt, HealthSync, ReadHealth } from "./HealthSync.ts";
+import { ForgetLostMeals, LegacyQueue, LostMeals } from "./LegacyQueue.ts";
+import { returns, today } from "./moments.ts";
+import { widgetDay } from "./widget-day.ts";
+
+interface Options<R> {
+  readonly person: PersonId;
+  /** The shopping list as the phone shows it, for the reminder of what is missing. */
+  readonly shopping: Stream.Stream<readonly ShoppingItem[], never, R>;
+}
+
+/** What a sheet holds, saved or fresh. */
+const known = <A, E, R>(
+  sheet: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>
+) => sheet.pipe(Stream.map(AsyncResult.value), Stream.filter(Option.isSome));
+
+/** The outbox goes on by itself. This wakes it when the app or the network is back. */
+const sending = Effect.fnUntraced(function* (person: PersonId) {
+  const outbox = yield* Outbox;
+  const legacy = yield* LegacyQueue;
+  // The account is always being read: that it is again says who answers.
+  const answered = SavedMe.changes({ person }).pipe(
+    Stream.map((me) => AsyncResult.isSuccess(me) && !me.waiting),
+    Stream.changes,
+    Stream.filter(identity)
+  );
+
+  yield* answered.pipe(
+    Stream.merge(returns),
+    Stream.runForEach(() => Effect.andThen(outbox.flush, legacy.convert))
+  );
+});
+
+/** The days something the person did on this phone shows on. */
+const touched = ({ entries }: OutboxState): DayId[] =>
+  Arr.flatMap(entries, ({ draft }) =>
+    Arr.flatMap(streamsOf(draft.write), (stream) =>
+      Str.startsWith(stream, "Day/")
+        ? [DayId.make(Str.slice(stream, "Day/".length))]
+        : []
+    )
+  );
+
+/**
+ * Keeps in Health the meals of today, and of each day this phone wrote to since
+ * it started: those are the meals that change.
+ */
+const mirroring = Effect.fnUntraced(function* (person: PersonId) {
+  const outbox = yield* Outbox;
+  const { mirror } = yield* HealthMeals;
+  const followed = yield* FiberMap.make<DayId>();
+
+  const follow = (day: DayId) =>
+    SavedDay.changes({ day }).pipe(
+      // What was saved may be older than what Health holds.
+      Stream.filter(AsyncResult.isSuccess),
+      Stream.filter(({ waiting }) => !waiting),
+      // Only the last one counts, once the write before is through.
+      Stream.buffer({ capacity: 1, strategy: "sliding" }),
+      Stream.runForEach(({ value: { state } }) =>
+        Option.match(state, {
+          onNone: () => Effect.void,
+          onSome: (sheet) => mirror(day, sheet),
+        })
+      )
+    );
+
+  yield* today.pipe(
+    Stream.map((date) => [dayOf(person, date)]),
+    Stream.merge(Stream.map(outbox.changes, touched)),
+    Stream.runForEach(
+      Effect.forEach(
+        (day) =>
+          FiberMap.run(followed, day, follow(day), { onlyIfMissing: true }),
+        { concurrency: 1, discard: true }
+      )
+    )
+  );
+}, Effect.scoped);
+
+/** Keeps the widget and the reminders to what today shows, waiting writes included. */
+const telling = Effect.fnUntraced(function* <R>({
+  person,
+  shopping,
+}: Options<R>) {
+  const outbox = yield* Outbox;
+  const reminders = yield* Reminders;
+  const widget = yield* Widget;
+
+  yield* today.pipe(
+    Stream.switchMap((date) =>
+      Stream.zipLatestAll(
+        Stream.succeed(date),
+        known(SavedDay.changes({ day: dayOf(person, date) })),
+        known(SavedBody.changes({ person })),
+        outbox.changes,
+        shopping
+      )
+    ),
+    // A launch tells of all of them at once.
+    Stream.debounce("300 millis"),
+    Stream.runForEach(
+      Effect.fnUntraced(function* ([
+        date,
+        daySheet,
+        bodySheet,
+        { entries },
+        items,
+      ]) {
+        const day = shownDay({
+          day: dayOf(person, date),
+          entries,
+          sheet: daySheet,
+        });
+        const body = shownBody({ entries, person, sheet: bodySheet });
+        const now = yield* Clock.currentTimeMillis;
+
+        yield* widget.showDay(
+          widgetDay({ date, day: daySummary({ body, date, day, now }) })
+        );
+        yield* reminders.sync({ date, day, shopping: items });
+      })
+    )
+  );
+});
+
+/**
+ * Everything that goes on behind the screens of whoever is signed in. It lives
+ * and ends with the Layer of their session, and is built over it.
+ */
+export const behindTheScreens = <R>(options: Options<R>) => {
+  const { person } = options;
+
+  return Layer.mergeAll(
+    // Each on its own: one that breaks must not stop the others.
+    sending(person).pipe(Effect.forkScoped, Layer.effectDiscard),
+    mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
+    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
+  ).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        HealthReadAt.layer,
+        ReadHealth.layer,
+        LostMeals.layer,
+        ForgetLostMeals.layer
+      )
+    ),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        HealthMeals.layer(person),
+        HealthSync.layer(person),
+        LegacyQueue.layer(person)
+      )
+    )
+  );
+};
