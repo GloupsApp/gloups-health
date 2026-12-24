@@ -4,6 +4,7 @@ import {
   type NutrientFinding,
   NutrientKey,
 } from "@gloups/domain/rules/nutrient-levels";
+import type { ProductView } from "@gloups/domain/rules/product";
 import * as Arr from "effect/Array";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
@@ -36,6 +37,7 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const THUMB = 22;
+const KCAL_PER_G_PROTEIN = 4;
 
 const TONE_TEXT: Readonly<Record<NutrientFinding["tone"], Tone>> = {
   bad: "danger",
@@ -103,8 +105,23 @@ const bandsOf = (
   );
 };
 
+/** Where the figure is on its scale: protein is weighed, and judged by its share of the energy. */
+const placeOf = (
+  { key, value }: NutrientFinding,
+  { kcalPer100 }: Pick<ProductView, "kcalPer100">
+): number =>
+  NUTRIENT_SCALE[key].unit === "energyShare" && kcalPer100 > 0
+    ? ((value * KCAL_PER_G_PROTEIN) / kcalPer100) * 100
+    : value;
+
 /** The figure, its level, and where it falls between the marks. */
-const Scale = <Msg>(h: Look<Msg>, finding: NutrientFinding) => {
+const Scale = <Msg>(
+  h: Look<Msg>,
+  {
+    finding,
+    product,
+  }: { readonly finding: NutrientFinding; readonly product: ProductView }
+) => {
   const { hairline, language, scheme } = h.reads.app;
   const { color, radius, space } = theme(scheme);
   const { key } = finding;
@@ -114,7 +131,7 @@ const Scale = <Msg>(h: Look<Msg>, finding: NutrientFinding) => {
   const value = formatDecimal(Num.round(finding.value, 1), language);
   // Half again the upper mark, so that a product past it still shows.
   const span = high * 1.5;
-  const at = Math.min(1, finding.value / span);
+  const at = Math.min(1, placeOf(finding, product) / span);
   const bands = bandsOf(key, { language, span });
   const mark = (figure: number) =>
     `${formatDecimal(figure, language)}\u00A0${scaleUnit === "energyShare" ? "%" : scaleUnit}`;
@@ -262,7 +279,7 @@ export const NutrientPage = Native.component({
         ({ key }) => key === h.props.key
       );
 
-      return { finding, name: product.name };
+      return { finding, product };
     });
 
     if (Option.isNone(shown)) {
@@ -289,7 +306,7 @@ export const NutrientPage = Native.component({
         );
     }
 
-    const { finding, name } = shown.value;
+    const { finding, product } = shown.value;
     const { key } = finding;
     const question = t(
       language,
@@ -305,12 +322,12 @@ export const NutrientPage = Native.component({
           .children(
             Text(h, "caption", "inkSecondary")
               .prop("numberOfLines", 1)
-              .children(name),
+              .children(product.name),
             Heading(h, "title").children(
               t(language, `details.nutrients.label.${key}`)
             )
           ),
-        Scale(h, finding),
+        Scale(h, shown.value),
         Text(h, "caption", "inkSecondary")
           .style({ marginHorizontal: space.lg, marginTop: 6 })
           .children(t(language, "details.nutrient.source")),

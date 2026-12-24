@@ -386,12 +386,15 @@ export const OfflinePage = Native.component({
                         true: color.primaryFill,
                       },
                     },
-                  }).prop(
-                    "accessibilityLabel",
-                    t(language, "account.offline.switchLabel", {
-                      country: name,
-                    })
-                  )
+                  })
+                    .prop(
+                      "accessibilityLabel",
+                      t(language, "account.offline.switchLabel", {
+                        country: name,
+                      })
+                    )
+                    // On its own it goes to the top of the row.
+                    .style({ alignSelf: "center" })
                 ),
               isBusy && Progress(h, arriving.percent),
               isStale &&

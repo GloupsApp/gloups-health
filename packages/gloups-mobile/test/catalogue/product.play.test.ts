@@ -92,6 +92,21 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
       })
   );
 
+  it.effect("puts protein where its share of the energy falls", () =>
+    Effect.gen(function* () {
+      const { play } = yield* opened();
+      yield* press(play)("Protein, learn more");
+
+      // 11 g bring 69% of 64 kcal, past the end of a scale of 30%.
+      const scale = play.root.get(Locator.testId("/nutrient/protein"));
+      const places = Arr.map(
+        Locator.elements(scale),
+        ({ props }) => props?.["left"]
+      );
+      expect(places).toContain("100%");
+    })
+  );
+
   it.effect("asks again when the connection was at fault", () =>
     Effect.gen(function* () {
       const { open, shop } = yield* makeAisle();
