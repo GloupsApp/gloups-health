@@ -174,7 +174,7 @@ interface Call {
 }
 
 /** One request, whatever its status, its redirect handed back. */
-const send = (method: 'GET' | 'POST' | 'PUT', url: string, { headers = {}, jpeg, json: body }: Call = {}) => {
+const send = (method: 'GET' | 'HEAD' | 'POST' | 'PUT', url: string, { headers = {}, jpeg, json: body }: Call = {}) => {
   let request = HttpClientRequest.make(method)(url, { headers });
   if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
   if (jpeg !== undefined) request = HttpClientRequest.bodyText(request, jpeg, 'image/jpeg');
@@ -380,7 +380,9 @@ describe('each door', () => {
       const { api } = yield* stack;
       const doors = [
         ['GET', '/healthz', 200],
+        ['HEAD', '/healthz', 200],
         ['GET', '/privacy', 302],
+        ['HEAD', '/privacy', 302],
         ['GET', '/.well-known/oauth-protected-resource/mcp', 200],
         ['GET', '/api/auth/get-session', 200],
         ['GET', '/api/me/agents', 401],

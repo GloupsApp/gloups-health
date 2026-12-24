@@ -129,20 +129,23 @@ const state = Layer.unwrap(
   )
 );
 
+/** All that a deploy has to know how to change. */
+export const providers = Layer.mergeAll(
+  Cloudflare.providers(),
+  // Without it a deploy fails: a new view waits there for its history.
+  DomainCloudflare.providers(),
+  // Production's state still names the old database. A plan stops at any
+  // resource whose provider is gone, even one it only has to forget.
+  Neon.providers(),
+  Axiom.providers(),
+  GitHub.providers(),
+  revenueCatProviders()
+);
+
 export default Alchemy.Stack(
   "Gloups",
   {
-    providers: Layer.mergeAll(
-      Cloudflare.providers(),
-      // Without it a deploy fails: a new view waits there for its history.
-      DomainCloudflare.providers(),
-      // Production's state still names the old database. A plan stops at any
-      // resource whose provider is gone, even one it only has to forget.
-      Neon.providers(),
-      Axiom.providers(),
-      GitHub.providers(),
-      revenueCatProviders()
-    ),
+    providers,
     state,
   },
   gloups

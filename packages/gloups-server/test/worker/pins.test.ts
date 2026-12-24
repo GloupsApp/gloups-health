@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import * as Cloudflare from '@alchemy.run/cloudflare';
+import * as Test from '@alchemy.run/test/Bun';
 import * as Alchemy from 'alchemy';
 import type { ResourceBinding, ResourceLike } from 'alchemy';
+import { tryFindProviderRegistrationByType } from 'alchemy/Provider';
 import { PlatformServices } from 'alchemy/Util/PlatformServices';
-import { Array as Arr, type Config, Effect, Record as Rec, type Scope } from 'effect';
+import { Array as Arr, Cause, type Config, Effect, Exit, Option, Record as Rec, type Scope, String as Str } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import { configured, SECRETS } from '../stack.ts';
 
 /** The root's stack, which lives outside this package. Declaring it calls no provider. */
-const { gloups }: { readonly gloups: Effect.Effect<unknown, Config.ConfigError, Scope.Scope> } = await import(
-  new URL('../../../../alchemy.run.ts', import.meta.url).pathname
-);
+const {
+  gloups,
+  providers,
+}: {
+  readonly gloups: Effect.Effect<unknown, Config.ConfigError, Scope.Scope>;
+  readonly providers: Parameters<typeof Alchemy.build>[0]['providers'];
+} = await import(new URL('../../../../alchemy.run.ts', import.meta.url).pathname);
 
 /** All that a stage declares, by logical id. */
 const declared = (stage: string, env: Readonly<Record<string, string>> = {}) => {
@@ -27,6 +33,8 @@ const declared = (stage: string, env: Readonly<Record<string, string>> = {}) => 
   );
 };
 type Declared = Effect.Success<ReturnType<typeof declared>>;
+
+const { test } = Test.make({ providers, state: Alchemy.inMemoryState() });
 
 const run = (name: string, check: () => Effect.Effect<void, Config.ConfigError>) => it(name, () => Effect.runPromise(check()));
 
@@ -126,6 +134,57 @@ describe('production', () => {
         });
         expect(propsOf(found, 'GloupsMy')['env']).toMatchObject({ VITE_GLOUPS_API_URL: 'https://api.gloups.app' });
       }
+    }),
+  );
+
+  run('asks the real model, as its rehearsal does, and no preview does', () =>
+    Effect.gen(function* () {
+      // Only the invented answers read this setting, and they refuse a word they do not know.
+      const invents = (stage: string) =>
+        declared(stage, { GLOUPS_AI_SCRIPT: 'nonsense' }).pipe(
+          Effect.exit,
+          Effect.map((exit) => Exit.isFailure(exit) && exit.cause.pipe(Cause.pretty, Str.includes('GLOUPS_AI_SCRIPT'))),
+        );
+      yield* declared('prod', { GLOUPS_AI_SCRIPT: 'nonsense' });
+      yield* declared('staging', { GLOUPS_AI_SCRIPT: 'nonsense' });
+      const preview = yield* invents('pr-7');
+      expect(preview).toBe(true);
+    }),
+  );
+
+  run('keeps the landing page at its address', () =>
+    Effect.gen(function* () {
+      const found = yield* declared('prod');
+      expect(propsOf(found, 'GloupsFront')).toMatchObject({
+        domain: { name: 'gloups.app', redirects: ['www.gloups.app'] },
+        workersDev: false,
+      });
+    }),
+  );
+
+  run('runs beside its databases', () =>
+    Effect.gen(function* () {
+      const found = yield* declared('prod');
+      for (const id of ['Gloups', 'GloupsMy', 'GloupsFront']) {
+        expect(propsOf(found, id)).toMatchObject({ placement: { mode: 'targeted', region: 'aws:eu-central-1' } });
+      }
+    }),
+  );
+
+  test(
+    'can change all it declares, and forget the database it no longer does',
+    Effect.gen(function* () {
+      const { resources, bindings } = yield* declared('prod');
+      const types = Arr.dedupe([...Arr.map(Rec.values(resources), ({ Type }) => Type), 'Neon.Project']);
+      expect(types).toContain('Cloudflare.Domain.Backfill');
+      const missing = yield* Effect.filter(types, (type) =>
+        Effect.map(tryFindProviderRegistrationByType(type), Option.isNone),
+      ).pipe(
+        Effect.provide(providers),
+        Effect.provideService(Alchemy.Stack, { name: 'Gloups', stage: 'prod', resources, bindings, actions: {} }),
+        Effect.provideService(Alchemy.Stage, 'prod'),
+      );
+      expect(missing).toEqual([]);
     }),
   );
 

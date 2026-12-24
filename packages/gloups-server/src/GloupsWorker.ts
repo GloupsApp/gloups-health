@@ -7,9 +7,10 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import * as Alchemy from 'alchemy';
 import { RemovalPolicy } from 'alchemy/RemovalPolicy';
 import { ByteSize, Effect, Layer, String as Str } from 'effect';
-import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { FetchHttpClient, HttpRouter, HttpServerRequest } from 'effect/http';
 import { McpLive } from './Agents/Mcp.ts';
 import { EdgeLive } from './Edge/EdgeLive.ts';
+import { unavailable } from './Edge/Fallback.ts';
 import { Healthz, HealthzUntraced } from './Edge/Healthz.ts';
 import { RateLimits, ThrottleLive } from './Edge/RateLimits.ts';
 import { AccountDirectoryLive } from './Identity/AccountDirectory.ts';
@@ -95,14 +96,7 @@ const Journal = Effect.map(GloupsApi, ({ fetch }) =>
 ).pipe(Layer.unwrap);
 
 /** While production's data moves, nobody writes. Phones keep what waits on a 503. */
-const Closed = HttpRouter.add(
-  '*',
-  '/*',
-  HttpServerResponse.jsonUnsafe(
-    { statusCode: 503, message: 'moving' },
-    { status: 503, headers: { 'retry-after': '300' } },
-  ),
-);
+const Closed = unavailable({ message: 'moving', retryAfterSeconds: 300 });
 
 /**
  * Gloups' API: the health journal on Durable Objects, and beside it accounts,
