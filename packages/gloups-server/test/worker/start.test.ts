@@ -112,7 +112,7 @@ describe('the start of the API', () => {
       );
       // The entry first, as Cloudflare does.
       const loads = Arr.map([ENTRY, ...Rec.keys(files)], (name) => `await import('./${name}');`);
-      yield* fs.writeFileString(`${directory}/load.js`, Arr.join([...loads, 'console.log(Error.stackTraceLimit);'], '\n'));
+      yield* fs.writeFileString(`${directory}/load.js`, Arr.join([...loads, 'console.log(String(Error.stackTraceLimit));'], '\n'));
       // In a process of its own: the bundle brings a second copy of all that the tests run on.
       const child = Bun.spawn([process.execPath, `${directory}/load.js`], { stdout: 'pipe', stderr: 'pipe' });
       const [out, err] = yield* Effect.promise(() =>

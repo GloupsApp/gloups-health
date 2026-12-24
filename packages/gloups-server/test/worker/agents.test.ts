@@ -268,8 +268,23 @@ const givesAlso = <A, E, R>(answer: Effect.Effect<A, E, R>, expected: Record<str
 const statusOf = <E, R>(answer: Effect.Effect<HttpClientResponse.HttpClientResponse, E, R>) =>
   Effect.map(answer, ({ status }) => status);
 
+/**
+ * The first agent let in wakes the server, which serves everyone after it. It
+ * may do little and names a session, whose opening leaves no trace. None of
+ * that may stay behind, or the tests below would fail.
+ */
+const woken = beforeAll(
+  Effect.gen(function* () {
+    const { token } = yield* Effect.flatMap(signUp('first'), (someone) => connect(someone, 'meals:read'));
+    const headers = { 'mcp-protocol-version': '2025-11-25', 'mcp-session-id': 'opened-elsewhere' };
+    const listed = yield* rpc(token, { id: 1, method: 'tools/list' }, headers);
+    expect(listed.status).toBe(200);
+  }),
+  { timeout: 60_000 },
+);
+
 const run = <A, E>(name: string, effect: () => Effect.Effect<A, E, Scope.Scope>) =>
-  test(name, Effect.scoped(Effect.suspend(effect)), { timeout: 60_000 });
+  test(name, Effect.andThen(woken, Effect.suspend(effect)).pipe(Effect.scoped), { timeout: 60_000 });
 
 describe('an agent finding its way in', () => {
   run('reads what the API told it before the rebuild, to the byte', () =>

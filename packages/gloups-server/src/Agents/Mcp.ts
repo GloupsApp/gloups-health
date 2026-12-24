@@ -1,6 +1,6 @@
 import * as Model from '@alchemy.run/domain/Model';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
-import { Array as Arr, ByteSize, Context, Effect, Layer, Option, Ref, Scope, String as Str } from 'effect';
+import { Array as Arr, ByteSize, Context, Effect, Layer, Option, Ref, Scope, String as Str, Tracer } from 'effect';
 import {
   Headers,
   HttpClientRequest,
@@ -111,13 +111,14 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
  * twice, since one request cannot wait for what another has begun.
  */
 const agentsServer = Effect.gen(function* () {
-  // Not the whole context: the span around this Layer would take every later call into its own trace.
+  // Not the span around this Layer, which would take every later call into its own trace.
   const host = yield* Effect.context<Model.Internals | Scope.Scope | Throttle>().pipe(
-    Effect.map(Context.pick(Model.Internals, Scope.Scope, Throttle)),
+    Effect.map(Context.omit(Tracer.ParentSpan)),
   );
   const load = Effect.promise(() => import('./Server.ts')).pipe(
     Effect.flatMap(({ AgentsServer }) => HttpRouter.toHttpEffect(AgentsServer)),
-    Effect.provideContext(host),
+    // In place of the request's own context, which the server would keep: whose it was, and that it left no trace.
+    Effect.updateContext((_request: Context.Context<never>) => host),
   );
   const kept = yield* Ref.make(Option.none<Effect.Success<typeof load>>());
   return { kept, load };
