@@ -1,0 +1,186 @@
+// What a page shows of a meal it asked the model about: read off the day and
+// the outbox each time, so leaving and coming back finds the same thing.
+import type { Entry, OutboxState } from "@gloups/client/Outbox";
+import type { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
+import type { DayState } from "@gloups/domain/Day/Day.state";
+import type { DayMeal } from "@gloups/domain/Day/Meal";
+import type { Aim, Reading, ReadingFailure } from "@gloups/domain/Day/Reading";
+import type { Food } from "@gloups/domain/rules/meal";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+
+/** Each way a question can end without a meal. */
+export type Trouble =
+  | "quota"
+  | "unreadable"
+  | "nofood"
+  | "unavailable"
+  | "queued"
+  | "error";
+
+const FAILED: Readonly<Record<ReadingFailure, Trouble>> = {
+  no_food: "nofood",
+  unavailable: "unavailable",
+  unreadable: "unreadable",
+};
+
+export type Plate =
+  | { readonly _tag: "Meal"; readonly meal: DayMeal }
+  | {
+      readonly _tag: "Reading";
+      readonly aim: Aim;
+      readonly foods: readonly Food[];
+    }
+  | {
+      readonly _tag: "Trouble";
+      readonly kind: Trouble;
+      readonly aim: Aim;
+      readonly eatenAt: number;
+      /** The reading that failed, null when the server never had the question. */
+      readonly readingId: string | null;
+      /** The write that waits, when one does. */
+      readonly commandId: string | null;
+    }
+  /** Neither the day nor the outbox knows of it. */
+  | { readonly _tag: "Absent" };
+
+interface Asked {
+  readonly day: DayState;
+  readonly outbox: Pick<OutboxState, "dropped" | "entries">;
+  readonly mealId: string;
+  /** Whether the server answers. */
+  readonly online: boolean;
+}
+
+type Ask = Entry & { readonly draft: { readonly write: AskEstimate } };
+
+const isNew = Predicate.isTagged("NewMeal");
+
+/** The questions about a meal: about a new one, or about one that is there. */
+const isAsk =
+  ({ mealId, news }: { readonly mealId: string; readonly news: boolean }) =>
+  (entry: Entry): entry is Ask => {
+    const { write } = entry.draft;
+
+    return (
+      Predicate.isTagged(write, "AskEstimate") &&
+      write.mealId === mealId &&
+      isNew(write.aim) === news
+    );
+  };
+
+/** What holds back a question the server has not taken, null when it is on its way. */
+const heldBy = (
+  { tries, waitsUntil }: Entry,
+  online: boolean
+): Extract<Trouble, "error" | "queued" | "quota"> | null => {
+  if (waitsUntil !== null) {
+    // The server broke on it, or said that nothing is left until then.
+    return tries > 0 ? "error" : "quota";
+  }
+
+  return online ? null : "queued";
+};
+
+/** The last question about it that still waits. */
+const waitingAsk = (
+  { mealId, outbox }: Asked,
+  news: boolean
+): Option.Option<Ask> =>
+  Arr.findLast(outbox.entries, isAsk({ mealId, news })).pipe(
+    Option.filter(({ committed }) => committed === null)
+  );
+
+const readingOf = ({ day, mealId }: Asked, news: boolean) =>
+  Arr.findLast(
+    day.reading,
+    (one) => one.mealId === mealId && isNew(one.aim) === news
+  );
+
+/** What there is to show of a meal asked for under this name. */
+export const plateOf = (asked: Asked): Plate => {
+  const { day, mealId, online, outbox } = asked;
+  const meal = Arr.findFirst(day.meals, ({ id }) => id === mealId);
+
+  if (Option.isSome(meal)) {
+    return { _tag: "Meal", meal: meal.value };
+  }
+
+  const ask = waitingAsk(asked, true);
+
+  if (Option.isSome(ask)) {
+    const { commandId, draft } = ask.value;
+    const { aim, eatenAt } = draft.write;
+    const kind = heldBy(ask.value, online);
+
+    return kind === null
+      ? { _tag: "Reading", aim, foods: [] }
+      : { _tag: "Trouble", aim, commandId, eatenAt, kind, readingId: null };
+  }
+
+  const reading = readingOf(asked, true);
+
+  if (Option.isSome(reading)) {
+    const { aim, eatenAt, failed, foods, id } = reading.value;
+
+    return failed === null
+      ? { _tag: "Reading", aim, foods }
+      : {
+          _tag: "Trouble",
+          aim,
+          commandId: null,
+          eatenAt,
+          kind: FAILED[failed],
+          readingId: id,
+        };
+  }
+
+  const dropped = Arr.map(outbox.dropped, ({ entry }) => entry);
+
+  return Option.match(Arr.findLast(dropped, isAsk({ mealId, news: true })), {
+    onNone: (): Plate => ({ _tag: "Absent" }),
+    onSome: ({ draft: { write } }) => ({
+      _tag: "Trouble",
+      aim: write.aim,
+      commandId: null,
+      eatenAt: write.eatenAt,
+      kind: "error",
+      readingId: null,
+    }),
+  });
+};
+
+/** What the model is asked of a meal that is there. */
+export type Reread =
+  /** `aim` tells more foods from a correction of the whole. */
+  | { readonly _tag: "Going"; readonly aim: Aim }
+  | {
+      readonly _tag: "Ended";
+      readonly quota: boolean;
+      /** What to take off the day, or out of the outbox, once it is told. */
+      readonly reading: Reading | null;
+      readonly commandId: string | null;
+    };
+
+/** The question about a meal that is there, null when there is none. */
+export const rereadOf = (asked: Asked): Reread | null => {
+  const ask = waitingAsk(asked, false);
+
+  if (Option.isSome(ask)) {
+    const { commandId, draft } = ask.value;
+    const held = heldBy(ask.value, asked.online);
+
+    return held === "quota" || held === "error"
+      ? { _tag: "Ended", commandId, quota: held === "quota", reading: null }
+      : { _tag: "Going", aim: draft.write.aim };
+  }
+
+  return Option.match(readingOf(asked, false), {
+    onNone: () => null,
+    onSome: (reading) =>
+      reading.failed === null
+        ? { _tag: "Going", aim: reading.aim }
+        : { _tag: "Ended", commandId: null, quota: false, reading },
+  });
+};
