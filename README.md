@@ -52,6 +52,17 @@ with the action `plan`:
 gh workflow run deploy.yml -f stage=prod -f action=plan
 ```
 
+To go back to an older version, deploy it again from a tag:
+
+```sh
+gh workflow run deploy.yml --ref <tag> -f stage=prod
+```
+
+Rollback in the Cloudflare dashboard is quicker, but it
+[refuses a version](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+from before a Durable Object class was added or removed. For the API, that is any
+version without `CallCounter`.
+
 To mint a scoped Cloudflare CI token and push `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` to GitHub Actions for [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 

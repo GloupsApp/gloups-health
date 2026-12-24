@@ -189,6 +189,7 @@ Open its Worker in the dashboard, Workers & Pages: the one whose domain is
 
 - It came with a recent deploy: Deployments, the three dots of the version before,
   Rollback. If a secret was changed since that version, look at it again after.
+  It cannot go back past 24 December 2026, when `CallCounter` was added.
 - It needs new code, in the API: work it out and test it on a branch from
   `before-rebuild`. Then make the same change by hand with Edit code, and Deploy.
   What is there is the built code, with the names of the source still in it. Its

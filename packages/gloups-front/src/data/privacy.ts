@@ -307,7 +307,10 @@ export const privacy = {
             "14 days. They hold the error type, error code, and code location, with no error message, screen content, ID, or health data",
           ],
           ["Server logs and traces", "Up to 7 days"],
-          ["IP addresses for rate limits", "Briefly, in memory only"],
+          [
+            "IP addresses for rate limits",
+            "Briefly, in memory. For stricter limits, such as sign-in attempts, we also store a count under a code made from the address, erased after about a minute",
+          ],
         ],
       },
       title: "Security and retention",
