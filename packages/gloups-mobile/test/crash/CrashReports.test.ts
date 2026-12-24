@@ -22,15 +22,16 @@ import { callsOf, device, phone, vendor } from "../native/vendor.ts";
 
 type Handler = (error: unknown, isFatal: boolean) => void;
 
-/** What React Native and Hermes give the app, and what became of it. */
+const reactNative: Handler = constVoid;
+
+/** What React Native and Hermes give the app. */
 const runtime = {
-  ended: [] as unknown[],
-  handler: ((error) => {
-    runtime.ended.push(error);
-  }) as Handler,
+  handler: reactNative,
   onUnhandled: constVoid as (id: number, reason: unknown) => void,
 };
-const reactNative = runtime.handler;
+
+/** What ended the app. */
+const ended: unknown[] = [];
 
 interface Sent {
   readonly event: {
@@ -68,6 +69,9 @@ const taken = (base64: string, options: { readonly hardCrashed: boolean }) => {
 };
 
 const native = {
+  "ExceptionsManager.reportException": (error: unknown) => {
+    ended.push(error);
+  },
   "ExpoCrypto.randomUUID": () => "7b142aa6-973f-48e2-9ba1-ba9675867b6d",
   "RNSentry.captureEnvelope": taken,
   "RNSentry.fetchNativeRelease": () =>
@@ -76,7 +80,7 @@ const native = {
 
 beforeEach(() => {
   sent.length = 0;
-  runtime.ended.length = 0;
+  ended.length = 0;
   runtime.handler = reactNative;
   phone({ os: "ios", has: native });
   Object.assign(globalThis, {
@@ -125,45 +129,44 @@ const quoting = () =>
   new TypeError("secret-email@example.test ate secret-meal");
 
 describe("an error no one caught", () => {
-  it.effect("is kept by native, then React Native ends the app", () =>
+  it.effect("is kept by native, then ends the app without its words", () =>
     inApp(
       Effect.gen(function* () {
-        const error = quoting();
-        runtime.handler(error, true);
+        runtime.handler(quoting(), true);
 
-        expect(runtime.ended).toStrictEqual([]);
+        expect(ended).toStrictEqual([]);
         yield* settled;
 
         expect(summaries()).toStrictEqual([
           { hardCrashed: true, level: "fatal", of: ["TypeError onerror"] },
         ]);
         expect(sent[0]?.text).not.toContain("secret");
-        expect(runtime.ended).toStrictEqual([error]);
+        expect(ended).toStrictEqual([
+          {
+            extraData: {},
+            id: 0,
+            isFatal: true,
+            message: "A JavaScript error, reported apart",
+            stack: [],
+          },
+        ]);
       })
     )
   );
 
-  it.effect("passes at once when React Native throws it again", () => {
-    // What that handler throws, the runtime gives to ours.
-    runtime.handler = (error, isFatal) => {
-      runtime.ended.push(error);
-
-      if (runtime.ended.length === 1) {
-        runtime.handler(error, isFatal);
-      }
-    };
-
-    return inApp(
+  it.effect("does not end the app when it can go on", () =>
+    inApp(
       Effect.gen(function* () {
-        const error = quoting();
-        runtime.handler(error, true);
+        runtime.handler(quoting(), false);
         yield* settled;
 
-        expect(sent).toHaveLength(1);
-        expect(runtime.ended).toStrictEqual([error, error]);
+        expect(summaries()).toStrictEqual([
+          { hardCrashed: false, level: "error", of: ["TypeError onerror"] },
+        ]);
+        expect(ended).toStrictEqual([]);
       })
-    );
-  });
+    )
+  );
 
   it.effect("ends the app within two seconds of a native that is stuck", () => {
     phone({
@@ -180,11 +183,11 @@ describe("an error no one caught", () => {
         yield* settled;
         yield* TestClock.adjust("1900 millis");
         yield* settled;
-        expect(runtime.ended).toHaveLength(0);
+        expect(ended).toHaveLength(0);
 
         yield* TestClock.adjust("100 millis");
         yield* settled;
-        expect(runtime.ended).toHaveLength(1);
+        expect(ended).toHaveLength(1);
       })
     );
   });
@@ -203,7 +206,7 @@ describe("an error no one caught", () => {
         runtime.handler(quoting(), true);
         yield* settled;
 
-        expect(runtime.ended).toHaveLength(1);
+        expect(ended).toHaveLength(1);
       })
     );
   });
@@ -235,7 +238,7 @@ it.effect(
             of: ["Error(ERR_UNAVAILABLE) onunhandledrejection"],
           },
         ]);
-        expect(runtime.ended).toStrictEqual([]);
+        expect(ended).toStrictEqual([]);
       })
     )
 );

@@ -187,7 +187,7 @@ export const crashEvent = ({
       // The code rides in the type, for one issue per code. It is often all a
       // refusal from native tells of where it came from.
       type: `${typeOf(error)}${index === 0 ? codeOf(error) : ""}`,
-      mechanism: { type: caught, handled: caught !== "onerror" },
+      mechanism: { type: caught, handled: !fatal },
       stacktrace: { frames: framesOf(error) },
     }))
   );

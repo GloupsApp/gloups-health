@@ -36,6 +36,33 @@ interface RNSentry {
 
 const sentry = turbo<RNSentry>("RNSentry");
 
+interface ExceptionsManager {
+  readonly reportException: (error: {
+    readonly extraData: object;
+    readonly id: number;
+    readonly isFatal: boolean;
+    readonly message: string;
+    readonly stack: readonly [];
+  }) => void;
+}
+
+/**
+ * Ends the app, as React Native does. The error's own words stay out of it:
+ * the phone keeps them with its crash, and the stores show them to us.
+ */
+const endApp = turbo<ExceptionsManager>("ExceptionsManager")(
+  "reportException",
+  (native) => {
+    native.reportException({
+      extraData: {},
+      id: 0,
+      isFatal: true,
+      message: "A JavaScript error, reported apart",
+      stack: [],
+    });
+  }
+).pipe(Effect.ignore);
+
 type Handler = (error: unknown, isFatal: boolean) => void;
 
 /** What React Native, Hermes and the bundle put on `globalThis`. */
@@ -110,47 +137,23 @@ export const layer: Layer.Layer<CrashReports> = Layer.effect(
   })
 );
 
-/** Reports what no one caught, then lets React Native end the app as before. */
+/** Reports what no one caught, then ends the app if it cannot go on. */
 const uncaught = Layer.effectDiscard(
   Effect.gen(function* () {
     const { report } = yield* CrashReports;
     const services = yield* Effect.context();
-    const run = Effect.runCallbackWith(services);
+    const run = Effect.runForkWith(services);
 
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         const { ErrorUtils } = globals;
         const before = ErrorUtils.getGlobalHandler();
-        let state: "running" | "reporting" | "ending" = "running";
 
         ErrorUtils.setGlobalHandler((error, isFatal) => {
-          // React Native's own handler throws the error again to end the app,
-          // and what is thrown comes back here.
-          if (state === "ending") {
-            before(error, isFatal);
-
-            return;
-          }
-
-          if (state === "reporting") {
-            return;
-          }
-
-          state = "reporting";
-          run(
-            report(error, { caught: "onerror", fatal: isFatal }).pipe(
-              Effect.timeoutOption("2 seconds")
-            ),
-            {
-              onExit: () => {
-                // Out of the fiber, which could catch what `before` throws.
-                queueMicrotask(() => {
-                  state = "ending";
-                  before(error, isFatal);
-                  state = "running";
-                });
-              },
-            }
+          report(error, { caught: "onerror", fatal: isFatal }).pipe(
+            Effect.timeoutOption("2 seconds"),
+            Effect.andThen(isFatal ? endApp : Effect.void),
+            run
           );
         });
 
