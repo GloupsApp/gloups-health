@@ -1,7 +1,6 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Dimensions from "@effect/ui-native/kit/Dimensions";
-import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import {
@@ -37,6 +36,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { MealPhoto } from "#cards/MealPhoto";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
@@ -785,7 +785,7 @@ const Page = Native.component({
         menu && Menu(h, actionsOf({ at, favorites, language, meal, person }))
       );
 
-    return KeyboardAvoidingView(h, { view: ({ root }) => root(page) });
+    return AboveKeyboard(h, page);
   },
 });
 
