@@ -170,7 +170,9 @@ export const journalOf = ({
       ? []
       : Arr.filter(
           Arr.flatMap(found, (one) => (one.date === date ? one.meals : [])),
-          ({ id }) => !isTakenOff({ day, entries, mealId: id })
+          ({ id }) =>
+            !Arr.some(cards, (card) => card.id === id) &&
+            !isTakenOff({ day, entries, mealId: id })
         );
 
     return pastDay(

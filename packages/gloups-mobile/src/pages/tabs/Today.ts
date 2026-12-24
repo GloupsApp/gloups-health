@@ -572,7 +572,8 @@ const TodayTabNoDeps = Native.component({
         VirtualList(h, {
           onEmit: {
             Scrolled: ({ atEnd, last }) =>
-              atEnd || last >= rows.length - AHEAD
+              Arr.isReadonlyArrayNonEmpty(rows) &&
+              (atEnd || last >= rows.length - AHEAD)
                 ? Message.NearedEnd()
                 : undefined,
           },
@@ -618,9 +619,9 @@ const TodayTabNoDeps = Native.component({
                   });
                 }),
               past.isLoading &&
-                ActivityIndicator(h, {
-                  props: { color: color.accent },
-                }),
+                ActivityIndicator(h, { props: { color: color.accent } })
+                  .key("loading")
+                  .style({ marginTop: space.xl }),
               past.ended &&
                 Arr.isReadonlyArrayNonEmpty(rows) &&
                 Text(h, "caption", "inkSecondary")

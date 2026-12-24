@@ -33,7 +33,8 @@ export const pastRows = (days: readonly PastDay[]): readonly PastRow[] =>
     ...Arr.map(day.meals, (meal, index) => ({
       day,
       isFirst: index === 0,
-      key: `meal:${meal.id}`,
+      // Two answers can each hold a meal that was moved between them.
+      key: `meal:${day.date}:${meal.id}`,
       kind: "meal" as const,
       meal,
     })),
