@@ -12,7 +12,6 @@ import { isHttpClientError } from "effect/http/HttpClientError";
 import * as Layer from "effect/Layer";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -228,7 +227,8 @@ export const layer = (options: Options) =>
         Effect.forkScoped
       );
       yield* tracking.flush.pipe(
-        Effect.repeat(Schedule.spaced("30 seconds")),
+        Effect.delay("30 seconds"),
+        Effect.forever,
         Effect.forkScoped
       );
 
