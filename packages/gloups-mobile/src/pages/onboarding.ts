@@ -1,8 +1,10 @@
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
 import type { Language } from "@gloups/domain/rules/language";
 import {
   ADULT_AGE,
   Goal,
+  lowestHealthyKg,
   MAX_GAIN_SHARE,
 } from "@gloups/domain/rules/nutrition";
 import * as Arr from "effect/Array";
@@ -46,6 +48,7 @@ import {
   ProfileDraft,
   RATES,
   startingPace,
+  suggestedTarget,
   youngestYear,
 } from "#profile/draft";
 import { HoldProfile, SaveProfile } from "#profile/save";
@@ -111,15 +114,44 @@ const filled = (draft: ProfileDraft, known: KnownBody): ProfileDraft => ({
   weightKg: known.weightKg ?? draft.weightKg,
 });
 
+/** What they chose by themselves for this goal, and no longer follows. */
+interface Picks {
+  readonly picksPace: boolean;
+  readonly picksTarget: boolean;
+}
+
 /**
- * What they say, as it is asked. The pace follows their body until they pick
- * one, and starts again with each goal.
+ * What they say, as it is asked. The target and the pace follow their body
+ * until they pick one, and start again with each goal.
  */
-const asking = (draft: ProfileDraft, now: number, picksPace: boolean) => ({
-  draft: picksPace
-    ? draft
-    : { ...draft, rateKgPerWeek: startingPace({ draft, now }) },
-  picksPace,
+const asking = (
+  said: ProfileDraft,
+  { now, picksPace, picksTarget }: Picks & { readonly now: number }
+) => {
+  const draft = picksTarget
+    ? said
+    : { ...said, targetWeightKg: suggestedTarget(said) };
+
+  return {
+    draft: picksPace
+      ? draft
+      : { ...draft, rateKgPerWeek: startingPace({ draft, now }) },
+    picksPace,
+    picksTarget,
+  };
+};
+
+const isGoal = Predicate.isTagged("Goal");
+
+const picksTarget = (change: Change): boolean =>
+  Predicate.isTagged(change, "Nudged") ||
+  (Predicate.isTagged(change, "Figure") && change.field === "targetWeightKg");
+
+/** What they still choose by themselves, once that is said. */
+const picksAfter = (change: Change, before: Picks): Picks => ({
+  picksPace:
+    Predicate.isTagged(change, "Rate") || (before.picksPace && !isGoal(change)),
+  picksTarget: picksTarget(change) || (before.picksTarget && !isGoal(change)),
 });
 
 type Measure = "birthYear" | "heightCm" | "targetWeightKg" | "weightKg";
@@ -141,15 +173,42 @@ const hintsOf = (
       : null;
   };
 
+  const target = () => {
+    const { goal, targetWeightKg, weightKg } = draft;
+
+    if (targetWeightKg === null || !isWeight(weightKg)) {
+      return null;
+    }
+
+    if (!isWeight(targetWeightKg)) {
+      return weight;
+    }
+
+    // Under a healthy weight there is nothing to lose, which is said below.
+    if (goal === "lose" && lowestHealthyKg(draft.heightCm) >= weightKg) {
+      return null;
+    }
+
+    const isBehind =
+      goal === "lose" ? targetWeightKg >= weightKg : targetWeightKg <= weightKg;
+
+    return isBehind
+      ? t(
+          language,
+          goal === "lose"
+            ? "account.onboarding.hints.aimLower"
+            : "account.onboarding.hints.aimHigher",
+          { kg: formatDecimal(weightKg, language) }
+        )
+      : null;
+  };
+
   return {
     birthYear: year(),
     heightCm: isHeight(draft.heightCm)
       ? null
       : t(language, "account.onboarding.hints.height"),
-    targetWeightKg:
-      draft.targetWeightKg === null || isWeight(draft.targetWeightKg)
-        ? null
-        : weight,
+    targetWeightKg: target(),
     weightKg: isWeight(draft.weightKg) ? null : weight,
   };
 };
@@ -380,7 +439,10 @@ const HealthCard = (h: Look<Message>, isAsking: boolean) => {
 
 const Goals = (
   h: Look<Message>,
-  { goal, safeRateKgPerWeek }: { goal: Goal; safeRateKgPerWeek: number }
+  {
+    draft: { expecting, goal: picked },
+    safeRateKgPerWeek,
+  }: { readonly draft: ProfileDraft; readonly safeRateKgPerWeek: number }
 ) => {
   const { hairline, language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
@@ -388,8 +450,9 @@ const Goals = (
   return Group(h)
     .prop("role", "radiogroup")
     .children(
-      Arr.map(GOALS, (option, index) => {
-        const isPicked = option.goal === goal;
+      // Not offered to someone expecting: no deficit is planned for them.
+      Arr.map(expecting ? Arr.drop(GOALS, 1) : GOALS, (option, index) => {
+        const isPicked = option.goal === picked;
 
         return Tap(h, {
           id: option.goal,
@@ -573,7 +636,7 @@ const GoalStep = (
 
   return Question(h, {
     children: [
-      Goals(h, { goal: draft.goal, safeRateKgPerWeek }),
+      Goals(h, { draft, safeRateKgPerWeek }),
       draft.expecting &&
         Warning(h, t(language, "account.onboarding.goal.expecting")),
       draft.targetWeightKg !== null &&
@@ -641,7 +704,6 @@ const TopRow = (
       paddingHorizontal: space.sm,
     })
     .children(
-      // Once saved, or about to be, there is nothing to go back to.
       Tap(h, {
         disabled: isLeaving,
         id: "back",
@@ -735,8 +797,9 @@ const Model = Schema.Struct({
     Schema.Struct({
       draft: ProfileDraft,
       moment: PhoneTime,
-      /** Whether the pace is one they picked. */
+      /** Whether the pace, and the target, are ones they picked. */
       picksPace: Schema.Boolean,
+      picksTarget: Schema.Boolean,
     })
   ),
   /** Health's sheet only opens from its own card, never over a question. */
@@ -753,13 +816,25 @@ const Model = Schema.Struct({
 const isStillSaid = ({ asked, sent }: typeof Model.Type): boolean =>
   Equal.equals(asked?.draft, sent);
 
+/** Once it is saved, or about to be, there is nothing to go back to. */
+const isLeaving = ({ saving }: Pick<typeof Model.Type, "saving">): boolean =>
+  saving === "now" || saving === "done";
+
 /** Three questions, for the figure every screen is about. */
 export const OnboardingPage = Native.component({
   name: "OnboardingPage",
+  props: Schema.Struct({
+    /** Whether another screen is over it. */
+    covered: Schema.Boolean,
+  }),
   model: Model,
   message: Message,
   reads: { app: Ambient },
 }).make({
+  // Android's own Back would leave the app, and lose the answers.
+  subscriptions: ({ props }) => [
+    !props.covered && BackHandler.onPress(Message.PressedBack()),
+  ],
   init: ($) =>
     $.set({
       asked: null,
@@ -778,12 +853,10 @@ export const OnboardingPage = Native.component({
             ? null
             : {
                 ...asked,
-                ...asking(
-                  changed({ change, draft: asked.draft }),
-                  asked.moment.now,
-                  Predicate.isTagged(change, "Rate") ||
-                    (asked.picksPace && !Predicate.isTagged(change, "Goal"))
-                ),
+                ...asking(changed({ change, draft: asked.draft }), {
+                  ...picksAfter(change, asked),
+                  now: asked.moment.now,
+                }),
               },
       }),
     Ended: ($) =>
@@ -795,11 +868,16 @@ export const OnboardingPage = Native.component({
         ? $.evolve({ saving: "done" }).run(LetRead.make())
         : $.evolve({ saving: "no" }),
     NotSaved: ($) => $.evolve({ saving: "failed" }),
-    PressedBack: ($) =>
-      $.model.step === 0
+    PressedBack: ($) => {
+      if (isLeaving($.model)) {
+        return $.model;
+      }
+
+      return $.model.step === 0
         ? // The consent took this page's place: there is nothing under it.
           $.run(AppRoute.Welcome.replace().pipe(Command.asNoop))
-        : $.evolve({ step: Num.decrement }),
+        : $.evolve({ step: Num.decrement });
+    },
     PressedConnect: ($) =>
       $.evolve({ health: "asking" }).run(
         ConnectBody.make().pipe(Command.map(Message.ReadBody))
@@ -832,11 +910,10 @@ export const OnboardingPage = Native.component({
             ? asked
             : {
                 ...asked,
-                ...asking(
-                  filled(asked.draft, body),
-                  asked.moment.now,
-                  asked.picksPace
-                ),
+                ...asking(filled(asked.draft, body), {
+                  ...asked,
+                  now: asked.moment.now,
+                }),
               },
         health: offered ? "offered" : "hidden",
       });
@@ -849,7 +926,11 @@ export const OnboardingPage = Native.component({
     Started: ($, { moment }) =>
       $.evolve({
         asked: () => ({
-          ...asking(start(moment.now), moment.now, false),
+          ...asking(start(moment.now), {
+            now: moment.now,
+            picksPace: false,
+            picksTarget: false,
+          }),
           moment,
         }),
       }).run(ReadBody.make().pipe(Command.map(Message.ReadBody))),
@@ -886,7 +967,7 @@ export const OnboardingPage = Native.component({
       })
       .children(
         TopRow(h, {
-          isLeaving: saving === "now" || saving === "done",
+          isLeaving: isLeaving({ saving }),
           step,
         }),
         h.scroll

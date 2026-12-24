@@ -227,7 +227,10 @@ export const account: Messages<typeof en> = {
         detail: "Surplus léger, avec un entraînement de force",
         label: "Prendre du muscle",
       },
-      lose: { detail: "Environ 0,5 kg par semaine", label: "Perdre du poids" },
+      lose: {
+        detail: "Un déficit, au rythme que tu choisis",
+        label: "Perdre du poids",
+      },
       maintain: { detail: "Rester où tu es", label: "Maintenir" },
     },
     healthCard: {
@@ -236,6 +239,8 @@ export const account: Messages<typeof en> = {
       title: "Gloups peut lire ta taille et ton poids dans {{store}}",
     },
     hints: {
+      aimHigher: "Pour prendre du muscle, vise plus que tes {{kg}} kg.",
+      aimLower: "Pour perdre du poids, vise moins que tes {{kg}} kg.",
       adultsOnly: "Gloups est fait pour les adultes, à partir de {{age}} ans.",
       height: "Entre 100 et 250 cm.",
       weight: "Entre 30 et 400 kg.",

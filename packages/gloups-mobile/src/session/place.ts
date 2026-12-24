@@ -32,13 +32,14 @@ export const hasProfile = (body: Sheets["body"]): boolean =>
 
 /**
  * Where someone who is signed in belongs: `consent` until they agreed to what
- * is kept of them, in the words of today, and said who they are. Every figure
- * would be a default otherwise. Null while the phone cannot tell.
+ * is kept of them, in the words of today, then `onboarding` until they said who
+ * they are. Every figure would be a default otherwise. Null while the phone
+ * cannot tell.
  */
 export const placeOf = ({
   body,
   me,
-}: Sheets): "consent" | "home" | "refused" | null => {
+}: Sheets): "consent" | "home" | "onboarding" | "refused" | null => {
   if (isRefused(body) || isRefused(me)) {
     return "refused";
   }
@@ -53,5 +54,9 @@ export const placeOf = ({
   }
 
   // What was saved may be older than what they did on another phone.
-  return isFresh(body) && isFresh(me) ? "consent" : null;
+  if (!(isFresh(body) && isFresh(me))) {
+    return null;
+  }
+
+  return hasAgreed ? "onboarding" : "consent";
 };

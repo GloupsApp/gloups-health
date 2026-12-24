@@ -21,7 +21,7 @@ import { Entrance, isEntrance } from "./pages/Entrance.ts";
 import { Opening } from "./pages/Opening.ts";
 import { Screens } from "./pages/Screens.ts";
 import { Unavailable } from "./pages/Unavailable.ts";
-import { AppRoute } from "./routes.ts";
+import { AppRoute, opensOver } from "./routes.ts";
 import { readSession, SessionRead } from "./session/commands.ts";
 import {
   Session,
@@ -71,10 +71,14 @@ const AppView = Native.component({
         stack: (stack) => RouterStack.follow(AppRoute, stack, navigation),
       });
 
-      // A link opens nothing until someone is signed in.
-      return Predicate.isTagged($.reads.session, "SignedOut") &&
-        navigation.index > 0 &&
-        !isEntrance(navigation.route)
+      const { index, route } = navigation;
+      const [{ route: first }] = $.model.stack;
+
+      // A link opens nothing until someone is signed in, and set up.
+      return index > 0 &&
+        ((Predicate.isTagged($.reads.session, "SignedOut") &&
+          !isEntrance(route)) ||
+          !opensOver({ first, route }))
         ? next.run(Router.Back.make({}).pipe(Command.asNoop))
         : next;
     },

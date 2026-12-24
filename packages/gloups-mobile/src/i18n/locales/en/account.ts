@@ -218,7 +218,7 @@ export const account = {
         detail: "A light surplus, with strength training",
         label: "Build muscle",
       },
-      lose: { detail: "About 0.5 kg a week", label: "Lose weight" },
+      lose: { detail: "A deficit, at the pace you pick", label: "Lose weight" },
       maintain: { detail: "Stay where you are", label: "Maintain" },
     },
     healthCard: {
@@ -227,6 +227,8 @@ export const account = {
       title: "Gloups can read your height and weight in {{store}}",
     },
     hints: {
+      aimHigher: "To build muscle, aim above your {{kg}} kg.",
+      aimLower: "To lose weight, aim below your {{kg}} kg.",
       adultsOnly: "Gloups is made for adults, {{age}} and over.",
       height: "Between 100 and 250 cm.",
       weight: "Between 30 and 400 kg.",

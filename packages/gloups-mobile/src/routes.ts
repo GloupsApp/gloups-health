@@ -110,6 +110,19 @@ const isFullScreen = AppRoute.isAnyOf(["Camera", "Photo", "Scanner"]);
 const isStep = AppRoute.isAnyOf(["Consent", "Onboarding", "SignIn", "Welcome"]);
 const isPushed = AppRoute.isAnyOf(["BatchSession", "History", "Tabs"]);
 
+/** Steps of the set-up, over which only the sources open: no link does. */
+const isSetUp = AppRoute.isAnyOf(["Consent", "Onboarding"]);
+const isSources = AppRoute.isAnyOf(["Sources"]);
+
+/** Whether `route` may open over the screens that start with `first`. */
+export const opensOver = ({
+  first,
+  route,
+}: {
+  readonly first: AppRoute;
+  readonly route: AppRoute;
+}): boolean => !isSetUp(first) || isSources(route);
+
 /** How the screen of `route` arrives: as a sheet, unless said otherwise. */
 export const presentationOf = (route: AppRoute): ScreenOptions => {
   if (isFullScreen(route)) {
