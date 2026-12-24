@@ -20,7 +20,9 @@ import * as Query from "effect/ui/Query";
 /** A reply that takes longer is lost. */
 export const REPLY_TIMEOUT = "30 seconds";
 
-export type KitchenWish = AskKitchen["wish"];
+/** What can be asked of the kitchen. */
+export const KitchenWish = AskKitchen.fields.wish;
+export type KitchenWish = typeof KitchenWish.Type;
 
 /** Why nothing was asked: no request is left this week, or nobody answered. */
 export const AskFailure = Schema.Literals(["quota", "error"]);
@@ -48,7 +50,7 @@ export class AskForMeals extends Command.Service<AskForMeals>()(
   {
     args: {
       person: PersonId,
-      wish: AskKitchen.fields.wish,
+      wish: KitchenWish,
       language: AskKitchen.fields.language,
       /**
        * The run of the same question, when its answer was lost: asked again

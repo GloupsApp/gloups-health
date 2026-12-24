@@ -139,42 +139,36 @@ const IdeaRow = (h: Look<Message>, idea: Idea, mealType: MealType) => {
     })
     .children(
       DishArt(h, { mealType, radius: 12, size: PICTURE, title: idea.title }),
-      h.view
-        .style({ flex: 1, gap: 2 })
-        .children(
-          Text(h, "label").children(idea.title),
-          Text(h, "caption", "inkSecondary").children(
-            Arr.join(
-              [
-                `${idea.minutes}\u00A0min`,
-                ...Arr.map(
-                  Arr.take(idea.appliances, 1),
-                  applianceLabel(language)
-                ),
-                formatCalories(idea.totalKcal, language),
-              ],
-              " · "
-            )
+      h.view.style({ flex: 1, gap: 2 }).children(
+        Text(h, "label").children(idea.title),
+        Text(h, "caption", "inkSecondary").children(
+          Arr.join(
+            [
+              `${idea.minutes}\u00A0min`,
+              ...Arr.map(
+                Arr.take(idea.appliances, 1),
+                applianceLabel(language)
+              ),
+              formatCalories(idea.totalKcal, language),
+            ],
+            " · "
+          )
+        ),
+        h.view.style({ flexDirection: "row", gap: 5, marginTop: 2 }).children(
+          h.view.style({ marginTop: 1 }).children(
+            Icon({
+              color: color.accent,
+              name: "sparkles",
+              size: 13,
+              solid: true,
+            })
           ),
-          h.view
-            .style({ flexDirection: "row", gap: 5, marginTop: 2 })
-            .children(
-              h.view
-                .style({ marginTop: 1 })
-                .children(
-                  Icon({
-                    color: color.accent,
-                    name: "sparkles",
-                    size: 13,
-                    solid: true,
-                  })
-                ),
-              Text(h, "caption", "inkSecondary")
-                .prop("numberOfLines", 3)
-                .style({ flex: 1 })
-                .children(idea.why)
-            )
+          Text(h, "caption", "inkSecondary")
+            .prop("numberOfLines", 3)
+            .style({ flex: 1 })
+            .children(idea.why)
         )
+      )
     );
 };
 
@@ -244,7 +238,7 @@ const Ideas = (
 
   const waiting = status === "writing" ? Math.max(0, IDEAS - ideas.length) : 0;
   const places = Arr.map(Arr.take([0, 1, 2], waiting), (index) =>
-    CookingPlace(h, { index, size: PICTURE })
+    CookingPlace(h, { id: `idea ${index}`, index, size: PICTURE })
   );
 
   if (ideas.length === 0) {

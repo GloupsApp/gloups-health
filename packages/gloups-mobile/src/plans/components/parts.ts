@@ -162,10 +162,13 @@ export const cookingLines = (language: Language) =>
 export const CookingPlace = <Msg>(
   h: Look<Msg>,
   {
+    id,
     index,
     label,
     size,
   }: {
+    /** Its own among the rows that wait on the page. */
+    readonly id: string;
     /** Its place among the rows that wait, so that they do not pulse as one. */
     readonly index: number;
     readonly label?: string | undefined;
@@ -175,7 +178,7 @@ export const CookingPlace = <Msg>(
   const { language } = h.reads.app;
 
   return CookingRow(h, {
-    key: `cooking ${index}`,
+    key: id,
     props: {
       delay: index * 250,
       ...(label !== undefined && { label }),
