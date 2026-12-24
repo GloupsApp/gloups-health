@@ -1,4 +1,5 @@
 // Someone who uses the app, and reads it in French.
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { Locator, TestHost } from "effect/ui/testing";
 
@@ -21,10 +22,16 @@ export const saidWith =
 export const using = Effect.gen(function* () {
   const { device, home, open, play } = yield* app;
   const finds = (what: Locator.Locator) => soon(play.expect(what).toExist());
-  const presses = (label: string) =>
-    finds(labelled(label)).pipe(
-      Effect.andThen(play.fire(labelled(label), "press", { x: 0, y: 0 }))
+  const presses = (label: string) => {
+    // The one on top: a sheet can repeat the words of the page under it.
+    const last = Locator.make(label, (root) =>
+      Arr.takeRight(Locator.all(root, labelled(label)), 1)
     );
+
+    return finds(last).pipe(
+      Effect.andThen(play.fire(last, "press", { x: 0, y: 0 }))
+    );
+  };
 
   return {
     device,

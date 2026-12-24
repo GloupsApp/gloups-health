@@ -154,6 +154,6 @@ describe("the figures", () => {
       aside: "0.75\u00A0kg a week",
       warning: "Too fast",
     });
-    expect(rates[0]?.label).toMatch(/^By \d+ \w+/u);
+    expect(rates[0]).toMatchObject({ arrival: "May 31", label: "By May 31" });
   });
 });

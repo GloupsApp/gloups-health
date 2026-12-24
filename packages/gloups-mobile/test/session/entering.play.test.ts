@@ -1,8 +1,10 @@
 import { expect, layer } from "@effect/vitest";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { PersonId } from "@gloups/domain/Person.id";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as Predicate from "effect/Predicate";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
@@ -193,6 +195,39 @@ layer(phone({ home: locked, os: "ios" }), { buildPerTest: true })(
         device.setAppState("background");
         device.setAppState("active");
         yield* soon(play.expect(labelled(said("home.tabs.addMeal"))).toExist());
+      })
+    );
+  }
+);
+
+const told = ({ device }: Effect.Success<typeof using>) =>
+  Arr.filter(device.log(), Predicate.isTagged("Alert")).length;
+
+const untold = (): Home => ({ ...samsHome(), stored: {} });
+
+layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
+  "someone who agreed to the policy of before",
+  (it) => {
+    it.effect("is told once that it changed, and can read it", () =>
+      Effect.gen(function* () {
+        // One launch, which closes with its scope, then another.
+        yield* Effect.gen(function* () {
+          const phoneOf = yield* using;
+          yield* soon(
+            Effect.sync(() => told(phoneOf)).pipe(
+              Effect.filterOrFail((count) => count === 1)
+            )
+          );
+          yield* phoneOf.answers("account.policy.read");
+          expect(phoneOf.device.log()).toContainEqual({
+            _tag: "OpenURL",
+            url: "https://gloups.app/privacy",
+          });
+        }).pipe(Effect.scoped);
+
+        const phoneOf = yield* using;
+        yield* phoneOf.press("home.tabs.addMeal");
+        expect(told(phoneOf)).toBe(1);
       })
     );
   }

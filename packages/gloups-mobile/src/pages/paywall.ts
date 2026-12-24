@@ -214,7 +214,10 @@ const Legal = (h: Look<Message>, price: string | null) => {
         Arr.map(links, ({ name, onPress }) =>
           Tap(h, { id: name, onPress })
             .key(name)
-            .prop("role", "link")
+            .props({
+              accessibilityLabel: t(language, `account.paywall.links.${name}`),
+              role: "link",
+            })
             .style({ justifyContent: "center", minHeight: 44 })
             .children(
               h.text

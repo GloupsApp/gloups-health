@@ -280,7 +280,7 @@ const Links = (h: Look<Message>, isRestoring: boolean) => {
       Arr.map(links, ({ label, onPress }, index) =>
         Tap(h, { id: `link:${index}`, onPress })
           .key(String(index))
-          .prop("role", "link")
+          .props({ accessibilityLabel: label, role: "link" })
           .style({ justifyContent: "center", minHeight: 44 })
           .children(
             Text(h, "caption", "inkSecondary")
