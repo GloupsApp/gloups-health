@@ -5,8 +5,10 @@ import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
+import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
@@ -16,6 +18,7 @@ import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { Shot } from "#native/PlateCamera";
+import { Files } from "#native/services/Files";
 import { Photos } from "#native/services/Photos";
 
 import { FILL, OverPicture } from "./look.ts";
@@ -37,6 +40,36 @@ export const ShrinkShotLive = ShrinkShot.toLayer(
         Effect.orElseSucceed(shrink(uri), () => null)
   )
 );
+
+/** Forgets the small picture of a plate nobody sends. */
+export class ForgetSmall extends Command.Service<ForgetSmall>()(
+  "meals/ForgetSmall",
+  { args: { small: Schema.NullOr(Schema.String) } }
+) {}
+
+export const ForgetSmallLive = ForgetSmall.toLayer(
+  Effect.map(
+    Files,
+    ({ remove }) =>
+      ({ small }) =>
+        small === null ? Effect.void : Effect.ignore(remove(small))
+  )
+);
+
+/** A picture on its way is moved by who sends it. */
+const unsent = (small: string | null, sending: boolean) =>
+  ForgetSmall.make({ small: sending ? null : small }).pipe(Command.asNoop);
+
+/** The file goes with the page: the camera leaves megabytes, and a plate is personal. */
+const heldOnce = (uri: string) =>
+  Stream.unwrap(
+    Files.use(({ remove }) =>
+      Effect.as(
+        Effect.addFinalizer(() => Effect.ignore(remove(uri))),
+        Stream.never
+      )
+    )
+  );
 
 const Message = UiSchema.TaggedEnum({
   /** The picture is ready to be sent, or it cannot be. */
@@ -120,8 +153,14 @@ export const PhotoConfirmation = Native.component({
             })
           );
     },
-    PressedClose: ($) => $.emit(PhotoConfirmationEvents.Closed()),
-    PressedRetake: ($) => $.emit(PhotoConfirmationEvents.Retaken()),
+    PressedClose: ($) =>
+      $.emit(PhotoConfirmationEvents.Closed()).run(
+        unsent($.model.small, $.props.sending)
+      ),
+    PressedRetake: ($) =>
+      $.emit(PhotoConfirmationEvents.Retaken()).run(
+        unsent($.model.small, $.props.sending)
+      ),
     Shrunk: ($, { uri }) => {
       if (uri === null) {
         return $.evolve({ failed: true, waiting: false });
@@ -140,6 +179,9 @@ export const PhotoConfirmation = Native.component({
     },
     Typed: ($, { note }) => $.evolve({ note }),
   },
+  subscriptions: ({ props }) => [
+    Subscription.make("shot", props.shot.uri, heldOnce),
+  ],
   view: (h, model) => {
     const { insets, language, scheme } = h.reads.app;
     const { color, font, overlay, radius, space, text } = theme(scheme);

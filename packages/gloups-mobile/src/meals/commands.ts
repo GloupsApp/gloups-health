@@ -37,7 +37,10 @@ import { Files } from "#native/services/Files";
 import { Haptics } from "#native/services/Haptics";
 import { keepPhoto } from "#sync/WaitingPhotos";
 
-import { ShrinkShotLive } from "./components/PhotoConfirmation.ts";
+import {
+  ForgetSmallLive,
+  ShrinkShotLive,
+} from "./components/PhotoConfirmation.ts";
 import { FindShotLive } from "./components/PlatePicture.ts";
 import { draftOf, MealEdit, sentence } from "./edits.ts";
 import { dayAt, moment, notedAt } from "./moment.ts";
@@ -528,6 +531,7 @@ export const layer = Layer.mergeAll(
   ChangeMealLive,
   DeleteMealLive,
   FindShotLive,
+  ForgetSmallLive,
   ShrinkShotLive,
   LetGoLive,
   LogKnownLive,

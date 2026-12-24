@@ -35,6 +35,7 @@ const LEFT_BEHIND = [
   EXPORTS,
   SHOTS,
   "Camera",
+  "DepthCamera",
   "ImagePicker",
   "ImageManipulator",
   "image_cache",

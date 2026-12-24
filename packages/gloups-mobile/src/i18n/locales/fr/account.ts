@@ -37,7 +37,7 @@ export const account: Messages<typeof en> = {
       title: "Effacement impossible",
     },
     intro:
-      "Pour fonctionner, Gloups traite des données de santé: ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+      "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
     points: {
       ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Claude, un modèle d'IA exploité par Anthropic aux États-Unis. Anthropic ne s'en sert pas pour entraîner ses modèles.",
       neverSold:

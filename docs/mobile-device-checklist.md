@@ -19,6 +19,8 @@ account of a real person.
 - [ ] A barcode shows its card in the camera and in the scanner, with the haptic.
 - [ ] A photo picked from a library with limited access.
 - [ ] Leaving for another app and coming back leaves a live picture, not a black one.
+- [ ] Once a photo is sent or retaken, and after signing out, no picture is left in
+      the app's `Library/Caches/DepthCamera` (`xcrun devicectl device info files`).
 
 ### Accounts and the store
 

@@ -94,6 +94,23 @@ it.effect("a plate is confirmed, sent with its measure, and watched", () =>
   )
 );
 
+it.effect("a plate leaves nothing in the cache once it is retaken", () =>
+  onPhone(({ files }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      files.set("file:///cache/shot.jpg", new Uint8Array([1]));
+      const { press, shows } = yield* page();
+      yield* shows(camera);
+      yield* press("Take the photo");
+      yield* shows(photo);
+      expect(files.has("file:///cache/shot.jpg")).toBe(true);
+      yield* press("Retake the photo");
+      yield* shows(camera);
+      expect([...files.keys()]).toStrictEqual([]);
+    })
+  )
+);
+
 it.effect(
   "a picture of the library goes the same way, and can be retaken",
   () =>
