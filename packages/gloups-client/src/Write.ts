@@ -11,6 +11,7 @@ import { DismissReading } from '@gloups/domain/Day/DismissReading.command';
 import { EatPlanned } from '@gloups/domain/Day/EatPlanned.command';
 import { EditMeal } from '@gloups/domain/Day/EditMeal.command';
 import { LogMeal } from '@gloups/domain/Day/LogMeal.command';
+import { dayOf } from '@gloups/domain/Day/Day.id';
 import { DayMeal } from '@gloups/domain/Day/Meal';
 import { MoveMeal } from '@gloups/domain/Day/MoveMeal.command';
 import { NoteFast } from '@gloups/domain/Day/NoteFast.command';
@@ -165,7 +166,8 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
   RemoveShoppingItem: line,
   ClearShopping: () => [SHOPPING],
   SetPantry: () => [SHOPPING],
-  StockUp: () => [SHOPPING],
+  StockUp: ({ person, plannedFor }) =>
+    plannedFor === null ? [SHOPPING] : [SHOPPING, plan(dayOf(person, plannedFor.date), plannedFor.mealType)],
   PinFavorite: ({ favorite: { id } }) => favorite({ favoriteId: id }),
   RetouchFavorite: favorite,
   UnpinFavorite: favorite,
@@ -175,6 +177,11 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
 /** The names of what a write brings about: a later one on these makes no sense without it. */
 export function madeBy({ commandId, draft: { write } }: { readonly commandId: string; readonly draft: Draft }): string[] {
   switch (write._tag) {
+    case 'PlanMeal':
+    case 'RemovePlan':
+    case 'ClearPlans':
+      // Each says what a moment holds from then on, whatever it held.
+      return namesOf(write);
     case 'LogMeal':
     case 'EatPlanned':
       return meal(write);
