@@ -124,6 +124,7 @@
       "@bacons/apple-targets",
       "./plugins/with-android-layout-animation.cjs",
       "./plugins/with-native-debug-symbols.cjs",
+      "./plugins/with-notification-name.cjs",
       "./plugins/with-workspace-sources.cjs",
       "./plugins/with-crash-reporting.cjs"
     ],

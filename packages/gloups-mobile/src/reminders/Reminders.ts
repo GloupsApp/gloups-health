@@ -202,7 +202,7 @@ export const RemindersLive = Layer.effect(
         scheduled = null;
 
         return Effect.ignore(store.remove(SETTING_KEY));
-      }).pipe(Effect.andThen(Effect.ignore(notifications.cancelAll)), inTurn),
+      }).pipe(Effect.andThen(Effect.ignore(notifications.clear)), inTurn),
     });
   })
 );

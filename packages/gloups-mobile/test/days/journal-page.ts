@@ -34,11 +34,17 @@ export const eachOf = ({
 /** The tab, over what is kept on that phone. */
 export const tabOn = ({
   kept,
-}: Pick<Effect.Success<typeof launch>, "kept">) => {
+  onScreen = true,
+}: Pick<Effect.Success<typeof launch>, "kept"> & {
+  readonly onScreen?: boolean;
+}) => {
   const Tab = Component.provide(TodayTab, kept);
 
   return (h: Look<Said>) =>
-    Tab(h, { onEmit: { OpenedKitchen: () => say("kitchen") } });
+    Tab(h, {
+      onEmit: { OpenedKitchen: () => say("kitchen") },
+      props: { onScreen },
+    });
 };
 
 /** Opens today on a phone of someone the server knows this of. */

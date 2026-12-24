@@ -112,6 +112,22 @@ layer(phone, { buildPerTest: true })("a sheet", (it) => {
       yield* drawn.play.expect(Locator.text("Lunch")).toExist();
     })
   );
+
+  it.effect("dims the page all around it, its round corners included", () =>
+    Effect.gen(function* () {
+      const { props } = yield* bench((h) =>
+        BottomSheet(h, { children: h.view, onClose: say("closed") })
+      );
+
+      expect(props(withProp("importantForAccessibility")("no"))).toMatchObject({
+        bottom: 0,
+        left: 0,
+        position: "absolute",
+        right: 0,
+        top: 0,
+      });
+    })
+  );
 });
 
 const raised = withProp("paddingBottom")(300);

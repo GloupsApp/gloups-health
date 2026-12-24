@@ -57,7 +57,8 @@ export class Notifications extends Context.Service<
     readonly cancelWhere: (
       isOne: (id: string) => boolean
     ) => Effect.Effect<void, NativeError>;
-    readonly cancelAll: Effect.Effect<void, NativeError>;
+    /** Drops what is planned, and what the phone still shows. */
+    readonly clear: Effect.Effect<void, NativeError>;
     /**
      * The `href` of each reminder the person taps, the one that launched the
      * app first. Each is told once, to the first who listens.
@@ -103,6 +104,10 @@ interface Scheduler {
   readonly cancelAllScheduledNotificationsAsync: () => Promise<void>;
 }
 
+interface Presenter {
+  readonly dismissAllNotificationsAsync: () => Promise<void>;
+}
+
 interface Emitter {
   readonly addListener: (
     event: "onDidReceiveNotificationResponse",
@@ -117,6 +122,8 @@ const permissions = expo<PermissionsModule>(
 );
 
 const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
+
+const presenter = expo<Presenter>("ExpoNotificationPresenter");
 
 const emitter = expo<Emitter>("ExpoNotificationsEmitter");
 
@@ -219,8 +226,14 @@ export const layer = Layer.succeed(
           )
         )
       ),
-    cancelAll: scheduler("cancelAll", (native) =>
+    clear: scheduler("cancelAll", (native) =>
       native.cancelAllScheduledNotificationsAsync()
+    ).pipe(
+      Effect.andThen(
+        presenter("dismissAll", (native) =>
+          native.dismissAllNotificationsAsync()
+        )
+      )
     ),
     opened: Stream.catchCause(opened, () => Stream.empty),
   })
@@ -256,7 +269,7 @@ export const layerTest = ({
             scheduled.delete(id);
           }
         }),
-      cancelAll: Effect.sync(() => scheduled.clear()),
+      clear: Effect.sync(() => scheduled.clear()),
       opened: taps,
     });
   });

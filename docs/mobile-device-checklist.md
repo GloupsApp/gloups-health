@@ -61,8 +61,10 @@ account of a real person.
 - [ ] A session in the kitchen keeps the screen lit, and its timers are right
       after ten minutes locked.
 - [ ] The phone rings when a timer ends while it is locked, and a tap on the alert
-      opens the session. A step ticked off before rings no more. On Android the
-      alert may be some minutes late while the phone sleeps.
+      opens the session. A step ticked off before rings no more, nor does a batch
+      called off. On Android, without the permission for exact alarms, the alert
+      may come late by three quarters of the timer: 19 minutes for one of 25, as
+      an emulator did. Note how late a real phone is.
 
 ### VoiceOver
 

@@ -15,7 +15,12 @@ import { AnswerOffer, ReadOffer } from "../commands.ts";
 const Message = UiSchema.TaggedEnum({
   Read: { offers: Schema.Boolean },
   Answered: { yes: Schema.Boolean },
+  Returned: {},
 });
+
+const look = ReadOffer.make({}).pipe(
+  Command.map((offers) => Message.Read({ offers }))
+);
 
 /**
  * Offers the reminders once, after the first meal, in our words before the
@@ -23,20 +28,24 @@ const Message = UiSchema.TaggedEnum({
  */
 export const RemindersOffer = Native.component({
   name: "RemindersOffer",
+  props: Schema.Struct({
+    /** Someone may choose in the settings, and come back. */
+    onScreen: Schema.Boolean,
+  }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: Message,
   reads: { app: Ambient },
 }).make({
-  init: ($) =>
-    $.set({ open: false }).run(
-      ReadOffer.make({}).pipe(Command.map((offers) => Message.Read({ offers })))
-    ),
+  init: ($) => $.set({ open: false }).run(look),
+  onPropsChange: ({ onScreen }, before) =>
+    onScreen && !before.onScreen ? Message.Returned() : undefined,
   update: {
     Answered: ($, { yes }) =>
       $.evolve({ open: false }).run(
         AnswerOffer.make({ yes }).pipe(Command.asNoop)
       ),
     Read: ($, { offers }) => $.evolve({ open: offers }),
+    Returned: ($) => $.run(look),
   },
   view: (h, { open }) => {
     const { language, scheme } = h.reads.app;

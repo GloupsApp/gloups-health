@@ -6,10 +6,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Record from "effect/Record";
 import * as Str from "effect/String";
 import { compileModsAsync, type ConfigPlugin } from "expo/config-plugins";
 
 import app from "../app.json" with { type: "json" };
+import fr from "../locales/fr.json" with { type: "json" };
 
 const APPLICATION =
   "android/app/src/main/java/com/helloworld/MainApplication.kt";
@@ -65,6 +67,9 @@ const generated = Effect.gen(function* () {
       gradle: fs.readFileString(
         path.join(projectRoot, "android/app/build.gradle")
       ),
+      strings: fs.readFileString(
+        path.join(projectRoot, "android/app/src/main/res/values/strings.xml")
+      ),
     },
     { concurrency: 1 }
   );
@@ -101,4 +106,29 @@ it.effect("a second prebuild changes nothing", () =>
 
     expect(twice).toStrictEqual(once);
   })
+);
+
+it.effect(
+  "the system's settings name our notifications in both languages",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const vendor = yield* path.fromFileUrl(
+        new URL(import.meta.resolve("expo-notifications/package.json"))
+      );
+      const theirs = yield* fs.readFileString(
+        path.join(vendor, "../android/src/main/res/values/strings.xml")
+      );
+      const { once } = yield* generated;
+      const [name, ...others] = Record.keys(fr.android);
+
+      expect(others).toStrictEqual([]);
+      // Without the vendor's string of that name, ours names nothing.
+      expect(theirs).toContain(`<string name="${name}">`);
+      // Without a default, Android refuses the French one in a release.
+      expect(once.strings).toContain(
+        `<string name="${name}">Timers and reminders</string>`
+      );
+    }).pipe(Effect.provide(NodeServices.layer))
 );
