@@ -14,11 +14,12 @@ import {
   ScanSessionMessage,
 } from "#ambient/components/ScanSession";
 import { BackToScanner } from "#catalogue/commands";
-import { Card, Row } from "#catalogue/components/Rows";
+import { Row } from "#catalogue/components/Rows";
 import { ScoreBadge, ScoreRing } from "#catalogue/components/Score";
 import { perHundred } from "#catalogue/product";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Scroll } from "#kit/Scroll";
 import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
@@ -117,7 +118,7 @@ export const SessionPage = Native.component({
           .children(
             best !== undefined &&
               best.score !== null &&
-              Card(h)
+              Group(h)
                 .style({
                   alignItems: "center",
                   flexDirection: "row",
@@ -152,7 +153,7 @@ export const SessionPage = Native.component({
                 .style({ paddingHorizontal: space.lg })
                 .children(t(language, "logging.session.ranking")),
             Arr.isArrayNonEmpty(ranked) &&
-              Card(h).children(
+              Group(h).children(
                 Arr.map(ranked, (product, at) =>
                   Row(h, {
                     caption: perHundred(product, language),

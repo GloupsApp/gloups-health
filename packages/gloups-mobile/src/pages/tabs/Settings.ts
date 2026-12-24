@@ -23,7 +23,7 @@ import {
   RestorePurchases,
 } from "#billing/commands";
 import { analysesLeft, paysNow, storeOf } from "#billing/plan";
-import { CoachButton } from "#cards/CoachButton";
+import { TabTitle } from "#cards/TabTitle";
 import { formatTime } from "#format/format";
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL, WriteTo } from "#format/links";
 import { t } from "#i18n/index";
@@ -31,11 +31,11 @@ import { LanguageChoice } from "#i18n/language";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
+import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
-import { Heading, Text } from "#kit/Text";
+import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { installed } from "#native/view";
-import { SettingsRow } from "#profile/components/SettingsRow";
 import { ExportFailure, ExportJournal } from "#profile/export";
 import { ChooseLanguage, ReadLanguages } from "#profile/language";
 import { ReadReminders, SetReminders } from "#reminders/commands";
@@ -158,14 +158,6 @@ const cancel = (language: Language) => ({
   text: t(language, "common.cancel"),
 });
 
-const chevronOf = (h: Look<Message>) =>
-  Icon({
-    color: theme(h.reads.app.scheme).color.inkTertiary,
-    name: "chevron",
-    size: 14,
-    weight: "bold",
-  });
-
 const spinnerOf = (h: Look<Message>) =>
   ActivityIndicator(h, {
     props: { color: theme(h.reads.app.scheme).color.inkTertiary },
@@ -231,7 +223,7 @@ const EntriesGroup = (h: Look<Message>) => {
     .children(
       Arr.map(entries, (entry, index) =>
         SettingsRow(h, {
-          control: chevronOf(h),
+          control: Chevron(h),
           hint: t(language, `home.settings.entries.${entry}.hint`),
           icon: ENTRIES[entry].icon,
           label: t(language, `home.settings.entries.${entry}.label`),
@@ -652,25 +644,13 @@ export const SettingsTab = Native.component({
       : "";
 
     return Scroll(h).children(
-      h.view
-        .style({ alignItems: "center", flexDirection: "row", gap: space.sm })
-        .children(
-          Heading(h, "title")
-            .props({
-              adjustsFontSizeToFit: true,
-              minimumFontScale: 0.6,
-              numberOfLines: 1,
-            })
-            .style({ flex: 1 })
-            .children(t(language, "home.settings.title")),
-          CoachButton(h, {})
-        ),
+      TabTitle(h, { title: t(language, "home.settings.title") }),
       RemindersGroup(h, { isOn: reminders, now }),
       Group(h)
         .style({ marginTop: 20 })
         .children(
           SettingsRow(h, {
-            control: chevronOf(h),
+            control: Chevron(h),
             hint: t(language, "home.settings.language.hint"),
             icon: "globe",
             label: t(language, "home.settings.language.label"),
@@ -714,7 +694,7 @@ export const SettingsTab = Native.component({
         .children(
           SettingsRow(h, {
             busy: busy === "export",
-            control: busy === "export" ? spinnerOf(h) : chevronOf(h),
+            control: busy === "export" ? spinnerOf(h) : Chevron(h),
             disabled: busy !== null,
             hint: t(language, "home.settings.export.hint"),
             icon: "share",
@@ -724,7 +704,7 @@ export const SettingsTab = Native.component({
           }),
           SettingsRow(h, {
             busy: busy === "signOut",
-            control: busy === "signOut" ? spinnerOf(h) : chevronOf(h),
+            control: busy === "signOut" ? spinnerOf(h) : Chevron(h),
             detail: email === "" ? undefined : email,
             disabled: busy !== null,
             hint: t(language, "home.settings.signOut.hint"),

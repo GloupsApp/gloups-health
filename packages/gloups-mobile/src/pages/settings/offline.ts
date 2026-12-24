@@ -20,11 +20,11 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { FetchCatalogue, HearOf, RemoveCatalogue } from "#catalogue/commands";
-import { Card } from "#catalogue/components/Rows";
 import { CatalogueHere } from "#catalogue/queries/CatalogueHere";
 import type { CatalogueState } from "#catalogue/services/OfflineCatalogue";
 import { dateFormat, formatNumber } from "#i18n/format";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Segmented } from "#kit/Segmented";
@@ -338,7 +338,7 @@ export const OfflinePage = Native.component({
               )
             ),
           h.view.style({ gap: 6 }).children(
-            Card(h).children(
+            Group(h).children(
               h.view
                 .style({
                   alignItems: "center",

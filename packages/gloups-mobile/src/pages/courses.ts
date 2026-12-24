@@ -25,6 +25,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { GloupMark } from "#drawings/GloupMark";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -32,7 +33,6 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import {
-  Card,
   confirm,
   Line,
   sayTrouble,
@@ -398,7 +398,7 @@ const CoursesPageNoDeps = Native.component({
               Eyebrow(h)
                 .style({ paddingHorizontal: space.lg })
                 .children(t(language, `planning.courses.aisles.${aisle}`)),
-              Card(h).children(
+              Group(h).children(
                 Arr.map(lines, (line, index) => Row(h, { index, line }))
               )
             )

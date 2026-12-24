@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Query from "effect/ui/Query";
 
-import { t } from "#i18n/index";
+import { quotaLabel } from "#meals/quota";
 
 export interface Reader {
   readonly me: Query.Result<typeof SavedMe>;
@@ -29,21 +29,9 @@ export const analysesLeft = ({
   ...reader
 }: Reader & { readonly language: Language }): string | null =>
   accountOf(reader).pipe(
-    Option.map((account) => {
-      const { remaining } = analysesState(account, reader.now);
-
-      if (remaining === null) {
-        return null;
-      }
-
-      if (remaining === 0) {
-        return t(language, "home.quota.noneLeft");
-      }
-
-      return remaining === 1
-        ? t(language, "home.quota.leftOne", { n: remaining })
-        : t(language, "home.quota.leftMany", { n: remaining });
-    }),
+    Option.map((account) =>
+      quotaLabel(analysesState(account, reader.now), language)
+    ),
     Option.getOrNull
   );
 

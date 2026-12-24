@@ -1,4 +1,3 @@
-import * as LayoutAnimation from "@effect/ui-native/kit/LayoutAnimation";
 import * as Native from "@effect/ui-native/Native";
 
 import { t } from "#i18n/index";
@@ -10,12 +9,6 @@ import * as Svg from "#native/Svg";
 
 /** The field, for whoever has to focus it. */
 export const Field = Native.ref("coach's field");
-
-/** Moves the bar with the keyboard, on the curve and in the time of iOS. */
-export const withKeyboard = LayoutAnimation.define("gloupsCoachKeyboard", {
-  duration: 250,
-  update: { type: "keyboard" },
-});
 
 const SEND = 38;
 /** Between the bar and what is under it. */

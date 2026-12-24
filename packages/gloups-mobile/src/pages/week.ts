@@ -40,6 +40,7 @@ import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
 import { arrive } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -49,7 +50,6 @@ import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -212,7 +212,9 @@ const ChoiceRow = (
 };
 
 /** A group under its small title. */
-const Group = <const C extends readonly Native.NoTextInput<Message, unknown>[]>(
+const Section = <
+  const C extends readonly Native.NoTextInput<Message, unknown>[],
+>(
   h: Look<Message>,
   { children, title }: { readonly title: string; readonly children: C }
 ) =>
@@ -226,7 +228,7 @@ const Group = <const C extends readonly Native.NoTextInput<Message, unknown>[]>(
 const Modes = (h: Look<Message>, chosen: Mode) => {
   const { language } = h.reads.app;
 
-  return Card(h)
+  return Group(h)
     .prop("role", "radiogroup")
     .children(
       Arr.map(["daily", "batch", "mixed"] as const, (mode, index) =>
@@ -262,7 +264,7 @@ const CookingDay = (
   const initial = dateFormat({ timeZone: "UTC", weekday: "narrow" }, locale);
   const inBoxLabel = t(language, "planning.week.inBox");
 
-  const days = Card(h)
+  const days = Group(h)
     .prop("role", "radiogroup")
     .style({
       flexDirection: "row",
@@ -308,10 +310,10 @@ const CookingDay = (
       })
     );
 
-  return Group(h, {
+  return Section(h, {
     children: [
       days,
-      Card(h)
+      Group(h)
         .style({
           alignItems: "center",
           flexDirection: "row",
@@ -415,7 +417,7 @@ const Table = (
   const days = weekFrom(today);
   const isBoxed = Schema.is(Schema.Literals(boxed));
 
-  return Card(h)
+  return Group(h)
     .style({
       flexDirection: "row",
       gap: space.xs,
@@ -483,7 +485,7 @@ const Done = (
     { items }
   );
 
-  return Card(h)
+  return Group(h)
     .style({
       alignItems: "center",
       flexDirection: "row",
@@ -636,9 +638,9 @@ const Written = (
         },
       }),
     ...Arr.map(dates, (date) =>
-      Group(h, {
+      Section(h, {
         children: [
-          Card(h).children(
+          Group(h).children(
             Arr.map(
               Arr.filter(week.places, (place) => place.date === date),
               ({ meal, mealType }, index) =>
@@ -968,9 +970,9 @@ const WeekPageNoDeps = Native.component({
       Modes(h, mode),
       mode !== "daily" && CookingDay(h, { cookDate, inBox, today }),
       mode === "mixed" &&
-        Group(h, {
+        Section(h, {
           children: [
-            Card(h).children(
+            Group(h).children(
               Arr.map(BoxedMoment.literals, (moment, index) =>
                 ChoiceRow(h, {
                   id: `box ${moment}`,
@@ -985,14 +987,14 @@ const WeekPageNoDeps = Native.component({
           ],
           title: t(language, "planning.week.boxed"),
         }),
-      Group(h, {
+      Section(h, {
         children: [Table(h, { boxed, cell, today })],
         title: t(language, "planning.week.toPlan"),
       }),
       Tap(h, { id: "kitchen", onPress: Message.PressedKitchen() })
         .prop("accessibilityLabel", t(language, "planning.week.kitchen.a11y"))
         .children(
-          Card(h)
+          Group(h)
             .style({
               alignItems: "center",
               flexDirection: "row",

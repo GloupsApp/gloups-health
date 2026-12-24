@@ -25,10 +25,12 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { formatCalories } from "#format/format";
+import { readDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
-import { sheetTop } from "#kit/keyboard";
+import { keyboardOffset } from "#kit/keyboard";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
 import { SearchField } from "#kit/SearchField";
@@ -39,7 +41,6 @@ import { type Look, theme, type Tone } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { entriesOf, mealsOf, sheetOf } from "../saved.ts";
-import { Card } from "./look.ts";
 
 /** What is typed of a food, as it is typed. */
 const Form = Schema.Struct({
@@ -92,14 +93,12 @@ const AddFoodEvents = UiSchema.TaggedEnum({
   Described: { text: Schema.String },
 });
 
-/** People type a comma or a point, whichever their keyboard has. */
-const figure = (text: string): number => Number(Str.replace(text, ",", "."));
-
 const isFigure = (text: string): boolean =>
-  text !== "" && Number.isFinite(figure(text)) && figure(text) >= 0;
+  text !== "" && Number.isFinite(readDecimal(text)) && readDecimal(text) >= 0;
 
 /** Of a macro nobody typed, nothing. */
-const grams = (text: string): number => (isFigure(text) ? figure(text) : 0);
+const grams = (text: string): number =>
+  isFigure(text) ? readDecimal(text) : 0;
 
 /** The longest name the journal takes, and the longest figure that makes sense. */
 const NAME = 200;
@@ -114,7 +113,7 @@ const foodOf = (
   unit: string
 ): Serving | null => {
   const called = Str.trim(name);
-  const much = figure(quantity);
+  const much = readDecimal(quantity);
 
   return called.length > 1 &&
     much > 0 &&
@@ -133,7 +132,7 @@ const foodOf = (
           fatG: grams(fatG),
           fiberG: grams(fiberG),
           grams: unit === "g" || unit === "ml" ? much : null,
-          kcal: Math.round(figure(kcal)),
+          kcal: Math.round(readDecimal(kcal)),
           proteinG: grams(proteinG),
           quantity: much,
           unit,
@@ -220,7 +219,7 @@ const Section = (
     .style({ gap: 6 })
     .children(
       Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
-      Card(h).children(
+      Group(h).children(
         Arr.map(foods, (food, index) =>
           FoodRow(h, { food, last: index === foods.length - 1 })
         )
@@ -456,7 +455,7 @@ const TypedIn = (
     t(language, `logging.addFoodSheet.fields.${field}`);
 
   return h.view.style({ gap: space.lg }).children(
-    Card(h)
+    Group(h)
       .style({ paddingLeft: space.lg })
       .children(
         Row(h, {
@@ -645,7 +644,7 @@ export const AddFood = Native.component({
       presentationStyle: "pageSheet",
     }).children(
       KeyboardAvoidingView(h, {
-        props: { offset: sheetTop(h.reads.app) },
+        props: { offset: keyboardOffset(h.reads.app) },
         view: ({ root }) =>
           root(
             Sheet(h, {

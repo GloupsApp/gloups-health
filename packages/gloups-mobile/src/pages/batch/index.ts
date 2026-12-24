@@ -40,6 +40,7 @@ import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -59,7 +60,6 @@ import {
 } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -235,7 +235,7 @@ const Composing = (
         total: dishes + 1,
       },
     }),
-    Card(h).children(
+    Group(h).children(
       Arr.map(written, (dish, index) => Recipe(h, { dish, index })),
       missing === 0
         ? CookingPlace(h, {
@@ -274,7 +274,7 @@ const Storage = (h: Look<Message>, { boxes }: CookingSession) => {
         Text(h, "body", "inkSecondary").children(days)
       );
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: space.sm })
     .children(
       fridge.length > 0 &&
@@ -361,7 +361,7 @@ const Proposal = (
   const free = slots.length - boxes.length;
 
   return [
-    Card(h)
+    Group(h)
       .key("dishes")
       .children(
         Arr.map(recipes, (dish, index) =>
@@ -385,7 +385,7 @@ const Proposal = (
         Eyebrow(h)
           .style({ paddingHorizontal: space.lg })
           .children(t(language, "planning.batch.yourWeek")),
-        Card(h)
+        Group(h)
           .style({
             flexDirection: "row",
             paddingHorizontal: space.sm,

@@ -1,13 +1,14 @@
 import * as Animation from "@effect/ui-native/kit/Animation";
 import type { DaySummary } from "@gloups/domain/rules/day";
 
+import { TabTitle } from "#cards/TabTitle";
 import { formatKcal } from "#format/format";
 import { dateFormat } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
 import { spring } from "#kit/motion";
 import { Tap } from "#kit/Tap";
-import { Eyebrow, Heading, Text } from "#kit/Text";
+import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import * as Svg from "#native/Svg";
 
@@ -35,20 +36,10 @@ export const TodayTitle = <Msg>(
 
   return h.view.style({ paddingHorizontal: space.screen }).children(
     Eyebrow(h).children(now === null ? " " : long.format(now)),
-    h.view
-      .style({ alignItems: "center", flexDirection: "row", gap: space.sm })
-      .children(
-        Heading(h, "title")
-          .props({
-            adjustsFontSizeToFit: true,
-            minimumFontScale: 0.6,
-            numberOfLines: 1,
-          })
-          .style({ flex: 1 })
-          .children(t(language, "home.today.title")),
-        JournalButton(h, { key: "title" }),
-        CoachButton(h, { key: "title" })
-      )
+    TabTitle(h, {
+      button: JournalButton(h, { key: "title" }),
+      title: t(language, "home.today.title"),
+    })
   );
 };
 

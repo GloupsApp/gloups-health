@@ -24,6 +24,7 @@ import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { Chip } from "#kit/Chip";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
@@ -34,7 +35,6 @@ import { AskFailure, KitchenRuns } from "../runs.ts";
 import { accountOf, stateOf } from "../sheets.ts";
 import { DAY_MOMENTS } from "../week.ts";
 import {
-  Card,
   cookingLines,
   CookingPlace,
   Footnote,
@@ -256,7 +256,7 @@ const Ideas = (
           total: IDEAS,
         },
       }),
-      Card(h).children(places)
+      Group(h).children(places)
     );
   }
 
@@ -284,7 +284,7 @@ const Ideas = (
     .style({ flexShrink: 1 })
     .contentContainerStyle({ gap: space.md, paddingBottom: 6 })
     .children(
-      Card(h).children(
+      Group(h).children(
         Arr.map(ideas, (idea, index) =>
           h.view
             .key(`${index}-${idea.title}`)
@@ -296,7 +296,7 @@ const Ideas = (
         places
       ),
       status === "ready" && [
-        Card(h).key("more").children(more),
+        Group(h).key("more").children(more),
         Footnote(h).children(t(language, "logging.slotSheet.pickHint")),
       ]
     );
@@ -335,7 +335,7 @@ const Habits = (
     .style({ flexShrink: 1 })
     .contentContainerStyle({ paddingBottom: 6 })
     .children(
-      Card(h).children(
+      Group(h).children(
         Arr.map(habits, ({ id, times, title, totalKcal }, index) =>
           Tap(h, {
             id: `habit ${id}`,

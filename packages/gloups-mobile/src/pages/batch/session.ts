@@ -32,6 +32,7 @@ import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
@@ -41,7 +42,6 @@ import { KeepAwake } from "#native/services/KeepAwake";
 import { boxCount, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
-  Card,
   confirm,
   Footnote,
   Line,
@@ -157,7 +157,7 @@ const CallOff = (
 ) => {
   const label = t(h.reads.app.language, "planning.session.cancel");
 
-  return Card(h).children(
+  return Group(h).children(
     Tap(h, {
       disabled,
       id: "callOff",
@@ -174,7 +174,7 @@ const Shopping = (h: Look<Message>, items: readonly ShoppingItem[]) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
 
-  return Card(h).children(
+  return Group(h).children(
     Arr.map(items, (item, index) => {
       const { alternative, checked, id, name } = item;
       const about = aboutLine({ alternative, language, usedFor: usesOf(item) });
@@ -330,7 +330,7 @@ const Boxes = (h: Look<Message>, session: CookingSession) => {
       .children(
         t(language, "planning.session.boxing", { boxes: boxCount(session) })
       ),
-    Card(h).children(
+    Group(h).children(
       Arr.map(boxes, ({ date, mealType, recipe, storage }, index) => {
         const moment =
           mealType === "snack"
@@ -486,7 +486,7 @@ const Thread = (
               Eyebrow(h)
                 .style({ paddingHorizontal: space.lg })
                 .children(t(language, "planning.session.whileCooking")),
-            Card(h).children(
+            Group(h).children(
               Arr.map(places, (place, index) =>
                 Step(h, {
                   index,

@@ -15,6 +15,7 @@ import {
   formatTargetKg,
 } from "#format/progress-format";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
@@ -220,7 +221,7 @@ export const Road = <Msg>(
   }
 ) => {
   const { hairline, language, scheme } = h.reads.app;
-  const { color, radius } = theme(scheme);
+  const { color } = theme(scheme);
   // The trend, which the date is worked out from too.
   const smoothed = report.trend?.kg ?? report.latestKg;
   const arrival = arrivalLine(report, { language, now });
@@ -232,54 +233,47 @@ export const Road = <Msg>(
     marginLeft: 16,
   });
 
-  return h.view
-    .style({
-      backgroundColor: color.card,
-      borderCurve: "continuous",
-      borderRadius: radius.card,
-      overflow: "hidden",
+  return Group(h).children(
+    smoothed !== null && [
+      Path(h, { now, report, smoothed, target }),
+      separator,
+    ],
+    Pressable(h, {
+      onPress: onProfile,
+      props: { pressedStyle: { backgroundColor: color.surface } },
     })
-    .children(
-      smoothed !== null && [
-        Path(h, { now, report, smoothed, target }),
-        separator,
-      ],
-      Pressable(h, {
-        onPress: onProfile,
-        props: { pressedStyle: { backgroundColor: color.surface } },
+      .props({
+        accessibilityHint: t(language, "details.weight.targetHint"),
+        accessibilityLabel: t(language, "details.weight.targetLabel", {
+          kg: targetKg,
+        }),
+        accessible: true,
+        role: "button",
       })
-        .props({
-          accessibilityHint: t(language, "details.weight.targetHint"),
-          accessibilityLabel: t(language, "details.weight.targetLabel", {
-            kg: targetKg,
-          }),
-          accessible: true,
-          role: "button",
+      .style({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 8,
+        minHeight: 48,
+        paddingHorizontal: 16,
+      })
+      .children(
+        Text(h, "body")
+          .style({ flex: 1 })
+          .children(t(language, "details.weight.target")),
+        Text(h, "body", "inkSecondary").children(`${targetKg}\u00A0kg`),
+        Icon({
+          color: color.inkTertiary,
+          name: "chevron",
+          size: 14,
+          weight: "bold",
         })
-        .style({
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 8,
-          minHeight: 48,
-          paddingHorizontal: 16,
-        })
-        .children(
-          Text(h, "body")
-            .style({ flex: 1 })
-            .children(t(language, "details.weight.target")),
-          Text(h, "body", "inkSecondary").children(`${targetKg}\u00A0kg`),
-          Icon({
-            color: color.inkTertiary,
-            name: "chevron",
-            size: 14,
-            weight: "bold",
-          })
-        ),
-      arrival !== null && [
-        separator,
-        Text(h, "caption", "inkSecondary")
-          .style({ paddingHorizontal: 16, paddingVertical: 12 })
-          .children(arrival),
-      ]
-    );
+      ),
+    arrival !== null && [
+      separator,
+      Text(h, "caption", "inkSecondary")
+        .style({ paddingHorizontal: 16, paddingVertical: 12 })
+        .children(arrival),
+    ]
+  );
 };

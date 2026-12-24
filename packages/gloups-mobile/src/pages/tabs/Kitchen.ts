@@ -30,22 +30,24 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { CoachButton } from "#cards/CoachButton";
 import { plannedLabel } from "#cards/planned";
 import { PlannedSheet } from "#cards/PlannedSheet";
+import { TabTitle } from "#cards/TabTitle";
 import { formatMealType } from "#format/format";
 import { formatDay } from "#format/progress-format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
-import { Icon, type IconName } from "#kit/Icon";
+import { Group } from "#kit/Group";
+import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
+import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { boxCount } from "#plans/batch";
 import { EatPlan, layer, Tell } from "#plans/commands";
-import { Card, confirm, sayTrouble, Unreached } from "#plans/components/parts";
+import { confirm, sayTrouble, Unreached } from "#plans/components/parts";
 import { AskedIdeas, SlotSheet } from "#plans/components/SlotSheet";
 import { planHabit, planIdea, stockUp, unplan } from "#plans/planning";
 import { AskFailure, AskForMeals } from "#plans/runs";
@@ -171,86 +173,6 @@ const RowTap = (
       },
     },
   }).props({ accessibilityLabel: label, accessible: true, role: "button" });
-
-/** One of the week's tools: a white symbol on a coloured square, two lines, a chevron. */
-const ToolRow = (
-  h: Look<Message>,
-  {
-    detail,
-    icon,
-    label,
-    last,
-    onPress,
-    spoken,
-  }: {
-    readonly icon: IconName;
-    readonly label: string;
-    readonly detail: string;
-    readonly spoken: string;
-    readonly last: boolean;
-    readonly onPress: Message;
-  }
-) => {
-  const { hairline, scheme } = h.reads.app;
-  const { color, space } = theme(scheme);
-
-  return RowTap(h, { label: `${spoken}, ${detail}`, onPress })
-    .style({
-      alignItems: "center",
-      flexDirection: "row",
-      gap: space.md,
-      paddingLeft: space.lg,
-    })
-    .children(
-      h.view
-        .style({
-          alignItems: "center",
-          backgroundColor: color.accent,
-          borderCurve: "continuous",
-          borderRadius: 7,
-          height: 30,
-          justifyContent: "center",
-          width: 30,
-        })
-        .children(
-          Icon({
-            color: color.onPrimary,
-            name: icon,
-            size: 17,
-            solid: true,
-            weight: "semibold",
-          })
-        ),
-      h.view
-        .style({
-          alignItems: "center",
-          borderBottomColor: color.line,
-          borderBottomWidth: last ? 0 : hairline,
-          flex: 1,
-          flexDirection: "row",
-          gap: space.sm,
-          minHeight: 58,
-          paddingRight: space.lg,
-          paddingVertical: space.sm,
-        })
-        .children(
-          h.view
-            .style({ flex: 1 })
-            .children(
-              Text(h, "body").children(label),
-              Text(h, "caption", "inkSecondary")
-                .prop("numberOfLines", 1)
-                .children(detail)
-            ),
-          Icon({
-            color: color.inkTertiary,
-            name: "chevron",
-            size: 14,
-            weight: "bold",
-          })
-        )
-    );
-};
 
 /** A day of the list: its planned meals, or a row to add one. A day with room left keeps a plus. */
 const DayRows = (
@@ -410,7 +332,7 @@ const Week = (h: Look<Message>, days: readonly Day[]) => {
   const { space } = theme(scheme);
   const count = Num.sumAll(Arr.map(days, ({ plans }) => plans.length));
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: 12, padding: space.lg })
     .children(
       h.view
@@ -475,10 +397,11 @@ const Tools = (
   const { app } = h.reads;
   const { language } = app;
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: 12 })
     .children(
-      ToolRow(h, {
+      SettingsRow(h, {
+        control: Chevron(h),
         detail:
           left === 0
             ? t(language, "planning.cuisine.groceries.nothing")
@@ -490,7 +413,8 @@ const Tools = (
         spoken: t(language, "planning.cuisine.groceries.a11y"),
       }),
       session !== null &&
-        ToolRow(h, {
+        SettingsRow(h, {
+          control: Chevron(h),
           detail: t(language, "planning.cuisine.batch.detail", {
             boxes: boxCount(session),
             when: Arr.contains(weekFrom(today), session.cookDate)
@@ -749,23 +673,7 @@ const KitchenTabNoDeps = Native.component({
           .refreshing(false)
           .style({ colors: [color.accent], tintColor: color.accent })
           .on("refresh", Message.PulledToRefresh()),
-        h.view
-          .style({
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.sm,
-          })
-          .children(
-            Heading(h, "title")
-              .props({
-                adjustsFontSizeToFit: true,
-                minimumFontScale: 0.6,
-                numberOfLines: 1,
-              })
-              .style({ flex: 1 })
-              .children(t(language, "planning.cuisine.title")),
-            CoachButton(h, {})
-          ),
+        TabTitle(h, { title: t(language, "planning.cuisine.title") }),
         Arr.some(read, ({ result }) => isUnreached(result)) &&
           h.view
             .style({ marginTop: 12 })
@@ -787,7 +695,7 @@ const KitchenTabNoDeps = Native.component({
               day: formatDay(today, { language, now: now.now }),
             })
           ),
-        Card(h).children(
+        Group(h).children(
           Arr.map(days, (day, index) =>
             h.view
               .key(day.date)

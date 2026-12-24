@@ -5,18 +5,6 @@ import { Tap, type TapOptions } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 
-/** The card a page's rows and blocks sit on. */
-export const Card = <Msg>(h: Look<Msg>) => {
-  const { color, radius } = theme(h.reads.app.scheme);
-
-  return h.view.style({
-    backgroundColor: color.card,
-    borderCurve: "continuous",
-    borderRadius: radius.card,
-    overflow: "hidden",
-  });
-};
-
 /**
  * A row of a list, pressed whole: what it starts with, a name over a line about
  * it, and what it ends with. The hairline starts past the first, as in a list

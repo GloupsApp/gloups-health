@@ -16,6 +16,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
 import { BottomSheet } from "#kit/BottomSheet";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
@@ -188,33 +189,27 @@ const Questions = (
   questions: readonly { readonly label: string; readonly text: string }[]
 ) => {
   const { hairline, scheme } = h.reads.app;
-  const { color, radius, space } = theme(scheme);
+  const { color, space } = theme(scheme);
 
-  return h.view
-    .style({
-      backgroundColor: color.card,
-      borderRadius: radius.card,
-      overflow: "hidden",
-    })
-    .children(
-      Arr.map(questions, ({ label, text }, index) =>
-        Tap(h, {
-          id: `ask-${index}`,
-          onPress: Message.PressedAsk({ text }),
+  return Group(h).children(
+    Arr.map(questions, ({ label, text }, index) =>
+      Tap(h, {
+        id: `ask-${index}`,
+        onPress: Message.PressedAsk({ text }),
+      })
+        .key(label)
+        .prop("accessibilityLabel", label)
+        .style({
+          borderTopColor: color.line,
+          borderTopWidth: index === 0 ? 0 : hairline,
+          justifyContent: "center",
+          marginLeft: space.lg,
+          minHeight: 46,
+          paddingRight: space.lg,
         })
-          .key(label)
-          .prop("accessibilityLabel", label)
-          .style({
-            borderTopColor: color.line,
-            borderTopWidth: index === 0 ? 0 : hairline,
-            justifyContent: "center",
-            marginLeft: space.lg,
-            minHeight: 46,
-            paddingRight: space.lg,
-          })
-          .children(Text(h, "body", "accentText").children(label))
-      )
-    );
+        .children(Text(h, "body", "accentText").children(label))
+    )
+  );
 };
 
 /**

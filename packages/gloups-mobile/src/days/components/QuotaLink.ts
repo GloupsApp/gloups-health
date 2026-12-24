@@ -12,6 +12,7 @@ import { t } from "#i18n/index";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
+import { quotaLabel } from "#meals/quota";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { AppRoute } from "../../routes.ts";
@@ -54,10 +55,7 @@ export const QuotaLink = Native.component({
       return h.view;
     }
 
-    const quota =
-      left === 0
-        ? t(language, "home.quota.noneLeft")
-        : t(language, "home.quota.leftOne", { n: left });
+    const quota = quotaLabel({ remaining: left }, language) ?? "";
 
     return Tap(h, { id: "quota", onPress: Message.Pressed() })
       .prop(

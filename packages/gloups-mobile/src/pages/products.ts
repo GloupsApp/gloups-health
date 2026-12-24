@@ -13,12 +13,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { Packaging } from "#catalogue/components/Packaging";
-import { Card, Row } from "#catalogue/components/Rows";
+import { Row } from "#catalogue/components/Rows";
 import { ScoreBadge } from "#catalogue/components/Score";
 import { CatalogueHere } from "#catalogue/queries/CatalogueHere";
 import { LONGEST_SEARCH, SearchNames } from "#catalogue/queries/SearchNames";
 import { t } from "#i18n/index";
 import { AboveKeyboard } from "#kit/AboveKeyboard";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { SearchField } from "#kit/SearchField";
@@ -239,7 +240,7 @@ export const ProductsPage = Native.component({
                   })
                 ),
             Arr.isReadonlyArrayNonEmpty(products) &&
-              Card(h).children(
+              Group(h).children(
                 Arr.map(products, (product, at) =>
                   Row(h, {
                     caption: captionOf(product, h),

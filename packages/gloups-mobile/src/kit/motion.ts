@@ -88,3 +88,9 @@ const rows = LayoutAnimation.define("gloupsRows", ROWS);
  */
 export const makeRoom = ({ reduceMotion }: Motion): readonly string[] =>
   reduceMotion ? [] : [rows];
+
+/** Moves what stands on the keyboard with it, on its own curve. */
+export const withKeyboard = LayoutAnimation.define("gloupsKeyboard", {
+  duration: 250,
+  update: { type: "keyboard" },
+});

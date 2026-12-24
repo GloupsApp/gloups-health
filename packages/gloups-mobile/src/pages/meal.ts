@@ -42,6 +42,7 @@ import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
 import { Glass } from "#kit/Glass";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
@@ -49,7 +50,7 @@ import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { Toasts, ToastsMessage } from "#kit/Toasts";
 import * as Meals from "#meals/commands";
-import { Card, rule } from "#meals/components/look";
+import { rule } from "#meals/components/look";
 import { MealEditor } from "#meals/components/MealEditor";
 import { seek, type Sought } from "#meals/find";
 import { LogKnown, Told } from "#meals/log-known";
@@ -402,7 +403,7 @@ const Menu = (h: Look<Message>, actions: readonly Action[]) => {
 
   return BottomSheet(h, {
     background: color.background,
-    children: Card(h)
+    children: Group(h)
       .style({ paddingLeft: space.lg })
       .children(
         Arr.map(actions, ({ destructive, id, label }, index) =>

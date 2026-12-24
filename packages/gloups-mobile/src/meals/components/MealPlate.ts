@@ -14,6 +14,7 @@ import { MealPhoto } from "#cards/MealPhoto";
 import { formatCalories, formatGrams, formatKcal } from "#format/format";
 import { MACROS } from "#format/macros";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { arrive } from "#kit/motion";
 import { Tap } from "#kit/Tap";
@@ -22,7 +23,7 @@ import { type Look, theme } from "#kit/theme";
 import { PhoneTime } from "#sync/clock";
 
 import { MealEdit } from "../edits.ts";
-import { Answer, Card, Dot, rule } from "./look.ts";
+import { Answer, Dot, rule } from "./look.ts";
 import { MealItemRow } from "./MealItemRow.ts";
 import { MealMoment } from "./MealMoment.ts";
 
@@ -321,7 +322,7 @@ const Whole = (
   } as const;
   const addFood = t(language, "logging.mealResult.addFood");
 
-  return Card(h)
+  return Group(h)
     .style({ marginTop: space.xs, paddingLeft: space.lg })
     .children(
       Tap(h, {
@@ -439,7 +440,7 @@ export const MealPlate = Native.component({
             Eyebrow(h)
               .style({ marginLeft: space.lg })
               .children(t(app.language, "logging.mealResult.onThePlate")),
-            Card(h)
+            Group(h)
               .style({ paddingLeft: space.lg })
               .children(
                 Arr.map(unsure, (item, index) => row(item, index > 0)),

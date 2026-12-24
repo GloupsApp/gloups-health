@@ -15,13 +15,13 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { Card } from "#catalogue/components/Rows";
 import { ReadProduct } from "#catalogue/queries/ReadProduct";
 import { ShownProduct } from "#catalogue/ShownProduct";
 import { NUTRIENT_SCALE } from "#format/nutrients";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
@@ -137,7 +137,7 @@ const Scale = <Msg>(
     `${formatDecimal(figure, language)}\u00A0${scaleUnit === "energyShare" ? "%" : scaleUnit}`;
   const small = Text(h, "caption", "inkSecondary").style({ fontSize: 12 });
 
-  return Card(h)
+  return Group(h)
     .props({
       accessibilityLabel: t(language, "details.nutrient.summaryLabel", {
         high: formatDecimal(high, language),
@@ -338,14 +338,14 @@ export const NutrientPage = Native.component({
             marginTop: space.xl,
           })
           .children(t(language, "details.nutrient.why")),
-        Card(h)
+        Group(h)
           .style({ padding: space.lg })
           .children(
             Text(h, "body").children(
               t(language, `details.nutrients.what.${key}`)
             )
           ),
-        Card(h)
+        Group(h)
           .style({ marginTop: space.md, paddingHorizontal: space.lg })
           .children(
             Tap(h, {

@@ -8,12 +8,13 @@ import * as Str from "effect/String";
 
 import { productRows, type Row as Reason } from "#format/nutrients";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 
 import { BAND_TEXT } from "../product.ts";
-import { Card, Row } from "./Rows.ts";
+import { Row } from "./Rows.ts";
 import { ScoreRing } from "./Score.ts";
 
 /** Red against, amber to watch, green in favour: as a dot, and as words. */
@@ -42,7 +43,7 @@ const Reasons = <Msg>(
 
   return h.view.style({ gap: 6 }).children(
     Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
-    Card(h).children(
+    Group(h).children(
       Arr.map(
         rows,
         ({ detail, key, level, nutrient, title: name, tone }, at) => {
@@ -105,7 +106,7 @@ const NoScore = <Msg>(h: Look<Msg>) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
 
-  return Card(h)
+  return Group(h)
     .style({ gap: 4, padding: space.lg })
     .children(
       Text(h, "bodyStrong").children(
@@ -133,7 +134,7 @@ const Mark = <Msg>(
   const { space } = theme(scheme);
 
   return h.view.style({ gap: space.sm }).children(
-    Card(h)
+    Group(h)
       .style({
         alignItems: "center",
         flexDirection: "row",
@@ -215,7 +216,7 @@ export const Verdict = <Msg>(
         Eyebrow(h)
           .style({ paddingHorizontal: space.lg })
           .children(t(language, "logging.productVerdict.ingredients")),
-        Card(h)
+        Group(h)
           .style({ padding: space.lg })
           .children(Text(h, "caption", "inkSecondary").children(ingredients))
       )

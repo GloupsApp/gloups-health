@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 import { formatMealType } from "#format/format";
-import { dateFormat, type Written } from "#i18n/format";
+import { dateFormat, readDecimal, type Written } from "#i18n/format";
 import { t } from "#i18n/index";
 import type { Speech } from "#i18n/language";
 
@@ -34,8 +34,7 @@ const gramsIn = (quantity: string | null): Option.Option<number> => {
   return amount === undefined || unit === undefined
     ? Option.none()
     : Option.some(
-        Number(Str.replace(amount, ",", ".")) *
-          (TO_GRAMS.get(Str.toLowerCase(unit)) ?? 1)
+        readDecimal(amount) * (TO_GRAMS.get(Str.toLowerCase(unit)) ?? 1)
       );
 };
 

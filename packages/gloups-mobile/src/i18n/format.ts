@@ -59,3 +59,7 @@ export const formatDecimal: Written<number | string> = dual(
     return language === "fr" ? Str.replace(text, ".", ",") : text;
   }
 );
+
+/** A figure as it was typed: with a comma or a point, whichever their keyboard has. */
+export const readDecimal = (text: string): number =>
+  Number(Str.replace(text, ",", "."));

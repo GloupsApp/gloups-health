@@ -16,6 +16,7 @@ import { t } from "#i18n/index";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
+import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
@@ -45,18 +46,6 @@ const PlannedSheetEvents = UiSchema.TaggedEnum({
   /** Put what it needs on the shopping list. */
   Shopped: {},
 });
-
-/** A white group with round corners. */
-const Group = <Msg>(h: Look<Msg>) => {
-  const { color, radius } = theme(h.reads.app.scheme);
-
-  return h.view.style({
-    backgroundColor: color.card,
-    borderCurve: "continuous",
-    borderRadius: radius.card,
-    overflow: "hidden",
-  });
-};
 
 /** A row of a group, under a hairline but for the first. */
 const Line = <Msg>(h: Look<Msg>, index: number) => {

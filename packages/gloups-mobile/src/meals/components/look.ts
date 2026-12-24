@@ -4,18 +4,6 @@ import { Tap, type TapOptions } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 
-/** A white group with round corners, which cuts what its rows draw outside. */
-export const Card = <Msg>(h: Look<Msg>) => {
-  const { color, radius } = theme(h.reads.app.scheme);
-
-  return h.view.style({
-    backgroundColor: color.card,
-    borderCurve: "continuous",
-    borderRadius: radius.card,
-    overflow: "hidden",
-  });
-};
-
 /** The hairline above a row, for every row but the first. */
 export const rule = <Msg>(h: Look<Msg>, divider: boolean) => {
   const { hairline, scheme } = h.reads.app;

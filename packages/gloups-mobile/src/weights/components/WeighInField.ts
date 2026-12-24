@@ -2,11 +2,11 @@ import { Pressable } from "@effect/ui-native/kit/Pressable";
 import * as Native from "@effect/ui-native/Native";
 import { PersonId } from "@gloups/domain/Person.id";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { readDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon } from "#kit/Icon";
@@ -23,9 +23,6 @@ const Message = UiSchema.TaggedEnum({
   Kept: {},
   Failed: {},
 });
-
-/** People type a comma or a point, whichever their keyboard has. */
-const read = (text: string): number => Number(Str.replace(",", ".")(text));
 
 /**
  * Weighing yourself is a daily gesture, and going through the profile for it
@@ -54,7 +51,7 @@ export const WeighInField = Native.component({
         ? $.model
         : $.evolve({ failed: false, saving: true }).run(
             LogWeight.make({
-              kg: read($.model.text),
+              kg: readDecimal($.model.text),
               person: $.props.person,
             }).pipe(
               Command.match({
@@ -132,7 +129,7 @@ export const WeighInField = Native.component({
               .on("input", ({ value }) => Message.Typed({ text: value })),
             Text(h, "body", "inkSecondary").children("kg"),
             Button(h, {
-              disabled: !isPlausibleKg(read(text)),
+              disabled: !isPlausibleKg(readDecimal(text)),
               id: "save",
               label: t(language, "common.save"),
               loading: saving,

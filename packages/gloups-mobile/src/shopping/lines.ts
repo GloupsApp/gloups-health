@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { formatDecimal } from "#i18n/format";
+import { formatDecimal, readDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 
 /** One line on the list, standing for every item of the same thing. */
@@ -59,7 +59,7 @@ const readQuantity = (text: string): Option.Option<Quantity> => {
     return Option.none();
   }
 
-  const amount = Number(Str.replace(groups["amount"] ?? "", ",", "."));
+  const amount = readDecimal(groups["amount"] ?? "");
   const rest = groups["rest"] ?? "";
   const said = Str.toLowerCase(groups["unit"] ?? "");
   const unit = Arr.findFirst(

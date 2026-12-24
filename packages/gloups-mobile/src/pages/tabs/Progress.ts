@@ -10,13 +10,14 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { CoachButton } from "#cards/CoachButton";
+import { TabTitle } from "#cards/TabTitle";
 import { failureOf } from "#days/day";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
-import { Heading, Text } from "#kit/Text";
+import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { ToastEffect, Toasts, ToastsMessage } from "#kit/Toasts";
 import { SignedIn } from "#session/components/SignedIn";
@@ -213,7 +214,7 @@ export const ProgressTab = Native.component({
     },
     view: (h, { open, refreshing }) => {
       const { language, scheme } = h.reads.app;
-      const { color, radius, space } = theme(scheme);
+      const { color } = theme(scheme);
       const progress = h.queries.progress.pipe(
         AsyncResult.value,
         Option.getOrNull
@@ -240,23 +241,7 @@ export const ProgressTab = Native.component({
             .refreshing(refreshing)
             .style({ tintColor: color.accent })
             .on("refresh", Message.Pulled()),
-          h.view
-            .style({
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.sm,
-            })
-            .children(
-              Heading(h, "title")
-                .props({
-                  adjustsFontSizeToFit: true,
-                  minimumFontScale: 0.6,
-                  numberOfLines: 1,
-                })
-                .style({ flex: 1 })
-                .children(t(language, "home.progress.screen.title")),
-              CoachButton(h, {})
-            ),
+          TabTitle(h, { title: t(language, "home.progress.screen.title") }),
           trouble !== null && StaleNote(h, trouble),
           Summary(h, {
             now,
@@ -264,14 +249,8 @@ export const ProgressTab = Native.component({
             person: h.reads.person,
             report,
           }),
-          h.view
-            .style({
-              backgroundColor: color.card,
-              borderCurve: "continuous",
-              borderRadius: radius.card,
-              marginTop: 12,
-              overflow: "hidden",
-            })
+          Group(h)
+            .style({ marginTop: 12 })
             .children(
               Fold(h, {
                 first: true,

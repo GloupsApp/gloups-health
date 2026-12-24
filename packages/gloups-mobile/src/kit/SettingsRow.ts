@@ -3,12 +3,21 @@ import type * as Native from "@effect/ui-native/Native";
 import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
-import { Icon, type IconName } from "#kit/Icon";
-import { Text } from "#kit/Text";
-import { type Look, theme, type Tone } from "#kit/theme";
+import { Icon, type IconName } from "./Icon.ts";
+import { Text } from "./Text.ts";
+import { type Look, theme, type Tone } from "./theme.ts";
+
+/** What ends a row that leads somewhere. */
+export const Chevron = <Msg>(h: Look<Msg>) =>
+  Icon({
+    color: theme(h.reads.app.scheme).color.inkTertiary,
+    name: "chevron",
+    size: 14,
+    weight: "bold",
+  });
 
 /**
- * A row of the settings: a white symbol on a coloured square, its name, then a
+ * A row as the system draws its settings: a white symbol on a coloured square, its name, then a
  * value or a control. The line under it starts at the name.
  */
 export const SettingsRow = <Msg, R = never>(
@@ -23,6 +32,7 @@ export const SettingsRow = <Msg, R = never>(
     label,
     last = false,
     onPress,
+    spoken = label,
     tint = "accent",
     value,
   }: {
@@ -33,6 +43,8 @@ export const SettingsRow = <Msg, R = never>(
     /** A second line under the name. */
     readonly detail?: string | undefined;
     readonly value?: string | undefined;
+    /** What a screen reader says for its name, when the name is short. */
+    readonly spoken?: string | undefined;
     /** What a screen reader adds of where it leads. */
     readonly hint?: string | undefined;
     readonly last?: boolean | undefined;
@@ -61,7 +73,7 @@ export const SettingsRow = <Msg, R = never>(
           .props({
             accessibilityHint: hint,
             accessibilityLabel: Arr.join(
-              Arr.filter([label, detail, value], Predicate.isNotUndefined),
+              Arr.filter([spoken, detail, value], Predicate.isNotUndefined),
               ", "
             ),
             accessible: true,

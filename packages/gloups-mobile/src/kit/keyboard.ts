@@ -25,7 +25,7 @@ export const coveredBelow = ({
  * sheet under the clock, and the kit measures from the top of the sheet: it
  * would leave the last points of the page behind the keyboard.
  */
-export const sheetTop = ({
+export const keyboardOffset = ({
   insets,
   os,
 }: Pick<Surroundings, "insets" | "os">): number =>

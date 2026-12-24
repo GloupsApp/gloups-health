@@ -10,6 +10,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { HabitRow } from "#cards/HabitRow";
 import { t } from "#i18n/index";
+import { Group } from "#kit/Group";
 import { Eyebrow, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
@@ -17,7 +18,6 @@ import { SignedIn } from "#session/components/SignedIn";
 import { LogKnown, Told } from "../log-known.ts";
 import { answers, entriesOf, mealsOf, sheetOf } from "../saved.ts";
 import { Known, usuals } from "../usual.ts";
-import { Card } from "./look.ts";
 
 const Message = UiSchema.TaggedEnum({
   Pressed: { id: Schema.String, known: Known },
@@ -136,7 +136,7 @@ export const UsualMeals = Native.component({
             Eyebrow(h)
               .style({ marginLeft: space.lg })
               .children(t(language, "logging.log.habits")),
-            Card(h).style({ paddingLeft: space.lg }).children(rows),
+            Group(h).style({ paddingLeft: space.lg }).children(rows),
             failed && trouble.style({ marginLeft: space.lg })
           );
   },

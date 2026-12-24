@@ -31,7 +31,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { AskTurn, AskTurnLive, Refused } from "#coach/AskTurn";
 import { Answer } from "#coach/components/Answer";
 import { Compass } from "#coach/components/Compass";
-import { Composer, Field, withKeyboard } from "#coach/components/Composer";
+import { Composer, Field } from "#coach/components/Composer";
 import { Header } from "#coach/components/Header";
 import { Notice } from "#coach/components/Notice";
 import { Suggestions } from "#coach/components/Suggestions";
@@ -59,6 +59,7 @@ import {
 } from "#coach/talk";
 import { isUnanswered, stampsOf } from "#coach/thread";
 import { t } from "#i18n/index";
+import { withKeyboard } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";

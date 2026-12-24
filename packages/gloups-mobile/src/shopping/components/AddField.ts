@@ -1,5 +1,4 @@
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
-import * as LayoutAnimation from "@effect/ui-native/kit/LayoutAnimation";
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -14,6 +13,7 @@ import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon } from "#kit/Icon";
 import { coveredBelow } from "#kit/keyboard";
+import { withKeyboard } from "#kit/motion";
 import { Tap } from "#kit/Tap";
 import { theme } from "#kit/theme";
 
@@ -45,12 +45,6 @@ const Focus = Command.make("AddField.focus", {}, () =>
     }
   })
 );
-
-/** The bar goes with the keyboard, on its own curve. */
-const withKeyboard = LayoutAnimation.define("gloupsKeyboard", {
-  duration: 250,
-  update: { type: "keyboard" },
-});
 
 /** The longest name a line takes. */
 const MOST = 80;

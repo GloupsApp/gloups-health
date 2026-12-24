@@ -4,6 +4,7 @@ import type * as Component from "effect/ui/Component";
 
 import { formatCalories, formatMealType } from "#format/format";
 import { AnimatedNumber } from "#kit/AnimatedNumber";
+import { Group } from "#kit/Group";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 
@@ -32,21 +33,12 @@ export interface Row<Msg> {
 }
 
 /** Rows on a card, with a line between two of them. */
-export const Rows = <Msg>(h: Look<Msg>, rows: readonly Row<Msg>[]) => {
-  const { color, radius } = theme(h.reads.app.scheme);
-
-  return h.view
-    .style({
-      backgroundColor: color.card,
-      borderRadius: radius.card,
-      overflow: "hidden",
-    })
-    .children(
-      Arr.map(rows, ({ key, row }, index) =>
-        h.view.key(key).children(index > 0 && RowLine(h), row)
-      )
-    );
-};
+export const Rows = <Msg>(h: Look<Msg>, rows: readonly Row<Msg>[]) =>
+  Group(h).children(
+    Arr.map(rows, ({ key, row }, index) =>
+      h.view.key(key).children(index > 0 && RowLine(h), row)
+    )
+  );
 
 /** A moment of the day: its name, what it comes to, and its rows. */
 export const DayGroup = <Msg>(

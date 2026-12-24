@@ -23,6 +23,7 @@ import { FavoriteEditor } from "#favorites/components/FavoriteEditor";
 import { FavoriteRow } from "#favorites/components/FavoriteRow";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
+import { Group } from "#kit/Group";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Eyebrow, Heading, Text } from "#kit/Text";
@@ -101,7 +102,7 @@ const Unread = (h: Look<Message>) => {
 };
 
 /** The meals, or the foods, under their name. */
-const Group = (
+const FavoriteGroup = (
   h: Look<Message>,
   {
     favorites,
@@ -111,32 +112,26 @@ const Group = (
     readonly favorites: readonly PinnedFavorite[];
   }
 ) => {
-  const { color, radius, space } = theme(h.reads.app.scheme);
+  const { space } = theme(h.reads.app.scheme);
 
   return h.view
     .key(title)
     .style({ gap: 6 })
     .children(
       Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
-      h.view
-        .style({
-          backgroundColor: color.card,
-          borderRadius: radius.card,
-          overflow: "hidden",
-        })
-        .children(
-          Arr.map(favorites, (favorite, index) =>
-            FavoriteRow(h, {
-              key: favorite.id,
-              onEmit: {
-                Edited: () => Message.EditedFavorite({ favorite }),
-                Logged: () => Message.LoggedFavorite({ favorite }),
-                Removed: () => Message.RemovedFavorite({ favorite }),
-              },
-              props: { favorite, first: index === 0 },
-            })
-          )
+      Group(h).children(
+        Arr.map(favorites, (favorite, index) =>
+          FavoriteRow(h, {
+            key: favorite.id,
+            onEmit: {
+              Edited: () => Message.EditedFavorite({ favorite }),
+              Logged: () => Message.LoggedFavorite({ favorite }),
+              Removed: () => Message.RemovedFavorite({ favorite }),
+            },
+            props: { favorite, first: index === 0 },
+          })
         )
+      )
     );
 };
 
@@ -149,12 +144,12 @@ const Lists = (h: Look<Message>, favorites: readonly PinnedFavorite[]) => {
 
   return [
     Arr.isReadonlyArrayNonEmpty(meals) &&
-      Group(h, {
+      FavoriteGroup(h, {
         favorites: meals,
         title: t(language, "account.favorites.meals"),
       }),
     Arr.isReadonlyArrayNonEmpty(foods) &&
-      Group(h, {
+      FavoriteGroup(h, {
         favorites: foods,
         title: t(language, "account.favorites.foods"),
       }),
