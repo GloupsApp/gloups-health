@@ -129,10 +129,13 @@ not have yet. Until then, Better Auth refuses an Apple or Google sign-in with th
 address of a password account rather than joining the two: someone could have
 signed up with an address that isn't theirs.
 
-[`RateLimits.ts`](src/Edge/RateLimits.ts) counts calls per minute with
-Cloudflare's counters, by address, or by person once signed in. Passwords get
-five tries a minute, by address and by account. Better Auth's own limiter stays
-off, because it would store IP addresses.
+[`RateLimits.ts`](src/Edge/RateLimits.ts) counts calls per minute, by address, or
+by person once signed in. Passwords get five tries a minute, by address and by
+account. Limits of ten or fewer are counted strictly, by one Durable Object for
+each caller ([`StrictCounter.ts`](src/Edge/StrictCounter.ts)), which stores
+nothing. The others use Cloudflare's counters, which are only about right: on a
+preview, 90 calls in three seconds passed a limit of 60. Better Auth's own
+limiter stays off, because it would store IP addresses.
 
 ## Connect agents
 
@@ -166,6 +169,11 @@ Tokens are opaque and stored as SHA-256 digests.
 request, so disconnecting an agent ends its access at once. Better Auth's own
 `/oauth2/delete-consent` and `/oauth2/update-consent` leave the tokens working,
 so the API answers them, and the plugin's `/admin/` endpoints, with `404`.
+
+An agent opens an MCP session, then sends each call apart. Cloudflare may hand
+every one to another isolate, while the MCP server keeps sessions in memory, so
+[`Mcp.ts`](src/Agents/Mcp.ts) opens a session again for each call. Keep nothing
+about an agent between two calls.
 
 The tools are in [`Tools.ts`](src/Agents/Tools.ts): `get_day`, `log_meal` and
 `record_weight`. Each one checks its scope and runs as the person who granted the

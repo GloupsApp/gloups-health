@@ -336,6 +336,30 @@ describe('a connected agent', () => {
     }),
   );
 
+  run('is answered wherever its request lands, though only one place opened its session', () =>
+    Effect.gen(function* () {
+      const { token } = yield* Effect.flatMap(signUp('elsewhere'), (someone) => connect(someone, ALL));
+      // Cloudflare sends a request to any of its isolates: this one never heard of the session.
+      const elsewhere = (protocolVersion: string) => ({
+        'mcp-protocol-version': protocolVersion,
+        'mcp-session-id': `opened-elsewhere-${protocolVersion}`,
+      });
+      for (const version of ['2025-11-25', '2025-06-18']) {
+        const headers = elsewhere(version);
+        const ready = yield* rpc(token, { method: 'notifications/initialized' }, headers);
+        expect(ready.status).toBe(202);
+        const listed = yield* rpc(token, { id: 2, method: 'tools/list' }, headers);
+        expect([listed.status, listed.headers['mcp-protocol-version']]).toEqual([200, version]);
+        yield* givesAlso(bodyOf(Answer)(listed), { result: { tools: before.tools } });
+        const params = { name: 'log_meal', arguments: { items: EGGS, eatenAt: '2026-11-09T12:30:00Z' } };
+        const logged = yield* rpc(token, { id: 3, method: 'tools/call', params }, headers);
+        yield* givesAlso(bodyOf(Answer)(logged), { result: { isError: false } });
+      }
+      const unknown = yield* rpc(token, { id: 2, method: 'tools/list' }, elsewhere('2020-01-01'));
+      expect(unknown.status).toBe(400);
+    }),
+  );
+
   run('logs a meal and reads the day, in the words it had before', () =>
     Effect.gen(function* () {
       const mcp = yield* Effect.flatMap(signUp('journal'), openAs);

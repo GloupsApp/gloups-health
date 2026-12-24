@@ -1,6 +1,13 @@
-import { Array as Arr, ByteSize, Effect, Layer, Option, String as Str } from 'effect';
+import { Array as Arr, ByteSize, Effect, Layer, Option, Ref, String as Str } from 'effect';
 import { McpProtocol, McpServer } from 'effect/ai';
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import {
+  Headers,
+  HttpClientRequest,
+  HttpEffect,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from 'effect/http';
 import { RateLimits } from '../Edge/RateLimits.ts';
 import { resourceMetadataUrl } from '../Edge/WellKnown.ts';
 import { AgentGrants } from '../Identity/AgentGrants.ts';
@@ -13,6 +20,44 @@ const INSTRUCTIONS = `Gloups is the person's food and weight journal. Read a day
 const BODY_LIMIT = ByteSize.kibibytes(64);
 
 const BEARER = 'Bearer ';
+
+const SESSION_ID = 'mcp-session-id';
+
+/** One is opened for each request, so few are of any use at once. */
+const MAX_SESSIONS = 1_000;
+
+/** What an agent opens a session with. A version nobody knows gets the latest that has sessions. */
+const initialize = (protocolVersion = '') =>
+  HttpClientRequest.post(MCP_PATH).pipe(
+    HttpClientRequest.accept('application/json, text/event-stream'),
+    HttpClientRequest.bodyJsonUnsafe({
+      jsonrpc: '2.0',
+      id: 0,
+      method: 'initialize',
+      params: { protocolVersion, capabilities: {}, clientInfo: { name: 'Gloups', version: '1.0.0' } },
+    }),
+    HttpServerRequest.fromClientRequest,
+  );
+
+/**
+ * Answers a request that names a session in one opened for it here. The server
+ * keeps its sessions in memory, and Cloudflare sends each request to any of
+ * its isolates, where that session is not known. Nothing is lost: ours hold a
+ * protocol's version and no more, since the token says who calls.
+ */
+const inSession = <E, R>(answer: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (request.headers[SESSION_ID] === undefined) return yield* answer;
+    const opened = yield* Ref.make('');
+    yield* HttpEffect.toHandled(answer, (_, { headers }) => Ref.set(opened, headers[SESSION_ID] ?? '')).pipe(
+      Effect.provideService(HttpServerRequest.HttpServerRequest, initialize(request.headers['mcp-protocol-version'])),
+      Effect.withTracerEnabled(false),
+    );
+    const session = yield* Ref.get(opened);
+    const headers = Headers.set(request.headers, SESSION_ID, session);
+    return yield* Effect.provideService(answer, HttpServerRequest.HttpServerRequest, request.modify({ headers }));
+  });
 
 /**
  * Refuses a request without a live grant, pointing the agent to where it can
@@ -55,7 +100,7 @@ const authentication = (metadataUrl: string) =>
               { status: 429 },
             );
           }
-          return yield* effect.pipe(
+          return yield* inSession(effect).pipe(
             Effect.provideService(CurrentAgent, grant.value),
             Effect.provideService(HttpServerRequest.MaxBodySize, BODY_LIMIT),
           );
@@ -81,6 +126,7 @@ export const McpLive = Auth.pipe(
           path: MCP_PATH,
           protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
           allowSubscriptions: false,
+          maxSessions: MAX_SESSIONS,
           registrations: McpServer.toolkit(GloupsTools).pipe(Layer.provide(GloupsToolHandlers)),
         }).pipe(Layer.provide(authentication(resourceMetadataUrl(resource)))),
     }),

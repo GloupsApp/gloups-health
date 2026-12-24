@@ -40,7 +40,9 @@ copy with the product: the coach prompt and the API's privacy page are the sourc
 
 [`public/_headers`](public/_headers) sets cache rules, keeps preview
 `workers.dev` addresses out of search results, stops other sites from framing
-the page, and has browsers come back over HTTPS only. It holds no content
+the page, and has browsers come back over HTTPS only. Cloudflare drops a rule
+with two wildcards without a word, so name the parts of a host (`:worker`);
+`nx run @gloups/front:test` checks it. The file holds no content
 security policy, because Astro writes inline scripts and styles. Production
 deploys as an assets-only Cloudflare Worker through `Cloudflare.Website.Astro`
 in [`alchemy.run.ts`](../../alchemy.run.ts).

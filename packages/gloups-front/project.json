@@ -6,6 +6,9 @@
     "build": {
       "outputs": ["{projectRoot}/dist"]
     },
+    "test": {
+      "cache": false
+    },
     "lint-vp": {}
   }
 }

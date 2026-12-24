@@ -294,6 +294,8 @@ jobs:
         run: bun run ui:test:web
       - if: steps.affected.outputs.run != 'false'
         run: bun run nx run @gloups/web:test
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/front:test
       # The typecheck job covers every package, so these builds skip it.
       - if: steps.affected.outputs.run != 'false'
         run: bun run nx run @gloups/front:build --exclude-task-dependencies

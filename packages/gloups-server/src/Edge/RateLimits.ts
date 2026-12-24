@@ -7,10 +7,17 @@ import { Context, Effect, Layer, Option, Result } from 'effect';
 import { HttpServerRequest } from 'effect/http';
 import { IpNetwork, NetAddress } from 'effect/net';
 import { bindingContext } from '../binding-context.ts';
+import { StrictCounter } from './StrictCounter.ts';
 
 /** One counter for each number of calls a minute that something allows. Cloudflare tells them apart by number, across the account. */
-const COUNTERS = { 3: 1005, 5: 1001, 10: 1002, 30: 1003, 60: 1004, 120: 1006 } as const;
-export type PerMinute = keyof typeof COUNTERS;
+const COUNTERS = { 30: 1003, 60: 1004, 120: 1006 } as const;
+type Loose = keyof typeof COUNTERS;
+
+/** So few that one too many matters, a password tried for one: Cloudflare's own counters would let them all through. */
+type Strict = 3 | 5 | 10;
+export type PerMinute = Strict | Loose;
+
+const isLoose = (perMinute: PerMinute): perMinute is Loose => perMinute in COUNTERS;
 
 /** For whatever names no limit of its own. */
 export const USUAL: PerMinute = 60;
@@ -38,7 +45,7 @@ interface Call {
   readonly perMinute: PerMinute;
 }
 
-const counter = (perMinute: PerMinute) =>
+const counter = (perMinute: Loose) =>
   Cloudflare.Workers.RateLimit(`RL_${perMinute}`, {
     namespaceId: COUNTERS[perMinute],
     simple: { limit: perMinute, period: 60 },
@@ -47,10 +54,8 @@ const counter = (perMinute: PerMinute) =>
 const makeRateLimits = Effect.gen(function* () {
   const stage = yield* Stage;
   const host = yield* bindingContext;
+  const strict = yield* StrictCounter;
   const counters = {
-    3: yield* counter(3),
-    5: yield* counter(5),
-    10: yield* counter(10),
     30: yield* counter(30),
     60: yield* counter(60),
     120: yield* counter(120),
@@ -60,22 +65,27 @@ const makeRateLimits = Effect.gen(function* () {
      * Counts a call, and says whether it may go on. A counter that does not
      * answer lets it through: its outage must not become everyone's.
      */
-    allow: ({ route, caller, perMinute }: Call) =>
+    allow: ({ route, caller, perMinute }: Call) => {
       // A preview counts in the same place as production, and must not spend its calls.
-      counters[perMinute].limit({ key: `${stage} ${route} ${caller}` }).pipe(
-        Effect.map(({ success }) => success),
-        Effect.catch((error) =>
-          Effect.logWarning('A rate limit did not answer', error).pipe(
+      const key = `${stage} ${route} ${caller}`;
+      const asked = isLoose(perMinute)
+        ? Effect.map(counters[perMinute].limit({ key }), ({ success }) => success)
+        : strict.take(key, perMinute);
+      return asked.pipe(
+        // Nothing types how an object fails to answer.
+        Effect.catchCause((cause) =>
+          Effect.logWarning('A rate limit did not answer', cause).pipe(
             Effect.annotateLogs('gloups.operation', 'rate_limit'),
             Effect.as(true),
           ),
         ),
         Effect.provideContext(host),
-      ),
+      );
+    },
   };
 });
 
-/** Cloudflare's counters, shared by every isolate in one place on its network. */
+/** How often someone may call: counted strictly when it is a few times a minute, about right when it is more. */
 export class RateLimits extends Context.Service<RateLimits, Effect.Success<typeof makeRateLimits>>()(
   '@gloups/server/Edge/RateLimits',
 ) {}

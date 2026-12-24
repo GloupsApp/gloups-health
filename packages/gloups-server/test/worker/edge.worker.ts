@@ -11,6 +11,7 @@ import { Subscriptions } from '../../src/Billing/Subscriptions.ts';
 import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
 import { HealthzUntraced } from '../../src/Edge/Healthz.ts';
 import { RateLimitsLive, ThrottleLive } from '../../src/Edge/RateLimits.ts';
+import { StrictCounterLive } from '../../src/Edge/StrictCounter.ts';
 import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
 import { AgentGrantsLive } from '../../src/Identity/AgentGrants.ts';
 import { AuthLive } from '../../src/Identity/Auth.ts';
@@ -77,7 +78,7 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
       OfflineCatalogueLive,
       PhotosLive,
       ProductImagesLive.pipe(Layer.provide(NoOutside)),
-      RateLimitsLive,
+      RateLimitsLive.pipe(Layer.provide(StrictCounterLive)),
       Store,
     ),
   ),
