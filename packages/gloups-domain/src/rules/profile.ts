@@ -67,7 +67,7 @@ export function goalRefusal(profile: Profile): 'underweight' | 'expecting' | nul
   return profile.expecting ? 'expecting' : null;
 }
 
-export interface ProfileBudget extends DailyBudget {
+interface ProfileBudget extends DailyBudget {
   /** The quickest weekly loss that keeps the deficit reasonable. */
   readonly safeRateKgPerWeek: number;
 }

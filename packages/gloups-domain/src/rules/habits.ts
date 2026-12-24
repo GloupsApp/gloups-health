@@ -36,7 +36,7 @@ const NOISE = new Set([
   'environ', 'peut', 'etre', 'juste', 'encore', 'fait', 'quelques',
 ]);
 
-export function significantWords(text: string): Set<string> {
+function significantWords(text: string): Set<string> {
   const words = pipe(
     text,
     Str.normalize('NFD'),
@@ -113,7 +113,7 @@ export const frequentHabits: {
     .slice(0, limit);
 });
 
-export interface FrequentMeal {
+interface FrequentMeal {
   /** The most recent instance, the one a repeat copies. */
   readonly id: string;
   readonly title: string;

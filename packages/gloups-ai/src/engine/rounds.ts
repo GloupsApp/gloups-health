@@ -16,7 +16,7 @@ import { type ModelTool, toolkitOf } from './tool-schema.ts';
 /** Said on the last round, in the language of the prompts. */
 const LAST_ROUND = "Réponds maintenant avec ce que tu sais, sans appeler d'outil.";
 
-export interface Photo {
+interface Photo {
   readonly data: Uint8Array;
   readonly mediaType: 'image/jpeg' | 'image/png' | 'image/webp';
 }

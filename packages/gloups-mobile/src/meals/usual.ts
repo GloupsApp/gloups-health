@@ -87,7 +87,7 @@ export const ofProduct = ({
 };
 
 /** What this person logs again and again, and what a press on it logs. */
-export interface Usual extends RowHabit {
+interface Usual extends RowHabit {
   readonly known: Known;
 }
 

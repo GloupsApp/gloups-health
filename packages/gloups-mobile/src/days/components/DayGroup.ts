@@ -27,7 +27,7 @@ export const RowLine = <Msg>(h: Look<Msg>) => {
 /** What the rows of a day are made with: photos, and somewhere to go. */
 type Needs = Component.Requirements<typeof AbsentMoment> | FindPhoto;
 
-export interface Row<Msg> {
+interface Row<Msg> {
   readonly key: string;
   readonly row: Native.NoTextInput<Msg, Needs>;
 }

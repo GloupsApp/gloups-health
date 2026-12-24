@@ -8,7 +8,7 @@ import { LibraryDb } from './LibraryDb.ts';
 import type { CatalogBucketClient } from './OfflineCatalogue.ts';
 import { askingOpenFoodFacts, fetchImage } from './OpenFoodFacts.ts';
 
-export interface ProductImagesParts {
+interface ProductImagesParts {
   readonly bucket: CatalogBucketClient;
   readonly http: HttpClient.HttpClient;
   /** Where the picture of a product is found outside, when it has one. */

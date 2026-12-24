@@ -133,7 +133,7 @@ end;
 insert into products_fts (products_fts) values ('optimize');
 `;
 
-export class BuildStopped extends Schema.TaggedError<BuildStopped, { readonly brand: unique symbol }>()(
+class BuildStopped extends Schema.TaggedError<BuildStopped, { readonly brand: unique symbol }>()(
   'BuildStopped',
   { message: Schema.String },
 ) {}

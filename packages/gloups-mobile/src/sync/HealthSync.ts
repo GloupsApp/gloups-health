@@ -47,7 +47,7 @@ const HealthRead = Schema.Struct({
   days: Schema.Int,
   weights: Schema.Int,
 });
-export type HealthRead = typeof HealthRead.Type;
+type HealthRead = typeof HealthRead.Type;
 
 const nothing = (status: HealthRead["status"]): HealthRead => ({
   status,

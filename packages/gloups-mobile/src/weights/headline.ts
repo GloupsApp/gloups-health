@@ -6,7 +6,7 @@ import { formatKg, formatSignedKg } from "#format/progress-format";
 import { t } from "#i18n/index";
 
 /** What the card says when no date can be given: a title, and a line under it when there is more to say. */
-export interface Headline {
+interface Headline {
   readonly title: string;
   readonly line: string | null;
 }

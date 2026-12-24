@@ -47,8 +47,8 @@ export type PlannedMeal = typeof PlannedMeal.Type;
  * Which plan someone means: the dish on their screen. A moment alone would name
  * whatever another phone has planned there since.
  */
-export const Dish = Schema.Struct({ title: Schema.String, batchId: Schema.NullOr(Schema.String) });
-export type Dish = typeof Dish.Type;
+const Dish = Schema.Struct({ title: Schema.String, batchId: Schema.NullOr(Schema.String) });
+type Dish = typeof Dish.Type;
 
 export function dishOf({ batchId, title }: Plan): Dish {
   return { title, batchId };

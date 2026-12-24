@@ -8,7 +8,7 @@ import type * as Query from "effect/ui/Query";
 
 import { quotaLabel } from "#meals/quota";
 
-export interface Reader {
+interface Reader {
   readonly me: Query.Result<typeof SavedMe>;
   /** In milliseconds: a plan the store gave an end to stops by itself. */
   readonly now: number;

@@ -90,7 +90,7 @@ export interface ShownDay {
   readonly summary: DaySummary;
 }
 
-export interface ReadDay {
+interface ReadDay {
   /** Null until all of it was read once, on this phone or from the server. */
   readonly shown: ShownDay | null;
   /** Why reading ended. With something shown, that may be out of date. */

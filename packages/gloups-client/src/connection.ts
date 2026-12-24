@@ -13,7 +13,7 @@ import { photoServerLive } from './photos.ts';
 
 type OpenSocket = (url: string, headers: Readonly<Record<string, string>>) => WebSocket;
 
-export interface Connection {
+interface Connection {
   /** `https://api.gloups.app`, with no path. */
   readonly origin: string;
   /** The session, as the sign-in answered it. */

@@ -18,7 +18,7 @@ export class ShoppingItemsJoined extends Domain.Event('ShoppingItemsJoined', {
   joined: Schema.Array(Schema.Struct({ itemId: Schema.String, usedFor: Schema.NullOr(Schema.String) })),
 }) {}
 
-export const StockLine = Schema.Struct({
+const StockLine = Schema.Struct({
   ...PlanInput.fields.ingredients.value.fields,
   usedFor: Schema.NullOr(Name),
 });

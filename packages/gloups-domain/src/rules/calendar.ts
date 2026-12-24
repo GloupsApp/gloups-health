@@ -21,7 +21,12 @@ export const DAY_MS = 86_400_000;
 /** The clock of someone who has not said theirs yet. */
 export const DEFAULT_TIME_ZONE = 'Europe/Paris';
 
-/** Formatters are costly to build and zones few: one of each per zone, kept. */
+/**
+ * Formatters are costly to build and zones few: one of each per zone, kept.
+ * `DateTime` gives the same days and hours, but takes six times as long for a
+ * `dayKey` and twice as long for a wall clock on Bun. A phone calls these for
+ * each meal it lists: measure a year of history there before the switch.
+ */
 const CLOCKS = new Map<string, Intl.DateTimeFormat>();
 const CALENDARS = new Map<string, Intl.DateTimeFormat>();
 

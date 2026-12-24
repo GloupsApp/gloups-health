@@ -18,7 +18,7 @@ const BOUNDED = new Set(['NON_RENEWING_PURCHASE', 'TRANSFER']);
 
 const REVOKING = new Set(['EXPIRATION', 'REFUND', 'SUBSCRIPTION_PAUSED']);
 
-export type BillingAction = 'grant' | 'revoke' | 'none';
+type BillingAction = 'grant' | 'revoke' | 'none';
 
 /** What a store event of this type does to a plan. A cancellation does nothing: the paid period runs to its end. */
 export const billingAction: {

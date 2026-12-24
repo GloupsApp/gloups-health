@@ -10,6 +10,7 @@ import { Account } from '../Account/Account.aggregate.ts';
 import { CoachActions } from '../Ai/CoachActions.ts';
 import { type CoachEvent, CoachVoice } from '../Ai/CoachVoice.ts';
 import { personOf } from '../owned.ts';
+import { MAX_RUNS, whileOpen } from '../paid-run.ts';
 import { CoachAsked } from './AskCoach.command.ts';
 import { BeginAnswer } from './BeginAnswer.command.ts';
 import { makeCoachJournal } from './CoachJournal.ts';
@@ -26,9 +27,6 @@ import { RestartAnswer } from './RestartAnswer.command.ts';
 import { pastMessages, readSituation } from './situation.ts';
 import { UseTool } from './UseTool.command.ts';
 import { WriteAnswer } from './WriteAnswer.command.ts';
-
-/** A run that keeps dying must not keep paying for the same question. */
-const MAX_RUNS = 2;
 
 /**
  * Answers a question with the model, whether anyone watches or not.
@@ -105,13 +103,10 @@ export const answeringCoach = (deadline: Duration.Input) =>
             Effect.catchTag('AiFailure', ({ code }) => fail(code)),
           );
         });
-        // A model that thinks in silence writes nothing the turn could refuse, so the turn is looked at too.
-        const isOver = Effect.gen(function* () {
-          while (isWriting({ turn: yield* turns.get(source), attempt })) yield* Effect.sleep('1 second');
-        });
+        const isOpen = Effect.map(turns.get(source), (now) => isWriting({ turn: now, attempt }));
 
         yield* turns.send(BeginAnswer.make({ turn, attempt }), named()).pipe(
-          Effect.andThen(Effect.raceFirst(answer, isOver)),
+          Effect.andThen(whileOpen(isOpen)(answer)),
           Effect.catchTags({ TurnClosed: () => Effect.void, CommandIdReused: Effect.die }),
         );
       });

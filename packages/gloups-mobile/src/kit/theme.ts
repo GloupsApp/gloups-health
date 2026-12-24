@@ -8,7 +8,7 @@ import { font, text } from "./typography.ts";
 /** A colour of the app, by the part it plays. */
 export type Tone = keyof typeof app.light;
 
-export interface Theme {
+interface Theme {
   readonly color: Readonly<Record<Tone, string>>;
   readonly overlay: typeof overlay;
   readonly radius: typeof radius;

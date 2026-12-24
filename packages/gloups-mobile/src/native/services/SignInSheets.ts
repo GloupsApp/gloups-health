@@ -16,7 +16,7 @@ export class SignInCancelled extends Schema.TaggedError<
 >()("SignInCancelled", {}) {}
 
 /** What the server needs to know the person by. */
-export interface AppleToken {
+interface AppleToken {
   readonly token: string;
   /**
    * Apple signs its hash into the token, so a token caught on its way cannot be

@@ -11,7 +11,7 @@ type Reference = `url(#${string})`;
 /** A colour, `none`, or a {@link Reference}. */
 type Paint = Native.Color;
 
-export interface ShapeProps {
+interface ShapeProps {
   readonly fill?: Paint | undefined;
   readonly fillOpacity?: number | undefined;
   readonly fillRule?: "evenodd" | "nonzero" | undefined;

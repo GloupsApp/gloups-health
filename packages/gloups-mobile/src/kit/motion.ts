@@ -9,7 +9,7 @@ import type { Surroundings } from "#ambient/components/Ambient";
 type Motion = Pick<Surroundings, "reduceMotion">;
 
 /** `press` for a finger, `settle` for what arrives, `figure` for a number. */
-export type Spring = keyof typeof motion;
+type Spring = keyof typeof motion;
 
 /** Of a spring of mass 1: how fast it swings, in radians per second. */
 const swing = ({ duration }: { readonly duration: number }) =>

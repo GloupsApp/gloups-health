@@ -13,7 +13,7 @@ export const hasLiquidGlass = (): boolean =>
   installed<{ readonly isGlassEffectAPIAvailable: boolean }>("ExpoGlassEffect")
     ?.isGlassEffectAPIAvailable === true;
 
-export interface GlassProps {
+interface GlassProps {
   readonly tintColor?: Native.Color | undefined;
   /** Answers a touch with the system's shimmer. */
   readonly isInteractive?: boolean | undefined;

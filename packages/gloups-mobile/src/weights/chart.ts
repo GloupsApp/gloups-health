@@ -21,7 +21,7 @@ const SHORT_PERIODS = [
   { days: 365, id: "year" },
 ] as const;
 const WHOLE = { days: null, id: "whole" } as const;
-export type Period = (typeof SHORT_PERIODS)[number] | typeof WHOLE;
+type Period = (typeof SHORT_PERIODS)[number] | typeof WHOLE;
 
 /** Three short views and the whole road keep the row on one line on the narrowest phone. */
 const MAX_SHORT_PERIODS = 3;

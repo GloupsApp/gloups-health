@@ -245,7 +245,7 @@ const accessoryContent = nativeView()("rnsAccessoryContent", {
   defaults: { ...fill, collapsable: false },
 });
 
-export interface TabItem<Msg, R = never> {
+interface TabItem<Msg, R = never> {
   readonly key: string;
   readonly title: string;
   /** A picture from a static `import`, shown in its own colours. */

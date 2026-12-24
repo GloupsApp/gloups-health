@@ -4,7 +4,6 @@ import * as DateTime from 'effect/DateTime';
 import type * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
-import * as Schedule from 'effect/Schedule';
 import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 
@@ -17,6 +16,7 @@ import { Day } from '../Day/Day.aggregate.ts';
 import { dayOf } from '../Day/Day.id.ts';
 import { PlanMeal } from '../Day/PlanMeal.command.ts';
 import { personOf } from '../owned.ts';
+import { MAX_RUNS, whileOpen } from '../paid-run.ts';
 import type { PersonId } from '../Person.id.ts';
 import { momentTargets, sessionMinutes } from '../rules/batch.ts';
 import type { Language } from '../rules/language.ts';
@@ -42,8 +42,6 @@ import type { Part, RunFailure, Wish } from './Wish.ts';
 import { WritePart } from './WritePart.command.ts';
 
 const MAX_IDEAS = 3;
-/** A run that keeps dying must not keep paying for the same answer. */
-const MAX_ATTEMPTS = 2;
 
 /**
  * Has the model write the meals a person asked for, and hands each over as soon
@@ -66,8 +64,8 @@ interface Attempt {
   readonly found: RunState;
   /** The name of the next command it sends. */
   readonly named: () => { readonly commandId: string };
-  /** Fails once nothing it writes counts any more. */
-  readonly checkOpen: Effect.Effect<void, RunOver>;
+  /** Whether anything it writes still counts. */
+  readonly isOpen: Effect.Effect<boolean>;
   readonly restart: Effect.Effect<void>;
   readonly write: (part: Part) => Effect.Effect<void, RunOver>;
   readonly end: (outcome: RunEnded['outcome']) => Effect.Effect<void>;
@@ -235,7 +233,7 @@ export const writingKitchen = (deadline: Duration.Input) => WritingKitchen.toLay
         restarted: at.restart,
       });
       // A person who stopped it meanwhile wants no proposal in the place of the one they have.
-      yield* at.checkOpen;
+      if (!(yield* at.isOpen)) return yield* RunOver.make();
       return { plan, minutes };
     });
 
@@ -305,10 +303,7 @@ export const writingKitchen = (deadline: Duration.Input) => WritingKitchen.toLay
         sent += 1;
         return { commandId: `${run}:${attempt}:${sent}` };
       };
-      const checkOpen = Effect.gen(function* () {
-        const { attempt: current, status } = yield* runs.get(run);
-        if (status !== 'writing' || current !== attempt) return yield* RunOver.make();
-      });
+      const isOpen = Effect.map(runs.get(run), (now) => now.status === 'writing' && now.attempt === attempt);
       const at: Attempt = {
         run,
         attempt,
@@ -317,7 +312,7 @@ export const writingKitchen = (deadline: Duration.Input) => WritingKitchen.toLay
         now: DateTime.toEpochMillis(envelope.at),
         found,
         named,
-        checkOpen,
+        isOpen,
         restart: Effect.suspend(() => runs.send(RestartRun.make({ run, attempt }), named())).pipe(Effect.orDie),
         write: Effect.fnUntraced(function* (part) {
           const { events } = yield* runs.send(WritePart.make({ run, attempt, part }), named()).pipe(Effect.orDie);
@@ -328,11 +323,10 @@ export const writingKitchen = (deadline: Duration.Input) => WritingKitchen.toLay
       };
 
       yield* at.restart;
-      if (attempt > MAX_ATTEMPTS) return yield* at.fail('ai_failed');
+      if (attempt > MAX_RUNS) return yield* at.fail('ai_failed');
       yield* answer(at, wish).pipe(
         Effect.catchTag('AiFailure', ({ code }) => at.fail(code)),
-        // A model thinking in silence writes nothing to refuse, so the run is looked at too.
-        Effect.raceFirst(Effect.repeat(checkOpen, Schedule.spaced('1 second'))),
+        whileOpen(isOpen),
         Effect.catchTag('RunOver', () => Effect.void),
       );
     }, Effect.orDie);

@@ -64,7 +64,7 @@ const REPLACE = `\nON CONFLICT (barcode) DO UPDATE SET ${Arr.join(
   ', ',
 )};\n`;
 
-export class NothingToLoad extends Schema.TaggedError<NothingToLoad, { readonly brand: unique symbol }>()(
+class NothingToLoad extends Schema.TaggedError<NothingToLoad, { readonly brand: unique symbol }>()(
   'NothingToLoad',
   { message: Schema.String },
 ) {}

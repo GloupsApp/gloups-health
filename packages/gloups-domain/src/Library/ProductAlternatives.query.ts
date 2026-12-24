@@ -14,8 +14,8 @@ import { ProductNotFound } from './ProductNotFound.rejection.ts';
 import { productFinder } from './products.ts';
 
 /** A better product, under its name in the language of whoever asks. */
-export const Alternative = Schema.Struct(Struct.omit(BetterProduct.fields, ['nameEn']));
-export type Alternative = typeof Alternative.Type;
+const Alternative = Schema.Struct(Struct.omit(BetterProduct.fields, ['nameEn']));
+type Alternative = typeof Alternative.Type;
 
 /**
  * Better-rated products off the same shelf, asked for on their own: a product

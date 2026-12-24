@@ -31,7 +31,7 @@ export interface WeightReading {
 }
 
 /** Each part is null when Health was never told it, or does not say. */
-export interface HealthBody {
+interface HealthBody {
   readonly sex: "male" | "female" | null;
   readonly birthYear: number | null;
   readonly heightCm: number | null;

@@ -195,7 +195,7 @@ export const changed = ({
   });
 
 /** A draft, and what Health and the reviews measured beside it. */
-export interface Measured {
+interface Measured {
   readonly draft: ProfileDraft;
   readonly adjustKcal: number;
   readonly now: number;

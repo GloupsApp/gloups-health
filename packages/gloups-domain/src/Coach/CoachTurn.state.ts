@@ -21,7 +21,7 @@ const Open = Schema.TaggedStruct('Open', {
   /** The gestures not made yet that an analysis was set aside for, by the model's call. */
   reserved: Schema.Array(Schema.String),
 });
-export type OpenTurn = typeof Open.Type;
+type OpenTurn = typeof Open.Type;
 
 export const TurnState = Schema.Union([
   Schema.TaggedStruct('New', {}),

@@ -55,13 +55,13 @@ const Account = Schema.Struct({
   user: Schema.Struct({ createdAt: Schema.DateTimeUtcFromString }),
 });
 
-export interface Credentials {
+interface Credentials {
   readonly email: string;
   readonly password: Redacted.Redacted;
 }
 
 /** What Apple's or Google's own sheet gave, for the server to check. */
-export interface ProviderToken {
+interface ProviderToken {
   readonly provider: "apple" | "google";
   readonly token: string;
   /** Apple signed its hash into the token. */

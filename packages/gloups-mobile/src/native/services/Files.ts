@@ -19,7 +19,7 @@ export class DownloadRefused extends Schema.TaggedError<
   status: Schema.NullOr(Schema.Int),
 }) {}
 
-export interface Download {
+interface Download {
   readonly url: string;
   readonly to: string;
   readonly headers: Readonly<Record<string, string>>;
@@ -203,7 +203,7 @@ export const layer = Layer.succeed(
 );
 
 /** What a test's phone holds, and what a server sends it. */
-export interface TestFiles {
+interface TestFiles {
   readonly entries?: Map<string, Uint8Array>;
   readonly serve?: (download: Download) => {
     readonly status: number;

@@ -121,7 +121,7 @@ const latestDay = Order.mapInput(
   ({ date }: PastDay) => date
 );
 
-export interface Journal {
+interface Journal {
   /** Latest first. */
   readonly days: readonly PastDay[];
   /** Whether there are no days before these. */

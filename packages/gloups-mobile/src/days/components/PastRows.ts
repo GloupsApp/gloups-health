@@ -14,7 +14,7 @@ import type { PastDay } from "../past.ts";
 import { RowLine } from "./DayGroup.ts";
 
 /** A row of the journal under today: a day's name, one of its meals, or its end. */
-export type PastRow = {
+type PastRow = {
   readonly key: string;
   readonly day: PastDay;
 } & (

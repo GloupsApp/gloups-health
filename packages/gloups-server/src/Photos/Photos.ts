@@ -16,7 +16,7 @@ class ResizeFailed extends Schema.TaggedError<ResizeFailed, { readonly brand: un
 }) {}
 
 /** Bytes on their way to someone. */
-export interface OpenPhoto {
+interface OpenPhoto {
   readonly body: Stream.Stream<Uint8Array, Cloudflare.R2.R2Error>;
   readonly size: number;
 }

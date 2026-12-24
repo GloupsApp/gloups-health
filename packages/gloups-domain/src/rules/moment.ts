@@ -8,7 +8,7 @@ interface Eaten {
   readonly totalKcal: number;
 }
 
-export interface MomentGroup<M extends Eaten> {
+interface MomentGroup<M extends Eaten> {
   readonly mealType: MealType;
   readonly meals: readonly M[];
   readonly totalKcal: number;

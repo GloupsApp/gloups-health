@@ -68,7 +68,7 @@ export const plannedLabel: Written<MealType> = dual(
 );
 
 /** How a calendar day is named: `short` for a narrow column. */
-export interface DayReader extends Speech {
+interface DayReader extends Speech {
   readonly weekday?: "long" | "short" | undefined;
 }
 

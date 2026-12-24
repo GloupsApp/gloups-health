@@ -22,7 +22,7 @@ export interface BodyInput {
   readonly weightKg: number;
 }
 
-export interface BudgetInput {
+interface BudgetInput {
   readonly body: BodyInput;
   readonly activityLevel: ActivityLevel;
   readonly goal: Goal;
@@ -213,19 +213,19 @@ export interface DayObjective {
 export const WATCH_CREDIT = 0.5;
 
 /** How far back the usual day is read. */
-export const USUAL_WINDOW_DAYS = 14;
+const USUAL_WINDOW_DAYS = 14;
 /** Under this share of a typical day, the watch was off the wrist rather than the person still. */
 const WORN_SHARE = 0.15;
 /** Fewer worn days than this and an average is a guess: the profile answers instead. */
 const USUAL_MIN_DAYS = 7;
 
-export interface ActivityReading {
+interface ActivityReading {
   readonly date: string;
   readonly activeKcal: number;
 }
 
 /** The days `usualActivity` read, and the ordinary day they average to. */
-export interface UsualActivity {
+interface UsualActivity {
   readonly usualKcal: number | null;
   readonly days: readonly (ActivityReading & { readonly worn: boolean })[];
 }

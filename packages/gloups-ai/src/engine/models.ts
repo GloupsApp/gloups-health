@@ -15,7 +15,7 @@ export class Models extends Context.Service<Models, { readonly photos: string; r
   '@gloups/ai/engine/models',
 ) {}
 
-export interface Provider {
+interface Provider {
   /** Empty when none is set: every call then ends in `ai_credential_invalid`, and none leaves. */
   readonly apiKey: Redacted.Redacted;
   readonly apiUrl: string;

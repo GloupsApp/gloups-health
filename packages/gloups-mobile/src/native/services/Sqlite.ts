@@ -16,7 +16,7 @@ export type Value = string | number | null;
 /** A row by column name. The reader decodes it: nothing checks its shape. */
 type Row = Readonly<Record<string, Value>>;
 
-export interface Connection {
+interface Connection {
   readonly all: (
     sql: string,
     ...values: readonly Value[]

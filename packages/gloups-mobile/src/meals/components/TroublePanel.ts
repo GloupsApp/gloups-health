@@ -17,7 +17,7 @@ const ICONS: Readonly<Record<Trouble, IconName>> = {
 };
 
 /** What each way on from here does. */
-export interface WaysOn<Msg> {
+interface WaysOn<Msg> {
   readonly onClose: Msg;
   /** To the sentence, from the start. */
   readonly onDescribe: Msg;

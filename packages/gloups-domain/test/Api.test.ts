@@ -135,7 +135,7 @@ describe('what the Api serves', () => {
   it('leaves out the views only the server reads', () => {
     const served = Arr.map(GloupsApi.serves, named);
     const names = Arr.map(Gloups.views, ({ viewName }): string => viewName);
-    expect(Arr.difference(names, served)).toEqual(['CoachExchange']);
+    expect(Arr.difference(names, served)).toEqual(['WeekPlan', 'CoachExchange']);
   });
 
   it.each(Arr.map(GloupsApi.serves, (entry) => [named(entry), entry] as const))(

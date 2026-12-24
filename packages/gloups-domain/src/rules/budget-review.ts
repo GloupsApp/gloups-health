@@ -34,7 +34,7 @@ const MIN_HUNGER_ANSWERS = 8;
 /** Hungry more often than this and the day is not liveable as it stands. */
 const STRAINED_SHARE = 0.5;
 
-export interface ReviewSchedule {
+interface ReviewSchedule {
   /** When the next verdict is due. */
   readonly due: number;
   /** Where the window it reads starts. */
@@ -56,7 +56,7 @@ export function reviewSchedule(input: { readonly body: Reviewed; readonly now: n
   };
 }
 
-export interface ReviewOutcome {
+interface ReviewOutcome {
   /** When to look again. */
   readonly reviewAfter: number;
   /** Null when there is nothing to say. */

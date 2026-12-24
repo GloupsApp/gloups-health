@@ -19,7 +19,7 @@ import { spokenLanguage } from "#sync/language";
 const SETTING_KEY = "gloups.reminders";
 
 /** What the reminders are made of: today, as far as the phone knows. */
-export interface Today {
+interface Today {
   readonly date: string;
   readonly day: DayState;
   readonly shopping: readonly ShoppingItem[];
