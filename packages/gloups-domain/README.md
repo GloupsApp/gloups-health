@@ -90,7 +90,8 @@ command of `Day` is proved in a process of its own, named `<group>.<command>`:
 A decision that has more paths than the prover follows is sent on random states
 instead, and held to the same rules: `Day.decisions.verify.test.ts` for the
 three of `Day`, `Gloups.decisions.verify.test.ts` for the others.
-`Gloups.proofs.test.ts` fails when an aggregate or a decision is in neither.
+`Gloups.proofs.test.ts` fails when an aggregate is in no proof, or a decision in
+neither: a search that only reads an aggregate does not count for it.
 `Gloups.verify.test.ts` sends a few random commands in a row through the whole
 model, with all that reacts to them. A failure ends with a `Replay` line: give it
 to the test as `arbitrary: { replay: … }` to run that case again.
