@@ -2,18 +2,18 @@
 
 Gloups is a wellness companion for iOS and Android.
 
-| Package            | Workspace           | Contents                                                       |
-| ------------------ | ------------------- | -------------------------------------------------------------- |
-| `gloups-server`    | `@gloups/server`    | Effect HTTP API, Cloudflare Worker, and PostgreSQL persistence |
-| `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                    |
-| `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                     |
-| `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
-| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
-| `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model              |
-| `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too   |
-| `gloups-ai`        | `@gloups/ai`        | Model calls                                                    |
-| `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                        |
-| `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests       |
+| Package            | Workspace           | Contents                                                     |
+| ------------------ | ------------------- | ------------------------------------------------------------ |
+| `gloups-server`    | `@gloups/server`    | Effect API on Cloudflare Workers, Durable Objects, D1 and R2 |
+| `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                  |
+| `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                   |
+| `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                           |
+| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts               |
+| `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model            |
+| `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too |
+| `gloups-ai`        | `@gloups/ai`        | Model calls                                                  |
+| `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                      |
+| `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests     |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
@@ -28,9 +28,9 @@ archived: it reviewed a revision before the move to Cloudflare Workers.
 
 Production infrastructure is declared in [`alchemy.run.ts`](alchemy.run.ts) and
 deploys `gloups-server` (`api.gloups.app`), `gloups-web` (`my.gloups.app`), and
-`gloups-front` (`gloups.app`) to Cloudflare Workers, backed by Neon EU
-PostgreSQL (via Hyperdrive), EU R2 buckets, Cloudflare Analytics Engine, and
-Axiom OTLP observability.
+`gloups-front` (`gloups.app`) to Cloudflare Workers. Durable Objects, D1
+databases and R2 buckets keep the data in the EU jurisdiction. Telemetry goes to
+Cloudflare Analytics Engine and Axiom.
 
 Configure Alchemy credentials once per developer machine:
 
@@ -132,3 +132,8 @@ The worker job runs the tests that start Workers on a local workerd:
 database and no Cloudflare account, and the other jobs leave them out. The
 [deploy workflow](.github/workflows/deploy.yml) runs the server's
 `test/worker/worker.test.ts` again on each pull request, against its preview.
+
+The import job moves the old database's rows into the new stores as
+[the cutover guide](docs/cutover.md) does, with
+`bun run nx run @gloups/server:test:import`. Its tests start a PostgreSQL
+container, so they need Docker.

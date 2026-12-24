@@ -110,6 +110,8 @@ jobs:
           GLOUPS_CUTOVER: ${{ env.STAGE == 'prod' && vars.GLOUPS_CUTOVER || env.STAGE != 'prod' && inputs.cutover || '' }}
           # Read while importing, and no other time.
           GLOUPS_IMPORT_SECRET: ${{ secrets.GLOUPS_IMPORT_SECRET }}
+          # Opens the list of the photos no meal names. Unset, it stays closed.
+          GLOUPS_OWNER_SECRET: ${{ secrets.GLOUPS_OWNER_SECRET }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}

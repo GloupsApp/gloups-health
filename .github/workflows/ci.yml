@@ -317,7 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Not measured anywhere yet.
+      # 60 s on the Mac, with the PostgreSQL image already there.
       BUDGET: 400
     steps:
       - *start
@@ -328,14 +328,9 @@ jobs:
       - *node-cache
       - *node
       - *install
+      # Each test starts where the one before it ended, so they keep their order.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run contracts:build
-      - if: steps.affected.outputs.run != 'false'
-        working-directory: packages/gloups-server
-        run: bun test ./test/import --randomize
-        env:
-          ALCHEMY_PROFILE: gloups-none
-          CLOUDFLARE_ACCOUNT_ID: "00000000000000000000000000000000"
+        run: bun run nx run @gloups/server:test:import
       - *budget
 
   web:
