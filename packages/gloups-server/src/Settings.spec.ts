@@ -19,6 +19,8 @@ const complete = {
   BETTER_AUTH_SECRET: AUTH_SECRET,
   GOOGLE_CLIENT_IDS: 'web.synthetic, ios.synthetic',
   GOOGLE_CLIENT_SECRET: 'synthetic-google-secret',
+  REVENUECAT_API_KEY: 'synthetic-store-key',
+  REVENUECAT_PROJECT_ID: 'proj-synthetic',
   REVENUECAT_WEBHOOK_SECRET: 'synthetic-webhook-secret',
 };
 

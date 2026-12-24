@@ -2,6 +2,7 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import { RuntimeContext } from 'alchemy';
 import { Context, Effect, Layer, Stream } from 'effect';
 import { HttpClient } from 'effect/http';
+import { bindingContext } from '../binding-context.ts';
 import { CatalogBucket } from './CatalogBucket.ts';
 import { LibraryDb } from './LibraryDb.ts';
 import type { CatalogBucketClient } from './OfflineCatalogue.ts';
@@ -45,7 +46,7 @@ export const ProductImagesLive = Layer.effect(
 
 const productImagesIn = Effect.fnUntraced(function* ({ bucket, http, addressOf }: ProductImagesParts) {
   // Bindings ask for the runtime in their types alone.
-  const runtime = yield* Layer.build(RuntimeContext.phantom);
+  const runtime = yield* bindingContext;
   const client = askingOpenFoodFacts(http);
 
   return ProductImages.of({

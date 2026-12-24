@@ -1,8 +1,8 @@
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { AGENT_SCOPES } from '@gloups/contracts';
-import { RuntimeContext } from 'alchemy';
-import { Context, Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { bindingContext } from '../binding-context.ts';
 import { Auth, MCP_PATH, SIGN_IN_PATH } from '../Identity/Auth.ts';
 import { Settings } from '../Settings.ts';
 
@@ -30,7 +30,7 @@ export const WellKnown = Effect.gen(function* () {
   const auth = yield* Auth;
   const { apiUrl } = yield* Settings;
   if (Option.isNone(auth.agentResource)) return nothing;
-  const host = yield* Effect.context<RuntimeContext>().pipe(Effect.map(Context.pick(RuntimeContext)));
+  const host = yield* bindingContext;
 
   // RFC 8414.
   const server = Effect.gen(function* () {
@@ -60,4 +60,4 @@ export const WellKnown = Effect.gen(function* () {
     HttpRouter.add('GET', RESOURCE, resource),
     nothing,
   );
-}).pipe(Layer.unwrap, Layer.provide(RuntimeContext.phantom));
+}).pipe(Layer.unwrap);

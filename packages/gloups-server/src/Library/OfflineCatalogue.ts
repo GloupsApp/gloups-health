@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { type OfflineCountry, OfflineManifest } from '@gloups/domain/Catalogue.external';
-import { RuntimeContext } from 'alchemy';
 import { Context, Effect, Layer, Schema, Struct } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { CatalogBucket } from './CatalogBucket.ts';
 
 /** What a country's build is called, both where it is made and where phones find it. */
@@ -46,7 +46,7 @@ export const OfflineCatalogueLive = Layer.effect(
 
 const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
   // Bindings ask for the runtime in their types alone.
-  const runtime = yield* Layer.build(RuntimeContext.phantom);
+  const runtime = yield* bindingContext;
 
   const manifest = Effect.fn('OfflineCatalogue.manifest')(function* (country: OfflineCountry) {
     const object = yield* bucket.get(inBucket(offlineFiles(country).manifest));

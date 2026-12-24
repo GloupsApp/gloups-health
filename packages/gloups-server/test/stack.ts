@@ -56,6 +56,8 @@ export const SECRETS = {
   APPLE_TEAM_ID: 'synthetic',
   APPLE_KEY_ID: 'synthetic',
   APPLE_PRIVATE_KEY: Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64'),
+  REVENUECAT_API_KEY: 'synthetic',
+  REVENUECAT_PROJECT_ID: 'synthetic',
   REVENUECAT_WEBHOOK_SECRET: 'synthetic',
 };
 

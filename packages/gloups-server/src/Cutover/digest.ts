@@ -1,11 +1,9 @@
-import { Array as Arr, Order, Record as Rec, Result, Schema } from 'effect';
+import { Array as Arr, Effect, Order, Record as Rec, Result, Schema } from 'effect';
+import { Hex } from 'effect/encoding';
+import { sha256 } from '../sha256.ts';
 
 /** SHA-256, in hexadecimal. */
-export function digestOf(text: string): Promise<string> {
-  return crypto.subtle
-    .digest('SHA-256', new TextEncoder().encode(text))
-    .then((digest) => Buffer.from(digest).toString('hex'));
-}
+export const digestOf = (text: string) => Effect.map(sha256(text), Hex.encode);
 
 const encoded = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 

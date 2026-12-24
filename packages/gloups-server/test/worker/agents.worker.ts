@@ -8,6 +8,7 @@ import { FetchHttpClient, HttpRouter } from 'effect/http';
 import { McpLive } from '../../src/Agents/Mcp.ts';
 import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
 import { HealthzUntraced } from '../../src/Edge/Healthz.ts';
+import { SubscriptionsLive } from '../../src/Billing/Subscriptions.ts';
 import { RateLimitsLive, ThrottleLive } from '../../src/Edge/RateLimits.ts';
 import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
 import { AgentGrantsLive } from '../../src/Identity/AgentGrants.ts';
@@ -33,8 +34,8 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
       MobileEventsLive,
       OfflineCatalogueLive,
       PhotosLive,
-      // No test here asks for a picture.
-      ProductImagesLive.pipe(Layer.provide(FetchHttpClient.layer)),
+      // No test here asks for a picture, nor of the store.
+      Layer.merge(ProductImagesLive, SubscriptionsLive).pipe(Layer.provide(FetchHttpClient.layer)),
       RateLimitsLive,
     ),
   ),

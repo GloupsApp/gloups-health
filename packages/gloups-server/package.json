@@ -16,6 +16,7 @@
     "@alchemy.run/domain": "2.0.0-beta.88",
     "@better-auth/oauth-provider": "1.7.31",
     "@distilled.cloud/cloudflare": "1.0.0-rc.23",
+    "@distilled.cloud/revenuecat": "1.0.0-rc.23",
     "@effect/platform-bun": "4.2.2",
     "@effect/sql-pg": "4.2.2",
     "@gloups/ai": "workspace:*",

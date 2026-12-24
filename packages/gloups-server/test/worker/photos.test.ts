@@ -179,18 +179,26 @@ test(
   }),
 );
 
+/** What begins as a photo, and is none. */
+const jpegOf = (size: number) => {
+  const bytes = new Uint8Array(size);
+  bytes.set([0xff, 0xd8, 0xff].slice(0, size));
+  return bytes;
+};
+
 test(
   'what is not a photo of an allowed size, at an allowed width, is refused',
   Effect.gen(function* () {
     const person = `${SAM}-refused`;
     const put = (status: number, path: string, size: number) =>
-      send(status, 'PUT', path, { person, body: new Uint8Array(size) });
+      send(status, 'PUT', path, { person, body: jpegOf(size) });
     const key = `${person}/meal-1/0.jpg`;
     yield* put(400, '/media/photos/meal-1/0', 0);
     // It is refused before it is all sent, so the sender may see the connection close instead of the answer.
     const tooLarge = yield* put(413, '/media/photos/meal-1/0', PHOTO_MAX_BYTES + 1).pipe(Effect.as(''), Effect.catch(({ reason }) => Effect.succeed(reason._tag)));
     expect(['', 'TransportError']).toContain(tooLarge);
-    yield* put(400, '/media/photos/meal.1/0', 1);
+    yield* put(400, '/media/photos/meal.1/0', 4);
+    yield* send(400, 'PUT', '/media/photos/meal-1/0', { person, body: new TextEncoder().encode('<html></html>') });
     yield* holds(person, []);
 
     yield* put(200, '/media/photos/meal-1/0', PHOTO_MAX_BYTES);
@@ -206,7 +214,7 @@ test(
   Effect.gen(function* () {
     const person = `${SAM}-broken`;
     const key = `${person}/meal-1/0.jpg`;
-    yield* send(200, 'PUT', '/media/photos/meal-1/0', { person, body: new TextEncoder().encode('no image at all') });
+    yield* send(200, 'PUT', '/media/photos/meal-1/0', { person, body: jpegOf(16) });
     yield* send(500, 'GET', at(key, '160'), { person });
     yield* holds(person, [key]);
   }),
@@ -228,10 +236,10 @@ test(
   'the journal reads a photo whole, and null for one that is not there',
   Effect.gen(function* () {
     const person = `${SAM}-journal`;
-    yield* send(200, 'PUT', '/media/photos/meal-1/0', { person, body: Uint8Array.of(1, 2, 3) });
+    yield* send(200, 'PUT', '/media/photos/meal-1/0', { person, body: jpegOf(4) });
     const there = yield* journal({ _tag: 'Read', key: `${person}/meal-1/0.jpg` });
     const missing = yield* journal({ _tag: 'Read', key: `${person}/meal-2/0.jpg` });
-    expect([there, missing]).toEqual([[1, 2, 3], null]);
+    expect([there, missing]).toEqual([[0xff, 0xd8, 0xff, 0], null]);
   }),
 );
 

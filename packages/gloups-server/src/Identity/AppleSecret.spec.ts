@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { Array as Arr, Effect, Option, Redacted, Schema, String as Str } from 'effect';
+import { Array as Arr, Effect, Layer, Option, pipe, Redacted, Schema, String as Str } from 'effect';
+import { SecureRandom, Signature } from 'effect/crypto';
 import { TestClock } from 'effect/testing';
-import { appleClientSecret, pemBody } from './AppleSecret.ts';
+import { appleClientSecret, importAppleKey } from './AppleSecret.ts';
 
 const syntheticKey = Effect.gen(function* () {
   const pair = yield* Effect.promise(() =>
@@ -36,7 +37,7 @@ describe('the Apple client secret', () => {
       const secret = yield* Effect.gen(function* () {
         yield* TestClock.setTime(Date.UTC(2026, 10, 9));
         return yield* appleClientSecret(key);
-      }).pipe(Effect.provide(TestClock.layer()));
+      }).pipe(Effect.provide([TestClock.layer(), Signature.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))]));
       const [header, claims = '', signature = ''] = Str.split(secret, '.');
       const decodedHeader = yield* decode(header);
       const decodedClaims = yield* decode(claims);
@@ -56,10 +57,14 @@ describe('the Apple client secret', () => {
       expect(valid).toBe(true);
     }).pipe(Effect.runPromise));
 
-  it('reads a key whose newlines were escaped to fit one environment line', () =>
+  it('is signed with a key however it was pasted, and with no other', () =>
     Effect.gen(function* () {
       const { pem } = yield* syntheticKey;
-
-      expect(pemBody(Str.replaceAll(pem, '\n', String.raw`\n`))).toEqual(pemBody(pem));
+      for (const given of [Str.replaceAll(pem, '\n', String.raw`\n`), `${pem}\n`, Str.replaceAll(pem, /-----.*-----/gu, '')]) {
+        const key = yield* importAppleKey(Redacted.make(given), 'KEY1234567');
+        expect(key.kid).toBe('KEY1234567');
+      }
+      const refused = yield* pipe(pem, Str.takeLeft(80), Redacted.make, importAppleKey, Effect.flip);
+      expect(refused._tag).toBe('AppleKeyRefused');
     }).pipe(Effect.runPromise));
 });

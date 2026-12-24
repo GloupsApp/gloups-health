@@ -15,6 +15,7 @@ import { BunRuntime, BunServices } from '@effect/platform-bun';
 import { PgClient } from '@effect/sql-pg';
 import { Array as Arr, Cause, Config, Console, Effect, Layer, Predicate, References, Schema } from 'effect';
 import { Command, Flag } from 'effect/cli';
+import { Digest } from 'effect/crypto';
 import { PROD_API_URL } from '../../src/Settings.ts';
 import { applied, checked, erased, rehearsed } from './steps.ts';
 import { ImportStopped } from './stopped.ts';
@@ -96,5 +97,5 @@ const command = Command.make(
 ).pipe(Command.withDescription('Moves everything the old database holds to the new API.'));
 
 if (import.meta.main) {
-  Command.run(command, { version: '1.0.0' }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+  Command.run(command, { version: '1.0.0' }).pipe(Effect.provide([BunServices.layer, Digest.layerWebCrypto]), BunRuntime.runMain);
 }

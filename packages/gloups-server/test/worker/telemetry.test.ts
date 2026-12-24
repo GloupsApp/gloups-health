@@ -141,6 +141,8 @@ const env = {
   APPLE_KEY_ID: 'synthetic',
   // Production also refuses to deploy with one that cannot sign.
   APPLE_PRIVATE_KEY,
+  REVENUECAT_API_KEY: 'synthetic',
+  REVENUECAT_PROJECT_ID: 'synthetic',
   REVENUECAT_WEBHOOK_SECRET: 'synthetic',
 };
 const stack = beforeAll(

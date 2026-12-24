@@ -7,6 +7,7 @@ import { Throttle } from '@gloups/domain/Throttle.middleware';
 import { RuntimeContext } from 'alchemy';
 import * as Http from 'alchemy/Http';
 import { Array as Arr, ByteSize, Effect, Layer, Option, Record as Rec } from 'effect';
+import { Digest } from 'effect/crypto';
 import { Headers as HttpHeaders, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { isOwner, ownerOnly } from '../Edge/OwnerOnly.ts';
@@ -133,5 +134,5 @@ export const CutoverEdge = Settings.pipe(
     ),
   ),
   Layer.unwrap,
-  Layer.provide([Http.Platform, Cloudflare.R2.ReadWriteBucketBinding, RuntimeContext.phantom]),
+  Layer.provide([Http.Platform, Cloudflare.R2.ReadWriteBucketBinding, Digest.layerWebCrypto, RuntimeContext.phantom]),
 );

@@ -8,6 +8,7 @@ import { Session } from '@gloups/domain/Session.middleware';
 import { SilentModel } from '@gloups/domain/testing/silence';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
 import { Array as Arr, Effect, Layer, type Redacted, type Scope } from 'effect';
+import { Digest } from 'effect/crypto';
 import { Headers } from 'effect/http';
 import { HttpApiClient } from 'effect/http-api';
 import { RpcMiddleware } from 'effect/rpc';
@@ -64,9 +65,10 @@ export const rehearsal = Effect.fnUntraced(function* (person: PersonToMove): Eff
       }),
     ),
   );
-  const asThem = Layer.merge(
+  const asThem = Layer.mergeAll(
     Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentPerson, { personId: person.id })),
     Layer.succeed(Throttle, (effect) => effect),
+    Digest.layerWebCrypto,
   );
   const hosted = yield* Layer.build(
     asThem.pipe(

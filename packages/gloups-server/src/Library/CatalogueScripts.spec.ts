@@ -2,7 +2,8 @@ import { Database } from 'bun:sqlite';
 import { gzipSync } from 'node:zlib';
 import { fromApiToken } from '@distilled.cloud/cloudflare/Credentials';
 import { BunServices } from '@effect/platform-bun';
-import type { OfflineCountry } from '@gloups/domain/Catalogue.external';
+import { OfflineCountry as Downloaded } from '@gloups/contracts';
+import { OfflineCountry } from '@gloups/domain/Catalogue.external';
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import {
   Array as Arr,
@@ -360,4 +361,9 @@ describe('loading the catalogue into the database', () => {
         expect(imported).toEqual([]);
       }),
     ));
+});
+
+/** The domain says which there are, the contracts which can be fetched, and neither knows the other. */
+it('every country with a catalogue can be downloaded, and no other', () => {
+  expect(Downloaded.literals).toEqual(OfflineCountry.literals);
 });

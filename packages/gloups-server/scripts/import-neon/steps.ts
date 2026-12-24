@@ -60,7 +60,7 @@ const eventsIn = (histories: readonly PersonHistory[]) =>
 export const rehearsed = Effect.fn('rehearsed')(function* () {
   const source = yield* readSource();
   for (const { passedOver, rows, table } of copiedRows(source)) {
-    const digest = yield* Effect.promise(() => digestRows(rows));
+    const digest = yield* digestRows(rows);
     const left = passedOver === 0 ? '' : `, ${passedOver} left behind: the old server could not read them either`;
     yield* say(table, `${many(rows.length, 'row')}, ${short(digest)}${left}`);
   }
@@ -163,7 +163,7 @@ const tableProblems = Effect.fnUntraced(function* (api: Api, { rows, table }: Co
   // Better Auth adds the API's own address here when it first answers an agent.
   const names = new Set(Arr.map(rows, (row) => row[COPIED[table]]));
   const held = table === 'oauthResource' ? Arr.filter(kept, (row) => names.has(row[COPIED[table]])) : kept;
-  const [was, is] = yield* Effect.promise(() => Promise.all([digestRows(rows), digestRows(held)]));
+  const [was, is] = yield* Effect.all([digestRows(rows), digestRows(held)], { concurrency: 'unbounded' });
   yield* say(table, `${held.length} of ${many(rows.length, 'row')}, ${short(is)} ${was === is ? 'same' : 'DIFFERENT'}`);
   return was === is ? [] : [`${table} differs: ${rows.length} rows in the old database, ${held.length} in the new one`];
 });

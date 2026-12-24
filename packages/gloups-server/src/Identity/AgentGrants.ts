@@ -1,8 +1,9 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { type AgentScope, type ConnectedAgent, isAgentScope } from '@gloups/contracts';
 import { PersonId } from '@gloups/domain/Person.id';
-import { RuntimeContext } from 'alchemy';
 import { Array as Arr, Context, DateTime, Effect, Layer, Option, Schema } from 'effect';
+import { Digest } from 'effect/crypto';
+import { bindingContext } from '../binding-context.ts';
 import { AccountsDb } from './AccountsDb.ts';
 import { digestToken } from './AgentToken.ts';
 import { Auth } from './Auth.ts';
@@ -36,12 +37,13 @@ const AgentRow = Schema.Struct({
 const makeGrants = Effect.gen(function* () {
   const db = yield* Cloudflare.D1.QueryDatabase(AccountsDb);
   const { agentResource } = yield* Auth;
-  const host = yield* Effect.context<RuntimeContext>().pipe(Effect.map(Context.pick(RuntimeContext)));
+  const host = yield* bindingContext;
+  const crypto = yield* Digest.Digest;
 
   /** What this token opens on the MCP endpoint, if it opens anything. */
   const grant = Effect.fn('AgentGrants.grant')(function* (token: string) {
     if (Option.isNone(agentResource)) return Option.none<AgentGrant>();
-    const digest = yield* Effect.promise(() => digestToken(token));
+    const digest = yield* digestToken(token).pipe(Effect.provideService(Digest.Digest, crypto));
     const now = yield* DateTime.now;
     const found = yield* db
       .prepare(
@@ -116,5 +118,5 @@ export class AgentGrants extends Context.Service<AgentGrants, Effect.Success<typ
 ) {}
 
 export const AgentGrantsLive = Layer.effect(AgentGrants, makeGrants).pipe(
-  Layer.provide([Cloudflare.D1.QueryDatabaseBinding, RuntimeContext.phantom]),
+  Layer.provide([Cloudflare.D1.QueryDatabaseBinding, Digest.layerWebCrypto]),
 );

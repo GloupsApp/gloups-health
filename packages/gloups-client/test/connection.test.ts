@@ -109,7 +109,13 @@ const statuses: readonly (readonly [number, Verdict])[] = [
   [504, { _tag: 'Away' }],
   [530, { _tag: 'Away' }],
 ];
-const save = Effect.flatMap(PhotoServer, ({ save: send }) => send('sam/m-1/0.jpg', new Uint8Array([1])));
+/** Enough of a photo to be taken for one, of this many bytes. */
+const jpeg = (size: number) => {
+  const bytes = new Uint8Array(size);
+  bytes.set([0xff, 0xd8, 0xff]);
+  return bytes;
+};
+const save = Effect.flatMap(PhotoServer, ({ save: send }) => send('sam/m-1/0.jpg', jpeg(4)));
 
 describe('an answer that is not the Api’s', () => {
   it.live.each(statuses)('of status %i is told apart, on a command and on a photo', ([status, expected]) =>
@@ -148,28 +154,29 @@ describe('a photo', () => {
     Effect.gen(function* () {
       requests.length = 0;
       const photos = yield* PhotoServer;
-      yield* photos.save('sam/m-1/12.jpg', new Uint8Array([7, 7]));
+      yield* photos.save('sam/m-1/12.jpg', jpeg(5));
       yield* photos.remove('sam/m-1/12.jpg');
       expect(Arr.map(requests, ({ method, url }) => `${method} ${url}`)).toEqual([
         'PUT https://gloups.test/media/photos/m-1/12',
         'DELETE https://gloups.test/media/photos/m-1/12',
       ]);
       const body = yield* Effect.promise(() => (requests[0] as Request).bytes());
-      expect(body).toEqual(new Uint8Array([7, 7]));
+      expect(body).toEqual(jpeg(5));
       for (const { headers } of requests) expect(headers.get('authorization')).toBe('Bearer sam');
     }).pipe(Effect.provide(Kept)),
   );
 
   it.live.each([
-    ['empty', 'sam/m-1/0.jpg', 0],
-    ['over the limit', 'sam/m-1/0.jpg', PHOTO_MAX_BYTES + 1],
-    ['under a key from before the rebuild', 'sam/1762300000000-0a1b2c3d4e5f.jpg', 1],
-  ] as const)('that is %s never leaves', ([, key, size]) =>
+    ['empty', 'sam/m-1/0.jpg', new Uint8Array(0)],
+    ['over the limit', 'sam/m-1/0.jpg', jpeg(PHOTO_MAX_BYTES + 1)],
+    ['no photo', 'sam/m-1/0.jpg', new TextEncoder().encode('<html></html>')],
+    ['under a key from before the rebuild', 'sam/1762300000000-0a1b2c3d4e5f.jpg', jpeg(4)],
+  ] as const)('that is %s never leaves', ([, key, photo]) =>
     Effect.gen(function* () {
       requests.length = 0;
       const photos = yield* PhotoServer;
       const refused = { _tag: 'Refused', reason: 'PhotoRefused' };
-      yield* photos.save(key, new Uint8Array(size)).pipe(verdict, answers(refused));
+      yield* photos.save(key, photo).pipe(verdict, answers(refused));
       expect(requests).toEqual([]);
     }).pipe(Effect.provide(Kept)),
   );

@@ -2,10 +2,11 @@ import * as Cloudflare from '@alchemy.run/cloudflare';
 import { RateLimit, TooManyRequests } from '@gloups/contracts';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
 import { Throttle, Throttled } from '@gloups/domain/Throttle.middleware';
-import { RuntimeContext, Stage } from 'alchemy';
+import { Stage } from 'alchemy';
 import { Context, Effect, Layer, Option, Result } from 'effect';
 import { HttpServerRequest } from 'effect/http';
 import { IpNetwork, NetAddress } from 'effect/net';
+import { bindingContext } from '../binding-context.ts';
 
 /** One counter for each number of calls a minute that something allows. Cloudflare tells them apart by number, across the account. */
 const COUNTERS = { 3: 1005, 5: 1001, 10: 1002, 30: 1003, 60: 1004, 120: 1006 } as const;
@@ -45,7 +46,7 @@ const counter = (perMinute: PerMinute) =>
 
 const makeRateLimits = Effect.gen(function* () {
   const stage = yield* Stage;
-  const host = yield* Effect.context<RuntimeContext>().pipe(Effect.map(Context.pick(RuntimeContext)));
+  const host = yield* bindingContext;
   const counters = {
     3: yield* counter(3),
     5: yield* counter(5),
@@ -79,9 +80,7 @@ export class RateLimits extends Context.Service<RateLimits, Effect.Success<typeo
   '@gloups/server/Edge/RateLimits',
 ) {}
 
-export const RateLimitsLive = Layer.effect(RateLimits, makeRateLimits).pipe(
-  Layer.provide(RuntimeContext.phantom),
-);
+export const RateLimitsLive = Layer.effect(RateLimits, makeRateLimits);
 
 /**
  * Whom an address counts as. One host holds a whole /64 of IPv6 addresses,

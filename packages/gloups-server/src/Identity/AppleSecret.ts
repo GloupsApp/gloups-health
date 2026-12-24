@@ -1,5 +1,6 @@
 import { Clock, Effect, pipe, Redacted, Schema, String as Str } from 'effect';
-
+import { Base64 } from 'effect/encoding';
+import { Jwk, Jwt } from 'effect/jose';
 
 /** Apple refuses a client secret meant to last longer than six months. */
 const LIFETIME_SECONDS = 180 * 86_400;
@@ -11,40 +12,33 @@ export interface AppleWebKey {
   readonly privateKey: Redacted.Redacted<string>;
 }
 
-const Part = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])));
-
-const base64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes as ArrayBuffer).toString('base64url');
-
-/** The PKCS #8 key Apple hands out, as a PEM file or with its newlines escaped, as bytes. */
-export function pemBody(pem: string) {
-  const body = pipe(
-    pem,
-    Str.replaceAll(String.raw`\n`, '\n'),
-    Str.replace(/-----(BEGIN|END) PRIVATE KEY-----/gu, ''),
-    Str.replaceAll(/\s/gu, ''),
-  );
-  return Buffer.from(body, 'base64');
-}
-
 /** The key given is not the one Apple hands out: pasted in part, or another file. */
 class AppleKeyRefused extends Schema.TaggedError<AppleKeyRefused, { readonly brand: unique symbol }>()(
   'AppleKeyRefused',
   {},
 ) {}
 
+/** The bytes of the PEM file Apple hands out, its newlines escaped or not, its first and last lines there or not. */
+const pemBody = (pem: string) =>
+  pipe(
+    pem,
+    Str.replaceAll(String.raw`\n`, ''),
+    Str.replace(/-----(BEGIN|END) PRIVATE KEY-----/gu, ''),
+    Str.replaceAll(/\s/gu, ''),
+    Base64.decode,
+  );
+
 /** The team's key, ready to sign with. */
-export const importAppleKey = Effect.fn('AppleClientSecret.importKey')((privateKey: Redacted.Redacted<string>) =>
-  Effect.tryPromise({
-    try: () =>
-      crypto.subtle.importKey(
-        'pkcs8',
-        privateKey.pipe(Redacted.value, pemBody),
-        { name: 'ECDSA', namedCurve: 'P-256' },
-        false,
-        ['sign'],
-      ),
-    catch: () => AppleKeyRefused.make(),
-  }),
+export const importAppleKey = Effect.fn('AppleClientSecret.importKey')(
+  (privateKey: Redacted.Redacted<string>, keyId?: string) =>
+    privateKey.pipe(
+      Redacted.value,
+      pemBody,
+      Effect.fromResult,
+      Effect.flatMap((der) => Jwk.importPkcs8(Redacted.make(der), 'ES256', { kid: keyId })),
+      // Their own words could quote the key.
+      Effect.mapError(() => AppleKeyRefused.make()),
+    ),
 );
 
 /**
@@ -53,21 +47,15 @@ export const importAppleKey = Effect.fn('AppleClientSecret.importKey')((privateK
  * than pasted in, so it never quietly expires.
  */
 export const appleClientSecret = Effect.fn('AppleClientSecret.sign')(function* (key: AppleWebKey) {
-  const issuedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000);
-  const header = { alg: 'ES256', kid: key.keyId };
+  const signingKey = yield* importAppleKey(key.privateKey, key.keyId);
+  const iat = Math.floor((yield* Clock.currentTimeMillis) / 1000);
   const claims = {
     iss: key.teamId,
-    iat: issuedAt,
-    exp: issuedAt + LIFETIME_SECONDS,
+    iat,
+    exp: iat + LIFETIME_SECONDS,
     aud: 'https://appleid.apple.com',
     sub: key.serviceId,
   };
-  const headerJson = yield* Schema.encodeEffect(Part)(header).pipe(Effect.orDie);
-  const claimsJson = yield* Schema.encodeEffect(Part)(claims).pipe(Effect.orDie);
-  const signingInput = `${base64url(Buffer.from(headerJson))}.${base64url(Buffer.from(claimsJson))}`;
-  const cryptoKey = yield* importAppleKey(key.privateKey);
-  const signature = yield* Effect.promise(() =>
-    crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cryptoKey, new TextEncoder().encode(signingInput)),
-  );
-  return `${signingInput}.${base64url(signature)}`;
+  const secret = yield* Jwt.sign(Jwt.RegisteredClaims, claims, signingKey).pipe(Effect.orDie);
+  return Redacted.value(secret);
 });

@@ -1,3 +1,4 @@
+import { countDependency, type Dependency, DURATION_BUCKETS, outcomeOf } from '@gloups/ai/engine/dependency';
 import { Array as Arr, Cause, Clock, Effect, Exit, Metric, Option } from 'effect';
 import { dual } from 'effect/Function';
 import { HttpServerError, HttpServerRequest, type HttpServerResponse } from 'effect/http';
@@ -7,8 +8,6 @@ import { failureKind } from './PrivateTelemetry.ts';
  * What the API counts beside Domain's own metrics. Every label is a fixed name:
  * a route's template, never its path.
  */
-
-const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60];
 
 const failures = Metric.counter('gloups_api_failures_total', {
   description: 'Unexpected API failures.',
@@ -20,14 +19,6 @@ const requests = Metric.counter('gloups_api_http_requests_total', {
 });
 const requestDuration = Metric.histogram('gloups_api_http_request_duration_seconds', {
   description: 'Seconds until a request is answered. A stream counts until its first byte.',
-  boundaries: DURATION_BUCKETS,
-});
-const dependencyOperations = Metric.counter('gloups_api_dependency_operations_total', {
-  description: 'Calls to what the API depends on.',
-  incremental: true,
-});
-const dependencyDuration = Metric.histogram('gloups_api_dependency_duration_seconds', {
-  description: 'Seconds a call to a dependency took.',
   boundaries: DURATION_BUCKETS,
 });
 const databaseReady = Metric.gauge('gloups_api_database_ready', {
@@ -82,27 +73,19 @@ export const observeRequests = <E, R>(handler: Effect.Effect<HttpServerResponse.
 
 export const recordDatabaseReady = (ready: boolean) => Metric.update(databaseReady, ready ? 1 : 0);
 
-interface Dependency {
-  readonly dependency: string;
-  /** A fixed name. It becomes a metric label, so it never holds a value. */
-  readonly operation: string;
-  readonly provider: string;
-}
-
 /** Traces and times a call to a dependency, and notes how it ended. */
-export function observeDependency({ dependency, operation, provider }: Dependency) {
+export function observeDependency(called: Dependency) {
+  const { dependency, operation, provider } = called;
   return <A, E, R>(call: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const startedAt = yield* Clock.currentTimeMillis;
       return yield* call.pipe(
         Effect.onExit((exit) =>
           Effect.gen(function* () {
-            const outcome = Exit.isSuccess(exit) ? 'ok' : 'error';
-            const labels = { dependency, operation, provider, outcome };
+            const outcome = outcomeOf(exit);
             const seconds = yield* secondsSince(startedAt);
             yield* Effect.annotateCurrentSpan('dependency.outcome', outcome);
-            yield* dependencyOperations.pipe(Metric.withAttributes(labels), Metric.update(1));
-            yield* dependencyDuration.pipe(Metric.withAttributes(labels), Metric.update(seconds));
+            yield* countDependency(called, { outcome, seconds });
           }),
         ),
       );

@@ -1,3 +1,4 @@
+import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
 import * as Schema from 'effect/Schema';
 import * as HttpApi from 'effect/http-api/HttpApi';
@@ -109,11 +110,30 @@ const jpegStream = HttpApiSchema.StreamUint8Array({ contentType: 'image/jpeg' })
 /** The phone makes its photos far smaller. */
 export const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 
+/** How every JPEG begins. */
+const JPEG_START = [0xff, 0xd8, 0xff];
+
+/** The bytes of a photo: looked at, or an account could keep files of any kind with us. */
+export const PhotoBytes = Schema.Uint8Array.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(PHOTO_MAX_BYTES),
+  Schema.makeFilter((bytes) => Arr.every(JPEG_START, (byte, at) => bytes[at] === byte)),
+);
+
+/** Where a photo is kept, which is what a meal calls it. It follows from the meal, so one sent twice is kept once. */
+export function photoKey(photo: {
+  readonly personId: string;
+  readonly mealId: string;
+  readonly position: number;
+}): string {
+  return `${photo.personId}/${photo.mealId}/${photo.position}.jpg`;
+}
+
 /** The widths a card and a meal's header ask for. Any other would fill the bucket with copies. */
 export const PhotoWidth = Schema.Literals(['160', '480']);
 export type PhotoWidth = typeof PhotoWidth.Type;
 
-/** Both become part of the photo's key, so neither may hold a slash or a dot. */
+/** Both become part of `photoKey`, so neither may hold a slash or a dot. */
 const photoAddress = {
   mealId: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,64}$/u)),
   position: Schema.FiniteFromString.check(Schema.isInt(), Schema.isBetween({ minimum: 0, maximum: 99 })),
@@ -124,10 +144,10 @@ const photos = HttpApiGroup.make('photos')
     /** The key follows from the address, so a photo sent twice is kept once. */
     HttpApiEndpoint.put('save', '/media/photos/:mealId/:position', {
       params: photoAddress,
-      payload: Schema.Uint8Array.check(Schema.isMinLength(1), Schema.isMaxLength(PHOTO_MAX_BYTES)).pipe(
-        HttpApiSchema.asUint8Array({ contentType: 'image/jpeg' }),
-      ),
+      payload: PhotoBytes.pipe(HttpApiSchema.asUint8Array({ contentType: 'image/jpeg' })),
       success: Schema.Struct({ key: Schema.String }),
+      /** Counted by person too: one with many addresses is still one. */
+      error: TooManyRequests,
     }),
   )
   .add(
@@ -194,8 +214,11 @@ const StoreEvent = Schema.Struct({
   /** The same each time the store sends this event again. */
   id: Schema.NonEmptyString,
   type: Schema.String,
-  /** Missing when the event is about more than one person, as a transfer is. */
+  /** Missing from a transfer, which is about more than one person. */
   app_user_id: Schema.optionalKey(Schema.NonEmptyString),
+  /** Every name of whom a subscription left, and of whom it went to. */
+  transferred_from: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
+  transferred_to: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
   product_id: Schema.optionalKey(Schema.String),
   expiration_at_ms: Schema.Finite.pipe(Schema.NullOr, Schema.optionalKey),
   event_timestamp_ms: Schema.optionalKey(Schema.Finite),

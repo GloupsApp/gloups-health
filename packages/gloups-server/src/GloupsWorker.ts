@@ -9,6 +9,7 @@ import { RemovalPolicy } from 'alchemy/RemovalPolicy';
 import { ByteSize, Effect, Layer, String as Str } from 'effect';
 import { FetchHttpClient, HttpRouter, HttpServerRequest } from 'effect/http';
 import { McpLive } from './Agents/Mcp.ts';
+import { SubscriptionsLive } from './Billing/Subscriptions.ts';
 import { CutoverEdge } from './Cutover/CutoverEdge.ts';
 import { EdgeLive } from './Edge/EdgeLive.ts';
 import { unavailable } from './Edge/Fallback.ts';
@@ -69,6 +70,7 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
       PhotosLive,
       ProductImagesLive,
       RateLimitsLive,
+      SubscriptionsLive,
     ),
   ),
   Layer.provide(FetchHttpClient.layer),

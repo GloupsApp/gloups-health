@@ -1,10 +1,6 @@
 import { PhotoWidth } from '@gloups/contracts';
 import { Array as Arr, String as Str } from 'effect';
 
-/** Follows from the meal, so a photo sent twice is kept once. */
-export const photoKey = (photo: { readonly personId: string; readonly mealId: string; readonly position: number }) =>
-  `${photo.personId}/${photo.mealId}/${photo.position}.jpg`;
-
 /** Every photo of one person, and nobody else's. */
 export const personPrefix = (personId: string) => `${personId}/`;
 

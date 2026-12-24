@@ -8,6 +8,7 @@ import { Cooking } from '@gloups/domain/Kitchen/Cooking.aggregate';
 import { Favorites } from '@gloups/domain/Kitchen/Favorites.aggregate';
 import { ShoppingList } from '@gloups/domain/Kitchen/ShoppingList.aggregate';
 import { type DateTime, Effect, Schema } from 'effect';
+import { Digest } from 'effect/crypto';
 import { digestOf } from './digest.ts';
 
 /** One history as it travels: the events are written as the journal itself keeps them. */
@@ -80,7 +81,7 @@ interface Importing<Id, Event> {
 const written = Schema.encodeEffect(Schema.fromJsonString(History));
 
 /** Names what a history holds: one thing changed in it gives another. */
-const historyDigest = (history: History) => written(history).pipe(Effect.orDie, Effect.flatMap((text) => Effect.promise(() => digestOf(text))));
+const historyDigest = (history: History) => written(history).pipe(Effect.orDie, Effect.flatMap(digestOf));
 
 /** Brings histories in, through the journal hosted here. Nothing wakes for them: no policy, no saga. */
 export const bringer = Effect.gen(function* () {
@@ -92,6 +93,7 @@ export const bringer = Effect.gen(function* () {
   const threads = yield* CoachThread;
   const turns = yield* CoachTurn;
   const days = yield* Day;
+  const crypto = yield* Digest.Digest;
 
   return Effect.fnUntraced(function* (input: {
     readonly history: History;
@@ -99,7 +101,7 @@ export const bringer = Effect.gen(function* () {
     readonly write: boolean;
   }): Effect.fn.Return<Outcome> {
     const { history, write } = input;
-    const digest = yield* historyDigest(history);
+    const digest = yield* historyDigest(history).pipe(Effect.provideService(Digest.Digest, crypto));
     // Sent again under it, a history answers the same receipt. Another history is refused.
     const name = `import:${history.aggregate}:${history.id}:${digest}`;
 

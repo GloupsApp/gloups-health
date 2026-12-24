@@ -1,8 +1,9 @@
-import { EdgeApi, PHOTO_MAX_BYTES, PhotoNotFound, SignedInPerson } from '@gloups/contracts';
+import { EdgeApi, PHOTO_MAX_BYTES, photoKey, PhotoNotFound, SignedInPerson, TooManyRequests } from '@gloups/contracts';
 import { ByteSize, Effect, Layer } from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { isPhotoOf, photoKey } from './photo-key.ts';
+import { RateLimits } from '../Edge/RateLimits.ts';
+import { isPhotoOf } from './photo-key.ts';
 import { Photos } from './Photos.ts';
 
 /** A key can be written to again, so a phone asks again after a day. */
@@ -14,11 +15,14 @@ export const PhotosEdge = HttpApiBuilder.group(
   'photos',
   Effect.fnUntraced(function* (handlers) {
     const photos = yield* Photos;
+    const limits = yield* RateLimits;
     return handlers
       .handle(
         'save',
         Effect.fnUntraced(function* ({ params, payload }) {
           const { personId } = yield* SignedInPerson;
+          const allowed = yield* limits.allow({ route: 'photo of a person', caller: personId, perMinute: 30 });
+          if (!allowed) return yield* TooManyRequests.make({});
           const key = photoKey({ personId, ...params });
           yield* photos.save(key, payload);
           return { key };

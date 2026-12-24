@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import type { MobileEvent } from '@gloups/contracts';
-import { RuntimeContext } from 'alchemy';
 import { Context, Effect, Layer, Metric } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { MobileEventsDataset } from './Datasets.ts';
 
 const DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300];
@@ -42,7 +42,7 @@ export class MobileEvents extends Context.Service<
 export const MobileEventsLive = Layer.effect(
   MobileEvents,
   Effect.gen(function* () {
-    const runtime = yield* RuntimeContext;
+    const runtime = yield* bindingContext;
     const dataset = yield* MobileEventsDataset;
     const rows = yield* Cloudflare.AnalyticsEngine.WriteDataset(dataset);
     // The columns are named one by one, so a field added to the contract is not stored unseen.
@@ -59,7 +59,7 @@ export const MobileEventsLive = Layer.effect(
         Effect.forEach(events, (event) => Effect.andThen(count(event), write(event)), {
           concurrency: 1,
           discard: true,
-        }).pipe(Effect.provideService(RuntimeContext, runtime)),
+        }).pipe(Effect.provideContext(runtime)),
     });
   }),
-).pipe(Layer.provide(RuntimeContext.phantom));
+);

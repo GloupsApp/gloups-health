@@ -40,6 +40,7 @@ afterAllTests(() => collector.stop(true));
 const WEB = 'http://localhost:3901';
 const STORE_SECRET = 'synthetic-store-secret';
 const PASSWORD = 'synthetic-password-1';
+const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
 
 const providers = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers());
 const Stack = Alchemy.Stack(
@@ -80,6 +81,7 @@ interface Call {
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
   readonly text?: string;
+  readonly jpeg?: Uint8Array;
   readonly from?: string;
   /** Another deployment than the usual one. */
   readonly origin?: string;
@@ -102,7 +104,9 @@ const send = Effect.fnUntraced(function* (method: string, path: string, call: Ca
     headers: { 'cf-connecting-ip': call.from ?? newAddress(), ...call.headers },
   });
   const full =
-    call.json === undefined
+    call.jpeg !== undefined
+      ? HttpClientRequest.bodyUint8Array(request, call.jpeg, 'image/jpeg')
+      : call.json === undefined
       ? call.text === undefined
         ? request
         : HttpClientRequest.bodyText(request, call.text, call.headers?.['content-type'])
@@ -235,11 +239,44 @@ describe('the store', () => {
     }),
   );
 
+  const moved = (from: readonly string[], to: readonly string[], id: string) => ({
+    id,
+    type: 'TRANSFER',
+    transferred_from: from,
+    transferred_to: to,
+    event_timestamp_ms: NOW + 1_000,
+  });
+
+  run('moves a plan to the account it was restored on', () =>
+    Effect.gen(function* () {
+      const [old, next] = yield* Effect.all([signUp('store-old'), signUp('store-next')], { concurrency: 1 });
+      yield* handled(bought(old.person, 'evt-move-1'));
+      const event = moved(['$RCAnonymousID:synthetic', old.person], ['$RCAnonymousID:other', next.person], 'evt-move-2');
+      yield* gives(handled(event), { handled: true });
+      yield* planOf(next, { paid: true, paidUntil: 4_000_000_000_000, saidAt: NOW + 1_000 });
+      yield* planOf(old, { paid: false });
+      // Told again, it moves nothing back, nor twice.
+      yield* handled(event);
+      yield* planOf(next, { paid: true, paidUntil: 4_000_000_000_000 });
+    }),
+  );
+
+  run('says until when a plan is paid when the account it left is gone', () =>
+    Effect.gen(function* () {
+      const [back, over] = yield* Effect.all([signUp('store-back'), signUp('store-over')], { concurrency: 1 });
+      yield* gives(handled(moved(['erased'], [back.person], 'evt-gone-1')), { handled: true });
+      yield* planOf(back, { paid: true, paidUntil: 4_000_000_000_000 });
+      // Nothing is active any more: it unlocks nothing.
+      yield* gives(handled(moved(['erased'], [over.person], 'evt-gone-2')), { handled: false });
+    }),
+  );
+
   run('may speak of nobody we know, or of nobody in particular', () =>
     Effect.gen(function* () {
-      const { app_user_id: _nobody, ...transfer } = bought('unused', 'evt-5');
+      const { app_user_id: _nobody, ...unnamed } = bought('unused', 'evt-5');
       yield* gives(handled(bought('$RCAnonymousID:synthetic', 'evt-6')), { handled: false });
-      yield* gives(handled({ ...transfer, type: 'TRANSFER' }), { handled: false });
+      yield* gives(handled(unnamed), { handled: false });
+      yield* gives(handled(moved(['erased'], ['$RCAnonymousID:synthetic'], 'evt-7')), { handled: false });
     }),
   );
 });
@@ -309,8 +346,17 @@ describe('sign-in', () => {
 
   run('keeps closed what Gloups does not offer', () =>
     Effect.gen(function* () {
-      for (const path of ['oauth2/delete-consent', 'oauth2/update-consent', 'admin/list-users']) {
-        yield* gives(statusOf('POST', `/api/auth/${path}`, { json: {} }), 404);
+      const { headers } = yield* signUp('closed');
+      const json = { password: PASSWORD, currentPassword: PASSWORD, newPassword: 'synthetic-password-2' };
+      for (const path of [
+        'oauth2/delete-consent',
+        'oauth2/update-consent',
+        'admin/list-users',
+        // They would say whether a password is right, to whoever holds a session.
+        'change-password',
+        'verify-password',
+      ]) {
+        yield* gives(statusOf('POST', `/api/auth/${path}`, { headers, json }), 404);
       }
     }),
   );
@@ -322,7 +368,7 @@ describe('someone signed in', () => {
       const sam = yield* signUp('photo-sam');
       const alex = yield* signUp('photo-alex');
       const photo = (headers: Readonly<Record<string, string>>) =>
-        send('PUT', '/media/photos/m-1/0', { headers: { ...headers, 'content-type': 'image/jpeg' }, text: 'synthetic' });
+        send('PUT', '/media/photos/m-1/0', { headers, jpeg: JPEG });
 
       const stranger = yield* photo({});
       expect(stranger.status).toBe(401);
@@ -331,10 +377,21 @@ describe('someone signed in', () => {
 
       const address = `/media/photo?key=${encodeURIComponent(`${sam.person}/m-1/0.jpg`)}`;
       const seen = yield* send('GET', address, { headers: sam.headers });
-      yield* gives(seen.text, 'synthetic');
+      yield* gives(Effect.map(seen.arrayBuffer, (bytes) => new Uint8Array(bytes)), JPEG);
       yield* gives(statusOf('GET', address, { headers: alex.headers }), 404);
       yield* gives(statusOf('GET', address), 401);
       yield* gives(statusOf('GET', address, { headers: bearer('synthetic-agent-token') }), 401);
+    }),
+  );
+
+  run('keeps nothing but photos, and thirty a minute wherever they come from', () =>
+    Effect.gen(function* () {
+      const [sam, alex] = yield* Effect.all([signUp('photos-sam'), signUp('photos-alex')], { concurrency: 1 });
+      const put = ({ headers }: typeof sam, index: number, jpeg = JPEG) =>
+        statusOf('PUT', `/media/photos/m-${index}/0`, { headers, jpeg });
+      yield* gives(put(sam, 0, new TextEncoder().encode('<html>not a photo</html>')), 400);
+      yield* gives(inTurn(31, (index) => put(sam, index)), [...Arr.replicate(200, 30), 429]);
+      yield* gives(put(alex, 0), 200);
     }),
   );
 

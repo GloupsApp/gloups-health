@@ -42,6 +42,8 @@ test(
       'BETTER_AUTH_SECRET',
       'GOOGLE_CLIENT_IDS',
       'GOOGLE_CLIENT_SECRET',
+      'REVENUECAT_API_KEY',
+      'REVENUECAT_PROJECT_ID',
       'REVENUECAT_WEBHOOK_SECRET',
     ]) {
       expect(message).toContain(name);

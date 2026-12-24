@@ -110,11 +110,14 @@ The plan of step 2 proves it, and says what to do if it is not so.
   bun alchemy deploy --config stacks/github.ts --profile admin
   ```
 
-- These ten settings exist, or production refuses to deploy: the secrets
+- These twelve settings exist, or production refuses to deploy: the secrets
   `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_SECRET`,
-  `APPLE_PRIVATE_KEY` and `REVENUECAT_WEBHOOK_SECRET`, and the variables
-  `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`, `APPLE_WEB_SERVICE_ID`,
-  `APPLE_TEAM_ID` and `APPLE_KEY_ID`.
+  `APPLE_PRIVATE_KEY`, `REVENUECAT_API_KEY` and `REVENUECAT_WEBHOOK_SECRET`, and
+  the variables `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`, `APPLE_WEB_SERVICE_ID`,
+  `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `REVENUECAT_PROJECT_ID`.
+- The key in `REVENUECAT_API_KEY` may also read customers (RevenueCat, API keys,
+  the permission `customer_information:customers:read`). The server asks it until
+  when someone paid who restores a subscription from an account that is gone.
 
   ```sh
   gh secret list; gh variable list

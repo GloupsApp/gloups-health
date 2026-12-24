@@ -71,6 +71,12 @@ const features = Config.all({
   REVENUECAT_WEBHOOK_SECRET: secret('REVENUECAT_WEBHOOK_SECRET'),
 });
 
+/** Where the store tells until when someone paid. Production's own: a preview must not hold its key. */
+const storeReader = Config.all({
+  REVENUECAT_API_KEY: secret('REVENUECAT_API_KEY'),
+  REVENUECAT_PROJECT_ID: text('REVENUECAT_PROJECT_ID'),
+});
+
 /** Outside production, a test or a local run may move the API and the web, and collect its telemetry. */
 const addresses = Config.all({
   api: url('BETTER_AUTH_URL'),
@@ -91,11 +97,12 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
   // Read only while importing, so the Worker holds no import secret at any other time.
   const importing = moving === 'importing';
   const importSecret = importing ? yield* secret('GLOUPS_IMPORT_SECRET') : Option.none<Redacted.Redacted>();
+  const reader = prod ? yield* storeReader : { REVENUECAT_API_KEY: Option.none(), REVENUECAT_PROJECT_ID: Option.none() };
   const ownerSecret = yield* secret('GLOUPS_OWNER_SECRET');
 
   const needed: Record<string, Option.Option<unknown>> = {
     BETTER_AUTH_SECRET: signing,
-    ...(prod ? found : {}),
+    ...(prod ? { ...found, ...reader } : {}),
     ...(importing ? { GLOUPS_IMPORT_SECRET: importSecret } : {}),
   };
   // An unset GitHub secret arrives as empty text, which counts as unset.
@@ -140,6 +147,8 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
     })),
     /** What the store sends with each event. None, every event is refused. */
     storeSecret: found.REVENUECAT_WEBHOOK_SECRET,
+    /** None outside production. */
+    storeApi: Option.all({ key: reader.REVENUECAT_API_KEY, project: reader.REVENUECAT_PROJECT_ID }),
     /** None unless the stage is importing. */
     importSecret,
     /** What `scripts/list-named-photos.ts` sends. Set for as long as it runs; none, nobody is let in. */

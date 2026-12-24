@@ -114,20 +114,10 @@ describe('the days as clients reach them', () => {
     }).pipe(Effect.scoped, Effect.provide(inMemory)),
   );
 
-  it.live('limit how often the model is asked, and nothing that costs nothing', () =>
+  it.live('limit how often a person writes, in what the write can be refused with', () =>
     Effect.gen(function* () {
       const asSam = yield* signedIn('sam', () => Throttled.make());
-      yield* asSam.LogMeal(typed);
-      const refused = yield* asSam
-        .AskEstimate({
-          day: monday,
-          readingId: 'r-1',
-          mealId: 'm-1',
-          aim: { _tag: 'MoreFoods', text: 'a flan' },
-          eatenAt: noon,
-          language: 'en',
-        })
-        .pipe(Effect.flip);
+      const refused = yield* asSam.LogMeal(typed).pipe(Effect.flip);
       expect(refused).toEqual(Throttled.make());
     }).pipe(Effect.scoped, Effect.provide(inMemory)),
   );

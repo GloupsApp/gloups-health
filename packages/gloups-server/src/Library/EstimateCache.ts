@@ -1,8 +1,8 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { EstimateCache } from '@gloups/domain/Ai/EstimateCache';
 import { Estimated } from '@gloups/domain/Ai/Estimation';
-import { RuntimeContext } from 'alchemy';
 import { Cause, Effect, Layer, Option, Schema } from 'effect';
+import { bindingContext } from '../binding-context.ts';
 import { recordFailure } from '../Telemetry/Metrics.ts';
 import { LibraryDb } from './LibraryDb.ts';
 
@@ -18,7 +18,7 @@ export const EstimateCacheLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Cloudflare.D1.QueryDatabase(LibraryDb);
     // Bindings ask for the runtime in their types alone.
-    const runtime = yield* Layer.build(RuntimeContext.phantom);
+    const runtime = yield* bindingContext;
     return EstimateCache.of({
       read: (key) =>
         db

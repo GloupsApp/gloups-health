@@ -1,10 +1,13 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
+import { AccountDirectory } from '@gloups/domain/AccountDirectory.external';
 import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { SilentModel } from '@gloups/domain/testing/silence';
 import { Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { bindingContext } from '../../src/binding-context.ts';
+import { Subscriptions } from '../../src/Billing/Subscriptions.ts';
 import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
 import { HealthzUntraced } from '../../src/Edge/Healthz.ts';
 import { RateLimitsLive, ThrottleLive } from '../../src/Edge/RateLimits.ts';
@@ -46,6 +49,22 @@ const NoOutside = Layer.succeed(
   ),
 );
 
+/** The store, asked of someone whose subscription came from an account that is gone: it knows them by this name. */
+const Store = Layer.effect(
+  Subscriptions,
+  Effect.gen(function* () {
+    const directory = yield* AccountDirectory;
+    const host = yield* bindingContext;
+    return Subscriptions.of({
+      paidUntil: (person) =>
+        directory.email({ person }).pipe(
+          Effect.map((email) => (email === 'store-back@example.test' ? 4_000_000_000_000 : null)),
+          Effect.provideContext(host),
+        ),
+    });
+  }),
+).pipe(Layer.provide(AccountDirectoryLive));
+
 const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
   Layer.provideMerge(AuthLive),
   Layer.provideMerge(ThrottleLive),
@@ -59,6 +78,7 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
       PhotosLive,
       ProductImagesLive.pipe(Layer.provide(NoOutside)),
       RateLimitsLive,
+      Store,
     ),
   ),
   Layer.provideMerge(Accounts),

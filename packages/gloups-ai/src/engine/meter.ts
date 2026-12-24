@@ -1,11 +1,12 @@
 import { type Spend, SpendLedger } from '@gloups/domain/Ai/SpendLedger';
-import * as Cause from 'effect/Cause';
 import * as Clock from 'effect/Clock';
 import * as Effect from 'effect/Effect';
-import * as Exit from 'effect/Exit';
+import type * as Exit from 'effect/Exit';
 import * as Metric from 'effect/Metric';
 import * as Stream from 'effect/Stream';
 import { LanguageModel, type Response } from 'effect/ai';
+
+import { countDependency, outcomeOf } from './dependency.ts';
 
 /**
  * List prices in dollars per million tokens, for prompts under 100,000 tokens,
@@ -35,26 +36,10 @@ function priceOf(model: string, tokens: Tokens): number {
   return (dollars / 1_000_000) * US_INFERENCE;
 }
 
-/* The API counts every other dependency under the last two names, with these labels. */
 const modelRounds = Metric.counter('gloups_api_model_rounds_total', {
   description: 'Model rounds that reached their end, by how they ended.',
   incremental: true,
 });
-const dependencyOperations = Metric.counter('gloups_api_dependency_operations_total', {
-  description: 'Calls to what the API depends on.',
-  incremental: true,
-});
-const dependencyDuration = Metric.histogram('gloups_api_dependency_duration_seconds', {
-  description: 'Seconds a call to a dependency took.',
-  boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60],
-});
-
-/** `cancelled` when nobody waits for the answer any more, which is not a failure. */
-const outcomeOf = (exit: Exit.Exit<unknown, unknown>) => {
-  if (Exit.isSuccess(exit)) return 'ok';
-  return Cause.hasInterruptsOnly(exit.cause) ? 'cancelled' : 'error';
-};
-
 /**
  * Traces, times and prices one call to the model. It writes a single row
  * however the call ends, as soon as one of its rounds has said what it used.
@@ -114,11 +99,10 @@ export const metered =
       const settle = Effect.fnUntraced(function* (exit: Exit.Exit<unknown, unknown>) {
         const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
         const outcome = outcomeOf(exit);
-        const labels = { dependency: 'model', operation: purpose, outcome, provider: 'anthropic' };
         span.attribute('dependency.finish_reason', reason);
         span.attribute('dependency.outcome', outcome);
-        yield* dependencyOperations.pipe(Metric.withAttributes(labels), Metric.update(1));
-        yield* dependencyDuration.pipe(Metric.withAttributes(labels), Metric.update(durationMs / 1000));
+        const called = { dependency: 'model', operation: purpose, provider: 'anthropic' };
+        yield* countDependency(called, { outcome, seconds: durationMs / 1000 });
         if (tokens === undefined) return;
         yield* ledger.record({ ...tokens, costUsd: priceOf(model, tokens), durationMs, model, person, purpose });
       });

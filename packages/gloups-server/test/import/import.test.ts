@@ -9,6 +9,7 @@ import { Session } from '@gloups/domain/Session.middleware';
 import * as Alchemy from 'alchemy';
 import { hashPassword } from 'better-auth/crypto';
 import { Array as Arr, Clock, Config, ConfigProvider, Effect, Exit, Layer, Order, Schedule, Scope, Stream, String as Str } from 'effect';
+import { Digest } from 'effect/crypto';
 import { FetchHttpClient, Headers, HttpClient, HttpClientRequest } from 'effect/http';
 import { RpcMiddleware } from 'effect/rpc';
 import { digestToken } from '../../src/Identity/AgentToken.ts';
@@ -138,9 +139,8 @@ const PRIVATE = [
 describe('the move', () => {
   run('is rehearsed against the old database alone, and names what does not fit', () =>
     Effect.gen(function* () {
-      const [password, agentToken] = yield* Effect.promise(() =>
-        Promise.all([hashPassword(PASSWORD), digestToken(AGENT_TOKEN)]),
-      );
+      const password = yield* Effect.promise(() => hashPassword(PASSWORD));
+      const agentToken = yield* digestToken(AGENT_TOKEN).pipe(Effect.provide(Digest.layerWebCrypto));
       const database = yield* old;
       yield* put(database, peopleRows({ bobEmail: null }));
       yield* put(database, manyDays);
