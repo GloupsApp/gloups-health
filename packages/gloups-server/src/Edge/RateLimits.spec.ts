@@ -77,20 +77,21 @@ describe('Throttle', () => {
       return yield* throttle(done, options);
     }).pipe(Effect.scoped, Effect.provideService(CurrentPerson, { personId: PersonId.make('sam') }));
 
-  it('counts each question by person, a whole account more tightly and its months more loosely', () => {
+  it('counts each call by person, what costs more tightly and what the journal keeps more loosely', () => {
     const { asked, layer } = counting(({ key }) => Effect.succeed({ success: key !== 'pr-7 AskCoach sam' }));
     return Effect.runPromise(
       Effect.gen(function* () {
-        const answered = yield* Effect.forEach(['ProductAlternatives', 'ExportAccount', 'ExportMonth'], asks, {
+        const answered = yield* Effect.forEach(['ProductAlternatives', 'ExportAccount', 'ExportMonth', 'LogMeal'], asks, {
           concurrency: 1,
         });
-        expect<unknown>(answered).toEqual(['done', 'done', 'done']);
+        expect<unknown>(answered).toEqual(['done', 'done', 'done', 'done']);
         const refused = yield* Effect.flip(asks('AskCoach'));
         expect(refused).toEqual(Throttled.make());
         expect(asked).toEqual([
           'RL_60 60/60 pr-7 ProductAlternatives sam',
           'RL_3 3/60 pr-7 ExportAccount sam',
           'RL_120 120/60 pr-7 ExportMonth sam',
+          'RL_120 120/60 pr-7 LogMeal sam',
           'RL_60 60/60 pr-7 AskCoach sam',
         ]);
       }).pipe(Effect.provide(ThrottleLive.pipe(Layer.provide(layer)))),

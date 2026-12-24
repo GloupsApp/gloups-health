@@ -11,9 +11,10 @@ export class Throttled extends Schema.TaggedError<Throttled, { readonly brand: u
 ) {}
 
 /**
- * Limits how often one person can ask for what costs money or reads a lot. It
- * goes after `Session`, which says who asks. Every command shares one address,
- * so the server, which implements it, tells them apart by the call's own name.
+ * Limits how often one person can send a command or ask a question: a client
+ * that loops would otherwise fill our storage. It goes after `Session`, which
+ * says who asks. Every command shares one address, so the server, which
+ * implements it, tells them apart by the call's own name.
  */
 export class Throttle extends RpcMiddleware.Service<Throttle, { requires: CurrentPerson }>()('Gloups/Throttle', {
   error: Throttled,

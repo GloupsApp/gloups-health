@@ -5,6 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { GivenInstant } from '../rules/calendar.ts';
 import { MealSource, MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ReadingDismissed } from './DismissReading.command.ts';
 import { Foods, Id, Name, PhotoKey, Spread } from './limits.ts';
@@ -20,7 +21,7 @@ export class MealLogged extends Domain.Event('MealLogged', { meal: DayMeal }) {}
 export class LogMeal extends Domain.Command(
   'LogMeal',
   {
-    middleware: [Session],
+    middleware: [Session, Throttle],
     input: {
       day: DayId,
       /** Made by the phone, so a meal logged offline has its name before the server hears of it. */

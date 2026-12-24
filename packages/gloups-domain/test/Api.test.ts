@@ -149,6 +149,14 @@ describe('what the Api serves', () => {
   );
 });
 
+it.each(
+  Arr.flatMap(GloupsApi.serves, (entry) => (entry.kind === 'View' ? [] : [[named(entry), entry] as const])),
+)('%s is counted against whoever asks too often', (_, entry) => {
+  const { middleware = [] } = entry.kind === 'Command' ? entry : entry.definition;
+  // After `Session`, which says who asks.
+  expect(middleware).toEqual([Session, Throttle]);
+});
+
 describe('a person, over the Api', () => {
   it.live('writes on their account, body and days, and reads it back', () =>
     Effect.gen(function* () {

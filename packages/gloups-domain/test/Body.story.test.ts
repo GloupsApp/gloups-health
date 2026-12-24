@@ -34,6 +34,7 @@ import type { WeightReading } from '../src/rules/health.ts';
 import type { JournalDay } from '../src/rules/journal.ts';
 import type { Profile } from '../src/rules/profile.ts';
 import { Session } from '../src/Session.middleware.ts';
+import { Throttle } from '../src/Throttle.middleware.ts';
 
 class Bodies extends Domain.Model('Bodies', { aggregates: [Body], views: [BodySheet] }) {}
 class BodiesApi extends Domain.Api('BodiesApi', { model: Bodies, commands: ['WeighIn'], views: ['BodySheet'] }) {}
@@ -564,6 +565,7 @@ describe('BodySheet', () => {
   const as = (person: PersonId) =>
     BodiesApi.clientInProcess.pipe(
       Effect.provideService(Session, Effect.provideService(CurrentPerson, { personId: person })),
+      Effect.provideService(Throttle, (effect) => effect),
     );
 
   it.live('is for its owner alone', () =>

@@ -26,6 +26,7 @@ import { isPaid } from '../src/rules/billing.ts';
 import { DEFAULT_KITCHEN } from '../src/rules/kitchen.ts';
 import { analysesState, questionsState } from '../src/rules/quota.ts';
 import { Session } from '../src/Session.middleware.ts';
+import { Throttle } from '../src/Throttle.middleware.ts';
 
 class Accounts extends Domain.Model('Accounts', { aggregates: [Account], views: [Me] }) {}
 class AccountsApi extends Domain.Api('AccountsApi', { model: Accounts, commands: ['SetKitchen'], views: ['Me'] }) {}
@@ -357,6 +358,7 @@ describe('Me', () => {
   const as = (person: PersonId) =>
     AccountsApi.clientInProcess.pipe(
       Effect.provideService(Session, Effect.provideService(CurrentPerson, { personId: person })),
+      Effect.provideService(Throttle, (effect) => effect),
     );
 
   it.live('is for its owner alone', () =>

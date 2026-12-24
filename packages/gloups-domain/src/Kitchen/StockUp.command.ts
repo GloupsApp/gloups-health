@@ -6,6 +6,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { IsoDate } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
 import { Origin, PlannedFor, ShoppingItem } from './ShoppingItem.ts';
 
@@ -28,7 +29,7 @@ export const StockLine = Schema.Struct({
  * was still to buy for another dish at that moment goes.
  */
 export class StockUp extends Domain.Command('StockUp', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     lines: Schema.Array(StockLine).check(Schema.isMaxLength(100)),

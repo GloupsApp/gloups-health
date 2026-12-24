@@ -6,6 +6,7 @@ import { PersonId } from '../Person.id.ts';
 import { TimeZone } from '../rules/calendar.ts';
 import { Profile } from '../rules/profile.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { WeighedIn } from './WeighIn.command.ts';
 
 export class ProfileSaved extends Domain.Event('ProfileSaved', { profile: Profile }) {}
@@ -24,7 +25,7 @@ const Kg = Schema.Finite.check(Schema.isBetween({ minimum: 30, maximum: 400 }));
 
 /** Says who the person is and where they want to go. A weight that differs from the last one is a reading. */
 export class SaveProfile extends Domain.Command('SaveProfile', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     profile: Schema.Struct({

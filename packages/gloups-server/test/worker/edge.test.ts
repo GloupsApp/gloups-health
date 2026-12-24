@@ -374,9 +374,27 @@ describe('someone signed in', () => {
       expect(sixty).not.toContainEqual(Throttled.make());
       yield* gives(ask(sam, 60), Throttled.make());
       yield* gives(ask(alex, 0), 'Answered');
-      // What costs nothing is not counted with it.
+      // Each call is counted on its own.
       const me = yield* api.Me.get(sam.person, { headers: sam.headers });
       expect(me?.analyses.ids.length).toBeGreaterThan(0);
+    }),
+  );
+
+  run('is asked to wait after a hundred and twenty writes of one kind in a minute, alone', () =>
+    Effect.gen(function* () {
+      const [sam, alex] = yield* Effect.all([signUp('writes-sam'), signUp('writes-alex')], { concurrency: 1 });
+      const api = yield* phone;
+      const weigh = (who: typeof sam, index: number) =>
+        api
+          .WeighIn({ person: who.person, at: 1_798_000_000_000 + index, kg: 72 }, { headers: who.headers })
+          .pipe(Effect.as('Kept'), Effect.catch((error) => Effect.succeed(error)));
+      const all = yield* Effect.forEach(Arr.makeBy(120, (index) => index), (index) => weigh(sam, index), {
+        concurrency: 6,
+      });
+      expect(new Set(all)).toEqual(new Set(['Kept']));
+      yield* gives(weigh(sam, 120), Throttled.make());
+      yield* gives(weigh(alex, 0), 'Kept');
+      yield* api.NoteHunger({ day: dayOf(sam.person, '2026-12-21'), level: 'ok' }, { headers: sam.headers });
     }),
   );
 });

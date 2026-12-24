@@ -4,6 +4,7 @@ import * as Schema from 'effect/Schema';
 import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { ItemId } from './ShoppingItem.ts';
 import { ShoppingItemNotFound } from './ShoppingItemNotFound.rejection.ts';
 
@@ -13,7 +14,7 @@ export class ShoppingItemsRemoved extends Domain.Event('ShoppingItemsRemoved', {
 }) {}
 
 export class RemoveShoppingItem extends Domain.Command('RemoveShoppingItem', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { person: PersonId, itemId: ItemId },
   events: [ShoppingItemsRemoved],
   rejects: [NotYours, ShoppingItemNotFound],

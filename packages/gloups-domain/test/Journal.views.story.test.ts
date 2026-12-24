@@ -38,6 +38,7 @@ import { DAY_MS } from '../src/rules/calendar.ts';
 import type { MealType } from '../src/rules/meal.ts';
 import { planOf } from '../src/rules/planned.ts';
 import { Session } from '../src/Session.middleware.ts';
+import { Throttle } from '../src/Throttle.middleware.ts';
 import { alex, asSam, chicken, day, food, monday, noon, portion, rice, sam, tuesday } from './Day.fixtures.ts';
 import { DeleteDay, eaten, handlers, Journal, noonOn, story } from './Journal.fixtures.ts';
 
@@ -285,6 +286,7 @@ class JournalApi extends Domain.Api('JournalApi', {
 const signedIn = (personId: PersonId) =>
   JournalApi.clientInProcess.pipe(
     Effect.provideService(Session, Effect.provideService(CurrentPerson, { personId })),
+    Effect.provideService(Throttle, (effect) => effect),
   );
 
 describe('the journal, through an Api', () => {

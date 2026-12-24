@@ -6,6 +6,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Favorite } from '../rules/favorite.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { FavoriteNotFound } from './FavoriteNotFound.rejection.ts';
 
 export class FavoriteRetouched extends Domain.Event('FavoriteRetouched', {
@@ -16,7 +17,7 @@ export class FavoriteRetouched extends Domain.Event('FavoriteRetouched', {
 
 /** Gives a favourite a new name, or other foods: the copy is the person's to edit. */
 export class RetouchFavorite extends Domain.Command('RetouchFavorite', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     favoriteId: Id,

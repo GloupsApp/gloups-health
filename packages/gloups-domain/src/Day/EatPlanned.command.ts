@@ -5,6 +5,7 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { GivenInstant } from '../rules/calendar.ts';
 import { MealType } from '../rules/meal.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { ReadingDismissed } from './DismissReading.command.ts';
 import { Id } from './limits.ts';
@@ -20,7 +21,7 @@ export class PlanEaten extends Domain.Event('PlanEaten', { mealType: MealType, m
  * stands: the plan names it in `doneMealId`.
  */
 export class EatPlanned extends Domain.Command('EatPlanned', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     /** The day it was planned for. */
     from: DayId,

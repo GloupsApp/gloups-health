@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { Unspent } from './FinishTurn.command.ts';
 import { TurnId } from './Turn.id.ts';
 
@@ -11,7 +12,7 @@ export class TurnCancelled extends Domain.Event('TurnCancelled', { text: Schema.
 
 /** Stops the answer being written. One already over is the outcome wanted. */
 export class CancelTurn extends Domain.Command('CancelTurn', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { turn: TurnId },
   events: [TurnCancelled],
   rejects: [NotYours],

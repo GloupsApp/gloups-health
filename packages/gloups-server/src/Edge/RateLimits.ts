@@ -14,8 +14,20 @@ export type PerMinute = keyof typeof COUNTERS;
 /** For whatever names no limit of its own. */
 export const USUAL: PerMinute = 60;
 
-/** One export holds a whole account, and one month of it is asked for at a time. */
-const LIMITS: Readonly<Record<string, PerMinute>> = { ExportAccount: 3, ExportMonth: 120 };
+/** For what the journal keeps or reads by itself. A phone back online sends a day's writes at once. */
+const JOURNAL: PerMinute = 120;
+
+/** The calls that cost more: a model or a catalogue is asked, or a whole account is read. */
+const COSTLY: Readonly<Record<string, PerMinute>> = {
+  AskEstimate: USUAL,
+  AskCoach: USUAL,
+  AskKitchen: USUAL,
+  MealTips: USUAL,
+  FindProduct: USUAL,
+  SearchProducts: USUAL,
+  ProductAlternatives: USUAL,
+  ExportAccount: 3,
+};
 
 interface Call {
   /** A fixed name: a route's template, or a command's. */
@@ -102,7 +114,7 @@ export const RateLimitLive = Layer.effect(
   }),
 );
 
-/** Counts what costs money or reads a lot in the journal, by person. */
+/** Counts the commands and questions of the journal, by person. */
 export const ThrottleLive = Layer.effect(
   Throttle,
   Effect.gen(function* () {
@@ -112,7 +124,7 @@ export const ThrottleLive = Layer.effect(
       const allowed = yield* limits.allow({
         route: rpc._tag,
         caller: personId,
-        perMinute: LIMITS[rpc._tag] ?? USUAL,
+        perMinute: COSTLY[rpc._tag] ?? JOURNAL,
       });
       return yield* allowed ? effect : Throttled.make();
     });

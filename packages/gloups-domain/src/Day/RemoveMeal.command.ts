@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema';
 
 import { NotYours } from '../NotYours.rejection.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { DayId } from './Day.id.ts';
 import { Id } from './limits.ts';
 
@@ -17,7 +18,7 @@ export class MealRemoved extends Domain.Event('MealRemoved', {
 
 /** Takes a meal out of the day, or stops one still being read. One already gone is the outcome wanted. */
 export class RemoveMeal extends Domain.Command('RemoveMeal', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: { day: DayId, mealId: Id },
   events: [MealRemoved],
   rejects: [NotYours],

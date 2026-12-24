@@ -5,12 +5,13 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { Kitchen } from '../rules/kitchen.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 
 export class KitchenSet extends Domain.Event('KitchenSet', { kitchen: Kitchen }) {}
 
 /** Says what the person cooks with, for whom, and what must never be on the plate. */
 export class SetKitchen extends Domain.Command('SetKitchen', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     kitchen: Schema.Struct({

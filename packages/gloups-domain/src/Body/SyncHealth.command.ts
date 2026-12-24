@@ -6,6 +6,7 @@ import { PersonId } from '../Person.id.ts';
 import { ActivityDay } from '../rules/body.ts';
 import { GivenInstant, Instant, IsoDate } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
+import { Throttle } from '../Throttle.middleware.ts';
 import { Kg } from './WeighIn.command.ts';
 
 /** What the phone's health store said that was not known yet. */
@@ -20,7 +21,7 @@ export class HealthSynced extends Domain.Event('HealthSynced', {
  * on, change nothing.
  */
 export class SyncHealth extends Domain.Command('SyncHealth', {
-  middleware: [Session],
+  middleware: [Session, Throttle],
   input: {
     person: PersonId,
     activity: Schema.Array(
