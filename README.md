@@ -6,7 +6,7 @@ Gloups is a wellness companion for iOS and Android.
 | ------------------ | ------------------- | -------------------------------------------------------------- |
 | `gloups-server`    | `@gloups/server`    | Effect HTTP API, Cloudflare Worker, and PostgreSQL persistence |
 | `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                    |
-| `gloups-mobile`    | `@gloups/mobile`    | Expo mobile app                                                |
+| `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                     |
 | `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
 | `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
 | `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model              |
@@ -19,7 +19,8 @@ Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
 for repository conventions.
 
-See [Run the API locally](packages/gloups-server/README.md) for the server setup.
+See [Run the API locally](packages/gloups-server/README.md) for the server setup,
+and [Gloups on the phone](packages/gloups-mobile/README.md) for the app.
 The [security audit of 2026-11-08](docs/security-audit-2026-11-08.md) is
 archived: it reviewed a revision before the move to Cloudflare Workers.
 

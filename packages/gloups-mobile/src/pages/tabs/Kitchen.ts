@@ -1,3 +1,4 @@
+import { Pressable } from "@effect/ui-native/kit/Pressable";
 import { RefreshControl } from "@effect/ui-native/kit/RefreshControl";
 import * as Native from "@effect/ui-native/Native";
 import {
@@ -158,6 +159,20 @@ const firstOpen = ({ day, plans }: Day): MealType =>
       !Arr.some([...plans, ...day.meals], ({ mealType }) => mealType === moment)
   ).pipe(Option.getOrElse((): MealType => "dinner"));
 
+/** A row of a group, which lights up under the finger. */
+const RowTap = (
+  h: Look<Message>,
+  { label, onPress }: { readonly label: string; readonly onPress: Message }
+) =>
+  Pressable(h, {
+    onPress,
+    props: {
+      pressedStyle: {
+        backgroundColor: theme(h.reads.app.scheme).color.surface,
+      },
+    },
+  }).props({ accessibilityLabel: label, accessible: true, role: "button" });
+
 /** One of the week's tools: a white symbol on a coloured square, two lines, a chevron. */
 const ToolRow = (
   h: Look<Message>,
@@ -180,8 +195,7 @@ const ToolRow = (
   const { hairline, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
 
-  return Tap(h, { id: icon, onPress })
-    .prop("accessibilityLabel", `${spoken}, ${detail}`)
+  return RowTap(h, { label: `${spoken}, ${detail}`, onPress })
     .style({
       alignItems: "center",
       flexDirection: "row",
@@ -251,7 +265,9 @@ const DayRows = (
   const add = Message.PressedAdd({ slot: { date, mealType: firstOpen(day) } });
   const planFor = t(language, "planning.cuisine.planFor", { day: label });
 
+  // The column keeps its width, so past this size "Wed" would break in two.
   const name = Text(h, "meta")
+    .props({ maxFontSizeMultiplier: 1.2, numberOfLines: 1 })
     .style({ width: 56 })
     .children(
       t(language, `planning.cuisine.shortDays.${weekday}`),
@@ -271,8 +287,7 @@ const DayRows = (
     }) as const;
 
   if (plans.length === 0) {
-    return Tap(h, { id: `add ${date}`, onPress: add })
-      .prop("accessibilityLabel", planFor)
+    return RowTap(h, { label: planFor, onPress: add })
       .style(line(true))
       .children(
         name,
@@ -299,14 +314,10 @@ const DayRows = (
       .key(mealType)
       .style(line(isEnd))
       .children(
-        Tap(h, {
-          id: `plan ${date} ${mealType}`,
+        RowTap(h, {
+          label: `${label}, ${plannedLabel(mealType, language)}, ${title}`,
           onPress: Message.PressedPlan({ slot: { date, mealType } }),
         })
-          .prop(
-            "accessibilityLabel",
-            `${label}, ${plannedLabel(mealType, language)}, ${title}`
-          )
           .style({
             alignItems: "center",
             alignSelf: "stretch",
@@ -406,7 +417,9 @@ const Week = (h: Look<Message>, days: readonly Day[]) => {
       h.view
         .style({
           alignItems: "baseline",
+          columnGap: space.sm,
           flexDirection: "row",
+          flexWrap: "wrap",
           justifyContent: "space-between",
         })
         .children(

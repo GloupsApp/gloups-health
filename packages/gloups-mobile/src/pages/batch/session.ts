@@ -114,6 +114,15 @@ const awake = Subscription.make(
   Stream.unwrap(KeepAwake.use(({ hold }) => Effect.as(hold, Stream.never)))
 );
 
+/** The page's scroll, whose first row stands a little below the clock. */
+const Body = (h: Look<Message>) => {
+  const { insets, os } = h.reads.app;
+
+  return Scroll(h).contentContainerStyle({
+    paddingTop: 6 + (os === "ios" ? 0 : insets.top),
+  });
+};
+
 const Back = (h: Look<Message>) => {
   const { language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
@@ -462,7 +471,7 @@ const Thread = (
         )
   );
 
-  return Scroll(h)
+  return Body(h)
     .contentContainerStyle({
       // The capsule floats over the end of the list.
       paddingBottom: 110 + (os === "ios" ? 0 : insets.bottom),
@@ -520,7 +529,7 @@ const ToBuy = (
   const bought = Arr.filter(items, ({ checked }) => checked).length;
 
   return [
-    Scroll(h)
+    Body(h)
       .contentContainerStyle({ gap: space.xl, paddingBottom: 24 })
       .children(
         h.view.style({ gap: space.xxs }).children(
@@ -708,7 +717,7 @@ export const BatchSessionPageNoDeps = Native.component({
     const page = h.view.style({ backgroundColor: color.background, flex: 1 });
 
     if (now === null || !isRead || AsyncResult.isInitial(cooking)) {
-      return page.children(Scroll(h).children(Back(h)));
+      return page.children(Body(h).children(Back(h)));
     }
 
     const session = currentAt({
@@ -718,7 +727,7 @@ export const BatchSessionPageNoDeps = Native.component({
 
     if (session === null) {
       return page.children(
-        Scroll(h).children(
+        Body(h).children(
           Back(h),
           !leaving &&
             (isUnreached(cooking)

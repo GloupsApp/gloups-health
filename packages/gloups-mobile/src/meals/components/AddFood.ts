@@ -28,6 +28,7 @@ import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon } from "#kit/Icon";
+import { sheetTop } from "#kit/keyboard";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
 import { SearchField } from "#kit/SearchField";
@@ -644,6 +645,7 @@ export const AddFood = Native.component({
       presentationStyle: "pageSheet",
     }).children(
       KeyboardAvoidingView(h, {
+        props: { offset: sheetTop(h.reads.app) },
         view: ({ root }) =>
           root(
             Sheet(h, {

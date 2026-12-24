@@ -128,7 +128,8 @@ export const UsualMeals = Native.component({
     }
 
     return Arr.isReadonlyArrayEmpty(rows)
-      ? h.view
+      ? // Out of the layout, or the page would leave a gap on each side of it.
+        h.view.style({ display: "none" })
       : h.view
           .style({ gap: space.sm })
           .children(

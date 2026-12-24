@@ -274,6 +274,8 @@ export const MealEditor = Native.component({
 
     return h.view.style({ flex: 1 }).children(
       Scroll(h, { sheet: true })
+        // What is being corrected stays above the keyboard.
+        .prop("automaticallyAdjustKeyboardInsets", true)
         .contentContainerStyle({ paddingBottom: 24, paddingHorizontal: 0 })
         .children(
           h.slots.above,

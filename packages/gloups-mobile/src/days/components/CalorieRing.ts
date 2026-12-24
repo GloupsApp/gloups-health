@@ -291,18 +291,12 @@ export const CalorieRing = Native.component({
 
     return h.view
       .style({
-        // Opaque under the gradient, so that the shadow has the card's shape.
-        backgroundColor: COLOR.cardDeep,
         backgroundImage: CARD,
         borderRadius: radius.card,
         marginHorizontal: space.screen,
         padding: space.lg,
         // The last row is a target of 44 points with room of its own below.
         paddingBottom: space.xs,
-        shadowColor: COLOR.shadow,
-        shadowOffset: { height: 10, width: 0 },
-        shadowOpacity: 0.25,
-        shadowRadius: 14,
       })
       .children(
         h.view

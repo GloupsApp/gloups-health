@@ -7,7 +7,13 @@ import { TestClock } from "effect/testing";
 import { Locator } from "effect/ui/testing";
 
 import { AnimatedNumber } from "../../src/kit/AnimatedNumber.ts";
-import { lasts, makeRoom, spring, springAt } from "../../src/kit/motion.ts";
+import {
+  lasts,
+  makeRoom,
+  ROWS,
+  spring,
+  springAt,
+} from "../../src/kit/motion.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { bench, benchIn, phone, type Said, say } from "./bench.ts";
 
@@ -45,6 +51,12 @@ describe("a spring", () => {
     expect(makeRoom(still)).toStrictEqual([]);
     expect(makeRoom(moving)).toHaveLength(1);
   });
+});
+
+// A photo sent to be read closed the camera and added a row to Today, in one
+// commit: with a `delete` here, the app stopped on iOS each time.
+test("rows never animate what leaves, or a screen closing with one ends the app", () => {
+  expect(ROWS).not.toHaveProperty("delete");
 });
 
 const figure = (h: Look<Said>, said: readonly unknown[]) => [

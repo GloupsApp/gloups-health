@@ -324,7 +324,10 @@ const CookingDay = (
           Switch(h, {
             onToggle: ({ checked }) => Message.ToggledInBox({ inBox: checked }),
             props: { checked: inBox, trackColor: { true: color.primaryFill } },
-          }).prop("accessibilityLabel", inBoxLabel)
+          })
+            .prop("accessibilityLabel", inBoxLabel)
+            // The kit puts it at the top of its row.
+            .style({ alignSelf: "center" })
         ),
       Footnote(h).children(t(language, "planning.week.inBoxNote")),
     ],

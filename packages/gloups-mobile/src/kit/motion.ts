@@ -70,12 +70,17 @@ export const arrive = ({ reduceMotion }: Motion, index = 0) =>
         { opacity: 0, transform: [{ translateY: 25 }] }
       );
 
-const rows = LayoutAnimation.define("gloupsRows", {
+/**
+ * Without a `delete`: what leaves goes at once, and the others close the gap.
+ * iOS applies it to all that the same commit removes, a screen that closes
+ * included, whose views it would then remove twice, and the app would stop.
+ */
+export const ROWS: LayoutAnimation.Config = {
   create: { property: "opacity", type: "easeInEaseOut" },
-  delete: { duration: 200, property: "opacity", type: "easeInEaseOut" },
   duration: motion.settle.duration,
   update: { springDamping: motion.settle.damping, type: "spring" },
-});
+};
+const rows = LayoutAnimation.define("gloupsRows", ROWS);
 
 /**
  * For the update that adds or removes rows, so the others close the gap:

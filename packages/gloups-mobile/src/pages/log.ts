@@ -32,6 +32,7 @@ import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
+import { sheetTop } from "#kit/keyboard";
 import { Scroll } from "#kit/Scroll";
 import { Sheet } from "#kit/Sheet";
 import { Heading, Text } from "#kit/Text";
@@ -214,6 +215,7 @@ const Troubled = (
         .contentContainerStyle({
           flexGrow: 1,
           justifyContent: "center",
+          paddingBottom: 24,
           paddingHorizontal: 0,
         })
         .children(
@@ -673,6 +675,7 @@ const Page = Native.component({
     const isComposing = sought === null && !sending && !model.waiting;
 
     return KeyboardAvoidingView(h, {
+      props: { offset: sheetTop(h.reads.app) },
       view: ({ root }) =>
         root(
           Sheet(h, {

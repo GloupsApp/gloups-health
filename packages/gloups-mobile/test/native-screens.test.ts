@@ -251,6 +251,19 @@ layer(TestHost.layer())("the tab bar", (it) => {
       })
   );
 
+  // iOS keeps what a screen reader first read of a tab, whatever its title
+  // becomes, unless the name is given to it.
+  it.effect("names each tab for the screen reader", () =>
+    Effect.gen(function* () {
+      const ios = (yield* tabs("ios")).first("RNSTabsScreenIOS");
+
+      expect(ios.props).toMatchObject({
+        tabBarItemAccessibilityLabel: "today",
+        title: "today",
+      });
+    })
+  );
+
   it.effect("sends Android's colours as numbers, and iOS none of them", () =>
     Effect.gen(function* () {
       const ios = (yield* tabs("ios")).first("RNSTabsScreenIOS");

@@ -305,6 +305,8 @@ export const Tabs = <Msg, R = never, RA = never>(
             icon: item.icon,
             screenKey: item.key,
             selectedIcon: item.selectedIcon,
+            // Without it, iOS goes on reading the title the tab first had.
+            tabBarItemAccessibilityLabel: item.title,
             tabBarItemTestID: `tab-${item.key}`,
             title: item.title,
           })

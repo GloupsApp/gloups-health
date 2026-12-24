@@ -2,6 +2,7 @@ import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import * as Native from "@effect/ui-native/Native";
+import type { NativeNode } from "@effect/ui-native/NativeHost";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedMe } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
@@ -104,8 +105,9 @@ const Message = UiSchema.TaggedEnum({
   PressedClose: {},
   KeyboardMoved: { height: Schema.NullOr(Schema.Finite) },
   /** What is said takes more room, or less. */
-  Grew: {},
-  Resized: {},
+  Grew: { height: Schema.Finite },
+  /** The keyboard takes room from the conversation, or gives it back. */
+  Resized: { height: Schema.Finite },
   Followed: {},
   Dragged: { toEnd: Schema.Boolean },
 });
@@ -118,28 +120,50 @@ const Model = Schema.Struct({
   following: Schema.Boolean,
   /** A move to the end is about to be made. */
   moving: Schema.Boolean,
+  /** How high all that is said is, in points. */
+  contentHeight: Schema.Finite,
 });
 type Model = typeof Model.Type;
 
 const Conversation = Native.ref("coach's conversation");
 
-/** Moves to the end, at most once every quarter of a second while words arrive. */
-const MoveToEnd = Command.make(
-  "CoachPage.moveToEnd",
-  { args: { gently: Schema.Boolean } },
-  Effect.fnUntraced(function* ({ gently }) {
-    if (gently) {
-      yield* Effect.sleep("250 millis");
-    }
+const inConversation = Effect.fnUntraced(function* (
+  move: (host: Native.Host["Service"], node: NativeNode) => void
+) {
+  const refs = yield* Renderer.Refs;
+  const host = yield* Native.Host;
+  const conversation = yield* refs.lookup(Conversation);
+  Option.map(conversation, (node) => {
+    move(host, node);
+  });
+});
 
-    const refs = yield* Renderer.Refs;
-    const host = yield* Native.Host;
-    const conversation = yield* refs.lookup(Conversation);
-    Option.map(conversation, (node) => {
-      host.scrollToEnd(node, gently);
+/** Moves to the end, at most once every quarter of a second while words arrive. */
+const MoveToEnd = Command.make("CoachPage.moveToEnd", {}, () =>
+  inConversation((host, node) => {
+    host.scrollToEnd(node, true);
+  }).pipe(Effect.delay("250 millis"), Effect.as(Message.Followed()))
+);
+
+/**
+ * Keeps the end in view while the conversation changes height. Native reaches
+ * the new height little by little, with the keyboard, and until then takes the
+ * old end for the end: so it is told where to go, and again once it is there,
+ * for Android stops at the old end.
+ */
+const MoveWithKeyboard = Command.make(
+  "CoachPage.moveWithKeyboard",
+  { args: { end: Schema.Finite, animated: Schema.Boolean }, mode: "switch" },
+  Effect.fnUntraced(function* ({ animated, end }) {
+    yield* inConversation((host, node) => {
+      host.scrollTo(node, 0, end, animated);
+    });
+    yield* Effect.sleep("300 millis");
+    yield* inConversation((host, node) => {
+      host.scrollToEnd(node, animated);
     });
 
-    return Message.Followed();
+    return Component.noop;
   })
 );
 
@@ -271,6 +295,7 @@ const CoachPageNoDeps = Native.component({
     const page = $.set({
       ...newTalk(ask),
       following: true,
+      contentHeight: 0,
       keyboard: null,
       moving: false,
     });
@@ -345,10 +370,13 @@ const CoachPageNoDeps = Native.component({
       $.evolve({
         errands: Arr.filter(({ mealId }) => mealId !== errand.mealId),
       }),
-    Grew: ($) =>
-      $.model.following && !$.model.moving
-        ? $.evolve({ moving: true }).run(MoveToEnd.make({ gently: true }))
-        : $.model,
+    Grew: ($, { height }) => {
+      const grown = $.evolve({ contentHeight: height });
+
+      return $.model.following && !$.model.moving
+        ? grown.evolve({ moving: true }).run(MoveToEnd.make({}))
+        : grown;
+    },
     Heard: ($) => {
       const { language } = $.reads.app;
       const { said, talk, unread } = hears({
@@ -536,8 +564,15 @@ const CoachPageNoDeps = Native.component({
           turns: turnsOf($.queries.thread),
         })
       ),
-    Resized: ($) =>
-      $.model.following ? $.run(MoveToEnd.make({ gently: false })) : $.model,
+    Resized: ($, { height }) =>
+      $.model.following
+        ? $.run(
+            MoveWithKeyboard.make({
+              animated: !$.reads.app.reduceMotion,
+              end: Math.max(0, $.model.contentHeight - height),
+            })
+          )
+        : $.model,
     Sent: ($, { errand }) => {
       const { commands, errands } = errandsOn({
         books: $.queries.books,
@@ -682,12 +717,13 @@ const CoachPageNoDeps = Native.component({
             paddingBottom: space.lg,
             paddingTop: space.sm,
           })
-          .on("contentSizeChange", () =>
-            turns.length === 0 ? undefined : Message.Grew()
+          .on("contentSizeChange", ({ height }) =>
+            turns.length === 0 ? undefined : Message.Grew({ height })
           )
-          // The keyboard takes room from the conversation: its end stays in view.
-          .on("layout", () =>
-            turns.length === 0 ? undefined : Message.Resized()
+          // iOS would stop at the end there is before the keyboard is up.
+          .prop("scrollToOverflowEnabled", true)
+          .on("layout", ({ layout: { height } }) =>
+            turns.length === 0 ? undefined : Message.Resized({ height })
           )
           .on("scrollBeginDrag", Message.Dragged({ toEnd: false }))
           .on("scrollEndDrag", (at) => Message.Dragged({ toEnd: isAtEnd(at) }))
