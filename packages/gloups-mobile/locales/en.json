@@ -1,7 +1,4 @@
 {
-  "android": {
-    "expo_notifications_fallback_channel_name": "Timers and reminders"
-  },
   "ios": {
     "NSCameraUsageDescription": "Gloups uses the camera to estimate your meals.",
     "NSPhotoLibraryUsageDescription": "Gloups opens your photo library for the meal photo you pick, and nothing else.",

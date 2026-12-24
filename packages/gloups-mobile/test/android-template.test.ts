@@ -11,7 +11,6 @@ import * as Str from "effect/String";
 import { compileModsAsync, type ConfigPlugin } from "expo/config-plugins";
 
 import app from "../app.json" with { type: "json" };
-import en from "../locales/en.json" with { type: "json" };
 import fr from "../locales/fr.json" with { type: "json" };
 
 const APPLICATION =
@@ -68,6 +67,9 @@ const generated = Effect.gen(function* () {
       gradle: fs.readFileString(
         path.join(projectRoot, "android/app/build.gradle")
       ),
+      strings: fs.readFileString(
+        path.join(projectRoot, "android/app/src/main/res/values/strings.xml")
+      ),
     },
     { concurrency: 1 }
   );
@@ -115,16 +117,18 @@ it.effect(
       const vendor = yield* path.fromFileUrl(
         new URL(import.meta.resolve("expo-notifications/package.json"))
       );
-      const strings = yield* fs.readFileString(
+      const theirs = yield* fs.readFileString(
         path.join(vendor, "../android/src/main/res/values/strings.xml")
       );
+      const { once } = yield* generated;
+      const [name, ...others] = Record.keys(fr.android);
 
-      // The vendor's own name for them is "Miscellaneous", in every language.
-      for (const { android } of [en, fr]) {
-        const [name, ...others] = Record.keys(android);
-
-        expect(others).toStrictEqual([]);
-        expect(strings).toContain(`<string name="${name}">`);
-      }
+      expect(others).toStrictEqual([]);
+      // Without the vendor's string of that name, ours names nothing.
+      expect(theirs).toContain(`<string name="${name}">`);
+      // Without a default, Android refuses the French one in a release.
+      expect(once.strings).toContain(
+        `<string name="${name}">Timers and reminders</string>`
+      );
     }).pipe(Effect.provide(NodeServices.layer))
 );
