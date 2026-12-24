@@ -6,10 +6,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Record from "effect/Record";
 import * as Str from "effect/String";
 import { compileModsAsync, type ConfigPlugin } from "expo/config-plugins";
 
 import app from "../app.json" with { type: "json" };
+import en from "../locales/en.json" with { type: "json" };
+import fr from "../locales/fr.json" with { type: "json" };
 
 const APPLICATION =
   "android/app/src/main/java/com/helloworld/MainApplication.kt";
@@ -101,4 +104,27 @@ it.effect("a second prebuild changes nothing", () =>
 
     expect(twice).toStrictEqual(once);
   })
+);
+
+it.effect(
+  "the system's settings name our notifications in both languages",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const vendor = yield* path.fromFileUrl(
+        new URL(import.meta.resolve("expo-notifications/package.json"))
+      );
+      const strings = yield* fs.readFileString(
+        path.join(vendor, "../android/src/main/res/values/strings.xml")
+      );
+
+      // The vendor's own name for them is "Miscellaneous", in every language.
+      for (const { android } of [en, fr]) {
+        const [name, ...others] = Record.keys(android);
+
+        expect(others).toStrictEqual([]);
+        expect(strings).toContain(`<string name="${name}">`);
+      }
+    }).pipe(Effect.provide(NodeServices.layer))
 );
