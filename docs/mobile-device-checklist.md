@@ -46,6 +46,10 @@ and in French.
       whether "Open settings" leads to what Gloups may read in Health.
 - [ ] After Finish in the set-up, and after another goal is saved in the profile,
       Today never shows a goal but the new one, on a slow network too.
+- [ ] While either is being saved, on a slow network, pick another goal: the page
+      stays, with that goal still to be saved. Cancel in the profile, a few
+      seconds after Save, asks nothing. With the network cut right after Finish,
+      Today says that there is no connection, and offers to try again.
 - [ ] Delete the app and install it again, minutes after the consent. No message
       says that the privacy policy changed.
 - [ ] With the phone in English and on 24 hours, the reminders card and the
