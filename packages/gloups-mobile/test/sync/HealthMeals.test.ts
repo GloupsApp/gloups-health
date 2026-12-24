@@ -220,6 +220,39 @@ layer(Storage.layerMemory, { buildPerTest: true })(
       })
     );
 
+    it.effect(
+      "go though another build wrote them, once their day says so",
+      () =>
+        Effect.gen(function* () {
+          yield* connect;
+          const { done, held, refusals, store } = slowHealth();
+          held.set("old", {
+            id: "old",
+            eatenAt: now,
+            kcal: 400,
+            proteinG: 3,
+            carbG: 28,
+            fatG: 0,
+          });
+          yield* Effect.gen(function* () {
+            const { mirror, suspect } = yield* HealthMeals;
+            yield* suspect(monday, "old");
+            yield* suspect(monday, "old");
+            expect(done()).toStrictEqual([]);
+            refusals.left = 1;
+            yield* mirror(monday, day({}));
+            expect(held.size).toBe(1);
+          }).pipe(
+            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+          );
+
+          yield* HealthMeals.use(({ mirror }) => mirror(monday, day({}))).pipe(
+            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+          );
+          expect(held.size).toBe(0);
+        })
+    );
+
     it.effect("are not written where Health is not wanted", () =>
       Effect.gen(function* () {
         const { done, store } = slowHealth();

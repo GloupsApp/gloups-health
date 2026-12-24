@@ -13,6 +13,7 @@ import * as FiberMap from "effect/FiberMap";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -69,13 +70,20 @@ const touched = ({ entries }: OutboxState): DayId[] =>
     )
   );
 
+/** The meals the person took off a day on this phone. */
+const removed = ({ entries }: OutboxState) =>
+  Arr.filter(
+    Arr.map(entries, ({ draft }) => draft.write),
+    (write) => Predicate.isTagged(write, "RemoveMeal")
+  );
+
 /**
  * Keeps in Health the meals of today, and of each day this phone wrote to since
  * it started: those are the meals that change.
  */
 const mirroring = Effect.fnUntraced(function* (person: PersonId) {
   const outbox = yield* Outbox;
-  const { mirror } = yield* HealthMeals;
+  const { mirror, suspect } = yield* HealthMeals;
   const followed = yield* FiberMap.make<DayId>();
 
   const follow = (day: DayId) =>
@@ -93,9 +101,21 @@ const mirroring = Effect.fnUntraced(function* (person: PersonId) {
       )
     );
 
+  // Before the day it was on is followed, which finds it gone.
+  const written = outbox.changes.pipe(
+    Stream.tap((state) =>
+      Effect.forEach(
+        removed(state),
+        ({ day, mealId }) => suspect(day, mealId),
+        { concurrency: 1, discard: true }
+      )
+    ),
+    Stream.map(touched)
+  );
+
   yield* today.pipe(
     Stream.map((date) => [dayOf(person, date)]),
-    Stream.merge(Stream.map(outbox.changes, touched)),
+    Stream.merge(written),
     Stream.runForEach(
       Effect.forEach(
         (day) =>

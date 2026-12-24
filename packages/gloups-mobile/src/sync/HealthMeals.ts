@@ -27,7 +27,7 @@ const Written = Schema.Record(
   Schema.Struct({
     /** The day it was on. */
     on: Schema.String,
-    /** Null when a write failed half way: Health may hold a part of it. */
+    /** Null when Health may hold it, or a part of it, and with what figures is not known. */
     figures: Schema.Finite.pipe(Schema.Array, Schema.NullOr),
   })
 );
@@ -70,6 +70,12 @@ export class HealthMeals extends Context.Service<
      * still waits on the phone.
      */
     readonly mirror: (day: DayId, state: DayState) => Effect.Effect<void>;
+    /**
+     * Has `mirror` take out this meal once its day no longer has it, though
+     * nothing here remembers it: an earlier build may have written it, or this
+     * one before the person signed out.
+     */
+    readonly suspect: (day: DayId, id: string) => Effect.Effect<void>;
     /** Writes a weigh-in typed in Gloups, at the instant the journal keeps. */
     readonly writeWeight: (reading: WeightReading) => Effect.Effect<void>;
   }
@@ -123,6 +129,14 @@ export class HealthMeals extends Context.Service<
             Effect.ignore
           );
 
+        const remember = Effect.suspend(() =>
+          Schema.encodeEffect(Stored)(written)
+        ).pipe(
+          Effect.flatMap((json) => own.set(KEY, json)),
+          // At worst the next launch writes them again.
+          Effect.ignore
+        );
+
         // One day at a time: a write takes a meal out, then puts it back.
         const turn = yield* Semaphore.make(1);
 
@@ -157,19 +171,29 @@ export class HealthMeals extends Context.Service<
             });
 
             if (written !== before) {
-              yield* Schema.encodeEffect(Stored)(written).pipe(
-                Effect.flatMap((json) => own.set(KEY, json)),
-                // At worst the next launch writes them again.
-                Effect.ignore
-              );
+              yield* remember;
             }
           },
           // Native ends a write whoever waits for it: so does what remembers it.
           (work) => turn.withPermit(Effect.uninterruptible(work))
         );
 
+        const suspect = Effect.fn("HealthMeals.suspect")(
+          function* (day: DayId, id: string) {
+            if (!Rec.has(written, id) && (yield* wants("writeMeals"))) {
+              written = Rec.set(written, id, {
+                on: dateOf(day),
+                figures: null,
+              });
+              yield* remember;
+            }
+          },
+          (work) => turn.withPermit(Effect.uninterruptible(work))
+        );
+
         return HealthMeals.of({
           mirror,
+          suspect,
           writeWeight: Effect.fn("HealthMeals.writeWeight")(function* (
             reading: WeightReading
           ) {

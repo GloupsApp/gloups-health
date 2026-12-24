@@ -6,6 +6,7 @@ import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
+import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
 import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
@@ -190,6 +191,40 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
             130
           );
         }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("Health lets go of a meal removed here, whoever wrote it", () =>
+      Effect.gen(function* () {
+        const { launch, meals, network } = yield* signedIn;
+        const day = dayOf(sam, "2026-12-14");
+        const eatenAt = now - 7 * DAY_MS;
+        // An earlier build wrote them, and this one was not told.
+        for (const mealId of ["old", "kept"]) {
+          yield* elsewhere({ mealId, day, eatenAt });
+          meals.set(mealId, {
+            id: mealId,
+            eatenAt,
+            kcal: 130,
+            proteinG: 3,
+            carbG: 28,
+            fatG: 0,
+          });
+        }
+
+        yield* Effect.gen(function* () {
+          const { add } = yield* Outbox;
+          network.up = false;
+          yield* add({ write: RemoveMeal.make({ day, mealId: "old" }) }, "c-1");
+          yield* aMoment;
+          expect(meals.size).toBe(2);
+        }).pipe(Effect.provide(launch()));
+
+        network.up = true;
+        yield* eventually(
+          Effect.sync(() => [...meals.keys()]),
+          ["kept"]
+        ).pipe(Effect.provide(launch()));
       })
     );
 
