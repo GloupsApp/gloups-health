@@ -1,0 +1,247 @@
+{
+  "source": "Nutrition5k, Google Research, https://github.com/google-research-datasets/Nutrition5k",
+  "license": "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/",
+  "note": "Overhead photos (640x480) from a US cafeteria; values computed from ingredients weighed on the plate.",
+  "cases": [
+    {
+      "id": "dish_1561574848",
+      "kcal": 182.3,
+      "proteinG": 18.1,
+      "carbG": 4.8,
+      "fatG": 10.2,
+      "massG": 155
+    },
+    {
+      "id": "dish_1562876531",
+      "kcal": 66.1,
+      "proteinG": 8.4,
+      "carbG": 3.1,
+      "fatG": 2.4,
+      "massG": 85
+    },
+    {
+      "id": "dish_1559846688",
+      "kcal": 82.8,
+      "proteinG": 1.3,
+      "carbG": 3.1,
+      "fatG": 7.8,
+      "massG": 73
+    },
+    {
+      "id": "dish_1563208459",
+      "kcal": 186.5,
+      "proteinG": 6.9,
+      "carbG": 22.5,
+      "fatG": 8,
+      "massG": 161
+    },
+    {
+      "id": "dish_1567007848",
+      "kcal": 100.3,
+      "proteinG": 1.7,
+      "carbG": 24.8,
+      "fatG": 0.6,
+      "massG": 243
+    },
+    {
+      "id": "dish_1559233756",
+      "kcal": 189.9,
+      "proteinG": 6.1,
+      "carbG": 30.4,
+      "fatG": 5.2,
+      "massG": 222
+    },
+    {
+      "id": "dish_1561148042",
+      "kcal": 370.8,
+      "proteinG": 22.7,
+      "carbG": 25.6,
+      "fatG": 20,
+      "massG": 245
+    },
+    {
+      "id": "dish_1563996509",
+      "kcal": 365.2,
+      "proteinG": 32.8,
+      "carbG": 19.3,
+      "fatG": 17.9,
+      "massG": 316
+    },
+    {
+      "id": "dish_1562700593",
+      "kcal": 385.8,
+      "proteinG": 37,
+      "carbG": 18.6,
+      "fatG": 29.8,
+      "massG": 384
+    },
+    {
+      "id": "dish_1562099157",
+      "kcal": 277.5,
+      "proteinG": 18.1,
+      "carbG": 19.9,
+      "fatG": 14.1,
+      "massG": 207
+    },
+    {
+      "id": "dish_1565638599",
+      "kcal": 368.7,
+      "proteinG": 32.9,
+      "carbG": 23.1,
+      "fatG": 15.8,
+      "massG": 279
+    },
+    {
+      "id": "dish_1560526552",
+      "kcal": 359.2,
+      "proteinG": 14.6,
+      "carbG": 28,
+      "fatG": 21.8,
+      "massG": 319
+    },
+    {
+      "id": "dish_1560975628",
+      "kcal": 348.3,
+      "proteinG": 27.6,
+      "carbG": 32.4,
+      "fatG": 12.5,
+      "massG": 296
+    },
+    {
+      "id": "dish_1565034681",
+      "kcal": 323.6,
+      "proteinG": 10.4,
+      "carbG": 29.2,
+      "fatG": 18.9,
+      "massG": 185
+    },
+    {
+      "id": "dish_1561662216",
+      "kcal": 300.8,
+      "proteinG": 18.6,
+      "carbG": 28.2,
+      "fatG": 12.4,
+      "massG": 193
+    },
+    {
+      "id": "dish_1562703447",
+      "kcal": 384.4,
+      "proteinG": 18.5,
+      "carbG": 37.7,
+      "fatG": 18,
+      "massG": 259
+    },
+    {
+      "id": "dish_1563565508",
+      "kcal": 403.9,
+      "proteinG": 26.3,
+      "carbG": 32,
+      "fatG": 24.8,
+      "massG": 387
+    },
+    {
+      "id": "dish_1563221157",
+      "kcal": 418.2,
+      "proteinG": 33.8,
+      "carbG": 24,
+      "fatG": 21.5,
+      "massG": 352
+    },
+    {
+      "id": "dish_1565898432",
+      "kcal": 450.2,
+      "proteinG": 40.7,
+      "carbG": 11.6,
+      "fatG": 25.8,
+      "massG": 282
+    },
+    {
+      "id": "dish_1560368570",
+      "kcal": 555.9,
+      "proteinG": 46.5,
+      "carbG": 27.1,
+      "fatG": 39.2,
+      "massG": 452
+    },
+    {
+      "id": "dish_1564689219",
+      "kcal": 506.8,
+      "proteinG": 27.2,
+      "carbG": 44.7,
+      "fatG": 28.1,
+      "massG": 474
+    },
+    {
+      "id": "dish_1560801041",
+      "kcal": 432.2,
+      "proteinG": 25.7,
+      "carbG": 63.2,
+      "fatG": 10.7,
+      "massG": 292
+    },
+    {
+      "id": "dish_1564773976",
+      "kcal": 516.1,
+      "proteinG": 52.7,
+      "carbG": 26.4,
+      "fatG": 22.1,
+      "massG": 463
+    },
+    {
+      "id": "dish_1560801883",
+      "kcal": 512.1,
+      "proteinG": 42.6,
+      "carbG": 34.6,
+      "fatG": 22.1,
+      "massG": 315
+    },
+    {
+      "id": "dish_1565898230",
+      "kcal": 780.2,
+      "proteinG": 73.9,
+      "carbG": 19.7,
+      "fatG": 42.7,
+      "massG": 500
+    },
+    {
+      "id": "dish_1563998513",
+      "kcal": 757.5,
+      "proteinG": 54.2,
+      "carbG": 51.6,
+      "fatG": 38.7,
+      "massG": 599
+    },
+    {
+      "id": "dish_1562790855",
+      "kcal": 739.4,
+      "proteinG": 78.4,
+      "carbG": 23.8,
+      "fatG": 67.9,
+      "massG": 507
+    },
+    {
+      "id": "dish_1562618000",
+      "kcal": 686,
+      "proteinG": 59.2,
+      "carbG": 30.8,
+      "fatG": 36.1,
+      "massG": 448
+    },
+    {
+      "id": "dish_1566502573",
+      "kcal": 821.5,
+      "proteinG": 51.2,
+      "carbG": 60.7,
+      "fatG": 43.2,
+      "massG": 487
+    },
+    {
+      "id": "dish_1566414412",
+      "kcal": 920.1,
+      "proteinG": 85.3,
+      "carbG": 57.1,
+      "fatG": 37.8,
+      "massG": 658
+    }
+  ]
+}

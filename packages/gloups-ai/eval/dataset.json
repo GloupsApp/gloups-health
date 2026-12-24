@@ -1,0 +1,25 @@
+{
+  "note": "Reference values are cross-checked against CIQUAL portions. They are estimates of a typical serving, not laboratory measurements: the point is to track whether the model drifts, not to certify a ground truth.",
+  "cases": [
+    { "id": "croissant-cafe", "text": "un croissant et un café noir", "hour": 8, "kcal": 250, "proteinG": 5, "carbG": 26, "fatG": 14 },
+    { "id": "porridge-banane", "text": "un bol de porridge avec une banane et du beurre de cacahuète", "hour": 8, "kcal": 480, "proteinG": 15, "carbG": 62, "fatG": 18 },
+    { "id": "tartines-beurre", "text": "deux tartines de pain complet avec du beurre et de la confiture", "hour": 8, "kcal": 330, "proteinG": 8, "carbG": 48, "fatG": 12 },
+    { "id": "oeufs-plat", "text": "deux oeufs sur le plat et une tranche de pain", "hour": 9, "kcal": 300, "proteinG": 17, "carbG": 15, "fatG": 19 },
+    { "id": "salade-cesar", "text": "une salade César avec du poulet", "hour": 13, "kcal": 550, "proteinG": 35, "carbG": 20, "fatG": 36 },
+    { "id": "poke-saumon", "text": "un poke bowl saumon avocat riz", "hour": 13, "kcal": 620, "proteinG": 32, "carbG": 60, "fatG": 27 },
+    { "id": "sandwich-jambon", "text": "un sandwich jambon beurre", "hour": 12, "kcal": 430, "proteinG": 20, "carbG": 50, "fatG": 16 },
+    { "id": "pates-bolo", "text": "une assiette de pâtes bolognaise", "hour": 13, "kcal": 620, "proteinG": 28, "carbG": 78, "fatG": 20 },
+    { "id": "steak-frites", "text": "un steak frites", "hour": 13, "kcal": 780, "proteinG": 40, "carbG": 55, "fatG": 42 },
+    { "id": "quiche-lorraine", "text": "une part de quiche lorraine avec une salade verte", "hour": 13, "kcal": 480, "proteinG": 17, "carbG": 30, "fatG": 31 },
+    { "id": "sushi-12", "text": "douze sushis saumon et concombre", "hour": 20, "kcal": 480, "proteinG": 24, "carbG": 72, "fatG": 9 },
+    { "id": "pizza-margherita", "text": "une pizza margherita entière", "hour": 20, "kcal": 850, "proteinG": 35, "carbG": 105, "fatG": 30 },
+    { "id": "poulet-riz", "text": "du poulet grillé avec du riz et des légumes", "hour": 20, "kcal": 560, "proteinG": 42, "carbG": 60, "fatG": 12 },
+    { "id": "soupe-pain", "text": "un bol de soupe de légumes et deux tranches de pain", "hour": 20, "kcal": 280, "proteinG": 9, "carbG": 48, "fatG": 5 },
+    { "id": "saumon-vapeur", "text": "un pavé de saumon vapeur avec des brocolis", "hour": 20, "kcal": 400, "proteinG": 38, "carbG": 8, "fatG": 24 },
+    { "id": "yaourt-miel", "text": "un yaourt nature avec du miel", "hour": 16, "kcal": 130, "proteinG": 6, "carbG": 20, "fatG": 3 },
+    { "id": "pomme", "text": "une pomme", "hour": 16, "kcal": 80, "proteinG": 0.4, "carbG": 19, "fatG": 0.3 },
+    { "id": "carre-chocolat", "text": "trois carrés de chocolat noir", "hour": 16, "kcal": 90, "proteinG": 1, "carbG": 7, "fatG": 6 },
+    { "id": "biere-cacahuetes", "text": "une pinte de bière et une poignée de cacahuètes", "hour": 19, "kcal": 400, "proteinG": 9, "carbG": 26, "fatG": 24 },
+    { "id": "verre-vin", "text": "deux verres de vin rouge", "hour": 20, "kcal": 200, "proteinG": 0, "carbG": 5, "fatG": 0 }
+  ]
+}
