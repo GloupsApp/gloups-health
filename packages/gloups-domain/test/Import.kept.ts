@@ -232,6 +232,15 @@ export const rows = {
       requestId: 'send-1',
       createdAt: '2026-12-10T12:00:00.000Z',
     },
+    // Scanned: the old server wrote the ethanol of a drink on its line, and none on its meal.
+    {
+      ...meal({ id: 'beer', eatenAt: '2026-12-09T18:00:00.000Z', totalKcal: 142 }),
+      mealType: 'snack',
+      source: 'barcode',
+      model: null,
+      kcalLow: 142,
+      kcalHigh: 142,
+    },
     { ...meal({ id: 'evening', eatenAt: '2026-12-09T19:10:00.000Z', totalKcal: 410 }), mealType: 'dinner', source: 'voice' },
     // From before there were limits: long names, no calories, and a range as wide as the meal.
     {
@@ -260,6 +269,7 @@ export const rows = {
       // Written before ethanol was counted apart.
       alternatives: [{ name: 'Beurre', kcal: 220, proteinG: 0.2, carbG: 0, fatG: 24, fiberG: 0 }],
     },
+    { ...line({ id: 'beer-1', mealId: 'beer', position: 0, kcal: 142 }), quantity: 330, grams: 330, alcoholG: 12.5 },
     // Read as none for as long as anyone remembers.
     { ...line({ id: 'evening-1', mealId: 'evening', position: 0, kcal: 410 }), alternatives: ['Beurre'] },
     {
@@ -351,6 +361,8 @@ export const rows = {
       batchId: 'b-2',
       note: 'Au frigo. 3 min au micro-ondes.',
     },
+    // Its meal was removed later, and the old server never took its name off the plan.
+    { ...plan, id: 'pl-0', date: day('2026-12-08'), mealType: 'lunch', title: 'Soupe', totalKcal: 320, doneMealId: 'removed' },
     { ...plan, id: 'pl-3', date: day('2026-12-11'), mealType: 'snack', title: 'Pomme', totalKcal: 80 },
   ],
   shoppingItem: [

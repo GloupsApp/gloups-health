@@ -286,12 +286,12 @@ describe('the shopping list', () => {
   );
 });
 
-describe('the words of a model', () => {
-  it('are cut to what the commands accept', () => {
+describe('what a model says', () => {
+  it('is cut to what the commands accept', () => {
     const long = Str.repeat('x', 5_000);
     const said = { name: long, quantity: long, alternative: long };
     const plan = fittedPlan({
-      ...planOf({ title: long, totalKcal: 500 }),
+      ...planOf({ title: long, totalKcal: 1e12, proteinG: 1e308, carbG: 1e308, fatG: 1e308, fiberG: 1e308 }),
       ingredients: Arr.makeBy(120, () => said),
       steps: Arr.makeBy(120, () => long),
       description: long,
@@ -302,7 +302,7 @@ describe('the words of a model', () => {
     expect(() => StockUp.make({ ...cod, lines })).not.toThrow();
   });
 
-  it('say nothing of a dish whose name comes to nothing', () => {
+  it('names no dish whose name comes to nothing', () => {
     const [bought] = fittedLines([{ ...line('Rice'), usedFor: '' }]);
     expect(bought?.usedFor).toBeNull();
   });
