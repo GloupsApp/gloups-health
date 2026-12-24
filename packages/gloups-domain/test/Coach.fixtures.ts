@@ -101,8 +101,7 @@ export const scripted = ({ reader = {}, voice = says(answered({ text: 'Oui.' }))
     Layer.succeed(MealReader, MealReader.of({ ...silent, ...reader })),
   );
 
-/** All the model needs but `AnsweringCoach`, whose deadline a test chooses. */
-export const besides = Layer.mergeAll(
+const besidesSagas = Layer.mergeAll(
   MeLive,
   DaySheetLive,
   MonthBookLive,
@@ -111,12 +110,17 @@ export const besides = Layer.mergeAll(
   ConversationLive,
   SettlingTurnLive,
   ClearingThreadLive,
-  ForgetTurnsLive,
 );
+/** All the model needs but `AnsweringCoach`, whose deadline a test chooses. */
+export const besides = Layer.merge(besidesSagas, ForgetTurnsLive);
 
-export const coach = (script: Script = {}) =>
+interface Told extends Script {
+  readonly forgetTurns?: typeof ForgetTurnsLive;
+}
+
+export const coach = ({ forgetTurns = ForgetTurnsLive, ...script }: Told = {}) =>
   Story.make(Coaching, {
-    layer: Layer.merge(besides, AnsweringCoachLive).pipe(Layer.provide(scripted(script))),
+    layer: Layer.mergeAll(besidesSagas, forgetTurns, AnsweringCoachLive).pipe(Layer.provide(scripted(script))),
     stub: [PhotoStore],
   });
 

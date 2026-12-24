@@ -2,6 +2,7 @@ import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
 import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as Str from 'effect/String';
@@ -29,9 +30,10 @@ import { EndTurn, TurnEnded } from '../src/Coach/EndTurn.command.ts';
 import { ExpireTurn } from '../src/Coach/ExpireTurn.command.ts';
 import { FailTurn, TurnFailed } from '../src/Coach/FailTurn.command.ts';
 import { FinishTurn } from '../src/Coach/FinishTurn.command.ts';
-import { ForgetTurns } from '../src/Coach/ForgetTurns.saga.ts';
+import { ForgetTurns, ForgetTurnsLive } from '../src/Coach/ForgetTurns.saga.ts';
 import { AnswerRestarted, RestartAnswer } from '../src/Coach/RestartAnswer.command.ts';
 import { LeverSet } from '../src/Coach/SetLever.command.ts';
+import { TurnsStruck } from '../src/Coach/StrikeTurns.command.ts';
 import { isTurnId, turnOf } from '../src/Coach/Turn.id.ts';
 import { TurnClosed } from '../src/Coach/TurnClosed.rejection.ts';
 import { TurnOpen } from '../src/Coach/TurnOpen.rejection.ts';
@@ -60,7 +62,7 @@ import {
   wentBy,
   wrote,
 } from './Coach.fixtures.ts';
-import { alex, asAlex, asSam, noon, sam } from './Day.fixtures.ts';
+import { alex, asAlex, asSam, noon, onStoryTime, sam } from './Day.fixtures.ts';
 import { eaten } from './Journal.fixtures.ts';
 
 const turn = CoachTurn.ref(one);
@@ -436,14 +438,14 @@ describe('ClearThread', () => {
       Story.given(account, reserved(two), reserved(one)),
       Story.given(thread, ...wentBy(two), TurnOpened.make({ turn: one }), LeverSet.make({ lever })),
       Story.when(ClearThread.make({ person: sam })),
-      Story.then(thread, ThreadCleared.make({ turns: [one, two] })),
+      Story.then(thread, ThreadCleared.make({ turns: [one, two] }), TurnsStruck.make({ turns: [one, two] })),
       Story.saga(ForgetTurns, 'sam.5', { _tag: 'Completed', result: undefined }),
       Story.state(turn, { _tag: 'New' }),
       Story.state(next, { _tag: 'New' }),
       Story.view(CoachTurnSheet, turn, Story.none),
       Story.view(CoachTurnSheet, next, Story.none),
       Story.view(Conversation, sam, { turns: [], lever }),
-      Story.state(thread, { turns: [], open: null, lever }),
+      Story.state(thread, { turns: [], forgetting: [], open: null, lever }),
       // The next question starts from nothing.
       ask(turnOf(sam, 'three')),
       Story.then(CoachTurn.ref('sam.three'), asked(), began(), said({ text: 'Oui.' })),
@@ -451,6 +453,34 @@ describe('ClearThread', () => {
       Story.then(thread, ...wentBy(turnOf(sam, 'three'))),
     ),
   );
+
+  it.effect('keeps the turns it could not delete within reach, and tries again until they are gone', () => {
+    let refusals = 1;
+    const away = Layer.effect(
+      CoachTurn,
+      CoachTurn.useSync((turns) => ({
+        ...turns,
+        rewrite: (...args: Parameters<typeof turns.rewrite>) =>
+          Effect.suspend(() => (refusals-- > 0 ? Effect.die('out of reach') : turns.rewrite(...args))),
+      })),
+    );
+    return coach({ forgetTurns: ForgetTurnsLive.pipe(Layer.provide(away)) })(
+      ...start,
+      Story.given(turn, asked(), said({ text: 'Oui.' })),
+      Story.given(next, asked(), said({ text: 'Oui.' })),
+      Story.given(thread, ...wentBy(two), ...wentBy(one)),
+      Story.when(ClearThread.make({ person: sam })),
+      Story.then(thread, ThreadCleared.make({ turns: [one, two] })),
+      Story.saga(ForgetTurns, 'sam.5', { _tag: 'Running' }),
+      Story.state(thread, { turns: [], forgetting: [one, two] }),
+      Story.advance('1 second'),
+      Story.saga(ForgetTurns, 'sam.5', { _tag: 'Completed', result: undefined }),
+      Story.state(turn, { _tag: 'New' }),
+      Story.state(next, { _tag: 'New' }),
+      Story.then(thread, TurnsStruck.make({ turns: [one, two] })),
+      Story.state(thread, { forgetting: [] }),
+    ).pipe(onStoryTime);
+  });
 
   it.effect('leaves the thread to the question asked since, when the end of a forgotten turn comes late', () =>
     coach()(
@@ -476,7 +506,7 @@ describe('ClearThread', () => {
       Story.given(account, reserved(one)),
       Story.given(thread, TurnOpened.make({ turn: one })),
       Story.when(ClearThread.make({ person: sam })),
-      Story.then(thread, ThreadCleared.make({ turns: [one] })),
+      Story.then(thread, ThreadCleared.make({ turns: [one] }), TurnsStruck.make({ turns: [one] })),
       Story.then(account, QuestionReturned.make({ runId: one })),
       Story.state(turn, { _tag: 'New' }),
     ),

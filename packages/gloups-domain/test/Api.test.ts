@@ -125,6 +125,7 @@ describe('what the Api serves', () => {
         'FailTurn',
         'ExpireTurn',
         'EndTurn',
+        'StrikeTurns',
         'ReserveCoachAnalysis',
         'KeepCoachGesture',
         'SetLever',

@@ -39,8 +39,13 @@ A package whose tests host the whole model takes its outside systems from
 - **A view's key comes from the event or its source, never from its time.** A
   caller that waits for a write is given the wrong key, and waits in vain.
 - **A new aggregate needs a rewrite in `src/Erasure/Forget.rewrite.ts`** and its
-  place in `ForgetPerson`: `test/Erasure.story.test.ts` fails without both. A
-  new Day event that can begin a day goes in `Shelf`, where an erasure looks.
+  place in `ForgetPerson`: `test/Erasure.story.test.ts` fails without both, and
+  without a line for each new view. A new Day event that can begin a day goes in
+  `Shelf`, where an erasure looks.
+- **What is out of sight must stay findable until it is deleted.** A saga that
+  deletes takes each step with `untilDone`, and the aggregate keeps the ids
+  until then, as `CoachThread.forgetting` does. A policy that writes from its
+  event alone first reads its source: an erasure may have come before it.
 - **`GloupsApi` serves only what it names**, and a command only the server sends
   is never named there.
 - **Shapes in `rules/` set no limits**, because events are kept for ever and

@@ -1,5 +1,8 @@
 import * as Domain from '@alchemy.run/domain';
 import { Story } from '@alchemy.run/domain/Story';
+import * as Duration from 'effect/Duration';
+import * as Effect from 'effect/Effect';
+import { DurableClock } from 'effect/workflow';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
 import { CurrentPerson } from '../src/CurrentPerson.context.ts';
@@ -22,6 +25,9 @@ export class Days extends Domain.Model('Days', {
 }) {}
 
 export const story = Story.make(Days, { layer: DaySheetLive });
+
+/** A saga waits on the durable clock, which is the story's from here: on a host it always is. */
+export const onStoryTime = Effect.provideService(DurableClock.InMemoryThreshold, Duration.zero);
 
 export const sam = PersonId.make('sam');
 export const alex = PersonId.make('alex');
