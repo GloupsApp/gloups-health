@@ -7,6 +7,8 @@ import type { Written } from "@gloups/domain/Ai/Written";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Gloups, GloupsHandlers } from "@gloups/domain/Gloups.model";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
+import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
+import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import type { BatchPlan, BatchRecipe } from "@gloups/domain/rules/batch";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
@@ -93,3 +95,97 @@ export const part = <Part>(said: Part) =>
   ({ _tag: "Part", part: said }) as const;
 export const done = <Whole>(value: Whole) =>
   ({ _tag: "Done", model: "a-model", value }) as const;
+
+const dish: BatchRecipe = {
+  appliances: ["hob"],
+  carbG: 60,
+  fatG: 12,
+  fiberG: 14,
+  finish: null,
+  freezes: true,
+  mealType: "lunch",
+  portions: 6,
+  proteinG: 28,
+  reheat: "3 min in the microwave",
+  title: "Chili",
+  totalKcal: 560,
+  why: "Smoky and slow",
+};
+
+export const chili = dish;
+export const chicken: BatchRecipe = {
+  ...dish,
+  finish: "Add the parsley",
+  freezes: false,
+  mealType: "dinner",
+  title: "Roast chicken",
+};
+
+/** A chili for the lunches and a chicken for the dinners. */
+export const dishes: BatchPlan = {
+  recipes: [chili, chicken],
+  shopping: [
+    { alternative: null, name: "Red beans", quantity: "2", recipes: [0] },
+    { alternative: "turkey", name: "Chicken", quantity: "300 g", recipes: [1] },
+    { alternative: null, name: "Onions", quantity: "3", recipes: [0, 1] },
+  ],
+  steps: [
+    {
+      appliance: "oven",
+      minutes: 40,
+      passive: true,
+      recipe: 1,
+      text: "Roast the chicken",
+    },
+    {
+      appliance: "hob",
+      minutes: 10,
+      passive: false,
+      recipe: 0,
+      text: "Brown the onions",
+    },
+  ],
+};
+
+/** One dish to take the place of the chili. */
+export const curry: BatchPlan = {
+  recipes: [{ ...chili, title: "Chickpea curry" }],
+  shopping: [
+    { alternative: null, name: "Chickpeas", quantity: "400 g", recipes: [0] },
+  ],
+  steps: [
+    {
+      appliance: "hob",
+      minutes: 20,
+      passive: true,
+      recipe: 0,
+      text: "Simmer the curry",
+    },
+  ],
+};
+
+/** Lunches and dinners of the three days from a Tuesday of cooking, and one box too far for the fridge. */
+export const request = {
+  cookDate: "2026-12-22",
+  inBox: false,
+  people: 2,
+  slots: [
+    { date: "2026-12-22", mealType: "lunch" },
+    { date: "2026-12-22", mealType: "dinner" },
+    { date: "2026-12-23", mealType: "lunch" },
+    { date: "2026-12-26", mealType: "dinner" },
+    { date: "2026-12-27", mealType: "lunch" },
+  ],
+} as const;
+
+/** Asks for that session, as the week page does. */
+export const askForBatch = GloupsApi.Client.use((api) =>
+  api.AskKitchen(
+    AskKitchen.make({
+      language: "en",
+      run: KitchenRunId.make(`${sam}.batch-1`),
+      wish: { _tag: "Batch", ...request },
+    }),
+    { commandId: "batch-1" }
+  )
+);
