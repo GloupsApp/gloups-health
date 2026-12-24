@@ -99,11 +99,12 @@ const Fold = (
       })
       .children(
         Icon({ color: color.inkSecondary, name: icon, size: 20 }),
-        Text(h, "body")
-          .prop("numberOfLines", 1)
-          .style({ flex: 1 })
-          .children(label),
-        value !== "" && Text(h, "body", "inkSecondary").children(value),
+        Text(h, "body").style({ flex: 1 }).children(label),
+        // Large text goes to the name first.
+        value !== "" &&
+          Text(h, "body", "inkSecondary")
+            .prop("maxFontSizeMultiplier", 1.4)
+            .children(value),
         h.view
           .style({ transform: [{ rotate: open ? "90deg" : "0deg" }] })
           .children(
