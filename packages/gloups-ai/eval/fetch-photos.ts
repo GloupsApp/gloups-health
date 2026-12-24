@@ -1,6 +1,6 @@
 /**
  * Downloads the overhead photo of every dish of photo-dataset.json that is not
- * on disk yet, 25 MB in all:
+ * on disk yet, 13 MB in all:
  *
  *   bun eval/fetch-photos.ts
  */
