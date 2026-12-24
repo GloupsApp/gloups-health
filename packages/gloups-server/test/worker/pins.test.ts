@@ -1,38 +1,21 @@
 import { describe, expect, it } from 'bun:test';
-import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Test from '@alchemy.run/test/Bun';
 import * as Alchemy from 'alchemy';
-import type { ResourceBinding, ResourceLike } from 'alchemy';
 import { tryFindProviderRegistrationByType } from 'alchemy/Provider';
 import type { StackServices } from 'alchemy/Stack';
-import { PlatformServices } from 'alchemy/Util/PlatformServices';
-import { Array as Arr, Cause, type Config, Effect, Exit, type Layer, Option, Record as Rec, type Scope, String as Str } from 'effect';
-import { FetchHttpClient } from 'effect/http';
-import { configured, SECRETS } from '../stack.ts';
+import { Array as Arr, Cause, type Config, Effect, Exit, type Layer, Option, Record as Rec, String as Str } from 'effect';
+import { type Declaration, declaredBy } from '../stack.ts';
 
 /** The root's stack, which lives outside this package. Declaring it calls no provider. */
 const {
   gloups,
   providers,
 }: {
-  readonly gloups: Effect.Effect<unknown, Config.ConfigError, Scope.Scope>;
+  readonly gloups: Declaration;
   readonly providers: Layer.Layer<never, never, StackServices>;
 } = await import(new URL('../../../../alchemy.run.ts', import.meta.url).pathname);
 
-/** All that a stage declares, by logical id. */
-const declared = (stage: string, env: Readonly<Record<string, string>> = {}) => {
-  const resources: Record<string, ResourceLike> = {};
-  const bindings: Record<string, ResourceBinding[]> = {};
-  return gloups.pipe(
-    Effect.scoped,
-    Effect.provide([PlatformServices, FetchHttpClient.layer]),
-    Effect.provideService(Alchemy.Stack, { name: 'Gloups', stage, resources, bindings, actions: {} }),
-    Effect.provideService(Alchemy.Stage, stage),
-    Effect.provideService(Cloudflare.CloudflareEnvironment, Effect.succeed({ accountId: 'synthetic' })),
-    configured({ ...SECRETS, REVENUECAT_PROJECT_ID: 'synthetic', ...env }),
-    Effect.as({ resources, bindings }),
-  );
-};
+const declared = declaredBy(gloups);
 type Declared = Effect.Success<ReturnType<typeof declared>>;
 
 const { test } = Test.make({ providers, state: Alchemy.inMemoryState() });
@@ -198,6 +181,12 @@ describe('production', () => {
 });
 
 describe('a preview', () => {
+  run('goes without the secrets a pull request is not given', () =>
+    declared('pr-7', { ANTHROPIC_API_KEY: '', GLOUPS_IMPORT_SECRET: '', GLOUPS_OWNER_SECRET: '' }).pipe(
+      Effect.map(({ resources }) => expect(resources).toHaveProperty('Gloups')),
+    ),
+  );
+
   run('takes no address of production, and leaves nothing behind', () =>
     Effect.gen(function* () {
       const found = yield* declared('pr-7', { GLOUPS_CUTOVER: 'importing', GLOUPS_IMPORT_SECRET: 'synthetic' });

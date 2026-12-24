@@ -13,12 +13,13 @@ on:
         default: staging
         type: string
       action:
-        description: Deploy or destroy (destroy refuses prod and staging)
+        description: Plan only shows what a deploy would change (destroy refuses prod)
         required: true
         default: deploy
         type: choice
         options:
           - deploy
+          - plan
           - destroy
       cutover:
         description: Who answers, for a rehearsal. Production ignores it and reads the GLOUPS_CUTOVER variable
@@ -60,7 +61,7 @@ env:
 jobs:
   deploy:
     if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy')
+      (github.event_name != 'workflow_dispatch' || inputs.action != 'destroy')
       && github.event.action != 'closed'
       && github.actor != 'dependabot[bot]'
       && (github.event_name != 'pull_request'
@@ -95,8 +96,8 @@ jobs:
           AXIOM_ORG_ID: ${{ vars.AXIOM_ORG_ID }}
           REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Deploy with Alchemy
-        run: bun alchemy deploy --stage "$STAGE" --yes
+      - name: Deploy (or plan) with Alchemy
+        run: bun alchemy ${{ inputs.action == 'plan' && 'plan' || 'deploy --yes' }} --stage "$STAGE"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -108,12 +109,14 @@ jobs:
           # other stage is open. Only production reads the variable, so nothing
           # else closes with it while its data moves.
           GLOUPS_CUTOVER: ${{ env.STAGE == 'prod' && vars.GLOUPS_CUTOVER || env.STAGE != 'prod' && inputs.cutover || '' }}
-          # Read while importing, and no other time.
-          GLOUPS_IMPORT_SECRET: ${{ secrets.GLOUPS_IMPORT_SECRET }}
-          # Opens the list of the photos no meal names. Unset, it stays closed.
-          GLOUPS_OWNER_SECRET: ${{ secrets.GLOUPS_OWNER_SECRET }}
+          # The two that open people's journals never reach a pull request's
+          # code, nor its preview: empty counts as unset. The first is read
+          # while importing only, the second opens the list of photos.
+          GLOUPS_IMPORT_SECRET: ${{ github.event_name != 'pull_request' && secrets.GLOUPS_IMPORT_SECRET || '' }}
+          GLOUPS_OWNER_SECRET: ${{ github.event_name != 'pull_request' && secrets.GLOUPS_OWNER_SECRET || '' }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # A preview's answers are scripted.
+          ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
           REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
           REVENUECAT_PROJECT_ID: ${{ vars.REVENUECAT_PROJECT_ID }}
           REVENUECAT_WEBHOOK_SECRET: ${{ secrets.REVENUECAT_WEBHOOK_SECRET }}
@@ -128,14 +131,15 @@ jobs:
           PULL_REQUEST: ${{ github.event.number }}
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # What a preview answers is scripted, so testing it costs no model call.
-      - name: Read the preview's addresses
-        if: github.event_name == 'pull_request'
+      # For the test below, and in the log for who rehearses the cutover.
+      - name: Read the stage's addresses
+        if: env.STAGE != 'prod' && inputs.action != 'plan'
         shell: bash
         run: |
           bun alchemy state read "Gloups/$STAGE/output" \
-            | jq -er '"GLOUPS_TEST_API=\(.apiUrl)", "GLOUPS_TEST_WEB=\(.webUrl)"' >> "$GITHUB_ENV"
+            | jq -er '"GLOUPS_TEST_API=\(.apiUrl)", "GLOUPS_TEST_WEB=\(.webUrl)"' | tee -a "$GITHUB_ENV"
         env: *credentials
+      # What a preview answers is scripted, so testing it costs no model call.
       - name: Test the preview
         if: github.event_name == 'pull_request'
         working-directory: packages/gloups-server
@@ -171,10 +175,11 @@ jobs:
       - run: bun run nx run @gloups/ui:build
       - name: Guard against destroying production
         run: |
-          if [ "$STAGE" = "prod" ] || [ "$STAGE" = "staging" ]; then
-            echo "::error::Refusing to destroy protected stage $STAGE"
+          if [ "$STAGE" = "prod" ]; then
+            echo "::error::Refusing to destroy production"
             exit 1
           fi
-      - name: Destroy preview stage
+      # `staging` too: the cutover's rehearsal leaves a copy of real data there.
+      - name: Destroy the stage
         run: bun alchemy destroy --stage "$STAGE" --yes
         env: *credentials

@@ -74,6 +74,20 @@ const startsOver = <E, R>(
     Effect.andThen(presses("Erase"))
   );
 
+const thread = withProp("keyboardDismissMode")("on-drag");
+
+/** Where the conversation was told to go: to a place, or to its end, animated or not. */
+const movesOf = Effect.map(
+  TestDevice.TestDevice,
+  (device) =>
+    (name = "scrollToEnd") =>
+      Arr.flatMap(device.log(), (entry) =>
+        Predicate.isTagged(entry, "Command") && entry.name === name
+          ? [name === "scrollToEnd" ? entry.args[0] : entry.args]
+          : []
+      )
+);
+
 /** Where a scroll of 400 points is, over 1000. */
 const at = (y: number) => ({
   contentHeight: 1000,
@@ -674,13 +688,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* coach.plays(answered({ text: "You are." }));
         yield* page.shows(labelled("Your coach: You are."));
 
-        const thread = withProp("keyboardDismissMode")("on-drag");
-        const moves = (name = "scrollToEnd") =>
-          Arr.flatMap(device.log(), (entry) =>
-            Predicate.isTagged(entry, "Command") && entry.name === name
-              ? [name === "scrollToEnd" ? entry.args[0] : entry.args]
-              : []
-          );
+        const moves = yield* movesOf;
         const says = (event: string, payload: object) =>
           page.play.fire(thread, event, payload);
         const before = moves().length;
@@ -708,6 +716,44 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* TestClock.adjust("300 millis");
         yield* TestHost.settle;
         expect(moves().slice(before)).toStrictEqual([true, true]);
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
+  it.effect("opens again at the end of a conversation still at hand", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const moves = yield* movesOf;
+        yield* Effect.gen(function* () {
+          const page = yield* open();
+          yield* page.ask("Am I on track?");
+          yield* coach.plays(answered({ text: "You are." }));
+          yield* page.shows(labelled("Your coach: You are."));
+        }).pipe(Effect.scoped);
+
+        for (const measuredFirst of [true, false]) {
+          yield* Effect.gen(function* () {
+            const page = yield* open();
+            yield* page.play.expect(labelled("Your coach: You are.")).toExist();
+            const before = moves().length;
+            const laidOut = [
+              ["contentSizeChange", { height: 1000, width: 390 }],
+              ["layout", { layout: { height: 400, width: 390, x: 0, y: 0 } }],
+            ] as const;
+            const told = measuredFirst ? laidOut : Arr.reverse(laidOut);
+            yield* Effect.forEach(
+              told,
+              ([event, payload]) => page.play.fire(thread, event, payload),
+              { concurrency: 1 }
+            );
+            yield* TestHost.settle;
+            // At once, and not from the top down.
+            expect(moves().slice(before)).toStrictEqual([false]);
+            yield* TestClock.adjust("1 second");
+            expect(moves("scrollTo")).toStrictEqual([]);
+          }).pipe(Effect.scoped);
+        }
       }).pipe(Effect.provide(phone.app()));
     })
   );

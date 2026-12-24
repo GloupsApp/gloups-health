@@ -88,7 +88,7 @@ const command = Command.make(
     dryRun: step('dry-run', 'Rehearse in this process, and write nothing'),
     apply: step('apply', 'Copy what is not there yet'),
     verify: step('verify', 'Hold the copy against the old database, and write nothing'),
-    erased: step('erased', 'Say who asked the new server to forget them'),
+    erased: step('erased', 'Say who asked the new server to forget them, and what was closed there'),
     api: Flag.String('api').pipe(Flag.withDefault(PROD_API_URL), Flag.withDescription('Where the new API answers')),
     withoutPhotos: step('without-photos', 'Do not look for the photos: a rehearsal has none'),
   },

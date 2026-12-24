@@ -51,6 +51,21 @@ ends in red, nothing further moves: read the log with
 `gh run view --log-failed`, and stay on the step you are on. A merge to `main`
 deploys production too, so **merge nothing between steps 6 and 8**.
 
+### Looking at a plan
+
+Only GitHub holds the credentials and the settings of production, so a plan is
+made there too. It changes nothing. `<branch>` is the branch to look at:
+
+```sh
+gh workflow run deploy.yml --ref <branch> -f stage=prod -f action=plan
+sleep 10
+run="$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh run watch --exit-status "$run"
+gh run view "$run" --log
+```
+
+The plan is near the end, under `Deploy (or plan) with Alchemy`.
+
 ### The import
 
 One script does all of it:
@@ -59,7 +74,7 @@ One script does all of it:
 bun packages/gloups-server/scripts/import-neon/main.ts --dry-run   # rehearse on this machine, write nothing
 bun packages/gloups-server/scripts/import-neon/main.ts --apply     # copy what is not there yet
 bun packages/gloups-server/scripts/import-neon/main.ts --verify    # compare the copy with the old database
-bun packages/gloups-server/scripts/import-neon/main.ts --erased    # only for going back
+bun packages/gloups-server/scripts/import-neon/main.ts --erased    # only for going back: what must not come back
 ```
 
 It prints names of tables, counts, ids and short digests: never an address, a
@@ -67,25 +82,29 @@ weight or a meal. It ends with exit code 0, or with a list of problems and a
 last line that says what to do. You can stop it with Ctrl-C and start it again
 at any time: it goes on from where it was.
 
-## 1. Check that the old server would survive
+## 1. Check what the move needs
 
-This was PL-0. The old API, its Hyperdrive and the old web must be marked as
-kept, or the first deploy of the new code deletes them.
+**On this Mac.** Nothing here deploys or destroys: the workflow does, with
+GitHub's credentials. This Mac needs only these, and each command must succeed:
 
 ```sh
-for name in GloupsApi GloupsHyperdrive GloupsWeb; do
-  bun alchemy state read "Gloups/prod/$name" | grep -i removalPolicy
-done
+gh auth status
+cf auth whoami
+command -v bun jq psql openssl
 ```
 
-Expect `retain` three times. If one is missing, **stop**: merge and deploy the
-branch `rebuild/pl-0` first, then look again.
+**The old server would survive.** That was PL-0, deployed on 24 December 2026:
+the old API, its Hyperdrive, its database and the old web are marked as kept.
+The plan of step 2 proves it, and says what to do if it is not so.
 
-Then check the rest:
+**The rest:**
 
 - The Cloudflare account is on Workers Paid (dashboard, Workers & Pages, Plans).
   The free plan allows too few database queries for the import.
-- The token GitHub deploys with may write D1. This gives it that right:
+- The token GitHub deploys with may write D1. This gives it that right. It is
+  the one command here that acts with your own Cloudflare account: if there is no
+  Alchemy profile named `admin` yet, `bun alchemy profile edit --profile admin --add
+  Cloudflare --add GitHub` makes it, and signs you in.
 
   ```sh
   bun alchemy deploy --config stacks/github.ts --profile admin
@@ -108,24 +127,14 @@ To stop here: do nothing. Nothing has changed.
 
 ## 2. Put the new server beside the old one
 
-First look at the plan, from the branch that is about to be merged. It wants
-the ten settings, which only GitHub knows. Placeholders do for a plan:
-
-```sh
-APPLE_PRIVATE_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | sed '1d;$d' | tr -d '\n')" \
-BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
-ANTHROPIC_API_KEY=plan GOOGLE_CLIENT_IDS=plan GOOGLE_CLIENT_SECRET=plan \
-APPLE_AUDIENCES=plan APPLE_WEB_SERVICE_ID=plan APPLE_TEAM_ID=plan APPLE_KEY_ID=plan \
-REVENUECAT_WEBHOOK_SECRET=plan REVENUECAT_API_KEY=plan \
-REVENUECAT_PROJECT_ID="$(gh variable get REVENUECAT_PROJECT_ID)" \
-bun run plan -- --stage prod
-```
-
-Expect:
+First [look at the plan](#looking-at-a-plan) of the branch that is about to be
+merged. Expect:
 
 - `GloupsApi`, `GloupsHyperdrive`, `GloupsWeb` and `GloupsDb` as **orphaned**:
   they keep running, and are forgotten.
 - **Nothing** as delete or replace. If anything is, **stop** and do not merge.
+  If it is one of those four, production does not know yet that it keeps them:
+  deploy `main` as it is, before the merge, and look again.
 
 Then merge the rebuild. The merge deploys production. When it is green, the old
 server still answers (`curl` above: `401`), and the new one waits, closed.
@@ -186,7 +195,11 @@ To stop here: `unset NEON_DATABASE_URL`. Nothing has changed.
 ## 4. Rehearse on Cloudflare
 
 The same move, with the real data, on a copy of the new server that exists for
-an hour. Make the import's secret first. Keep this terminal open until step 8:
+an hour. It ends with that copy destroyed, by the same workflow. **Before any
+real data goes there**, see that it can be: deploy the copy, destroy it, and
+deploy it again, with the three commands below, in that order.
+
+Make the import's secret first. Keep this terminal open until step 8:
 
 ```sh
 export GLOUPS_IMPORT_SECRET="$(openssl rand -hex 32)"
@@ -198,14 +211,42 @@ Deploy the stage `staging`, importing:
 ```sh
 gh workflow run deploy.yml --ref main -f stage=staging -f action=deploy -f cutover=importing
 sleep 10
-gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
-export STAGING_API="$(bun alchemy state read "Gloups/staging/output" | jq -r .apiUrl)"
-export STAGING_WEB="$(bun alchemy state read "Gloups/staging/output" | jq -r .webUrl)"
+run="$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh run watch --exit-status "$run"
+export STAGING_API="$(gh run view "$run" --log | grep -o 'GLOUPS_TEST_API=https://[^ ]*' | tail -1 | cut -d= -f2)"
+export STAGING_WEB="$(gh run view "$run" --log | grep -o 'GLOUPS_TEST_WEB=https://[^ ]*' | tail -1 | cut -d= -f2)"
 echo "$STAGING_API $STAGING_WEB"
 ```
 
-Expect two `workers.dev` addresses. Copy, then compare. Its bucket holds no
-photo, so the comparison leaves them out:
+Destroy it:
+
+```sh
+gh workflow run deploy.yml --ref main -f stage=staging -f action=destroy
+sleep 10
+gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+Then the first command again.
+
+Expect two `workers.dev` addresses.
+
+**Now, before the copy is made**, take a session of the old server: the copy
+only knows those that existed when it was made. Sign in on
+`https://my.gloups.app`, even if you have to sign out first. Open the browser's
+developer tools, then Application, Cookies, and copy the value of
+`__Secure-better-auth.session_token`. Do not sign out there until the end of this
+step. Paste it here and press Enter:
+
+```sh
+read -rs OLD_SESSION
+curl -s -H "Authorization: Bearer $OLD_SESSION" https://api.gloups.app/api/auth/get-session | jq .user.id
+```
+
+Expect your id, from the old server. If it says `null`, the value was not copied
+whole: do it again.
+
+Copy, then compare. The bucket of `staging` holds no photo, so the comparison
+leaves them out:
 
 ```sh
 time bun packages/gloups-server/scripts/import-neon/main.ts --apply --api "$STAGING_API"
@@ -232,43 +273,56 @@ Check two things.
 1. Open `$STAGING_WEB` in a browser and sign in **with an email address and a
    password**. Apple and Google only know production's address, so they fail
    here. You should see your account.
-2. A session made on the old server still works. **This one matters most**: if
-   it did not, every phone would sign itself out and drop its waiting meals.
-   Sign in on `https://my.gloups.app`, open the browser's developer tools, then
-   Application, Cookies, and copy the value of
-   `__Secure-better-auth.session_token`. Paste it here and press Enter:
+2. The session of the old server, taken before the copy, still works. **This one
+   matters most**: if it did not, every phone would sign itself out and drop its
+   waiting meals.
 
    ```sh
-   read -rs OLD_SESSION
    curl -s -H "Authorization: Bearer $OLD_SESSION" "$STAGING_API/api/auth/get-session" | jq .user.id
    unset OLD_SESSION
    ```
 
-   Expect your id. If it says `null`, **stop**: do not go on to step 6.
+   Expect your id, as before. If it says `null`, **stop**: this cutover does not go on.
+   A session made after the copy always says `null`, and proves nothing: if you
+   signed in again since, begin this step again.
 
-Destroy the copy the same day. It holds real data, and the workflow refuses to
-do it for you:
+Destroy the copy the same day, since it holds real data:
 
 ```sh
-bun run destroy -- --stage staging
+gh workflow run deploy.yml --ref main -f stage=staging -f action=destroy
+sleep 10
+gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+curl -s -o /dev/null -w '%{http_code}\n' "$STAGING_API/healthz"
 ```
 
-Read the list it shows before you say yes: every line must be of the stage
-`staging`.
+Expect a green tick, then anything but `200`: nobody answers there any more. If
+the destroy ends in red, run it again until it does not.
 
 To stop here: destroy the copy. Production never noticed.
 
 ## 5. Get the phones ready
+
+- **Choose the day of step 8 first, and write it down everywhere.** The new
+  privacy policy is published that day, and the app tells whoever agreed to an
+  earlier one. The day is compiled into the app, so it comes before the build:
+
+  - on `main`, `POLICY` in
+    `packages/gloups-mobile/src/session/services/policy-notice.ts`;
+  - on the branch `rebuild/pl-11-privacy`, once `main` is merged into it,
+    `PUBLISHED` in `packages/gloups-front/src/data/legal.ts`. All four pages take
+    it from there.
+
+  `bun run nx run @gloups/mobile:test test/session/policy-day.test.ts` fails on
+  that branch as long as the two differ. **If step 8 slips to another day,
+  change both and make a new build**: with an older date in the app, whoever
+  agreed in between is never told.
 
 - Upload the new build to TestFlight, but **do not give it to the testers yet**.
   It only knows the new server. Turn off automatic distribution for the group.
 - Ask the testers to open the app they have once, with a connection, and to wait
   a minute, so that the meals waiting in it are sent.
 - Tell them when Gloups will be closed, and for how long.
-- Have the branch `rebuild/pl-11-privacy` ready to merge, with today's date in
-  it. The app tells people of the new policy from the day in `POLICY`
-  (`packages/gloups-mobile/src/session/services/policy-notice.ts`): it must be
-  the same day.
+- Have the pull request of `rebuild/pl-11-privacy` ready to merge, green.
 
 To stop here: tell the testers it is put off.
 
@@ -363,7 +417,9 @@ is almost nothing to lose: [After step 8](#after-step-8).
 
 Then finish:
 
-- Merge `rebuild/pl-11-privacy`. The merge deploys production, which stays open.
+- Merge `rebuild/pl-11-privacy`, squashed into one commit. The merge deploys
+  production, which stays open. Its day is today's, and the one in the build you
+  are about to hand out: if not, see step 5.
 - Give the new build to the testers.
 - In RevenueCat, Integrations, Webhooks, open the latest events and send again
   each one that failed during the move.
@@ -385,20 +441,28 @@ you delete those three by hand.
 
 ## Going back
 
-**Never go back by reverting the merge.** The deploy would refuse it, and it is
-right to: it would delete the new data. Going back is always the variable.
+**Never go back by reverting the merge of the rebuild** (step 2). The deploy
+would refuse it, and it is right to: it would delete the new data. Going back is
+always the variable. The privacy pages (step 8) are another merge, and that one
+is reverted, below.
 
 ### Before step 8
 
-Nobody has written anything to the new server, so nothing is lost.
+Nobody has written anything to the new server, so nothing is lost. But it holds
+a full copy of everyone's data once step 7 has begun, and nobody can erase
+theirs there while the old server answers.
 
 ```sh
 gh variable set GLOUPS_CUTOVER --body off
 ```
 
 **Deploy production.** `curl -s -X POST https://api.gloups.app/meals` says `401`
-again within a minute. Before you try again another day, read
-[Importing again](#importing-again).
+again within a minute.
+
+If step 7 had begun, **empty the new server within 7 days**, as
+[Importing again](#importing-again) says, or the same day if someone erases their
+account on the old server in the meantime: they were told it was deleted. It has
+to be empty before you try again anyway.
 
 ### After step 8
 
@@ -413,6 +477,14 @@ Know what it costs before you start:
 - **Someone who erased their account since step 8 would find it whole again on
   the old server.** They were told it was deleted. So their account is erased
   there too, before the old server answers anyone.
+- **An assistant sent away since step 8, or a phone signed out, would be let in
+  again.** The old database still has their permission and their session. Those are
+  deleted there too, at the same point.
+- The privacy and deletion pages describe the new server. They are taken back.
+  Whoever was already told of the new policy is not told again when you move for
+  good, unless its day is a new one.
+- The new server keeps its copy of everyone's data, with what they wrote since
+  step 8. Empty it within 7 days, as [Importing again](#importing-again) says.
 
 1. Close the new server, so that nobody writes or erases anything while you
    look. Make a new secret if you deleted the last one:
@@ -425,7 +497,7 @@ Know what it costs before you start:
 
    **Deploy production**, and wait one minute.
 
-2. List who asked to be erased since step 8:
+2. List who asked to be erased since step 8, and what was closed:
 
    ```sh
    read -rs NEON_DATABASE_URL && export NEON_DATABASE_URL   # as in step 3
@@ -434,23 +506,27 @@ Know what it costs before you start:
    ```
 
    It asks the journal of each person the old database knows whether they asked
-   to be forgotten. An account that is only missing is not in the list. Expect
-   either
+   to be forgotten. An account that is only missing is not in the list. It also
+   looks for each session, and each permission of an assistant, that the new
+   server no longer has. Expect either
 
    ```
    -- 2027-01-12T20:14:05.120Z: 0 of 7 people asked the new server to forget them.
-   -- Nobody has to be erased in the old database.
+   -- 0 sign-ins and permissions of assistants ended there.
+   -- Nothing has to be erased in the old database.
    ```
 
-   or a statement with their ids:
+   or one statement for each table, with ids:
 
    ```
    -- 2027-01-12T20:14:05.120Z: 1 of 7 people asked the new server to forget them.
+   -- 1 sign-in or permission of an assistant ended there.
    DELETE FROM users WHERE id IN ('0b8f6a44-9f0e-4d51-8f0b-2f4f0b6f3f11');
+   DELETE FROM session WHERE id IN ('mZ0c3q9sYp');
    ```
 
-3. Erase them in the old database. Their meals, weights, sessions and assistants
-   go with the account. The new server already removed their photos.
+3. Erase them in the old database. Someone's meals, weights, sessions and
+   assistants go with their account. The new server already removed their photos.
 
    ```sh
    psql "$NEON_DATABASE_URL" --set ON_ERROR_STOP=1 --file erased.sql
@@ -458,7 +534,8 @@ Know what it costs before you start:
    rm erased.sql
    ```
 
-   Expect `DELETE 1`, with the number of ids, then `Nobody has to be erased`.
+   Expect a `DELETE` for each statement, then `Nothing has to be erased`. The
+   number of a later one can be lower than its ids: some went with an account.
    **Do not go on until it says so.**
 
 4. Send people back to the old server:
@@ -469,7 +546,20 @@ Know what it costs before you start:
 
    **Deploy production.** `curl` says `401` again.
 
-5. Give the testers the old build again in TestFlight: the new one cannot talk to
+5. If `rebuild/pl-11-privacy` was merged, revert that one commit, so that the
+   pages describe the server that answers. It holds only those pages and the test
+   of their day. Find it and revert it on a branch, then merge that:
+
+   ```sh
+   git switch main && git pull
+   git log --oneline -5 -- packages/gloups-front/src/data/privacy.ts
+   git switch -c old-privacy-pages && git revert <that commit>
+   git push -u origin old-privacy-pages && gh pr create --fill
+   ```
+
+   The merge deploys production, which stays `off`.
+
+6. Give the testers the old build again in TestFlight: the new one cannot talk to
    the old server. Tell them that what they wrote since step 8 is not there.
 
 To stop in the middle: before point 4, `gh variable set GLOUPS_CUTOVER --body
@@ -521,15 +611,16 @@ When it is green, and not before:
 ```sh
 git apply packages/gloups-server/scripts/import-neon/empty-2.patch
 git commit -am "chore: empty the new server"
+git push
 ```
 
-Look at the plan, as in step 2. It must delete `Gloups`, `GloupsMy`,
-`AccountsDb`, `LibraryDb`, `AlchemyDomainMigrationEu`, `Gloups.DomainBackfill`
-and `Gloups.DomainBackfillRun`, and **nothing else**. If it wants to delete
-`GloupsPhotos` or `GloupsCatalog`, stop. Then:
+That push deploys nothing. [Look at the plan](#looking-at-a-plan) of
+`empty-new-server`. It must delete `Gloups`, `GloupsMy`, `AccountsDb`,
+`LibraryDb`, `AlchemyDomainMigrationEu`, `Gloups.DomainBackfill`,
+`Gloups.DomainBackfillRun` and the action `BetterAuthMigrate`, and **nothing
+else**. If it wants to delete `GloupsPhotos` or `GloupsCatalog`, stop. Then:
 
 ```sh
-git push
 gh workflow run deploy.yml --ref empty-new-server -f stage=prod -f action=deploy
 sleep 10
 gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"

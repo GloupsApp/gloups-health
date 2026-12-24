@@ -53,7 +53,7 @@ export function oldExport({ now, person }: {
       createdAt: user['createdAt'],
       email,
       // The sign-in library calls a password a credential.
-      signInWith: Arr.map(Arr.sort(signIn, by('createdAt')), ({ providerId }) =>
+      signInWith: Arr.map(signIn, ({ providerId }) =>
         capitals(providerId === 'credential' ? 'email' : providerId),
       ),
       tier: isPaid({ paid: user['tier'] === 'paid', paidUntil }, now) ? 'PAID' : 'FREE',

@@ -26,9 +26,11 @@
     "effect": "4.2.2"
   },
   "devDependencies": {
+    "@alchemy.run/sql": "2.0.0-beta.88",
     "@alchemy.run/test": "2.0.0-beta.88",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
+    "pg": "8.23.1",
     "sharp": "0.35.6"
   },
   "type": "module"

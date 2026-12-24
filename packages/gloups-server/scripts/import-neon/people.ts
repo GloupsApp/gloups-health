@@ -1,7 +1,7 @@
 import { importEvents, type PersonHistory } from '@gloups/domain/Import/import-events';
 import { type PersonRows, TABLES, type UnmappedRow } from '@gloups/domain/Import/PersonRows';
 import { PersonId } from '@gloups/domain/Person.id';
-import { Array as Arr, Record as Rec, type Result, Struct } from 'effect';
+import { Array as Arr, Order, Record as Rec, type Result, Struct } from 'effect';
 import type { RawRow, Source } from './source.ts';
 
 export interface PersonToMove {
@@ -9,7 +9,7 @@ export interface PersonToMove {
   /** Nobody can sign in to an account without one, and the new accounts all have one. */
   readonly email: string | null;
   readonly rows: PersonRows;
-  /** Their ways in, which their export names. */
+  /** Their ways in, which their export names, the oldest first: PostgreSQL promises no order. */
   readonly signIn: readonly RawRow[];
   /** What the journal is told of them, or the rows that stop it. */
   readonly histories: Result.Result<readonly PersonHistory[], readonly UnmappedRow[]>;
@@ -28,7 +28,8 @@ export function peopleOf({ rows }: Source): readonly PersonToMove[] {
     mealItem: by(mealItem, ({ mealId }) => ownerOf.get(mealId)),
     mealPhoto: by(mealPhoto, ({ mealId }) => ownerOf.get(mealId)),
   };
-  const ways = by(rows.account, ({ userId }) => userId);
+  const oldestFirst = Order.mapInput(Order.String, ({ createdAt }: RawRow) => String(createdAt));
+  const ways = by(Arr.sort(rows.account, oldestFirst), ({ userId }) => userId);
 
   return Arr.map(user, (row) => {
     const id = PersonId.make(String(row['id']));

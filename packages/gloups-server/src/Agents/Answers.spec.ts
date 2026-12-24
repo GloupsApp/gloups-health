@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { AGENT_SCOPES, type AgentScope } from '@gloups/contracts';
 import { unknownBody } from '@gloups/domain/Body/Body.state';
 import { emptyDay } from '@gloups/domain/Day/Day.state';
 import { rescaledLine } from '@gloups/domain/Day/figures';
@@ -40,22 +41,19 @@ const pinch = newMeal({
   foods: [declared({ ...rice, portion: { ...rice.portion, quantity: 0.1, unit: 'kg' } })],
 });
 const left = { scaleFactor: 1, eatenShare: eatenShares.mostLeft };
-const summary = daySummary({
-  date: DATE,
-  day: {
-    ...emptyDay,
-    meals: [meal, { ...pinch, ...left, items: Arr.map(pinch.items, rescaledLine(left)) }],
-    plans: [
-      { mealType: 'dinner', ...planOf({ title: 'Soup', totalKcal: 400, ingredients: [{ name: 'Leek', quantity: null, alternative: null }] }) },
-      { mealType: 'lunch', ...planOf({ title: 'Rice', totalKcal: 230, doneMealId: 'm-1' }) },
-    ],
-  },
-  body: unknownBody,
-  now: eatenAt,
-});
+const plans = [
+  { mealType: 'dinner', ...planOf({ title: 'Soup', totalKcal: 400, ingredients: [{ name: 'Leek', quantity: null, alternative: null }] }) },
+  { mealType: 'lunch', ...planOf({ title: 'Rice', totalKcal: 230, doneMealId: 'm-1' }) },
+] as const;
+const day = {
+  ...emptyDay,
+  meals: [meal, { ...pinch, ...left, items: Arr.map(pinch.items, rescaledLine(left)) }],
+  plans,
+};
+const summary = daySummary({ date: DATE, day, body: unknownBody, now: eatenAt });
 /** As it leaves for the agent. */
 const answered = (check: (answer: typeof AgentDay.Encoded) => void) => () =>
-  Schema.encodeEffect(AgentDay)(dayAnswer({ date: DATE, person, summary })).pipe(
+  Schema.encodeEffect(AgentDay)(dayAnswer({ date: DATE, person, scopes: AGENT_SCOPES, summary })).pipe(
     Effect.map(check),
     Effect.runPromise,
   );
@@ -95,4 +93,84 @@ describe('a day an agent reads', () => {
     expect(answer.meals?.[0]).not.toHaveProperty('nextLine');
     expect(answer.meals?.[0]?.items[0]).not.toHaveProperty('unscaled');
   }));
+});
+
+describe('a day read with fewer permissions', () => {
+  const profile = {
+    sex: 'female', birthYear: 1990, heightCm: 170, weightKg: 70, activityLevel: 'light', goal: 'lose', rateKgPerWeek: 0.5,
+    targetWeightKg: 65, timeZone: 'Europe/Paris', expecting: false, skippedMoments: [],
+  } as const;
+  const review = {
+    at: eatenAt - 60_000, deltaKcal: 0, budgetKcal: 1800, observedKgPerWeek: -0.2, askedKgPerWeek: -0.5, daysLogged: 14,
+    weighIns: 5, hungryDays: 3, verdict: 'strained', acknowledged: false, undoneAt: null,
+  } as const;
+  // Everything the journal can know of a day, on a day when the watch raised the target.
+  const full = daySummary({
+    date: DATE,
+    day: { ...day, hunger: 'hungry', fasted: ['breakfast'] },
+    body: {
+      ...unknownBody,
+      profile,
+      adjustKcal: -100,
+      reviews: [review],
+      activity: Arr.makeBy(9, (index) => ({ date: `2026-11-0${index + 1}`, activeKcal: index === 8 ? 1500 : 300, steps: 5000 })),
+    },
+    now: eatenAt,
+  });
+  const read = (...scopes: readonly AgentScope[]) => dayAnswer({ date: DATE, person, scopes, summary: full });
+
+  it('holds the meals, the totals and the targets, and nothing else', () => {
+    expect(full).toMatchObject({ steps: 5000, hunger: 'hungry', plannedKcal: 400 });
+    expect(full.activeKcal).toBeGreaterThan(0);
+
+    const { meals, ...answer } = read('meals:read');
+    expect(meals).toHaveLength(2);
+    expect(answer).toEqual({
+      budgetKcal: full.budgetKcal,
+      consumedKcal: full.consumedKcal,
+      remainingKcal: full.remainingKcal,
+      protein: full.protein,
+      carb: full.carb,
+      fat: full.fat,
+      fiber: full.fiber,
+      alcoholG: 0,
+      pendingCount: 0,
+      // The target is given, and not what the body or the watch had to do with it.
+      baseBudgetKcal: full.budgetKcal,
+      activeKcal: 0,
+      activeDoneKcal: 0,
+      restingKcal: 0,
+      movingKcal: 0,
+      usualMovingKcal: 0,
+      usualSource: 'profile',
+      untilRaiseKcal: 0,
+      recentActivity: [],
+      deltaKcal: 0,
+      adjustKcal: 0,
+      adjustment: null,
+      objectiveSource: 'estimated',
+      steps: 0,
+      hunger: null,
+      asksHunger: false,
+      fasted: [],
+      planned: [],
+      plannedKcal: 0,
+    });
+  });
+
+  it('holds the plans of whoever allowed them', () => {
+    expect(read('meals:read', 'plan:read')).toEqual({
+      ...read('meals:read'),
+      planned: [expect.objectContaining({ title: 'Soup' })],
+      plannedKcal: 400,
+    });
+  });
+
+  it('holds how the weight moves of whoever allowed it, and not how hungry they were', () => {
+    const { acknowledged: _seen, at: _at, undoneAt: _undone, ...verdict } = review;
+    expect(read('meals:read', 'body:read')).toEqual({
+      ...read('meals:read'),
+      adjustment: { ...verdict, hungryDays: 0, verdict: 'held' },
+    });
+  });
 });
