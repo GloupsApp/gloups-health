@@ -423,7 +423,16 @@ To stop here: destroy the copy. Production never noticed.
 - Ask the testers to open the app they have once, with a connection, and to wait
   a minute, so that the meals waiting in it are sent.
 - Tell them when Gloups will be closed, and for how long.
-- Have the pull request of `rebuild/pl-11-privacy` ready to merge, green.
+- Have the pull request of `rebuild/pl-11-privacy` ready to merge, green. It must
+  say who runs the AI on the new server, which is Cloudflare with Gemma, while the
+  old one asks Claude until step 8. This finds what still names the old one:
+
+  ```sh
+  git fetch origin
+  git grep -n Anthropic origin/rebuild/pl-11-privacy -- packages/gloups-front/src
+  ```
+
+  Expect nothing. A line there is a page that would be wrong: do not merge it.
 
 To stop here: tell the testers it is put off.
 
@@ -520,7 +529,9 @@ Then finish:
 
 - Merge `rebuild/pl-11-privacy`, squashed into one commit. The merge deploys
   production, which stays open. Its day is today's, and the one in the build you
-  are about to hand out: if not, see step 5.
+  are about to hand out: if not, see step 5. From then on
+  `https://gloups.app/privacy` names Cloudflare and Gemma, and not Anthropic. If it
+  does not, correct it the same day.
 - Give the new build to the testers: the group `Gloups health checks` gets the
   latest one that was uploaded. On Android, publish the draft in Play.
 
