@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema';
 
-import { Alternative, Food, Portion, Serving } from '../rules/meal.ts';
+import { Alternative, Food, MAX_FIGURE, Portion, Serving } from '../rules/meal.ts';
 import { Ingredient, Plan } from '../rules/planned.ts';
 
 /*
@@ -9,8 +9,9 @@ import { Ingredient, Plan } from '../rules/planned.ts';
  * leave room for those meals, which can be logged again.
  */
 
-const nonNegative = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
-const wholeCalories = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const ofAFood = Schema.isBetween({ minimum: 0, maximum: MAX_FIGURE });
+const nonNegative = Schema.Finite.check(ofAFood);
+const wholeCalories = Schema.Int.check(ofAFood);
 const text = (maximum: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(maximum));
 const atMost = (maximum: number) => Schema.String.check(Schema.isMaxLength(maximum));
 

@@ -94,6 +94,12 @@ describe('totalsOf', () => {
     const items = [line('a', { portion: { ...portion, fatG: 0.1 } }), line('b', { portion: { ...portion, fatG: 0.2 } })];
     expect(totalsOf({ ...meal, items }).fatG).toBe(0.3);
   });
+
+  it('is still a figure for foods too big to add up, as only the model could give', () => {
+    const { MAX_SAFE_INTEGER: kcal, MAX_VALUE: fatG } = Number;
+    const items = Arr.makeBy(3, (at) => line(`${at}`, { portion: { ...portion, kcal, fatG } }));
+    expect(Schema.is(MealView)(mealView({ ...meal, spread: 1, items }))).toBe(true);
+  });
 });
 
 describe('declared', () => {

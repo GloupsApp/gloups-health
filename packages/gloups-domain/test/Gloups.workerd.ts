@@ -20,6 +20,7 @@ import { monthIdOf } from '../src/Journal/Month.id.ts';
 import { KitchenRunId } from '../src/Kitchen/KitchenRun.id.ts';
 import { PersonId } from '../src/Person.id.ts';
 import { addDays } from '../src/rules/calendar.ts';
+import { type Food, rescaled } from '../src/rules/meal.ts';
 import { Session } from '../src/Session.middleware.ts';
 import { rice } from './Day.fixtures.ts';
 import GloupsProbe from './Gloups.worker.ts';
@@ -124,6 +125,52 @@ const left = Effect.fnUntraced(function* (phone: Phone, person: PersonId) {
   );
   return { history: history.entries, sheets: Arr.filter(sheets, (sheet) => sheet !== null) };
 });
+
+test(
+  'adds up the biggest day there can be, exports it, and forgets it',
+  Effect.gen(function* () {
+    const robin = PersonId.make('robin');
+    const phone = yield* phoneOf(robin);
+    const day = dayOf(robin, LAST);
+    const eats = (mealId: string, items: readonly Food[]) =>
+      phone.LogMeal({
+        day,
+        mealId,
+        eatenAt: noon,
+        mealType: 'lunch',
+        source: 'manual',
+        title: mealId,
+        spread: 1,
+        photos: [],
+        items,
+      });
+    const most = rescaled({ ...rice.portion, alcoholG: 1 }, 1e9);
+    // Said again of next to nothing, each food could grow for ever.
+    yield* eats('biggest', Arr.replicate({ ...rice, portion: { ...most, quantity: 1e-300 } }, 100));
+    yield* Effect.forEach(
+      Arr.range(0, 4),
+      (place) => phone.ResizeMealItem({ day, mealId: 'biggest', itemId: `biggest.${place}`, quantity: 10_000 }),
+      { concurrency: 1, discard: true },
+    );
+    yield* eats('usual', [rice]);
+
+    const month = monthIdOf(robin, '2026-12');
+    yield* phone.MonthBook.get(month).pipe(
+      Effect.map((book) =>
+        expect(book).toMatchObject({ days: [{ date: LAST, meals: [{ id: 'biggest', fatG: 1e7 }, { id: 'usual' }] }] }),
+      ),
+      eventually,
+    );
+    const exported = yield* phone.ExportMonth({ month: '2026-12' });
+    expect(Arr.map(exported.meals, ({ title }) => title)).toEqual(['biggest', 'usual']);
+
+    yield* phone.EraseAccount({ person: robin });
+    yield* Effect.all([phone.DaySheet.get(day), phone.MonthBook.get(month)], { concurrency: 'unbounded' }).pipe(
+      Effect.map((sheets) => expect(sheets).toEqual([null, null])),
+      eventually,
+    );
+  }).pipe(Effect.scoped),
+);
 
 test(
   'forgets one person, whose model is still at work, and nobody else',

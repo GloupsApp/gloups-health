@@ -10,6 +10,9 @@ import { personPrefix } from '../Photos/photo-key.ts';
  * them name what the journal no longer keeps, and are given what it knows.
  */
 
+/** The least of a food an answer shows: agents were promised more than none, and a small share of little rounds to it. */
+const LEAST = 0.1;
+
 /** A meal as agents read it. */
 export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly person: PersonId }): Meal {
   const eatenAt = DateTime.toDateUtc(DateTime.makeUnsafe(meal.eatenAt));
@@ -20,7 +23,12 @@ export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly
     status: 'analyzed',
     // Where a photo is kept starts with whose it is, which an agent has no use for.
     photos: Arr.map(meal.photos, (key) => ({ id: Str.replace(personPrefix(person), '')(key), takenAt: eatenAt })),
-    items: Arr.map(meal.items, (item) => ({ ...item, alternatives: Arr.copy(item.alternatives), photoId: null })),
+    items: Arr.map(meal.items, (item) => ({
+      ...item,
+      quantity: item.quantity > 0 ? item.quantity : LEAST,
+      alternatives: Arr.copy(item.alternatives),
+      photoId: null,
+    })),
   };
 }
 
