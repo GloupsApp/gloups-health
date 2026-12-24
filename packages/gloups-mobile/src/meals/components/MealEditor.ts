@@ -18,6 +18,7 @@ import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
+import { sheetTop } from "#kit/Sheet";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { UndoRow } from "#kit/UndoRow";
@@ -233,6 +234,24 @@ export const MealEditor = Native.component({
     const { at, correcting, foot, journal, meal, pinned, reread, tip } =
       h.props;
 
+    if (correcting) {
+      return h.view
+        .style({
+          backgroundColor: color.background,
+          flex: 1,
+          // The log sheet has a header, the meal page only its picture.
+          paddingTop: journal ? sheetTop(app) : 0,
+        })
+        .children(
+          CorrectionSheet(h, {
+            onEmit: {
+              Cancelled: () => Message.CancelledCorrection(),
+              Corrected: ({ text }) => Message.Corrected({ text }),
+            },
+          })
+        );
+    }
+
     const trouble = h.view
       .style({
         backgroundColor: color.card,
@@ -269,20 +288,13 @@ export const MealEditor = Native.component({
     });
 
     const body = h.view.children(
-      (failed !== null || h.props.failed) && !correcting && trouble,
-      correcting
-        ? CorrectionSheet(h, {
-            onEmit: {
-              Cancelled: () => Message.CancelledCorrection(),
-              Corrected: ({ text }) => Message.Corrected({ text }),
-            },
-          })
-        : plate
+      (failed !== null || h.props.failed) && trouble,
+      plate
     );
 
     return h.view.style({ flex: 1 }).children(
       Scroll(h, { sheet: true })
-        // What is being corrected stays above the keyboard. The log sheet makes
+        // What is being typed stays above the keyboard. The log sheet makes
         // room for it by itself, and twice would leave a band of nothing.
         .prop("automaticallyAdjustKeyboardInsets", journal)
         .contentContainerStyle({ paddingBottom: 24, paddingHorizontal: 0 })
@@ -298,8 +310,7 @@ export const MealEditor = Native.component({
               })
             : body
         ),
-      !correcting &&
-        (foot || removed !== null) &&
+      (foot || removed !== null) &&
         BottomBar(h).children(
           removed !== null &&
             UndoRow(h, {
