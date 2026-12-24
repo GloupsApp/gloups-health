@@ -146,7 +146,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 });
 
 const { BETTER_AUTH_SECRET } = SECRETS;
-const stack = Option.match(deployed, {
+const local = Option.match(deployed, {
   onNone: () => {
     // Nobody tells this preview where its web is: the deploy finds out.
     const env = { BETTER_AUTH_SECRET, GLOUPS_TELEMETRY_URL: `http://127.0.0.1:${collector.port}` };
@@ -183,6 +183,17 @@ const send = (method: 'GET' | 'POST' | 'PUT', url: string, { headers = {}, jpeg,
     Effect.provide(FetchHttpClient.layer),
   );
 };
+
+/** Two Workers just deployed do not reach each other at once. */
+const stack = beforeAll(
+  Effect.tap(local, ({ web }) =>
+    send('GET', `${web}/api/auth/get-session`).pipe(
+      Effect.map(({ status }) => expect(status).toBe(200)),
+      eventually,
+    ),
+  ),
+  { timeout: 60_000 },
+);
 
 const PASSWORD = 'synthetic-password-1';
 const Account = HttpClientResponse.schemaBodyJson(Schema.Struct({ user: Schema.Struct({ id: PersonId }) }));

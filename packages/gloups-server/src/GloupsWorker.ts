@@ -115,14 +115,14 @@ export default class GloupsWorker extends Cloudflare.Worker<GloupsWorker>()(
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     return {
-    main: import.meta.url,
-    compatibility: { flags: ['nodejs_compat'], date: '2026-08-31' },
-    // Cloudflare's own logs keep full addresses, and apply no allowlist.
-    observability: { enabled: false },
-    placement: EU_PLACEMENT,
-    routes: yield* routesTo(PROD_API_URL),
-    // A local run is told its own address, and phones are too.
-    ...(Str.startsWith(stage, 'dev') ? { dev: { port: 3000, strictPort: true } } : {}),
+      main: import.meta.url,
+      compatibility: { flags: ['nodejs_compat'], date: '2026-08-31' },
+      // Cloudflare's own logs keep full addresses, and apply no allowlist.
+      observability: { enabled: false },
+      placement: EU_PLACEMENT,
+      routes: yield* routesTo(PROD_API_URL),
+      // Where a local run is told that it answers.
+      ...(Str.startsWith(stage, 'dev') ? { dev: { port: 3000, strictPort: true } } : {}),
     };
   }),
   Effect.gen(function* () {

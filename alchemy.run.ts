@@ -7,6 +7,7 @@ import * as GitHub from "@alchemy.run/github";
 import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
+import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Config, Effect, Layer, Redacted } from "effect";
@@ -121,6 +122,13 @@ Built from commit \`${commit}\`.`,
   };
 });
 
+/** A local run keeps its state in `.alchemy`, so it asks for no Cloudflare account. */
+const state = Layer.unwrap(
+  Effect.map(AlchemyContext, ({ dev }) =>
+    dev ? Alchemy.localState() : Cloudflare.state()
+  )
+);
+
 export default Alchemy.Stack(
   "Gloups",
   {
@@ -135,7 +143,7 @@ export default Alchemy.Stack(
       GitHub.providers(),
       revenueCatProviders()
     ),
-    state: Cloudflare.state(),
+    state,
   },
   gloups
 );

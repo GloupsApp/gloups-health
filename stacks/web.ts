@@ -32,9 +32,14 @@ export const GloupsMy = Effect.fn("GloupsMy")(function* deployWeb(
     assets: { runWorkerFirst: ["/api", "/api/*"] },
     env: {
       API: api,
-      // Shown to people, for their assistants. While production's data moves,
-      // the new API's own address is not the one to give.
-      VITE_GLOUPS_API_URL: prod ? PROD_API_URL : api.url.as<string>(),
+      // Shown to people, for their assistants, whose tokens are bound to it.
+      // While production's data moves, the new API's own is not the one to
+      // give, and a local web knows where a local API is.
+      VITE_GLOUPS_API_URL: prod
+        ? PROD_API_URL
+        : local
+          ? ""
+          : api.url.as<string>(),
       VITE_GLOUPS_SOCIAL: social,
     },
     main: "src/worker.ts",
