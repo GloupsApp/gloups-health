@@ -21,9 +21,14 @@ and in French.
       several of these sites answer a script with a check page.
 - [ ] "Calculations and sources" is seen without searching, and opens, from
       Settings, the page of the daily goal, the last step of the set-up, the
-      profile, a macro, a product, one of its nutrients, Progress, the weight, a
+      profile, a macro, a meal, a plate just read, a product, one of its
+      nutrients, Progress, the week summary when it says "Try", the weight, a
       batch session and the coach. Each opens over the page it came from, and
       closes back to it.
+- [ ] A product with an additive EFSA flags has a link to its opinion, which opens
+      in the browser.
+- [ ] In the coach, at the largest text size, "An AI writes these answers" goes
+      over the link to the sources, and the field stays in sight.
 - [ ] In the last step of the set-up, the answers are still there once it is
       closed, and the link, the goal and Finish fit on a small iPhone, in large
       text too.
@@ -44,8 +49,8 @@ and in French.
 - [ ] The system's questions give our reasons in the language of the phone. They
       are native, so only a new build changes them.
 - [ ] The review notes say where to look: "Settings > Calculations and sources.
-      Also on the daily goal, the last step of the set-up, each nutrient, each
-      product and the coach. No message of ours comes before the camera's
+      Also on the daily goal, the last step of the set-up, each meal, each
+      nutrient, each product, the week summary and the coach. No message of ours comes before the camera's
       question."
 
 ## On an iPhone
@@ -133,7 +138,8 @@ phone speaks.
 - [ ] The same two with the keyboard of another maker than Google.
 - [ ] The camera refused once: the page offers "Continue", which asks again. It
       never asks by itself as the app comes back to the front. Refused twice, it
-      offers "Open settings".
+      offers "Open settings". Pick "Ask every time" there, then close the page and
+      open it again: the system asks.
 - [ ] Android 14 or later, on a phone never asked: the first timer starts at once,
       then come the question about notifications and "Ring on time?". "Continue"
       opens the system's screen for alarms. Back with a yes, the timer rings on
