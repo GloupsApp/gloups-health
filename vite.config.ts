@@ -55,16 +55,11 @@ export default defineConfig({
     overrides: [
       {
         env: { browser: true, node: false },
-        files: ["packages/gloups-ui/**"],
-        plugins: ["react", "jsx-a11y"],
-        rules: {
-          "jsx-a11y/no-autofocus": "off",
-          "react/react-in-jsx-scope": "off",
-        },
-      },
-      {
-        env: { browser: true, node: false },
-        files: ["packages/gloups-web/**", "packages/gloups-front/**"],
+        files: [
+          "packages/gloups-ui/**",
+          "packages/gloups-web/**",
+          "packages/gloups-front/**",
+        ],
       },
     ],
     plugins: [
