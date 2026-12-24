@@ -5,7 +5,7 @@ import type { RawRow } from '../../scripts/import-neon/source.ts';
 
 /** The major version of production. */
 const IMAGE = 'postgres:18.7-alpine';
-const MIGRATIONS = `${import.meta.dirname}/../../drizzle`;
+const MIGRATIONS = `${import.meta.dirname}/fixtures`;
 
 export interface Ran {
   readonly code: number;
@@ -47,9 +47,9 @@ export const startOldDatabase = Effect.gen(function* () {
 
   // The image starts its server twice, and the first one hears nobody from outside.
   yield* run('SELECT 1').pipe(Effect.sandbox, Effect.retry({ schedule: Schedule.spaced('250 millis'), times: 120 }), Effect.orDie);
-  const folders = yield* fs.readDirectory(MIGRATIONS);
-  for (const folder of Arr.sort(Arr.filter(folders, (name) => /^\d+_/u.test(name)), Order.String)) {
-    const file = yield* fs.readFileString(`${MIGRATIONS}/${folder}/migration.sql`);
+  const names = yield* fs.readDirectory(MIGRATIONS);
+  for (const name of Arr.sort(names, Order.String)) {
+    const file = yield* fs.readFileString(`${MIGRATIONS}/${name}`);
     for (const statement of Str.split(file, '--> statement-breakpoint')) yield* run(statement);
   }
   return { url, run };
