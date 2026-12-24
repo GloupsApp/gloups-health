@@ -1,21 +1,24 @@
 // The meals an earlier build left waiting in a list of its own. Delete this file
-// two builds after the first that holds it, with what shows `LostMeals`.
+// two builds after the first that holds it, with what shows
+// `LostMeals` and `LegacyMeals`.
 import { Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
 import { personStore } from "@gloups/client/storage";
 import { Draft } from "@gloups/client/Write";
 import { favoriteLineSchema } from "@gloups/contracts";
 import { type DayId, dayOf } from "@gloups/domain/Day/Day.id";
+import type { DayMeal } from "@gloups/domain/Day/Meal";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { DAY_MS, dayKey } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
-import { declared, MealType } from "@gloups/domain/rules/meal";
+import { declared, type MealSource, MealType } from "@gloups/domain/rules/meal";
 import { mealTypeAt } from "@gloups/domain/rules/slot";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
@@ -44,6 +47,11 @@ const LOST_KEY = "legacy.lost";
 
 /** A meal a week old is no longer worth landing in a day long closed. */
 const EXPIRY_MS = 7 * DAY_MS;
+/**
+ * How long a first send took at most before its answer was lost. The server has
+ * the time it began, and the entry the time it was lost.
+ */
+const FIRST_SEND_MS = Duration.toMillis("5 minutes");
 
 const Entry = Schema.Struct({
   /** The name the server knew the meal by, and its name from now on. */
@@ -58,8 +66,14 @@ const Entry = Schema.Struct({
   depth: Schema.optionalKey(
     Schema.Struct({ distanceCm: Schema.Finite, frameWidthCm: Schema.Finite })
   ),
+  /** Written here: the server was asked, and has no meal of it. */
+  asked: Schema.optionalKey(Schema.Boolean),
 });
 type Entry = typeof Entry.Type;
+const encode = Schema.encodeEffect(Entry);
+
+/** All rows of a list are asked of at once, so one that was says it of all. */
+const isAsked = Schema.is(Schema.Struct({ asked: Schema.Literal(true) }));
 
 /** A meal typed in, or put back after it was removed. */
 const Typed = Schema.fromJsonString(
@@ -140,41 +154,60 @@ const mealOf = ({ entry, person, timeZone }: Asked) =>
 
 interface Handed {
   readonly draft: Draft;
-  /** What the server made of it, if it did. Null for a title only a reading gives. */
-  readonly meal: {
-    readonly day: DayId;
-    readonly eatenAt: number;
-    readonly title: string | null;
-  };
+  /** Where the server may have it already, from a send whose answer was lost. */
+  readonly days: readonly DayId[];
+  /** Whether a meal of theirs is what it made of that send. */
+  readonly isMadeOf: (meal: DayMeal) => boolean;
 }
 
-const handed = <
-  W extends {
-    readonly write: { readonly day: DayId; readonly eatenAt: number };
-  },
->(
-  asked: W,
-  title: string | null
-): Option.Option<Handed> =>
-  Option.map(Schema.decodeUnknownOption(Draft)(asked), (draft) => ({
-    draft,
-    meal: { day: asked.write.day, eatenAt: asked.write.eatenAt, title },
-  }));
+const handedReading = (asked: Asked): Option.Option<Handed> => {
+  const { entry, person, timeZone } = asked;
+  const lostAt = DateTime.toEpochMillis(entry.createdAt);
+  const sentAt = lostAt - FIRST_SEND_MS;
+  // The queue says of no sentence that it was spoken.
+  const sources: readonly MealSource[] =
+    entry.kind === "photo" ? ["photo"] : ["text", "voice"];
+
+  return Option.map(
+    Schema.decodeUnknownOption(Draft)(readingOf(asked)),
+    (draft) => ({
+      draft,
+      days: Arr.dedupe(
+        Arr.map([sentAt, lostAt], (at) => dayOf(person, dayKey(at, timeZone)))
+      ),
+      isMadeOf: ({ eatenAt, source }) =>
+        Arr.contains(sources, source) && eatenAt >= sentAt && eatenAt <= lostAt,
+    })
+  );
+};
+
+/** One typed in tells its time itself, the same at each send. */
+const handedMeal = (asked: Asked): Option.Option<Handed> =>
+  Option.gen(function* () {
+    const meal = yield* mealOf(asked);
+    const draft = yield* Schema.decodeUnknownOption(Draft)(meal);
+    const { day, eatenAt, title } = meal.write;
+
+    return {
+      draft,
+      days: [day],
+      // Every meal typed in for a past day was put at noon.
+      isMadeOf: (one) => one.eatenAt === eatenAt && one.title === title,
+    };
+  });
 
 /**
  * The entry as the outbox keeps it. None for one that names a meal or a product
  * only the old server could look up, or that no command accepts.
  */
-const draftOf = (asked: Asked): Option.Option<Handed> => {
+const handed = (asked: Asked): Option.Option<Handed> => {
   const { kind, path = "/meals" } = asked.entry;
 
   if (kind === "post") {
-    return path === "/meals"
-      ? Option.flatMap(mealOf(asked), (meal) => handed(meal, meal.write.title))
-      : Option.none();
+    return path === "/meals" ? handedMeal(asked) : Option.none();
   }
 
-  return handed(readingOf(asked), null);
+  return handedReading(asked);
 };
 
 /** Hands the meals an earlier build kept to the outbox, once. */
@@ -186,6 +219,8 @@ export class LegacyQueue extends Context.Service<
      * may hold a meal whose answer was lost, and is asked first.
      */
     readonly convert: Effect.Effect<void>;
+    /** How many are still to hand over: signing out would lose them. */
+    readonly waiting: SubscriptionRef.SubscriptionRef<number>;
     /** How many could not be handed over, until the person was told. */
     readonly lost: SubscriptionRef.SubscriptionRef<number>;
     readonly acknowledge: Effect.Effect<void>;
@@ -212,50 +247,115 @@ export class LegacyQueue extends Context.Service<
           Effect.orElseSucceed(() => 0)
         );
         const lost = yield* SubscriptionRef.make(before);
+        const waiting = yield* store.get(QUEUE_KEY).pipe(
+          Effect.map((stored) =>
+            Option.match(Schema.decodeUnknownOption(Rows)(stored), {
+              onNone: () => 0,
+              onSome: Arr.length,
+            })
+          ),
+          Effect.orElseSucceed(() => 0),
+          Effect.flatMap(SubscriptionRef.make)
+        );
 
         const lose = SubscriptionRef.updateEffect(lost, (count) =>
           Effect.as(own.set(LOST_KEY, String(count + 1)), count + 1)
         );
 
-        /** Whether the server made the meal, and its answer was lost. */
-        const isThere = ({ day, eatenAt, title }: Handed["meal"]) =>
-          api.DaySheet.snapshot(day).pipe(
-            Effect.timeout("30 seconds"),
-            Effect.map(({ state }) =>
-              Arr.some(
-                state?.meals ?? [],
-                (meal) =>
-                  meal.eatenAt === eatenAt &&
-                  // Every meal typed in for a past day was put at noon.
-                  (title === null || meal.title === title)
-              )
-            )
-          );
-
-        const handOver = Effect.fnUntraced(function* (row: unknown) {
-          const read = Schema.decodeUnknownOption(Entry)(row);
-
-          if (Option.isNone(read)) {
-            return yield* lose;
-          }
-
-          const entry = read.value;
+        /** A row, and what becomes of it: nothing for one nobody can read, or a week old. */
+        const read = Effect.fnUntraced(function* (row: unknown) {
           const now = yield* Clock.currentTimeMillis;
           const timeZone = yield* phoneZone;
           const language = yield* spokenLanguage;
-          const draft = draftOf({ entry, person, language, timeZone });
+          const entry = Schema.decodeUnknownOption(Entry)(row);
 
-          if (
-            Option.isNone(draft) ||
-            now - DateTime.toEpochMillis(entry.createdAt) > EXPIRY_MS
-          ) {
-            yield* files.remove(photoOf(entry));
+          return {
+            entry,
+            handed: entry.pipe(
+              Option.filter(
+                ({ createdAt }) =>
+                  now - DateTime.toEpochMillis(createdAt) <= EXPIRY_MS
+              ),
+              Option.flatMap((one) =>
+                handed({ entry: one, person, language, timeZone })
+              )
+            ),
+          };
+        });
 
+        const mealsOn = (day: DayId) =>
+          api.DaySheet.snapshot(day).pipe(
+            Effect.timeout("30 seconds"),
+            Effect.map(({ state }) => state?.meals ?? [])
+          );
+
+        const keep = Effect.fnUntraced(function* (rows: readonly unknown[]) {
+          const json = yield* Schema.encodeEffect(Rows)(rows);
+          yield* store.set(QUEUE_KEY, json);
+          yield* SubscriptionRef.set(waiting, rows.length);
+        });
+
+        /**
+         * Leaves out what the server made of a send whose answer was lost. All
+         * at once, before any is handed over: a meal this build sends would pass
+         * for the answer to the next one.
+         */
+        const leaveOutMade = Effect.fnUntraced(function* (
+          rows: readonly unknown[]
+        ) {
+          const claimed = new Set<string>();
+          const left: unknown[] = [];
+          const photos: string[] = [];
+
+          for (const row of rows) {
+            const one = yield* read(row);
+
+            if (Option.isNone(one.entry) || Option.isNone(one.handed)) {
+              left.push(row);
+              continue;
+            }
+
+            const { days, isMadeOf } = one.handed.value;
+            const meals = yield* Effect.forEach(days, mealsOn, {
+              concurrency: 1,
+            });
+            // Each is the answer to one send only.
+            const made = Arr.findFirst(
+              Arr.flatten(meals),
+              (meal) => !claimed.has(meal.id) && isMadeOf(meal)
+            );
+
+            if (Option.isSome(made)) {
+              claimed.add(made.value.id);
+              photos.push(photoOf(one.entry.value));
+            } else {
+              const asked = yield* encode({ ...one.entry.value, asked: true });
+              left.push(asked);
+            }
+          }
+
+          yield* keep(left);
+          yield* Effect.forEach(photos, files.remove, {
+            concurrency: 1,
+            discard: true,
+          });
+
+          return left;
+        });
+
+        const handOver = Effect.fnUntraced(function* (row: unknown) {
+          const { entry: found, handed: draft } = yield* read(row);
+
+          if (Option.isNone(found)) {
             return yield* lose;
           }
 
-          if (yield* isThere(draft.value.meal)) {
-            return yield* files.remove(photoOf(entry));
+          const entry = found.value;
+
+          if (Option.isNone(draft)) {
+            yield* files.remove(photoOf(entry));
+
+            return yield* lose;
           }
 
           if (
@@ -292,12 +392,17 @@ export class LegacyQueue extends Context.Service<
             return yield* store.remove(QUEUE_KEY);
           }
 
-          for (const [place, row] of rows.value.entries()) {
-            yield* handOver(row);
+          let left = rows.value;
+
+          if (!Arr.some(left, isAsked)) {
+            left = yield* leaveOutMade(left);
+          }
+
+          while (Arr.isReadonlyArrayNonEmpty(left)) {
+            yield* handOver(left[0]);
             // One by one: an app killed here must not send the same meal twice.
-            const left = Arr.drop(rows.value, place + 1);
-            const json = yield* Schema.encodeEffect(Rows)(left);
-            yield* store.set(QUEUE_KEY, json);
+            left = Arr.drop(left, 1);
+            yield* keep(left);
           }
 
           return yield* store.remove(QUEUE_KEY);
@@ -316,9 +421,28 @@ export class LegacyQueue extends Context.Service<
           ),
           convert,
           lost,
+          waiting,
         });
       })
     );
+}
+
+/**
+ * How many meals of an earlier build no server has heard of yet. They show on
+ * no day, so the banner of what waits counts them, and signing out warns of them.
+ */
+export class LegacyMeals extends Query.StreamService<LegacyMeals>()(
+  "sync/LegacyMeals",
+  { success: Schema.Int }
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      LegacyQueue,
+      ({ waiting }) =>
+        () =>
+          SubscriptionRef.changes(waiting)
+    )
+  );
 }
 
 /** How many meals of an earlier build could not be sent, for the banner of what was dropped. */

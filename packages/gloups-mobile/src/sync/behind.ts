@@ -22,7 +22,12 @@ import { Reminders } from "#reminders/Reminders";
 
 import { HealthMeals } from "./HealthMeals.ts";
 import { HealthReadAt, HealthSync, ReadHealth } from "./HealthSync.ts";
-import { ForgetLostMeals, LegacyQueue, LostMeals } from "./LegacyQueue.ts";
+import {
+  ForgetLostMeals,
+  LegacyMeals,
+  LegacyQueue,
+  LostMeals,
+} from "./LegacyQueue.ts";
 import { returns, today } from "./moments.ts";
 import { widgetDay } from "./widget-day.ts";
 
@@ -164,6 +169,7 @@ export const behindTheScreens = <R>(options: Options<R>) => {
       Layer.mergeAll(
         HealthReadAt.layer,
         ReadHealth.layer,
+        LegacyMeals.layer,
         LostMeals.layer,
         ForgetLostMeals.layer
       )

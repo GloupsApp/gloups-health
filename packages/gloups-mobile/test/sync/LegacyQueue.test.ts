@@ -3,8 +3,9 @@ import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
+import { dayOf } from "@gloups/domain/Day/Day.id";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
-import { DAY_MS } from "@gloups/domain/rules/calendar";
+import { DAY_MS, dayWindow } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,8 +17,10 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import { LegacyQueue } from "../../src/sync/LegacyQueue.ts";
+import { phoneZone } from "../../src/sync/moments.ts";
 import {
   answers,
+  date,
   eventually,
   journal,
   logged,
@@ -99,6 +102,7 @@ const phoneWith = Effect.fnUntraced(function* (
 
 const convert = LegacyQueue.use((queue) => queue.convert);
 const lost = LegacyQueue.use((queue) => SubscriptionRef.get(queue.lost));
+const waiting = LegacyQueue.use((queue) => SubscriptionRef.get(queue.waiting));
 const day = Day.use((days) => days.get(monday));
 const mealIds = Effect.map(day, ({ meals }) => Arr.map(meals, ({ id }) => id));
 const readings = Effect.map(day, ({ reading }) =>
@@ -109,6 +113,32 @@ const readings = Effect.map(day, ({ reading }) =>
     mealId,
   }))
 );
+
+/** A meal the old server made, which the import brought over. */
+const made = Effect.fnUntraced(function* (meal: Parameters<typeof logged>[0]) {
+  const command = logged(meal);
+  yield* Day.use((days) => days.send(command)).pipe(
+    Effect.provideService(CurrentPerson, { personId: sam })
+  );
+  yield* eventually(
+    GloupsApi.Client.use(({ DaySheet }) => DaySheet.get(command.day)).pipe(
+      Effect.map((sheet) =>
+        Arr.some(sheet?.meals ?? [], ({ id }) => id === command.mealId)
+      )
+    ),
+    true
+  );
+});
+
+/** Converts the queue, which hands these to the outbox and loses none. */
+const convertsTo = Effect.fnUntraced(function* (ids: readonly string[]) {
+  yield* convert;
+  yield* Outbox.use(({ current }) => current).pipe(
+    Effect.map(({ entries }) => Arr.map(entries, (one) => one.commandId)),
+    answers(Arr.map(ids, (id) => `legacy.${id}`))
+  );
+  yield* lost.pipe(answers(0));
+});
 
 layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
   "the queue of an earlier build",
@@ -205,32 +235,124 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
     );
 
     it.effect(
-      "skips a meal the server made without its answer coming back",
+      "skips what the server made of a first send whose answer was lost",
       () =>
         Effect.gen(function* () {
-          yield* Day.use((days) =>
-            days.send(logged({ mealId: "imported", title: "An apple" }))
-          ).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
-          yield* GloupsApi.Client.use(({ DaySheet }) =>
-            DaySheet.get(monday, {
-              atLeast: { stream: `Day/${monday}`, version: 1 },
-            })
-          );
+          // It kept the time of the send. The entry has that of the loss.
+          yield* made({
+            mealId: "i-1",
+            eatenAt: now - 4000,
+            source: "voice",
+          });
+          yield* made({
+            mealId: "i-2",
+            eatenAt: now - 60_000,
+            source: "photo",
+          });
           const { files, launch } = yield* phoneWith([
             entry({ id: "t-1", kind: "text", payload: "an apple" }),
             entry({ id: "p-1", kind: "photo", payload: "file:///x/p-1.jpg" }),
           ]);
           files.set("file:///documents/pending/p-1.jpg", new Uint8Array([1]));
-          yield* Effect.gen(function* () {
-            yield* convert;
-            yield* Outbox.use(({ current }) => current).pipe(
-              Effect.map(({ entries }) => entries),
-              answers([])
-            );
-            yield* lost.pipe(answers(0));
-          }).pipe(Effect.provide(launch));
+          yield* convertsTo([]).pipe(Effect.provide(launch));
           expect(files.size).toBe(0);
         })
+    );
+
+    it.effect("skips one sent just before midnight, and lost after", () =>
+      Effect.gen(function* () {
+        const timeZone = yield* phoneZone;
+        const midnight = dayWindow(date, timeZone).start;
+        yield* made({
+          day: dayOf(sam, "2026-12-20"),
+          mealId: "i-1",
+          eatenAt: midnight - 1000,
+          source: "text",
+        });
+        const { launch } = yield* phoneWith([
+          entry({
+            id: "t-1",
+            kind: "text",
+            payload: "an apple",
+            at: midnight + 1000,
+          }),
+        ]);
+        yield* convertsTo([]).pipe(Effect.provide(launch));
+      })
+    );
+
+    it.effect("skips one whose replay was lost, or that was typed in", () =>
+      Effect.gen(function* () {
+        yield* made({ mealId: "i-1", source: "text" });
+        yield* made({ mealId: "i-2", title: "Eggs" });
+        const { launch } = yield* phoneWith([
+          entry({ id: "t-1", kind: "text", payload: "an apple" }),
+          typed("m-1", { title: "Eggs" }),
+        ]);
+        yield* convertsTo([]).pipe(Effect.provide(launch));
+      })
+    );
+
+    it.effect("sends one that only looks like a meal of the server", () =>
+      Effect.gen(function* () {
+        yield* made({
+          mealId: "earlier",
+          eatenAt: now - 6 * 60_000,
+          source: "photo",
+        });
+        yield* made({ mealId: "later", eatenAt: now + 1, source: "photo" });
+        yield* made({ mealId: "typed", eatenAt: now - 1000 });
+        yield* made({
+          mealId: "other",
+          eatenAt: now - 1000,
+          source: "photo",
+        });
+        const { files, launch } = yield* phoneWith([
+          entry({ id: "t-1", kind: "text", payload: "an apple" }),
+          // One meal of the server is the answer of one of these, not of both.
+          entry({ id: "p-1", kind: "photo", payload: "file:///x/p-1.jpg" }),
+          entry({ id: "p-2", kind: "photo", payload: "file:///x/p-2.jpg" }),
+          typed("m-1", { title: "Eggs" }, now - 1000),
+        ]);
+        files.set("file:///documents/pending/p-2.jpg", new Uint8Array([1]));
+        yield* convertsTo(["t-1", "p-2", "m-1"]).pipe(Effect.provide(launch));
+      })
+    );
+
+    it.effect("sends two eaten together, though the first lands at once", () =>
+      Effect.gen(function* () {
+        const context =
+          yield* Effect.context<Layer.Success<ReturnType<typeof journal>>>();
+        const { app } = yield* phoneWith([
+          entry({ id: "t-1", kind: "text", payload: "an apple", at: now - 1 }),
+          entry({ id: "t-2", kind: "text", payload: "a pear" }),
+        ]);
+        const quick = Layer.effect(
+          Outbox,
+          Outbox.useSync((outbox) =>
+            Outbox.of({
+              ...outbox,
+              add: (draft, commandId) =>
+                Effect.andThen(
+                  outbox.add(draft, commandId),
+                  made({
+                    mealId: "t-1",
+                    eatenAt: now - 1,
+                    source: "text",
+                  }).pipe(Effect.orDie, Effect.provideContext(context))
+                ),
+            })
+          )
+        );
+        yield* convertsTo(["t-1", "t-2"]).pipe(
+          Effect.provide(
+            LegacyQueue.layer(sam).pipe(
+              Layer.provide(quick),
+              Layer.provideMerge(app())
+            )
+          )
+        );
+      })
     );
 
     it.effect("keeps two meals typed in for the same noon", () =>
@@ -246,12 +368,17 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
-    it.effect("waits for the network, and loses nothing meanwhile", () =>
+    it.effect("waits for the network, and says how many meals do", () =>
       Effect.gen(function* () {
-        const { launch, network, store } = yield* phoneWith([typed("m-1")]);
+        const { launch, network, store } = yield* phoneWith([
+          typed("m-1", { title: "Eggs" }),
+          typed("m-2", { title: "Toast" }),
+        ]);
         yield* Effect.gen(function* () {
           network.up = false;
+          yield* waiting.pipe(answers(2));
           yield* convert;
+          yield* waiting.pipe(answers(2));
           const before = yield* store.get(QUEUE);
           expect(before).toContain("m-1");
 
@@ -262,7 +389,8 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
 
           network.breaks = false;
           yield* convert;
-          yield* eventually(mealIds, ["m-1"]);
+          yield* waiting.pipe(answers(0));
+          yield* eventually(mealIds, ["m-1", "m-2"]);
           yield* store.get(QUEUE).pipe(answers(undefined));
         }).pipe(Effect.provide(launch));
       })
