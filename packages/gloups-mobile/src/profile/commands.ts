@@ -4,17 +4,19 @@ import { Sex } from "@gloups/domain/rules/nutrition";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
 import { HealthStore } from "#native/services/HealthStore";
+import type { PhoneSession } from "#session/services/KeptSession";
 import { overServices } from "#session/services/over-services";
 import { connectHealth, isHealthConnected } from "#sync/health-settings";
 import { phoneZone } from "#sync/moments";
 
 import type { ProfileDraft } from "./draft.ts";
 import { ExportJournal } from "./export.ts";
+import * as HealthCommands from "./health.ts";
+import * as KitchenCommands from "./kitchen.ts";
 import * as LanguageCommands from "./language.ts";
 
 /** The time, and the clock their days are cut by. */
@@ -92,10 +94,12 @@ export class ConnectBody extends Command.Service<ConnectBody>()(
 }
 
 /** What the settings of one session run. */
-export const layer = (session: { readonly token: Redacted.Redacted }) =>
+export const layer = (session: PhoneSession) =>
   Layer.mergeAll(
     ConnectBody.layer,
     ExportJournal.layer(session),
+    HealthCommands.layer,
+    KitchenCommands.layer(session.person),
     LanguageCommands.layer,
     ReadBody.layer
   );

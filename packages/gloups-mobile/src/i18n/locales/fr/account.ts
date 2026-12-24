@@ -132,6 +132,8 @@ export const account: Messages<typeof en> = {
     dishes: "Tes plats",
     dislikes: "Ce que tu n'aimes pas",
     dislikesPlaceholder: "Coriandre, champignons, abats...",
+    failed:
+      "Ta cuisine n’a pas été enregistrée. Vérifie ta connexion et réessaie.",
     fewer: "Moins",
     householdOne: "{{count}} personne",
     householdOther: "{{count}} personnes",

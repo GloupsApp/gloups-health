@@ -20,7 +20,6 @@ import { NativeStack } from "#native/Screens";
 import { StartFrom, TellOfPolicy } from "#session/commands";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
-import { DropWrites } from "#session/leaving";
 import { openJournal } from "#session/open-journal";
 import { placeOf } from "#session/place";
 import { PhoneSession } from "#session/services/KeptSession";
@@ -67,7 +66,6 @@ const Message = UiSchema.TaggedEnum({
   /** The phone knows more of the account. */
   Learned: {},
   Placed: {},
-  Dropped: {},
 });
 
 const dismissed = (count: number) => Message.Dismissed({ count });
@@ -85,7 +83,6 @@ const ScreensView = Native.component({
     hidden: Schema.Boolean,
     /** Whether they were shown to their place, which is done once. */
     placed: Schema.Boolean,
-    refused: Schema.Boolean,
   }),
   message: Message,
   queries: {
@@ -102,23 +99,18 @@ const ScreensView = Native.component({
   },
   reads: { app: Ambient, unsaved: Unsaved },
 }).make({
-  init: ($) => ({ hidden: $.props.isNew, placed: false, refused: false }),
+  init: ($) => ({ hidden: $.props.isNew, placed: false }),
   update: {
     Dismissed: ($, { count }) =>
       $.run(
         ...Arr.makeBy(count, () => Router.Back.make({}).pipe(Command.asNoop))
       ),
-    Dropped: ($) => $.send(Session, SessionMessage.Left({ why: "refused" })),
     Learned: ($) => {
       const { body, me } = $.queries;
       const place = placeOf({ body, me });
 
       if (place === "refused") {
-        return $.model.refused
-          ? $.model
-          : $.evolve({ refused: true }).run(
-              DropWrites.make().pipe(Command.as(Message.Dropped()))
-            );
+        return $.send(Session, SessionMessage.Left({ why: "refused" }));
       }
 
       if ($.model.placed) {
@@ -126,7 +118,7 @@ const ScreensView = Native.component({
       }
 
       if (place === "home") {
-        return $.set({ hidden: false, placed: true, refused: false }).run(
+        return $.set({ hidden: false, placed: true }).run(
           TellOfPolicy.make().pipe(Command.asNoop)
         );
       }

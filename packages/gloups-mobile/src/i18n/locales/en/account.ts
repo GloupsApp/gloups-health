@@ -127,6 +127,7 @@ export const account = {
     dishes: "Your dishes",
     dislikes: "What you don’t like",
     dislikesPlaceholder: "Cilantro, mushrooms, offal...",
+    failed: "Your kitchen wasn’t saved. Check your connection and try again.",
     fewer: "Fewer",
     householdOne: "{{count}} person",
     householdOther: "{{count}} people",

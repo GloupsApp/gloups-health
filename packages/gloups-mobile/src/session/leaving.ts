@@ -61,21 +61,6 @@ export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
     );
 }
 
-/** Lets go of what waits, once the server has refused the session. */
-export class DropWrites extends Command.Service<DropWrites>()(
-  "session/DropWrites",
-  { success: Schema.Void }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Outbox,
-      ({ clear }) =>
-        () =>
-          clear
-    )
-  );
-}
-
 /** Why nothing was erased. */
 export const NotErased = Schema.Literals(["network", "server"]);
 export type NotErased = typeof NotErased.Type;
@@ -94,7 +79,6 @@ export class EraseEverything extends Command.Service<EraseEverything>()(
       overServices(() =>
         Effect.gen(function* () {
           const api = yield* GloupsApi.Client;
-          const outbox = yield* Outbox;
           yield* api.EraseAccount({ person }).pipe(
             Effect.timeout("30 seconds"),
             Effect.catchCause((cause) =>
@@ -105,7 +89,6 @@ export class EraseEverything extends Command.Service<EraseEverything>()(
               )
             )
           );
-          yield* outbox.clear;
         })
       )
     );
@@ -116,6 +99,5 @@ export const layer = (session: PhoneSession) =>
   Layer.mergeAll(
     CountUnsent.layer,
     SignOut.layer(session),
-    DropWrites.layer,
     EraseEverything.layer(session)
   );

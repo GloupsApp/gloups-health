@@ -227,3 +227,13 @@ export const limitsOf = ({
     lacksTarget: draft.goal !== "maintain" && draft.targetWeightKg === null,
   };
 };
+
+/** Whether the server would take it. */
+export const isSavable = (limits: Limits): boolean =>
+  !(
+    limits.isMinor ||
+    limits.isExpectingLoss ||
+    limits.isUnderFloor ||
+    limits.aimsUnderFloor ||
+    limits.lacksTarget
+  );
