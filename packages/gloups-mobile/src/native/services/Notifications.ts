@@ -1,5 +1,5 @@
-// Reminders the phone keeps by itself. One that comes while the app is open is
-// not shown: native only shows it when JavaScript listens for it and asks.
+// Reminders the phone keeps by itself. When one comes while the app is open,
+// native asks JavaScript whether to show it.
 import * as Native from "@effect/ui-native/Native";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
@@ -117,6 +117,22 @@ interface Emitter {
   readonly clearLastNotificationResponse: () => void;
 }
 
+interface Handler {
+  readonly addListener: (
+    event: "onHandleNotification",
+    listener: (event: { readonly id: string }) => void
+  ) => { readonly remove: () => void };
+  readonly handleNotificationAsync: (
+    id: string,
+    behavior: {
+      readonly shouldPlaySound: boolean;
+      readonly shouldSetBadge: boolean;
+      readonly shouldShowBanner: boolean;
+      readonly shouldShowList: boolean;
+    }
+  ) => Promise<void>;
+}
+
 const permissions = expo<PermissionsModule>(
   "ExpoNotificationPermissionsModule"
 );
@@ -126,6 +142,8 @@ const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
 const presenter = expo<Presenter>("ExpoNotificationPresenter");
 
 const emitter = expo<Emitter>("ExpoNotificationsEmitter");
+
+const handler = expo<Handler>("ExpoNotificationsHandlerModule");
 
 const Data = Schema.Struct({ href: Schema.String });
 
@@ -175,7 +193,42 @@ const opened = Stream.callback<string, NativeError>(
   })
 );
 
-export const layer = Layer.succeed(
+/**
+ * While the app is open, only a timer rings: the app shows by itself what a
+ * reminder says. Native waits three seconds for an answer, then shows and rings
+ * whatever came, so a reminder is answered too.
+ */
+const answering = Effect.gen(function* () {
+  const come = yield* Queue.unbounded<string>();
+
+  yield* Effect.acquireRelease(
+    handler("listen", (native) =>
+      native.addListener("onHandleNotification", ({ id }) => {
+        Queue.offerUnsafe(come, id);
+      })
+    ),
+    (subscription) => Effect.sync(() => subscription.remove())
+  );
+  yield* Stream.fromQueue(come).pipe(
+    Stream.runForEach((id) => {
+      const rings = isTimer(id);
+
+      return Effect.ignore(
+        handler("answer", (native) =>
+          native.handleNotificationAsync(id, {
+            shouldPlaySound: rings,
+            shouldSetBadge: false,
+            shouldShowBanner: rings,
+            shouldShowList: rings,
+          })
+        )
+      );
+    }),
+    Effect.forkScoped
+  );
+});
+
+const service = Layer.succeed(
   Notifications,
   Notifications.of({
     permission: Effect.map(
@@ -237,6 +290,12 @@ export const layer = Layer.succeed(
     ),
     opened: Stream.catchCause(opened, () => Stream.empty),
   })
+);
+
+export const layer = Layer.merge(
+  service,
+  // Without it the app runs as well: a timer still rings once it is left.
+  answering.pipe(Effect.ignore, Layer.effectDiscard)
 );
 
 /** What a test's phone answers, and the reminders it holds. */
