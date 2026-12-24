@@ -12,6 +12,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Glass } from '@/components/Glass';
+import { removeCameraPhotos } from '@/queue/store';
 import { useAnalysisStore } from '@/store/analysis';
 import { useMeStore, quotaLabel } from '@/store/me';
 import { useHabitsStore } from '@/store/habits';
@@ -379,6 +380,14 @@ export default function CameraScreen() {
     setShot({ uri: chosen.assets[0].uri, depth: null });
   };
 
+  // Sent, closed or swiped away: the photo has served.
+  useEffect(
+    () => () => {
+      void removeCameraPhotos();
+    },
+    [],
+  );
+
   const shoot = async () => {
     if (busy || !camera.current) return;
     setBusy(true);
@@ -401,6 +410,7 @@ export default function CameraScreen() {
         onClose={() => router.back()}
         onRetake={() => {
           setShot(null);
+          void removeCameraPhotos();
           setBarcode(null);
           setBand('none');
         }}

@@ -27,6 +27,21 @@ export async function removePhotos(): Promise<void> {
   await FileSystem.deleteAsync(DIRECTORY, { idempotent: true });
 }
 
+/** Where the camera, the picker and what makes a photo smaller leave their files. */
+const CAMERA_FOLDERS = ['Camera', 'DepthCamera', 'ImagePicker', 'ImageManipulator'];
+
+/**
+ * The originals of the plates. Nothing reads them once a photo is prepared, and
+ * the phone keeps a cache for as long as it has room.
+ */
+export async function removeCameraPhotos(): Promise<void> {
+  await Promise.all(
+    CAMERA_FOLDERS.map((folder) =>
+      FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${folder}/`, { idempotent: true }).catch(() => undefined),
+    ),
+  );
+}
+
 export const asyncStorageQueue: QueueStore = {
   read: async () => {
     let entries: PendingEntry[];

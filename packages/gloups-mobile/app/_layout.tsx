@@ -15,6 +15,7 @@ import { resetStores } from '@/api/forget';
 import { initPurchases } from '@/billing/purchases';
 import { startCrashReporting } from '@/telemetry/crash-reporting';
 import { useTelemetry } from '@/telemetry/use-telemetry';
+import { removeCameraPhotos } from '@/queue/store';
 
 startCrashReporting();
 void SplashScreen.preventAutoHideAsync();
@@ -47,6 +48,11 @@ export default function RootLayout() {
   // Waits for the session itself: RevenueCat is configured under the server's id.
   useEffect(() => {
     void initPurchases();
+  }, []);
+
+  // What an earlier version kept, or an app closed half way through a photo.
+  useEffect(() => {
+    void removeCameraPhotos();
   }, []);
 
   // No session, or one the server ended: back to the welcome screen, with

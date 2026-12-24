@@ -10,7 +10,7 @@ import { forgetAllMealsInHealth } from '@/health/sync';
 import { clearWidget } from '@/lib/widget';
 import { clearReminders } from '@/notify/reminders';
 import { clear as clearQueue, pending } from '@/queue/pending';
-import { asyncStorageQueue, removePhotos } from '@/queue/store';
+import { asyncStorageQueue, removeCameraPhotos, removePhotos } from '@/queue/store';
 import { useAnalysisStore } from '@/store/analysis';
 import { useBatchStore } from '@/store/batch';
 import { useCoachStore } from '@/store/coach';
@@ -84,6 +84,7 @@ export async function signOut(): Promise<void> {
   await forgetGoogleAccount();
   await clearQueue(asyncStorageQueue).catch(() => undefined);
   await removePhotos().catch(() => undefined);
+  await removeCameraPhotos();
   await clearReminders().catch(() => undefined);
   clearWidget();
   await AsyncStorage.clear();
@@ -107,6 +108,7 @@ export async function forgetEverything(): Promise<void> {
   await forgetAllMealsInHealth();
   await clearQueue(asyncStorageQueue).catch(() => undefined);
   await removePhotos().catch(() => undefined);
+  await removeCameraPhotos();
   await clearReminders().catch(() => undefined);
   clearWidget();
   purchasesChangeHands();
