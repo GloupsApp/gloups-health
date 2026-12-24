@@ -152,6 +152,14 @@ keeps its address, and no name, picture, IP address, device, or provider token.
 The API's own limiter counts these endpoints: five password attempts a minute and
 thirty an hour from one IP address. Better Auth's limiter and telemetry are off.
 
+In production, limits of ten or fewer a minute are counted strictly, by one EU
+Durable Object for each caller
+([`call-counter.ts`](src/infra/call-counter.ts)), which is named after a digest
+and stores nothing. The others use Cloudflare's rate limit counters, which are
+only about right: 14 wrong passwords in 22 seconds once passed a limit of five.
+If a counter does not answer, the call goes through. Limits by the hour are
+counted in the memory of each isolate, so they are only about right too.
+
 Password reset and email verification need a mail provider, which Gloups does
 not have yet. Until then, a password account's address stays unverified, and
 Better Auth refuses an Apple or Google sign-in with the same address rather than

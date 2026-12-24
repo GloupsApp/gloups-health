@@ -1,19 +1,20 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Alchemy from 'alchemy';
-import type { ResourceLike } from 'alchemy';
+import type { ResourceBinding, ResourceLike } from 'alchemy';
 import * as RemovalPolicy from 'alchemy/RemovalPolicy';
 import { describe, expect, it } from 'bun:test';
-import { ConfigProvider, Effect, Record as Rec } from 'effect';
+import { Array as Arr, ConfigProvider, Effect, Record as Rec } from 'effect';
 import Api from '../worker';
 
-/** What each resource of the API would undergo once it leaves the stack, declared as `alchemy.run.ts` does. */
-function policies(stage: string) {
+/** What the API declares, as `alchemy.run.ts` does: each resource, and what is bound to it. */
+function declared(stage: string) {
   const resources: Record<string, ResourceLike> = {};
+  const bindings: Record<string, ResourceBinding[]> = {};
   return Api.pipe(
     RemovalPolicy.retain(stage === 'prod'),
     // Declaring never calls a provider, so none is registered.
     Effect.provideService(Cloudflare.Providers, { kind: 'ProviderCollection', get: () => undefined, providers: {} }),
-    Effect.provideService(Alchemy.Stack, { name: 'Gloups', stage, resources, bindings: {}, actions: {} }),
+    Effect.provideService(Alchemy.Stack, { name: 'Gloups', stage, resources, bindings, actions: {} }),
     Effect.provideService(
       ConfigProvider.ConfigProvider,
       ConfigProvider.fromUnknown({
@@ -22,10 +23,13 @@ function policies(stage: string) {
         BETTER_AUTH_SECRET: 'synthetic-secret-synthetic-secret',
       }),
     ),
-    Effect.as(resources),
-    Effect.map(Rec.map((resource) => resource.RemovalPolicy)),
+    Effect.as({ resources, bindings }),
   );
 }
+
+/** What each resource of the API would undergo once it leaves the stack. */
+const policies = (stage: string) =>
+  declared(stage).pipe(Effect.map(({ resources }) => Rec.map(resources, (resource) => resource.RemovalPolicy)));
 
 describe('the removal policy of the API resources', () => {
   it('keeps the live API and its database running when production drops them', () =>
@@ -53,6 +57,20 @@ describe('the removal policy of the API resources', () => {
         const found = yield* policies('pr-1');
 
         expect(Rec.filter(found, (policy) => policy !== 'destroy')).toEqual({});
+      }),
+    ));
+});
+
+describe('the call counters of the API', () => {
+  it('belong to its Worker, strict for a few calls a minute', () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { bindings } = yield* declared('prod');
+        const bound = Arr.flatMap(bindings['GloupsApi'] ?? [], ({ data }): { type: string; name: string }[] => data.bindings);
+        const named = (type: string) => new Set(Arr.map(Arr.filter(bound, (one) => one.type === type), ({ name }) => name));
+
+        expect(named('durable_object_namespace')).toEqual(new Set(['CallCounter']));
+        expect(named('ratelimit')).toEqual(new Set(['RL_30', 'RL_60']));
       }),
     ));
 });
