@@ -60,7 +60,6 @@ const Message = UiSchema.TaggedEnum({
   /** What Health answered: a body, or that it can be connected. */
   ReadBody: { body: Schema.NullOr(KnownBody), offered: Schema.Boolean },
   PressedConnect: {},
-  PressedLater: {},
   PressedBack: {},
   PressedNext: {},
   Saved: {},
@@ -350,23 +349,14 @@ const HealthCard = (h: Look<Message>, isAsking: boolean) => {
           )
         )
       ),
-      h.view.style({ flexDirection: "row", gap: space.sm }).children(
-        Button(h, {
-          id: "connect",
-          label: t(language, "account.onboarding.healthCard.connect"),
-          loading: isAsking,
-          onPress: Message.PressedConnect(),
-          size: "compact",
-        }),
-        Button(h, {
-          disabled: isAsking,
-          id: "later",
-          label: t(language, "common.later"),
-          onPress: Message.PressedLater(),
-          size: "compact",
-          variant: "ghost",
-        })
-      )
+      // Alone: Apple wants no way out beside a button its question comes after.
+      Button(h, {
+        id: "connect",
+        label: t(language, "account.onboarding.healthCard.connect"),
+        loading: isAsking,
+        onPress: Message.PressedConnect(),
+        size: "compact",
+      }).style({ alignSelf: "flex-start" })
     );
 };
 
@@ -736,7 +726,6 @@ export const OnboardingPage = Native.component({
       $.evolve({ health: "asking" }).run(
         ConnectBody.make().pipe(Command.map(Message.ReadBody))
       ),
-    PressedLater: ($) => $.evolve({ health: "hidden" }),
     PressedNext: ($) => {
       const { asked, saving, step } = $.model;
 

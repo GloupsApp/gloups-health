@@ -371,7 +371,6 @@ export const planning = {
     offer: {
       detail: "5:40 PM: groceries for dinner. 8:30 PM: if nothing is logged.",
       title: "Two reminders, only when they help?",
-      yes: "Yes",
     },
     shopping: {
       missingMany: "You're missing {{items}} and {{last}}, if you pass a shop.",
@@ -395,10 +394,10 @@ export const planning = {
     cool: "Let it cool for under 2 h, then refrigerate.",
     dessert: "dessert",
     exactAlert: {
-      message: "Android asks you to allow alarms for Gloups.",
+      message:
+        "Android keeps alarms on a screen of its own, where you can turn them on for Gloups.",
       no: "Not now",
       title: "Ring on time?",
-      yes: "Allow",
     },
     gotEverything: "Got everything, let's cook",
     inCart:

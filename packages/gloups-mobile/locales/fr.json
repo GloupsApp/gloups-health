@@ -3,9 +3,9 @@
     "expo_notifications_fallback_channel_name": "Minuteurs et rappels"
   },
   "ios": {
-    "NSCameraUsageDescription": "Gloups utilise l'appareil photo pour estimer tes repas.",
+    "NSCameraUsageDescription": "Gloups utilise l'appareil photo pour photographier tes repas et lire les codes-barres, afin d'estimer leurs calories.",
     "NSPhotoLibraryUsageDescription": "Gloups ouvre ta photothèque pour la photo de repas que tu choisis, et rien d'autre.",
-    "NSHealthShareUsageDescription": "Gloups lit tes calories dépensées et ton poids pour ajuster ton budget du jour.",
+    "NSHealthShareUsageDescription": "Gloups lit tes calories actives, tes pas, ton poids, ta taille, ton sexe et ta date de naissance pour calculer ton objectif du jour.",
     "NSHealthUpdateUsageDescription": "Gloups écrit tes repas et tes pesées dans Santé pour que tout reste au même endroit."
   }
 }

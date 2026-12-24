@@ -1,7 +1,20 @@
 import { expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import * as Rec from "effect/Record";
 
 import { t } from "../../src/i18n/index.ts";
+import { en } from "../../src/i18n/locales/en/index.ts";
+import { fr } from "../../src/i18n/locales/fr/index.ts";
+
+interface Words {
+  readonly [key: string]: string | Words;
+}
+
+const all = (words: Words): readonly string[] =>
+  Arr.flatMap(Rec.values(words), (word) =>
+    Predicate.isString(word) ? [word] : all(word)
+  );
 
 it("speaks the language it is asked for", () => {
   expect([t("en", "common.close"), t("fr", "common.close")]).toStrictEqual([
@@ -40,4 +53,17 @@ it("takes a decimal below two as singular in French only", () => {
     ["grams", "grams", "grams"],
     ["gramme", "gramme", "grammes"],
   ]);
+});
+
+// Apple refuses a message of ours that says so before the system asks.
+it("tells nobody to allow anything, on a button or before a question", () => {
+  const words = [...all(en), ...all(fr)];
+
+  expect(
+    Arr.filter(words, (word) =>
+      /^(?:allow|authori[sz]e|permit|grant|autorise|permet|accorde)/iu.test(
+        word
+      )
+    )
+  ).toStrictEqual([]);
 });

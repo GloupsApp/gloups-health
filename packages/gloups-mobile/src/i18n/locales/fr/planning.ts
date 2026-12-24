@@ -369,7 +369,6 @@ export const planning: Messages<typeof en> = {
     offer: {
       detail: "17 h 40 : courses du dîner. 20 h 30 : si rien n'est noté.",
       title: "Deux rappels, seulement s'ils servent ?",
-      yes: "Oui",
     },
     shopping: {
       missingMany:
@@ -394,10 +393,10 @@ export const planning: Messages<typeof en> = {
     cool: "Laisse tiédir moins de 2 h, puis au frais.",
     dessert: "dessert",
     exactAlert: {
-      message: "Android te demande d'autoriser les alarmes pour Gloups.",
+      message:
+        "Android règle les alarmes sur un écran à part, où tu peux les activer pour Gloups.",
       no: "Pas maintenant",
       title: "Sonner à l'heure ?",
-      yes: "Autoriser",
     },
     gotEverything: "J'ai tout, on cuisine",
     inCart:

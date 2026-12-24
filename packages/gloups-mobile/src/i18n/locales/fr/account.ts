@@ -95,6 +95,8 @@ export const account: Messages<typeof en> = {
     intro: "Bouger plus que d'habitude fait monter ton objectif du jour.",
     reading: "Lecture en cours...",
     reads: "Gloups lit",
+    nothing:
+      "Rien n'est arrivé ? Vérifie ce que Gloups peut lire dans l'app Santé.",
     rows: {
       activity: "Calories dépensées",
       steps: "Pas et séances",
@@ -228,7 +230,7 @@ export const account: Messages<typeof en> = {
     },
     healthCard: {
       body: "Tu n'auras plus qu'à vérifier.",
-      connect: "Connecter",
+      connect: "Remplir depuis Santé",
       title: "Gloups peut lire ta taille et ton poids dans {{store}}",
     },
     hints: {

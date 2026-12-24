@@ -92,7 +92,7 @@ phone speaks.
       with buttons and with gestures.
 - [ ] The same two with the keyboard of another maker than Google.
 - [ ] Android 14 or later, on a phone never asked: the first timer starts at once,
-      then come the question about notifications and "Ring on time?". "Allow"
+      then come the question about notifications and "Ring on time?". "Continue"
       opens the system's screen for alarms. Back with a yes, the timer rings on
       time on a locked phone. The next timer asks nothing.
 - [ ] Android 14 or later, after "Not now": an alert may come late by three

@@ -91,7 +91,7 @@ export const AskToRingOnTimeLive = AskToRingOnTime.toLayer(
               style: "cancel",
               text: t(language, "planning.session.exactAlert.no"),
             },
-            { id: "yes", text: t(language, "planning.session.exactAlert.yes") },
+            { id: "yes", text: t(language, "common.continue") },
           ],
           message: t(language, "planning.session.exactAlert.message"),
           title: t(language, "planning.session.exactAlert.title"),

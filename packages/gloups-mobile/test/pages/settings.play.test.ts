@@ -593,6 +593,11 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("Health", (it) => {
       yield* sam.press("account.health.connect");
       yield* sam.sees("account.health.status.upToDate");
       yield* sam.finds(labelled(said("account.health.syncNow")));
+
+      // Health never tells what was refused: the way to look is always there.
+      yield* sam.sees("account.health.nothing");
+      yield* sam.press("common.openSettings");
+      expect(sam.device.log()).toContainEqual({ _tag: "OpenSettings" });
     })
   );
 

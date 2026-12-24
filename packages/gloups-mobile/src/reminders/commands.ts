@@ -1,4 +1,3 @@
-import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -48,7 +47,7 @@ const SetRemindersLive = SetReminders.toLayer(
   )
 );
 
-/** Whether to offer the reminders: once, to someone who never chose. */
+/** Whether to offer the reminders: once, to someone who never chose and can still be asked. */
 export class ReadOffer extends Command.Service<ReadOffer>()(
   "reminders/ReadOffer",
   { success: Schema.Boolean }
@@ -56,15 +55,19 @@ export class ReadOffer extends Command.Service<ReadOffer>()(
 
 const ReadOfferLive = ReadOffer.toLayer(
   Effect.gen(function* () {
-    const { wasSet } = yield* Reminders;
+    const { isBlocked, wasSet } = yield* Reminders;
     const store = yield* KeyValueStore.KeyValueStore;
 
     return () =>
-      Effect.zipWith(
-        store.get(OFFERED_KEY),
-        wasSet,
-        (answer, isSet) => answer === undefined && !isSet
-      ).pipe(Effect.orElseSucceed(() => false));
+      Effect.all([store.get(OFFERED_KEY), wasSet, isBlocked], {
+        concurrency: "unbounded",
+      }).pipe(
+        Effect.map(
+          ([answer, isSet, blocked]) =>
+            answer === undefined && !isSet && !blocked
+        ),
+        Effect.orElseSucceed(() => false)
+      );
   })
 );
 
@@ -76,16 +79,14 @@ export class AnswerOffer extends Command.Service<AnswerOffer>()(
 
 const AnswerOfferLive = AnswerOffer.toLayer(
   Effect.gen(function* () {
-    const { isBlocked, turnOn } = yield* Reminders;
+    const { turnOn } = yield* Reminders;
     const store = yield* KeyValueStore.KeyValueStore;
 
     return Effect.fnUntraced(function* ({ yes }) {
       yield* Effect.ignore(store.set(OFFERED_KEY, yes ? "yes" : "later"));
 
       if (yes) {
-        yield* (yield* isBlocked)
-          ? Effect.ignore(Linking.openSettings)
-          : turnOn;
+        yield* turnOn;
       }
     });
   })

@@ -318,9 +318,12 @@ layer(
     Effect.gen(function* () {
       yield* setClock;
       const phoneOf = yield* using;
-      const { home, press, sees } = phoneOf;
+      const { home, play, press, sees } = phoneOf;
       yield* signUp(phoneOf);
       yield* press("account.consent.accept");
+      // One way on, to Health's own sheet: nobody has to press it.
+      yield* sees("account.onboarding.healthCard.body");
+      yield* play.expect(labelled(said("common.later"))).toBeAbsent();
       yield* press("account.onboarding.healthCard.connect");
       yield* sees("account.onboarding.who.notExpecting");
       yield* press("common.continue");

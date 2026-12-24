@@ -14,7 +14,9 @@ import { AnswerOffer, ReadOffer } from "../commands.ts";
 
 const Message = UiSchema.TaggedEnum({
   Read: { offers: Schema.Boolean },
-  Answered: { yes: Schema.Boolean },
+  PressedContinue: {},
+  /** For another tab, or a screen over this one. */
+  Left: {},
   Returned: {},
 });
 
@@ -24,7 +26,8 @@ const look = ReadOffer.make({}).pipe(
 
 /**
  * Offers the reminders once, after the first meal, in our words before the
- * system's: a system question that is refused cannot be asked again.
+ * system's: a system question that is refused cannot be asked again. Its one
+ * button leads there, as Apple wants, and it goes away with the tab.
  */
 export const RemindersOffer = Native.component({
   name: "RemindersOffer",
@@ -37,12 +40,23 @@ export const RemindersOffer = Native.component({
   reads: { app: Ambient },
 }).make({
   init: ($) => $.set({ open: false }).run(look),
-  onPropsChange: ({ onScreen }, before) =>
-    onScreen && !before.onScreen ? Message.Returned() : undefined,
+  onPropsChange: ({ onScreen }, before) => {
+    if (onScreen === before.onScreen) {
+      return undefined;
+    }
+
+    return onScreen ? Message.Returned() : Message.Left();
+  },
   update: {
-    Answered: ($, { yes }) =>
+    Left: ($) =>
+      $.model.open
+        ? $.evolve({ open: false }).run(
+            AnswerOffer.make({ yes: false }).pipe(Command.asNoop)
+          )
+        : $.model,
+    PressedContinue: ($) =>
       $.evolve({ open: false }).run(
-        AnswerOffer.make({ yes }).pipe(Command.asNoop)
+        AnswerOffer.make({ yes: true }).pipe(Command.asNoop)
       ),
     Read: ($, { offers }) => $.evolve({ open: offers }),
     Returned: ($) => $.run(look),
@@ -77,17 +91,10 @@ export const RemindersOffer = Native.component({
           .style({ flexDirection: "row", gap: space.sm, marginTop: space.sm })
           .children(
             Button(h, {
-              id: "yes",
-              label: t(language, "planning.reminders.offer.yes"),
-              onPress: Message.Answered({ yes: true }),
+              id: "continue",
+              label: t(language, "common.continue"),
+              onPress: Message.PressedContinue(),
               size: "compact",
-            }).style({ flex: 1, minHeight: 40 }),
-            Button(h, {
-              id: "later",
-              label: t(language, "common.later"),
-              onPress: Message.Answered({ yes: false }),
-              size: "compact",
-              variant: "secondary",
             }).style({ flex: 1, minHeight: 40 })
           )
       );

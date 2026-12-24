@@ -288,7 +288,7 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       });
       yield* alerts.pipe(answers(["Ring on time?"]));
       expect(exactAsked.count).toBe(0);
-      yield* answer("Allow");
+      yield* answer("Continue");
       expect(exactAsked.count).toBe(1);
 
       // They may never come back to this app: nothing waits for it.

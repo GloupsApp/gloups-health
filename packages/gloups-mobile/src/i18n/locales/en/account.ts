@@ -90,6 +90,7 @@ export const account = {
     intro: "Moving more than usual raises your daily goal.",
     reading: "Reading...",
     reads: "Gloups reads",
+    nothing: "Nothing arrived? Check what Gloups may read in the Health app.",
     rows: {
       activity: "Calories burned",
       steps: "Steps and workouts",
@@ -216,7 +217,7 @@ export const account = {
     },
     healthCard: {
       body: "You’ll just have to check.",
-      connect: "Connect",
+      connect: "Fill in from Health",
       title: "Gloups can read your height and weight in {{store}}",
     },
     hints: {
