@@ -8,6 +8,7 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { monthIdOf } from '@gloups/domain/Journal/Month.id';
 import { PersonId } from '@gloups/domain/Person.id';
 import { dayKey } from '@gloups/domain/rules/calendar';
+import { planOf } from '@gloups/domain/rules/planned';
 import * as Alchemy from 'alchemy';
 import { Array as Arr, Clock, ConfigProvider, Effect, Layer, Record as Rec, Schedule, Schema, type Scope, String as Str } from 'effect';
 import { Cookies, FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
@@ -349,7 +350,8 @@ describe('a connected agent', () => {
       expect(logged).toMatchObject({ isError: false, structuredContent: { meal: named(before.meal) } });
       const day = yield* mcp.call('get_day', { date: '2026-11-09' });
       expect(day).toMatchObject({ isError: false });
-      expect(day?.structuredContent).toEqual({ ...before.day, meals: Arr.map(before.day.meals, named) });
+      // But the watch, and how the target is worked out: no permission names them.
+      expect(day?.structuredContent).toEqual({ ...before.day, restingKcal: 0, recentActivity: [], meals: Arr.map(before.day.meals, named) });
       // A day nothing was written on is a day all the same.
       yield* givesAlso(mcp.getDay('2020-02-29'), { meals: [] });
     }),
@@ -416,6 +418,33 @@ describe('a connected agent', () => {
       yield* givesAlso(writer.call('get_day', { date: '2026-11-09' }), refusal('meals:read'));
       const meal = yield* writer.logMeal({ eatenAt: '2026-11-09T12:30:00Z' });
       yield* givesAlso(reader.getDay('2026-11-09'), { meals: [meal] });
+    }),
+  );
+
+  run('reads of a day only what the person allowed', () =>
+    Effect.gen(function* () {
+      const someone = yield* signUp('reads');
+      const { headers, person } = someone;
+      const api = yield* phone;
+      const date = yield* Effect.map(Clock.currentTimeMillis, dayKey(PROFILE.timeZone));
+      const day = dayOf(person, date);
+      const now = { headers, consistency: 'strong' } as const;
+      yield* api.SaveProfile({ person, profile: PROFILE }, now);
+      yield* api.SyncHealth({ person, activity: [{ date, activeKcal: 1500, steps: 5000 }], weights: [] }, now);
+      yield* api.PlanMeal({ day, mealType: 'dinner', plan: planOf({ title: 'Leek soup', totalKcal: 400 }) }, now);
+      yield* api.NoteHunger({ day, level: 'hungry' }, now);
+      yield* api.NoteFast({ day, mealType: 'breakfast', fasted: true }, now);
+
+      const nothingElse = {
+        planned: [], plannedKcal: 0, hunger: null, fasted: [], steps: 0, activeKcal: 0, activeDoneKcal: 0, recentActivity: [],
+        adjustment: null,
+      };
+      const reader = yield* openAs(someone, 'meals:read');
+      yield* givesAlso(reader.call('get_day', { date }), { isError: false, structuredContent: nothingElse });
+      const planner = yield* openAs(someone, 'meals:read plan:read');
+      yield* givesAlso(planner.call('get_day', { date }), {
+        structuredContent: { ...nothingElse, planned: [{ title: 'Leek soup' }], plannedKcal: 400 },
+      });
     }),
   );
 

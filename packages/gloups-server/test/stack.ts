@@ -1,8 +1,11 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
 import * as Alchemy from 'alchemy';
+import type { ActionLike, ResourceBinding, ResourceLike } from 'alchemy';
 import type { Output } from 'alchemy/Output';
-import { type Config, ConfigProvider, Effect, Layer } from 'effect';
+import { PlatformServices } from 'alchemy/Util/PlatformServices';
+import { type Config, ConfigProvider, Effect, Layer, type Scope } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import GloupsWorker from '../src/GloupsWorker.ts';
 
 /** `stacks/web.ts`, which lives outside this package, so TypeScript is told what the test uses of it. */
@@ -54,4 +57,23 @@ export const SECRETS = {
   APPLE_KEY_ID: 'synthetic',
   APPLE_PRIVATE_KEY: Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64'),
   REVENUECAT_WEBHOOK_SECRET: 'synthetic',
+};
+
+/** What `alchemy.run.ts` declares. */
+export type Declaration = Effect.Effect<unknown, Config.ConfigError, Scope.Scope>;
+
+/** All that a stage declares, by logical id. Declaring calls no provider. */
+export const declaredBy = (declaration: Declaration) => (stage: string, env: Readonly<Record<string, string>> = {}) => {
+  const resources: Record<string, ResourceLike> = {};
+  const bindings: Record<string, ResourceBinding[]> = {};
+  const actions: Record<string, ActionLike> = {};
+  return declaration.pipe(
+    Effect.scoped,
+    Effect.provide([PlatformServices, FetchHttpClient.layer]),
+    Effect.provideService(Alchemy.Stack, { name: 'Gloups', stage, resources, bindings, actions }),
+    Effect.provideService(Alchemy.Stage, stage),
+    Effect.provideService(Cloudflare.CloudflareEnvironment, Effect.succeed({ accountId: 'synthetic' })),
+    configured({ ...SECRETS, REVENUECAT_PROJECT_ID: 'synthetic', ...env }),
+    Effect.as({ resources, bindings, actions }),
+  );
 };

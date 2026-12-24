@@ -21,7 +21,7 @@ export const SCOPE_COPY: Record<AgentScope, ScopeCopy> = {
     writes: true,
   },
   "meals:read": {
-    detail: "Meals, calories and macros, day by day.",
+    detail: "Meals, calories and macros, with each day's totals and targets.",
     title: "Read your meals",
     writes: false,
   },

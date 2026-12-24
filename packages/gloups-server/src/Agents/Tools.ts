@@ -139,11 +139,11 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
     /** Uses the journal as the person behind the agent, if its grant reaches this far. */
     const within = <A, E>(
       scope: AgentScope,
-      use: (journal: Journal, person: PersonId) => Effect.Effect<A, E>,
+      use: (journal: Journal, grant: AgentGrant) => Effect.Effect<A, E>,
     ) =>
       Effect.gen(function* () {
-        const { personId, scopes } = yield* CurrentAgent;
-        if (!Arr.contains(scopes, scope)) {
+        const grant = yield* CurrentAgent;
+        if (!Arr.contains(grant.scopes, scope)) {
           return yield* Effect.fail({
             reason: 'scope_missing' as const,
             message: `This connection was not allowed ${scope}. Ask the person to reconnect Gloups and allow it.`,
@@ -151,10 +151,10 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
         }
         // A Worker cannot share a connection between requests, even one within itself.
         const journal = yield* GloupsApi.clientInProcess.pipe(
-          Effect.provideService(Session, trusting(personId)),
+          Effect.provideService(Session, trusting(grant.personId)),
           Effect.provideContext(host),
         );
-        return yield* use(journal, personId).pipe(Effect.orDie);
+        return yield* use(journal, grant).pipe(Effect.orDie);
       }).pipe(Effect.scoped);
 
     /** The same name for the same request, and one that can also name lines and photos. */
@@ -165,20 +165,20 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
       get_day: ({ date }) =>
         within(
           'meals:read',
-          Effect.fnUntraced(function* (journal, person) {
+          Effect.fnUntraced(function* (journal, { personId: person, scopes }) {
             const [day, body] = yield* Effect.all(
               [journal.DaySheet.get(dayOf(person, date)), journal.BodySheet.get(person)],
               { concurrency: 'unbounded' },
             );
             const now = yield* Clock.currentTimeMillis;
             const summary = daySummary({ date, day: day ?? emptyDay, body: body ?? unknownBody, now });
-            return dayAnswer({ date, person, summary });
+            return dayAnswer({ date, person, scopes, summary });
           }),
         ),
       record_weight: ({ kg, measuredAt }) =>
         within(
           'body:write',
-          Effect.fnUntraced(function* (journal, person) {
+          Effect.fnUntraced(function* (journal, { personId: person }) {
             const receipt = yield* journal.WeighIn({ person, at: yield* given(measuredAt), kg });
             // The day it asks for next is worked out from this weight.
             yield* journal.BodySheet.get(person, { atLeast: receipt });
@@ -190,7 +190,7 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
         if (!isAccepted(foods)) return Effect.fail(tooBig);
         return within(
           'meals:write',
-          Effect.fnUntraced(function* (journal, person) {
+          Effect.fnUntraced(function* (journal, { personId: person }) {
             const mealId = yield* mealNamed(requestId);
             const mealOn = (date: string, options?: Parameters<Journal['DaySheet']['get']>[1]) =>
               journal.DaySheet.get(dayOf(person, date), options).pipe(
