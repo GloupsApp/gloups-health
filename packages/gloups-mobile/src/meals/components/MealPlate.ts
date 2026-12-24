@@ -89,12 +89,14 @@ const Thumbnails = (h: Look<Message>, meal: DayMeal) => {
     id: "photo",
     onPress: Message.PressedPhoto(),
   })
-    .prop(
-      "accessibilityLabel",
-      count > 1
-        ? t(language, "home.headline.photos", { n: count })
-        : t(language, "home.headline.photo")
-    )
+    .props({
+      accessibilityLabel:
+        count > 1
+          ? t(language, "home.headline.photos", { n: count })
+          : t(language, "home.headline.photo"),
+      // A drawing leads nowhere.
+      accessible: count > 0,
+    })
     .children(
       count > 1
         ? square
@@ -167,7 +169,7 @@ const Headline = (
           .children(
             Dot(h, key),
             Text(h, "caption", "inkSecondary").children(
-              `${formatGrams(totals[`${key}G`])} ${Str.toLowerCase(short(language))}.`
+              `${formatGrams(totals[`${key}G`])} ${Str.toLowerCase(short(language))}`
             )
           )
       )

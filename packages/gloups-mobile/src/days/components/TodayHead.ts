@@ -3,7 +3,7 @@ import type { DaySummary } from "@gloups/domain/rules/day";
 
 import { TabTitle } from "#cards/TabTitle";
 import { formatKcal } from "#format/format";
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
 import { spring } from "#kit/motion";
@@ -29,13 +29,18 @@ export const TodayTitle = <Msg>(
 ) => {
   const { language, locale, scheme } = h.reads.app;
   const { space } = theme(scheme);
-  const long = dateFormat(
-    { day: "numeric", month: "long", weekday: "long" },
-    locale
-  );
+  const date =
+    now === null
+      ? " "
+      : formatDate(now, {
+          day: "numeric",
+          locale,
+          month: "long",
+          weekday: "long",
+        });
 
   return h.view.style({ paddingHorizontal: space.screen }).children(
-    Eyebrow(h).children(now === null ? " " : long.format(now)),
+    Eyebrow(h).children(date),
     TabTitle(h, {
       button: JournalButton(h, { key: "title" }),
       title: t(language, "home.today.title"),

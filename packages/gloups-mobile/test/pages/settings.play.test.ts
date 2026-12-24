@@ -169,6 +169,14 @@ layer(phone({ os: "android" }), { buildPerTest: true })(
 layer(phone({ os: "ios", purchases: { price: "4,99 €" } }), {
   buildPerTest: true,
 })("the paywall", (it) => {
+  it.effect("claims nothing was used up when it is not told why", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      yield* sam.open("paywall");
+      yield* sam.sees("account.paywall.reasons.settings.body");
+    })
+  );
+
   it.effect("sells, and closes once the server has heard of it", () =>
     Effect.gen(function* () {
       const sam = yield* using;

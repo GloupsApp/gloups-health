@@ -130,7 +130,11 @@ export const SettingsRow = <Msg, R = never>(
             detail !== undefined &&
               Text(h, "caption", "inkSecondary").children(detail)
           ),
-        value !== undefined && Text(h, "body", "inkSecondary").children(value),
+        value !== undefined &&
+          Text(h, "body", "inkSecondary")
+            // In large text, a value on one line leaves its name no room.
+            .style({ flexShrink: 1, maxWidth: "60%", textAlign: "right" })
+            .children(value),
         control
       )
   );

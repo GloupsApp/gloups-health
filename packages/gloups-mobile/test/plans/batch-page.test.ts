@@ -93,6 +93,8 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       yield* cook.says(part(chili));
       yield* shows(drawn, Locator.text("Chili"));
       yield* play.expect(Locator.text("1 of 2 dishes")).toExist();
+      // Counted for the two at the table, as once the session is whole.
+      yield* play.expect(Locator.text(/^Lunch · 12 boxes/u)).toExist();
       yield* play.expect(labelled("Being prepared")).toHaveCount(1);
 
       yield* cook.says(part(chicken));

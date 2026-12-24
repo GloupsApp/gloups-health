@@ -44,6 +44,30 @@ export const dateFormat: Written<
   return format;
 });
 
+/**
+ * The first of a month as French writes it, "1er avril", in a date that has no
+ * figure before its day. `Intl` writes "1 avril". For a language or a locale.
+ */
+export const withRank: Written<string, string> = dual(
+  2,
+  (date: string, reader: string) =>
+    Str.startsWith(reader, "fr")
+      ? Str.replace(date, /^(?<before>\D*1)(?!\d)/u, "$<before>er")
+      : date
+);
+
+/** How a date is written, and for whom. */
+interface DateStyle extends Intl.DateTimeFormatOptions {
+  readonly locale: string;
+}
+
+/** A date that says its day and its month: "vendredi 1er janvier". */
+export const formatDate: Written<number, DateStyle> = dual(
+  2,
+  (at: number, { locale, ...options }: DateStyle) =>
+    withRank(dateFormat(options, locale).format(at), locale)
+);
+
 /** "12 480" for "fr-FR", "12,480" for "en-US". */
 export const formatNumber: Written<number, string> = dual(
   2,

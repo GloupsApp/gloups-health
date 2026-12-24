@@ -123,7 +123,7 @@ export const details = {
     },
     protein: {
       label: "Protein",
-      short: "Prot",
+      short: "Prot.",
       what: "It repairs muscle and keeps hunger in check. It's the macro not to miss when you're losing weight: it decides whether you lose fat or muscle.",
       where: "Meat, fish, eggs, dairy, legumes, tofu.",
     },

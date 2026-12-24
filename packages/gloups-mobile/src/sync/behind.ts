@@ -1,6 +1,11 @@
 import { Outbox, type OutboxState } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
-import { SavedBody, SavedDay, SavedMe } from "@gloups/client/saved";
+import {
+  SavedBody,
+  SavedCooking,
+  SavedDay,
+  SavedMe,
+} from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
 import { SetTimeZone } from "@gloups/domain/Body/SetTimeZone.command";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
@@ -21,6 +26,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { phoneZone } from "#native/phone-zone";
+import { isTimer, Notifications } from "#native/services/Notifications";
 import { Widget } from "#native/services/Widget";
 import { Reminders } from "#reminders/Reminders";
 
@@ -120,6 +126,26 @@ const travelling = Effect.fnUntraced(function* (person: PersonId) {
         }
       })
     )
+  );
+});
+
+/**
+ * Lets no timer ring for a cooking session that is over, wherever it was called
+ * off: on its page, with the week, or on another phone.
+ */
+const calledOff = Effect.fnUntraced(function* (person: PersonId) {
+  const notifications = yield* Notifications;
+
+  yield* SavedCooking.changes({ person }).pipe(
+    // What was saved may be older than the session.
+    Stream.filter(AsyncResult.isSuccess),
+    Stream.filter(({ waiting }) => !waiting),
+    Stream.map(({ value: { state } }) =>
+      Option.exists(state, ({ current }) => current !== null)
+    ),
+    Stream.changes,
+    Stream.filter((isCooking) => !isCooking),
+    Stream.runForEach(() => Effect.ignore(notifications.cancelWhere(isTimer)))
   );
 });
 
@@ -248,6 +274,7 @@ export const behindTheScreens = <R>(options: Options<R>) => {
     subscribing(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     travelling(person).pipe(Effect.forkScoped, Layer.effectDiscard),
+    calledOff(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(
     Layer.provideMerge(

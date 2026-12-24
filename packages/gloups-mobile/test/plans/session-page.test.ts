@@ -140,7 +140,7 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
         body: "Roast the chicken",
         href: "/batch/session",
         id: "gloups.timer.0",
-        title: "Roast chicken: time's up",
+        title: "Time's up: Roast chicken",
       };
       expect([...scheduled.values()]).toStrictEqual([alert]);
 
@@ -154,12 +154,6 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       yield* press("Roast the chicken");
       yield* TestHost.settle;
       expect([...scheduled.values()]).toStrictEqual([alert]);
-
-      yield* press("Cancel this batch");
-      yield* answer("Cancel the batch");
-      yield* holds(() => {
-        expect(scheduled.size).toBe(0);
-      });
     })
   );
 

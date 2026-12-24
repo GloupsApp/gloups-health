@@ -63,8 +63,8 @@ layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
         "438",
         "cal, roughly",
         "41\u00A0g prot.",
-        "52\u00A0g carbs.",
-        "5\u00A0g fat.",
+        "52\u00A0g carbs",
+        "5\u00A0g fat",
         "Basmati rice",
         "180 g",
         "Dinner · 7:20\u00A0PM",
@@ -72,6 +72,17 @@ layer(phone(), { buildPerTest: true })("a meal on its sheet", (it) => {
         yield* play.expect(Locator.text(text)).toExist();
       }
       yield* play.expect(Locator.text(/fiber/iu)).toBeAbsent();
+    })
+  );
+
+  it.effect("offers a photo only when there is one", () =>
+    Effect.gen(function* () {
+      const photo = labelled("See the photo full size");
+      const without = yield* plate({ ...dinner, photos: [] });
+      expect(without.props(photo)).toMatchObject({ accessible: false });
+
+      const pictured = yield* plate({ ...dinner, photos: ["sam/m1/0.jpg"] });
+      expect(pictured.props(photo)).toMatchObject({ accessible: true });
     })
   );
 
