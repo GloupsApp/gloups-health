@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 
 import { Files } from "#native/services/Files";
 
@@ -14,6 +15,37 @@ export const shotsFolder = Effect.gen(function* () {
 
   return `${yield* cache}${SHOTS}/`;
 });
+
+/** Where the camera, the picker and what makes a photo smaller leave their files. */
+export const ORIGINALS = [
+  "Camera",
+  "DepthCamera",
+  "ImagePicker",
+  "ImageManipulator",
+] as const;
+
+/** Empties these folders of the cache. */
+export const forgetFolders = Effect.fnUntraced(function* (
+  folders: readonly string[]
+) {
+  const files = yield* Files;
+  const cache = yield* files.cache;
+
+  yield* Effect.forEach(
+    folders,
+    (folder) => Effect.ignore(files.remove(`${cache}${folder}/`)),
+    { concurrency: 1, discard: true }
+  );
+});
+
+/**
+ * No photo is being taken as the app starts: what is there is of an app closed
+ * half way, or of a build that kept them all.
+ */
+export const forgetOriginals = forgetFolders(ORIGINALS).pipe(
+  Effect.ignore,
+  Layer.effectDiscard
+);
 
 /** The file of the photo of a meal, wherever it is kept. */
 export const shotName = (mealId: string): string => `${mealId}.jpg`;

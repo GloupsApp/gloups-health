@@ -1,11 +1,13 @@
 // What a phone keeps, from one person to the next.
 import "../native-views/react-native.ts";
 import { expect, layer } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import { OfflineCatalogue } from "../../src/catalogue/services/OfflineCatalogue.ts";
@@ -72,11 +74,27 @@ const keysLeft = KeyValueStore.KeyValueStore.use((store) =>
 layer(phone({ home: lived, os: "ios" }), { buildPerTest: true })(
   "a phone someone leaves",
   (it) => {
+    it.effect("starts without the photos an earlier build kept", () =>
+      Effect.gen(function* () {
+        const { files } = yield* AtHome;
+        const left = Arr.filter([...files.keys()], (path) =>
+          Str.endsWith(path, "/plate.jpg")
+        );
+
+        // One waits to be sent, one is looked at while it is read.
+        expect(left).toStrictEqual([
+          "file:///documents/pending/plate.jpg",
+          "file:///cache/plates/plate.jpg",
+        ]);
+      })
+    );
+
     it.effect(
       "keeps the language and the catalogue, and Health its meals",
       () =>
         Effect.gen(function* () {
           const { files, healthMeals, keychain, widget } = yield* AtHome;
+          files.set("file:///cache/DepthCamera/since.jpg", file);
           yield* changeHands({ erased: false, next: null });
 
           yield* keysLeft.pipe(
