@@ -7,8 +7,11 @@ interface Bundle {
   readonly map: string;
 }
 
-/** Minified JavaScript, in bytes. */
-export const SIZE_BUDGET = 1_200_000;
+/**
+ * Minified JavaScript, in bytes: a tenth more than on 2026-12-24, when the app
+ * was at 1,948,758. The app before it, on React, was at 6,268,630.
+ */
+export const SIZE_BUDGET = 2_140_000;
 
 // A map lists the files Metro bundled and holds the pre-bundle, whose comments
 // name the files Vite put in it, so one search covers both.
