@@ -6,6 +6,7 @@ import * as NativeRouter from "@effect/ui-native/NativeRouter";
 import * as Layer from "effect/Layer";
 
 import { App, props } from "./App.ts";
+import * as CrashReports from "./crash/CrashReports.ts";
 import * as Files from "./native/services/Files.ts";
 import * as Haptics from "./native/services/Haptics.ts";
 import * as HealthStore from "./native/services/HealthStore.ts";
@@ -42,4 +43,6 @@ const phone = Layer.mergeAll(
   Widget.layer
 );
 
-NativeApp.register(NativeApp.mount(App, props).pipe(Layer.provide(phone)));
+NativeApp.register(
+  NativeApp.mount(App, props).pipe(Layer.provide(phone), CrashReports.reported)
+);

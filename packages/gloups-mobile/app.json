@@ -116,7 +116,8 @@
       "@bacons/apple-targets",
       "./plugins/with-android-layout-animation.cjs",
       "./plugins/with-native-debug-symbols.cjs",
-      "./plugins/with-workspace-sources.cjs"
+      "./plugins/with-workspace-sources.cjs",
+      "./plugins/with-crash-reporting.cjs"
     ],
     "extra": {
       "apiUrl": "https://api.gloups.app",
