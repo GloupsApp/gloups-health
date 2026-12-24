@@ -8,7 +8,6 @@ import * as Native from "@effect/ui-native/Native";
 import { SavedMe } from "@gloups/client/saved";
 import { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
-import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -24,7 +23,6 @@ import {
 } from "#billing/commands";
 import { analysesLeft, paysNow, storeOf } from "#billing/plan";
 import { TabTitle } from "#cards/TabTitle";
-import { formatTime } from "#format/format";
 import { CONTACT_EMAIL, PRIVACY_URL, TERMS_URL, WriteTo } from "#format/links";
 import { t } from "#i18n/index";
 import { LanguageChoice } from "#i18n/language";
@@ -39,6 +37,7 @@ import { installed } from "#native/view";
 import { ExportFailure, ExportJournal } from "#profile/export";
 import { ChooseLanguage, ReadLanguages } from "#profile/language";
 import { ReadReminders, SetReminders } from "#reminders/commands";
+import { reminderTimes } from "#reminders/hours";
 import { Session, SessionMessage } from "#session/components/Session";
 import { SignedIn } from "#session/components/SignedIn";
 import {
@@ -126,13 +125,6 @@ const ENTRIES = {
   sources: { icon: "book", open: AppRoute.Sources.push, tint: "accent" },
 } as const;
 
-/** An hour of today on the phone's clock, which is when a reminder goes off. */
-const hour = (now: number, hours: number, minutes: number): number =>
-  DateTime.makeZonedUnsafe(now, { timeZone: DateTime.zoneMakeLocal() }).pipe(
-    DateTime.setParts({ hour: hours, minute: minutes }),
-    DateTime.toEpochMillis
-  );
-
 /** The build's number is only known to native, and tells testers' builds apart. */
 const version = (): string => {
   const build = installed<{
@@ -173,8 +165,7 @@ const RemindersGroup = (
   const { app } = h.reads;
   const { language, scheme } = app;
   const { color } = theme(scheme);
-  const shopping = formatTime(hour(now, 17, 40), app);
-  const nothing = formatTime(hour(now, 20, 30), app);
+  const { nothing, shopping } = reminderTimes({ now, speech: app });
   const label = t(language, "home.settings.reminders.label");
 
   return Group(h)

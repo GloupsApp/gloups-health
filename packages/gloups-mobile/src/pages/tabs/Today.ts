@@ -257,7 +257,7 @@ const Head = (
       ),
     QuotaLink(h, { fallback: () => h.view, props: { now } }),
     Arr.isReadonlyArrayNonEmpty(summary.meals) &&
-      RemindersOffer(h, { fallback: () => h.view, props: { onScreen } }),
+      RemindersOffer(h, { fallback: () => h.view, props: { now, onScreen } }),
     summary.adjustment !== null &&
       review !== null &&
       BudgetNotice(h, {
