@@ -50,7 +50,7 @@ const newRun = () => ({
 export class Coach {
   private run = newRun();
 
-  /** Forgets it all. An answer a test left open goes on hearing its own script alone. */
+  /** Forgets it all, for the journal of the next test. */
   readonly reset = () => {
     this.run = newRun();
   };
@@ -75,37 +75,41 @@ export class Coach {
   readonly plays = (...next: readonly Next[]) =>
     Effect.suspend(() => Queue.offerAll(this.run.script, next));
 
-  readonly layer = Layer.succeed(CoachVoice, {
-    answer: (request) => {
-      const { run } = this;
-      run.asked.push(request);
-      let isOver = false;
+  /** Each journal keeps the run it began with: one a test left behind may still ask. */
+  readonly layer = Layer.suspend(() => {
+    const { run } = this;
 
-      return Stream.fromQueue(run.script).pipe(
-        Stream.mapEffect((next) => {
-          if ("does" in next) {
-            return CoachActions.pipe(
-              Effect.flatMap(next.does),
-              Effect.orDie,
-              Effect.as([])
-            );
-          }
+    return Layer.succeed(CoachVoice, {
+      answer: (request) => {
+        run.asked.push(request);
+        let isOver = false;
 
-          isOver = "fails" in next || Predicate.isTagged(next, "Answered");
+        return Stream.fromQueue(run.script).pipe(
+          Stream.mapEffect((next) => {
+            if ("does" in next) {
+              return CoachActions.pipe(
+                Effect.flatMap(next.does),
+                Effect.orDie,
+                Effect.as([])
+              );
+            }
 
-          return "fails" in next
-            ? AiFailure.make({ code: "ai_failed" })
-            : Effect.succeed([next]);
-        }),
-        Stream.flattenIterable,
-        Stream.takeUntil(({ _tag }) => _tag === "Answered"),
-        Stream.ensuring(
-          Effect.sync(() => {
-            run.cut += isOver ? 0 : 1;
-          })
-        )
-      );
-    },
+            isOver = "fails" in next || Predicate.isTagged(next, "Answered");
+
+            return "fails" in next
+              ? AiFailure.make({ code: "ai_failed" })
+              : Effect.succeed([next]);
+          }),
+          Stream.flattenIterable,
+          Stream.takeUntil(({ _tag }) => _tag === "Answered"),
+          Stream.ensuring(
+            Effect.sync(() => {
+              run.cut += isOver ? 0 : 1;
+            })
+          )
+        );
+      },
+    });
   });
 }
 
