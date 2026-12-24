@@ -99,8 +99,11 @@ The plan of step 2 proves it, and says what to do if it is not so.
 
 **The rest:**
 
-- The Cloudflare account is on Workers Paid (dashboard, Workers & Pages, Plans).
-  The free plan allows too few database queries for the import.
+- Cloudflare stays on the free plan, for as long as Gloups is small. Its limits
+  count for a day, which starts at midnight UTC: 100,000 rows written in Durable
+  Objects, and as many in D1. Past them nothing can be saved until the next day.
+  So **rehearse and move on different days**, and move only if the rehearsal
+  wrote less than half of them (step 4).
 - The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
   Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 
@@ -245,7 +248,10 @@ To stop here: `unset NEON_DATABASE_URL`. Nothing has changed.
 ## 4. Rehearse on Cloudflare
 
 The same move, with the real data, on a copy of the new server that exists for
-an hour. It ends with that copy destroyed, by the same workflow. **Before any
+an hour. It ends with that copy destroyed, by the same workflow. After its
+`--apply`, read the rows written that day in the dashboard (Durable Objects, and
+D1): more than 50,000 in either is too close to the free plan's limit for the day
+of the move. Then take Workers Paid for that month, or stop here. **Before any
 real data goes there**, see that it can be: deploy the copy, destroy it, and
 deploy it again, with the three commands below, in that order.
 
@@ -640,7 +646,7 @@ database asked for it, so nothing is lost by that.
 
 ### An account damaged later
 
-D1 can go back to any minute of the last 30 days. This takes back **every**
+D1 can go back to any minute of the last 7 days on the free plan. This takes back **every**
 account, session and connected assistant to that minute. Journals and photos
 stay as they are. `cf d1 list` gives the id. Leave out `--dry-run` to do it:
 
