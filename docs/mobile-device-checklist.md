@@ -44,6 +44,15 @@ and in French.
 - [ ] In the set-up, "Fill in from Health" is alone in its card and opens Health's
       own sheet. Refuse all of it, then open Settings > Watch and scale: note
       whether "Open settings" leads to what Gloups may read in Health.
+- [ ] After Finish in the set-up, and after another goal is saved in the profile,
+      Today never shows a goal but the new one, on a slow network too.
+- [ ] Delete the app and install it again, minutes after the consent. No message
+      says that the privacy policy changed.
+- [ ] With the phone in English and on 24 hours, the reminders card and the
+      settings both say 17:40 and 20:30. On 12 hours, both say 5:40 PM.
+- [ ] In large text, the line under the daily goal of someone pregnant or
+      breastfeeding is whole, on Today, where the goal comes from, and in the
+      profile, and VoiceOver reads it.
 - [ ] After a first meal, the reminders card has one button, "Continue", which the
       system's question follows. Left alone, it is gone once another tab was open.
 - [ ] The system's questions give our reasons in the language of the phone. They

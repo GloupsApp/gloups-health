@@ -236,6 +236,19 @@ layer(world, { buildPerTest: true })("where the goal comes from", (it) => {
     })
   );
 
+  it.effect("says what it leaves out for someone expecting", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* activity(
+        profiled({ expecting: true, sex: "female" })
+      );
+      yield* shows(
+        written(
+          "Your daily goal does not count the extra energy you may need: follow your doctor or midwife."
+        )
+      );
+    })
+  );
+
   it.effect("tells what a watch added to it", () =>
     Effect.gen(function* () {
       const { press, shows } = yield* activity(worn);

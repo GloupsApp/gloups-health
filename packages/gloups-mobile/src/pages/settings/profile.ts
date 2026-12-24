@@ -26,6 +26,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { Unsaved } from "#ambient/components/Unsaved";
+import { ExpectingNote } from "#cards/ExpectingNote";
 import { SourcesLink } from "#cards/SourcesLink";
 import { formatArrival } from "#format/progress-format";
 import { formatDecimal } from "#i18n/format";
@@ -324,6 +325,7 @@ const Form = (
           maintenanceKcal,
         },
       }),
+      ExpectingNote(h, draft),
       h.view
         .style({ paddingHorizontal: space.lg })
         .children(SourcesLink(h, { props: { look: "line" } }))

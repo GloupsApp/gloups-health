@@ -54,6 +54,9 @@ const seconds = (count: number) =>
 
 const nothing = Effect.void;
 
+const EXPECTING =
+  "Your daily goal does not count the extra energy you may need: follow your doctor or midwife.";
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -66,6 +69,17 @@ layer(world, { buildPerTest: true })("today", (it) => {
       yield* shows(written("cal to eat"));
       yield* play.expect(written("Monday, December 21")).toExist();
       yield* play.expect(called("Offline")).toBeAbsent();
+    })
+  );
+
+  it.effect("says what the goal leaves out for someone expecting", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* today(
+        profiled({ expecting: true, sex: "female" })
+      );
+      yield* shows(written(EXPECTING));
+      yield* profiled();
+      yield* shows(written(EXPECTING), 0);
     })
   );
 

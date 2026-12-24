@@ -27,6 +27,7 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient, type Surroundings } from "#ambient/components/Ambient";
+import { ExpectingNote } from "#cards/ExpectingNote";
 import { layer as dayCommands, Refresh } from "#days/commands";
 import { Banner } from "#days/components/Banner";
 import { BudgetNotice } from "#days/components/BudgetNotice";
@@ -225,7 +226,10 @@ const Head = (
           Meals: () => Message.PressedMeals(),
         },
         props: { date, now, readAt, summary },
-      })
+      }),
+      h.view
+        .style({ paddingHorizontal: space.screen })
+        .children(ExpectingNote(h, body.profile))
     ),
     // Late enough for the evening to be a question, and nothing decided.
     isEveningOpen({ hour, summary }) &&
