@@ -62,6 +62,7 @@ export const planning: Messages<typeof en> = {
     closeA11y: "Fermer le coach",
     composer: {
       a11y: "Ton message au coach",
+      byAi: "Ces réponses sont écrites par une IA. Ce n'est pas un avis médical.",
       placeholder: "Écris à ton coach",
       remaining_one: "{{count}} demande restante cette semaine",
       remaining_other: "{{count}} demandes restantes cette semaine",

@@ -62,9 +62,11 @@ export const MIN_BUDGET_KCAL: Record<Sex, number> = { male: 1500, female: 1200 }
 /** Mifflin-St Jeor was fitted on adults; a growing body needs more than it says. */
 export const ADULT_AGE = 18;
 
-/** Below a BMI of 18.5 the WHO speaks of underweight: losing is never proposed there. */
+/** Below this BMI the WHO speaks of underweight: losing is never proposed there. */
+export const LOWEST_HEALTHY_BMI = 18.5;
+
 export function lowestHealthyKg(heightCm: number): number {
-  return Math.ceil(18.5 * (heightCm / 100) ** 2);
+  return Math.ceil(LOWEST_HEALTHY_BMI * (heightCm / 100) ** 2);
 }
 
 /**
@@ -73,10 +75,10 @@ export function lowestHealthyKg(heightCm: number): number {
  * everything else and ask for a diet nobody chose. 1.6 g is the top of what
  * keeps muscle through a deficit without weight training.
  */
-const PROTEIN_G_PER_KG = 1.6;
+export const PROTEIN_G_PER_KG = 1.6;
 /** Without a target, kilos past a BMI of 25 are mostly fat, which asks for no protein. */
 const REFERENCE_BMI = 25;
-const FAT_RATIO_OF_KCAL = 0.3;
+export const FAT_RATIO_OF_KCAL = 0.3;
 /** Below this, fat intake starts costing hormones, deficit or not. */
 const MIN_FAT_G_PER_KG = 0.6;
 
@@ -84,7 +86,7 @@ const MIN_FAT_G_PER_KG = 0.6;
 export const MAX_SAFE_DEFICIT_RATIO = 0.25;
 /** 14 g per 1000 kcal, the usual clinical rule, floored at the 30 g ANSES asks of every adult. */
 const FIBER_G_PER_1000_KCAL = 14;
-const MIN_FIBER_G = 30;
+export const MIN_FIBER_G = 30;
 
 export function computeBasalMetabolicRate(body: BodyInput): number {
   const base = 10 * body.weightKg + 6.25 * body.heightCm - 5 * body.ageYears;

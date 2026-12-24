@@ -55,6 +55,7 @@ import { AppRoute } from "../../routes.ts";
 
 const Entry = Schema.Literals([
   "profile",
+  "sources",
   "kitchen",
   "favorites",
   "offline",
@@ -122,6 +123,7 @@ const ENTRIES = {
     tint: "inkSecondary",
   },
   profile: { icon: "person", open: AppRoute.Profile.push, tint: "accent" },
+  sources: { icon: "book", open: AppRoute.Sources.push, tint: "accent" },
 } as const;
 
 /** An hour of today on the phone's clock, which is when a reminder goes off. */

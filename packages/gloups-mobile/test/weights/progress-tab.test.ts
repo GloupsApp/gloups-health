@@ -96,9 +96,11 @@ layer(phone, { buildPerTest: true })("the progress page", (it) => {
         yield* play.expect(heard(/^Weight curve/u)).toExist();
         yield* play.fire(heard(/^Weight curve/u), "press", { x: 0, y: 0 });
         yield* tap("Coach");
+        yield* tap("Calculations and sources");
         expect(visited()).toMatchObject([
           AppRoute.Weight(),
           AppRoute.Coach({ search: {} }),
+          AppRoute.Sources(),
         ]);
       })
     )

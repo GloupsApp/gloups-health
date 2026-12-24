@@ -26,7 +26,7 @@ const GAIN = 0.5;
 /** Smaller than this and the correction is noise wearing a number. */
 const MIN_STEP_KCAL = 150;
 /** Bigger than this and the loop hunts instead of settling. */
-const MAX_STEP_KCAL = 200;
+export const MAX_STEP_KCAL = 200;
 /** If the formula were out by more than this, something else is wrong. */
 export const MAX_ADJUST_KCAL = 600;
 /** Evenings answered for, below which hunger has nothing to say. */

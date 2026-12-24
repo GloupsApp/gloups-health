@@ -1,7 +1,8 @@
 import type { Language } from "@gloups/domain/rules/language";
-import type {
-  NutrientFinding,
-  NutrientKey,
+import {
+  marksOf,
+  type NutrientFinding,
+  type NutrientKey,
 } from "@gloups/domain/rules/nutrient-levels";
 import type { AdditiveFacts, ProductView } from "@gloups/domain/rules/product";
 import * as Arr from "effect/Array";
@@ -34,22 +35,32 @@ const NUTRIENT_ICON: Record<NutrientKey, string> = {
   sugars: "M7 8h10l-1.5 11h-7zM9 8V6h6v2",
 };
 
-/** Where the two official marks sit, so a level can be checked rather than believed. */
-export const NUTRIENT_SCALE: Record<
-  NutrientKey,
-  {
-    readonly low: number;
-    readonly high: number;
-    readonly unit: "kcal" | "g" | "energyShare";
+interface NutrientScale {
+  readonly low: number;
+  readonly high: number;
+  readonly unit: "kcal" | "g" | "energyShare";
+}
+
+/** Where the two marks sit, so a level can be checked rather than believed. */
+export const scaleOf = ({
+  beverage,
+  key,
+}: {
+  readonly key: NutrientKey;
+  readonly beverage: boolean;
+}): NutrientScale => {
+  if (key === "fiber") {
+    return { high: 6, low: 3, unit: "g" };
   }
-> = {
-  energy: { high: 400, low: 100, unit: "kcal" },
-  fat: { high: 17.5, low: 3, unit: "g" },
-  fiber: { high: 6, low: 3, unit: "g" },
-  protein: { high: 20, low: 12, unit: "energyShare" },
-  salt: { high: 1.5, low: 0.3, unit: "g" },
-  saturatedFat: { high: 5, low: 1.5, unit: "g" },
-  sugars: { high: 22.5, low: 5, unit: "g" },
+
+  if (key === "protein") {
+    return { high: 20, low: 12, unit: "energyShare" };
+  }
+
+  return {
+    ...marksOf({ beverage, key }),
+    unit: key === "energy" ? "kcal" : "g",
+  };
 };
 
 const LEVEL_WORD = {

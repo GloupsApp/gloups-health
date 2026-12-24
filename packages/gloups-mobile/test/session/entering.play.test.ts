@@ -330,6 +330,12 @@ layer(
       yield* press("common.continue");
       yield* sees("account.onboarding.goal.title");
 
+      // The sources open over the last step, which keeps every answer.
+      yield* press("details.sources.title");
+      yield* sees("details.sources.notMedical");
+      yield* press("common.close");
+      yield* play.expect(sheets).toHaveCount(0);
+
       home.unasked.add("SaveProfile");
       yield* press("account.onboarding.finish");
       yield* sees("account.onboarding.saveFailed");

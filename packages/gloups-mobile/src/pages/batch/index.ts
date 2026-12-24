@@ -35,6 +35,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
+import { SourcesLink } from "#cards/SourcesLink";
 import { CookingLoader } from "#drawings/Cooking";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
@@ -412,7 +413,10 @@ const Proposal = (
             ],
             " "
           )
-        )
+        ),
+        h.view
+          .style({ paddingHorizontal: space.lg })
+          .children(SourcesLink(h, { props: { look: "line" } }))
       ),
   ];
 };

@@ -28,6 +28,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatMealType } from "#format/format";
 import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
@@ -379,6 +380,10 @@ const Boxes = (h: Look<Message>, session: CookingSession) => {
       })
     ),
     Footnote(h).children(t(language, "planning.session.cool")),
+    h.view
+      .key("sources")
+      .style({ paddingHorizontal: space.lg })
+      .children(SourcesLink(h, { props: { look: "line" } })),
   ];
 };
 

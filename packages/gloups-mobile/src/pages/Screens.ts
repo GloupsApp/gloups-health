@@ -56,6 +56,7 @@ import { KitchenPage } from "./settings/kitchen.ts";
 import { OfflinePage } from "./settings/offline.ts";
 import { ProfilePage } from "./settings/profile.ts";
 import { SignInPage } from "./sign-in.ts";
+import { SourcesPage } from "./sources.ts";
 import { TabsPage } from "./Tabs.ts";
 import { Unavailable } from "./Unavailable.ts";
 import { WeekPage } from "./week.ts";
@@ -217,7 +218,8 @@ const ScreensView = Native.component({
               Product: ({ search }) =>
                 ProductPage(h, { ...page, props: search }),
               Products: () => ProductsPage(h, { ...page }),
-              Profile: () => ProfilePage(h, { ...page }),
+              Profile: () =>
+                ProfilePage(h, { ...page, props: { covered: id !== top.id } }),
               Scanner: ({ search }) =>
                 ScannerPage(h, {
                   ...page,
@@ -225,6 +227,7 @@ const ScreensView = Native.component({
                 }),
               Session: () => SessionPage(h, { ...page }),
               SignIn: ({ search }) => SignInPage(h, { ...page, props: search }),
+              Sources: () => SourcesPage(h, { ...page }),
               Tabs: () =>
                 TabsPage(h, {
                   ...page,

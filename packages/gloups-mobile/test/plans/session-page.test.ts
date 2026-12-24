@@ -43,7 +43,7 @@ const checkedState = (
 suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
   it.effect("starts with the shopping, ticked on the list too", () =>
     Effect.gen(function* () {
-      const { drawn, network, play, press } = yield* page;
+      const { drawn, network, play, press, went } = yield* page;
       yield* play
         .expect(
           Locator.text(
@@ -79,6 +79,8 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
         )
         .toExist();
       yield* play.expect(Locator.text("While it cooks")).toExist();
+      yield* press("Calculations and sources");
+      expect(went).toStrictEqual([AppRoute.Sources()]);
 
       yield* press("Review the groceries");
       yield* play.expect(Locator.text("Step 1 of 2")).toExist();

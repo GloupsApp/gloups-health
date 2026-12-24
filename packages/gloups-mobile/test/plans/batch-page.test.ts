@@ -185,9 +185,13 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
   it.effect("plans the boxes, then opens the session", () =>
     Effect.gen(function* () {
       const { drawn, press, went } = yield* read;
+      yield* press("Calculations and sources");
       yield* press("Plan the boxes and groceries");
       yield* holds(() => {
-        expect(went).toStrictEqual([["replaced", AppRoute.BatchSession()]]);
+        expect(went).toStrictEqual([
+          AppRoute.Sources(),
+          ["replaced", AppRoute.BatchSession()],
+        ]);
       });
       expect(
         drawn.props(labelled("Plan the boxes and groceries"))

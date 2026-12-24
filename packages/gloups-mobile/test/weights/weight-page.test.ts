@@ -30,8 +30,13 @@ layer(phone, { buildPerTest: true })("the weight in full", (it) => {
         expect(words).toContain("Target weight70 kg");
         expect(words).toContain("Around February 4, at \u22120.5 kg a week.");
         yield* tap("Target weight 70 kilos");
+        yield* tap("Calculations and sources");
         yield* tap("Close");
-        expect(visited()).toMatchObject([AppRoute.Profile(), "back"]);
+        expect(visited()).toMatchObject([
+          AppRoute.Profile(),
+          AppRoute.Sources(),
+          "back",
+        ]);
       })
     )
   );

@@ -6,6 +6,7 @@ import type { ProductView } from "@gloups/domain/rules/product";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
+import { SourcesLink } from "#cards/SourcesLink";
 import { productRows, type Row as Reason } from "#format/nutrients";
 import { t } from "#i18n/index";
 import { Group } from "#kit/Group";
@@ -199,6 +200,10 @@ export const Verdict = <Msg>(
           inFavour: inFavour.length,
           score,
         }),
+    // Its processing and its additives open nothing of their own.
+    h.view
+      .style({ marginTop: -14, paddingHorizontal: space.lg })
+      .children(SourcesLink(h, { props: { look: "line" } })),
     Arr.isArrayNonEmpty(against) &&
       Reasons(h, {
         onNutrient,

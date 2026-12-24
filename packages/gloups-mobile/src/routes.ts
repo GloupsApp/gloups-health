@@ -76,6 +76,8 @@ export const AppRoute = Router.navigable(
         mode: Schema.optional(Schema.Literals(["sign-up", "sign-in"])),
       },
     }),
+    /** What each figure stands on. */
+    Sources: Route.make("/sources"),
     Week: Route.make("/week"),
     Weight: Route.make("/weight"),
     Welcome: Route.make("/welcome"),

@@ -10,6 +10,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
 import { personal, readDay, sheetOf } from "#days/day";
 import { partOf } from "#days/ring";
@@ -294,7 +295,10 @@ export const MacroPage = Native.component({
                         .style({ ...font.body, paddingBottom: 14 })
                         .children(macro[told](language))
                   )
-              )
+              ),
+              h.view
+                .style(lineStyle(h, { isFirst: false }))
+                .children(SourcesLink(h, { props: { look: "row" } }))
             ),
           Sources(h, { macro, summary: shown.summary })
         ),

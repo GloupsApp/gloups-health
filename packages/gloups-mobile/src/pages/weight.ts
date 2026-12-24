@@ -8,6 +8,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { failureOf } from "#days/day";
 import { t } from "#i18n/index";
 import { Scroll } from "#kit/Scroll";
@@ -94,7 +95,10 @@ export const WeightPage = Native.component({
                       onProfile: Message.PressedProfile(),
                       report: told.report,
                       target: told.report.target,
-                    })
+                    }),
+                  h.view
+                    .style({ paddingHorizontal: space.lg })
+                    .children(SourcesLink(h, { props: { look: "line" } }))
                 ),
         onClose: Message.PressedClose(),
       });

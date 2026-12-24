@@ -147,9 +147,7 @@ export const details: Messages<typeof en> = {
       source: "Source",
     },
     missing: "Rien à afficher pour ce nutriment.",
-    officialThresholds: "Les seuils officiels",
     per100g: "pour 100 g",
-    scale: "Le barème",
     source: "Lu sur l'étiquette du produit, via Open Food Facts.",
     summaryLabel:
       "{{value}} {{unit}} pour 100 g, {{level}}. Repères à {{low}} et {{high}} {{scaleUnit}}.",
@@ -220,6 +218,165 @@ export const details: Messages<typeof en> = {
       sugars:
         "Tous les sucres de l'étiquette, ajoutés ou déjà présents dans l'aliment.",
     },
+  },
+  sources: {
+    choice: "Notre choix",
+    figures: {
+      adults: {
+        title: "Réservé aux adultes",
+        words:
+          "Gloups s'adresse aux personnes de {{age}} ans et plus. Les équations qu'on utilise ont été établies sur des adultes, et l'âge exact est notre choix.",
+      },
+      average: {
+        title: "Ton poids moyen",
+        words:
+          "D'un jour à l'autre, ton poids bouge surtout avec l'eau. On montre donc la moyenne de tes sept derniers jours, et on lit la tendance sur quatre semaines. Ces durées sont les nôtres.",
+      },
+      carbs: {
+        title: "Glucides",
+        words:
+          "Les glucides prennent les calories qui restent une fois les protéines et les lipides posés. C'est souvent un peu moins que les 45 à 60 % que l'EFSA, l'agence européenne des aliments, donne en repère.",
+      },
+      claims: {
+        title: "Source de, et riche en",
+        words:
+          "Ces deux niveaux suivent les règles européennes des emballages : 3 g et 6 g de fibres pour 100 g, 12 % et 20 % de l'énergie pour les protéines.",
+      },
+      coach: {
+        title: "Le coach et les conseils",
+        words:
+          "Ils sont écrits par une IA à partir de ton journal. Ce sont des idées, elles peuvent être fausses et ne remplacent jamais un médecin ou un diététicien.",
+      },
+      cooling: {
+        title: "Refroidir et décongeler",
+        words:
+          "Mets un plat cuit au frigo dans les deux heures, et décongèle une boîte au frigo.",
+      },
+      date: {
+        title: "La date où tu atteins ton objectif",
+        words:
+          "Elle suit ta propre tendance, et ralentit à mesure que tu t'allèges, car un corps plus léger dépense moins. C'est une projection, pas une promesse.",
+      },
+      energyMarks: {
+        title: "Faible, moyen et élevé en calories",
+        words:
+          "Les deux repères des calories, {{low}} et {{high}} pour 100 g, sont les nôtres. Les feux tricolores officiels ne donnent pas de couleur aux calories.",
+      },
+      estimates: {
+        title: "Les calories d'un repas",
+        words:
+          "À partir d'une photo ou d'une phrase, une IA estime les aliments et les portions, puis on prend les valeurs de la table Ciqual de l'Anses quand l'aliment s'y trouve. Elle peut se tromper : vérifie les quantités.",
+      },
+      fat: {
+        title: "Lipides",
+        words:
+          "Les lipides prennent environ {{percent}} % de ta journée, le maximum conseillé par l'OMS. L'Anses, l'agence française des aliments, conseille plutôt 35 à 40 %. Ils apportent des acides gras que ton corps ne sait pas fabriquer, et aident à absorber les vitamines A, D et E.",
+      },
+      fiber: {
+        title: "Fibres",
+        words:
+          "On vise au moins {{grams}} g par jour, comme le conseille le NHS, le service de santé britannique. On en demande un peu plus quand ton objectif du jour est élevé, ce qui est notre choix.",
+      },
+      floor: {
+        title: "Le plancher de sécurité",
+        words:
+          "On ne fixe jamais d'objectif sous {{woman}} calories pour une femme ou {{man}} pour un homme, le bas des fourchettes des recommandations américaines sur l'obésité.",
+      },
+      gaining: {
+        title: "Le rythme d'une prise de poids",
+        words:
+          "Pour prendre du poids, on part de {{rate}} kg par semaine, un petit surplus. Il ne construit du muscle qu'avec un entraînement de force.",
+      },
+      healthyWeight: {
+        title: "Le poids sain le plus bas",
+        words:
+          "On retient un indice de masse corporelle de {{index}} comme poids sain le plus bas pour un adulte. On ne prévoit aucune perte en dessous.",
+      },
+      kcalPerGram: {
+        title: "Les calories d'un gramme",
+        words:
+          "Un gramme de protéines ou de glucides compte pour 4 calories, un gramme de lipides pour 9 et un gramme d'alcool pour 7, les valeurs des étiquettes européennes.",
+      },
+      kilo: {
+        title: "Les calories d'un kilo",
+        words:
+          "On compte environ {{kcal}} calories pour un kilo de poids. C'est une règle approchée : ton corps peut en demander plus ou moins.",
+      },
+      levels: {
+        title: "Faible, moyen et élevé",
+        words:
+          "Pour les sucres, les matières grasses, les gras saturés et le sel, ils suivent les feux tricolores des étiquettes britanniques, pour 100 g. Les boissons ont des limites plus basses.",
+      },
+      losing: {
+        title: "Le rythme d'une perte de poids",
+        words:
+          "Le NHS, le service de santé britannique, conseille de perdre 0,5 à 1 kg par semaine. On reste à {{rate}} kg au plus, et on te prévient quand un rythme prend plus d'un quart de ta dépense. Cette limite est la nôtre.",
+      },
+      meals: {
+        title: "Ce que chaque repas doit apporter",
+        words:
+          "On répartit ta journée entre les repas : environ un cinquième au petit-déjeuner, un peu plus d'un quart au déjeuner et au dîner, un dixième pour une collation.",
+      },
+      ordinaryDay: {
+        title: "Une journée ordinaire",
+        words:
+          "Pour une journée entière, on multiplie ta dépense au repos par {{factor}}, un facteur courant pour une activité légère. C'est un point de départ, que tes pesées corrigent ensuite.",
+      },
+      pregnancy: {
+        title: "Grossesse et allaitement",
+        words:
+          "On ne prévoit alors aucune perte de poids. Ton objectif du jour ne compte pas l'énergie en plus dont tu peux avoir besoin : suis ton médecin ou ta sage-femme.",
+      },
+      processing: {
+        title: "Transformation",
+        words:
+          "Le groupe, de 1 à 4, vient de la classification NOVA. Open Food Facts le calcule à partir des ingrédients.",
+      },
+      protein: {
+        title: "Protéines",
+        words:
+          "On vise {{grams}} g par kilo de poids visé, le haut de la fourchette étudiée pour perdre du poids, où en manger assez aide à garder du muscle. Compter sur le poids visé est notre choix. Le repère habituel des adultes est plus bas, 0,83 g par kilo.",
+      },
+      rest: {
+        title: "Ce que ton corps dépense au repos",
+        words:
+          "On l'estime d'après ton sexe, ton âge, ta taille et ton poids, avec l'équation de Mifflin-St Jeor. Elle a été établie sur des adultes, et ta dépense réelle peut s'en écarter.",
+      },
+      review: {
+        title: "La révision toutes les deux semaines",
+        words:
+          "On compare ce que tu as noté à l'évolution de ton poids sur quatre semaines, et on ajuste ton objectif de {{kcal}} calories au plus. La méthode est la nôtre, et tu peux revenir en arrière.",
+      },
+      score: {
+        title: "La note sur 100",
+        words:
+          "C'est notre lecture, pas une note officielle. Elle compte le Nutri-Score pour {{nutrition}} points, les additifs pour {{additives}}, la transformation pour {{processing}} et le label bio pour {{organic}}.",
+      },
+      walking: {
+        title: "Les temps de marche",
+        words:
+          "Ils supposent un pas modéré sur le plat, et ton poids. Ils sont arrondis à cinq minutes.",
+      },
+      watch: {
+        title: "Ce qu'une montre ajoute",
+        words:
+          "Une montre peut se tromper d'un cinquième ou plus sur les calories dépensées. On ne compte donc que la moitié de ce que tu bouges au-delà de ta journée habituelle, un choix prudent de notre part.",
+      },
+    },
+    link: "{{name}}, sur {{site}}",
+    linkHint: "S'ouvre dans ton navigateur",
+    notMedical:
+      "Gloups donne des estimations, pas un avis médical. Demande à un médecin ou à un diététicien avant de changer ta façon de manger, surtout en cas de grossesse, d'allaitement, de maladie, de traitement, ou de trouble alimentaire présent ou passé.",
+    sections: {
+      goal: "Ton objectif du jour",
+      keeping: "Conserver les plats",
+      macros: "Protéines, lipides, glucides et fibres",
+      meals: "Repas, coach et conseils",
+      people: "Pour qui Gloups n'est pas fait",
+      products: "Produits",
+      weight: "Ton poids",
+    },
+    title: "Calculs et sources",
   },
   weight: {
     arrival: "{{arrival}}.",

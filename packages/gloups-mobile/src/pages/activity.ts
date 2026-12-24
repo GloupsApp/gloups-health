@@ -14,6 +14,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { type Parts, partsOf, readText, walkText } from "#days/activity";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
 import { Fortnight } from "#days/components/Fortnight";
@@ -600,6 +601,9 @@ export const ActivityPage = Native.component({
             })
           ),
           explained && Explanation(h, { isOffered, known }),
+          h.view
+            .style(lineStyle(h, { isFirst: false }))
+            .children(SourcesLink(h, { props: { look: "row" } })),
           h.view.style(lineStyle(h, { isFirst: false })).children(
             ArrowRow(h, {
               id: "goal",

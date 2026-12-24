@@ -1,5 +1,6 @@
 import * as Native from "@effect/ui-native/Native";
 
+import { SourcesLink } from "#cards/SourcesLink";
 import { t } from "#i18n/index";
 import { coveredBelow } from "#kit/keyboard";
 import { Tap } from "#kit/Tap";
@@ -129,6 +130,20 @@ export const Composer = <Msg, R = never>(
                 })
               )
             )
+        ),
+      h.view
+        .key("sources")
+        .style({
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.sm,
+          paddingHorizontal: space.xs,
+        })
+        .children(
+          Text(h, "caption", "inkSecondary")
+            .style({ flex: 1, fontSize: 12 })
+            .children(t(language, "planning.coach.composer.byAi")),
+          SourcesLink(h, { props: { look: "line" } })
         ),
       // The whole count is in the menu: the field only warns when it runs low.
       remaining !== null &&

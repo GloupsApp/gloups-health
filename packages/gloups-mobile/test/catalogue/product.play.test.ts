@@ -71,8 +71,24 @@ layer(aislePhone, { buildPerTest: true })("the page of a product", (it) => {
           labelled("0.1 grams per 100\u00A0g, Low. Marks at 0.3 and 1.5 g.")
         )
         .toExist();
-      yield* press(play)("The scale");
       yield* play.expect(words(/UK FSA scale/u)).toExist();
+
+      const link = Locator.make("the link of the sheet", (root) =>
+        Arr.flatMap(
+          Locator.all(root, Locator.testId("/nutrient/salt")),
+          (sheet) => Locator.all(sheet, labelled("Calculations and sources"))
+        )
+      );
+      yield* play.fire(link, "press", { x: 0, y: 0 });
+      yield* play.expect(Locator.testId("/sources")).toExist();
+    })
+  );
+
+  it.effect("says under its mark where that comes from", () =>
+    Effect.gen(function* () {
+      const { play } = yield* opened();
+      yield* press(play)("Calculations and sources");
+      yield* play.expect(Locator.testId("/sources")).toExist();
     })
   );
 

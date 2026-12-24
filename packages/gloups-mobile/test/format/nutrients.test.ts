@@ -3,7 +3,7 @@ import type { AdditiveRisk } from "@gloups/domain/rules/product-score";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 
-import { productRows } from "../../src/format/nutrients.ts";
+import { productRows, scaleOf } from "../../src/format/nutrients.ts";
 import type { Rated } from "../../src/format/nutrients.ts";
 
 const PLAIN: Rated = {
@@ -111,5 +111,30 @@ it("lists the nutrients, the processing, the additives, then the label", () => {
     ["nova", null, "NOVA 4", "Ultra-transformé (NOVA 4 sur 4)", "watch"],
     ["additives", null, "SANS ALERTE", "Aucun à surveiller", "good"],
     ["organic", null, "BIO", "Certifié par un label officiel", "good"],
+  ]);
+});
+
+it("shows a drink the marks it is judged on, half those of a food", () => {
+  const marks = Arr.map(["sugars", "salt", "energy"] as const, (key) =>
+    Arr.map([false, true], (beverage) => {
+      const { high, low } = scaleOf({ beverage, key });
+
+      return [low, high];
+    })
+  );
+
+  expect(marks).toStrictEqual([
+    [
+      [5, 22.5],
+      [2.5, 11.25],
+    ],
+    [
+      [0.3, 1.5],
+      [0.3, 0.75],
+    ],
+    [
+      [100, 400],
+      [50, 200],
+    ],
   ]);
 });

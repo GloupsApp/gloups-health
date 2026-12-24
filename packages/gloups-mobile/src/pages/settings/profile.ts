@@ -11,6 +11,7 @@ import { progressReport } from "@gloups/domain/rules/progress-report";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -21,6 +22,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { Unsaved } from "#ambient/components/Unsaved";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatArrival } from "#format/progress-format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
@@ -73,6 +75,8 @@ const Message = UiSchema.TaggedEnum({
   NotSaved: {},
   PressedClose: {},
   PressedRetry: {},
+  /** What opens over this page is there, or not. */
+  Passed: {},
   /** They tried to leave with changes the sheet would lose. */
   Leaving: { attempt: Router.Attempt },
   Answered: { attempt: Router.Attempt, discards: Schema.Boolean },
@@ -87,10 +91,26 @@ const Model = Schema.Struct({
   ),
   open: Schema.NullOr(Panel),
   saving: Schema.Literals(["no", "now", "failed"]),
+  /** The sources are about to open over this page, which loses nothing by it. */
+  passing: Schema.Boolean,
 });
 
-const isDirty = ({ form }: typeof Model.Type): boolean =>
-  form !== null && !Equal.equals(form.draft, form.saved);
+const Props = Schema.Struct({
+  /** Whether another screen is over it: closing that one leaves this one. */
+  covered: Schema.Boolean,
+});
+
+/** Whether leaving now would lose what they changed. */
+const holds = (
+  { form, passing }: typeof Model.Type,
+  { covered }: typeof Props.Type
+): boolean =>
+  form !== null &&
+  !passing &&
+  !covered &&
+  !Equal.equals(form.draft, form.saved);
+
+const SOURCES = AppRoute.Sources.href();
 
 const bodyOf = (body: Query.Result<typeof SavedBody>): BodyState | null =>
   stateOf(body).pipe(Option.getOrNull);
@@ -284,15 +304,20 @@ const Form = (
     }));
 
   return h.view.style({ gap: space.xl, paddingTop: space.xs }).children(
-    BudgetCard(h, {
-      props: {
-        adjustKcal,
-        dim: !isSavable(limits),
-        goal: draft.goal,
-        kcal: baseKcal,
-        maintenanceKcal,
-      },
-    }),
+    h.view.children(
+      BudgetCard(h, {
+        props: {
+          adjustKcal,
+          dim: !isSavable(limits),
+          goal: draft.goal,
+          kcal: baseKcal,
+          maintenanceKcal,
+        },
+      }),
+      h.view
+        .style({ paddingHorizontal: space.lg })
+        .children(SourcesLink(h, { props: { look: "line" } }))
+    ),
     Section(
       h,
       t(language, "account.profile.goal"),
@@ -375,6 +400,7 @@ const Form = (
 /** Who they are and where they want to go. Nothing is saved until they say so. */
 export const ProfilePage = Native.component({
   name: "ProfilePage",
+  props: Props,
   model: Model,
   message: Message,
   queries: {
@@ -387,15 +413,21 @@ export const ProfilePage = Native.component({
   reads: {
     app: Ambient,
     person: SignedIn,
-    unsaved: { provider: Unsaved, report: isDirty },
+    unsaved: { provider: Unsaved, report: holds },
   },
 }).make({
   init: ($) =>
-    $.set({ form: null, moment: null, open: null, saving: "no" }).run(
+    $.set({
+      form: null,
+      moment: null,
+      open: null,
+      passing: false,
+      saving: "no",
+    }).run(
       ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
-  subscriptions: ({ model }) => [
-    isDirty(model) &&
+  subscriptions: ({ model, props }) => [
+    holds(model, props) &&
       Router.blocked("profile", (attempt) => Message.Leaving({ attempt })),
   ],
   update: {
@@ -436,6 +468,14 @@ export const ProfilePage = Native.component({
     Leaving: ($, { attempt }) => {
       const { language } = $.reads.app;
 
+      if (Predicate.isTagged(attempt, "Navigate") && attempt.href === SOURCES) {
+        return $.evolve({ passing: true }).run(
+          Router.Retry.make({ attempt }).pipe(
+            Command.map(() => Message.Passed())
+          )
+        );
+      }
+
       return $.run(
         Alert.Alert.make({
           buttons: [
@@ -468,6 +508,7 @@ export const ProfilePage = Native.component({
           announcement: t($.reads.app.language, "account.profile.failed"),
         }).pipe(Command.asNoop)
       ),
+    Passed: ($) => $.evolve({ passing: false }),
     PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
     PressedLinkHealth: ($) =>
       $.run(AppRoute.Health.push().pipe(Command.asNoop)),

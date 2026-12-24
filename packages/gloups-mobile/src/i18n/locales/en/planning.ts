@@ -60,6 +60,7 @@ export const planning = {
     closeA11y: "Close the coach",
     composer: {
       a11y: "Your message to the coach",
+      byAi: "An AI writes these answers. They are not medical advice.",
       placeholder: "Write to your coach",
       remaining_one: "{{count}} request left this week",
       remaining_other: "{{count}} requests left this week",

@@ -440,6 +440,10 @@ export const home = {
         label: "Offline scanner",
       },
       profile: { hint: "Body, activity, target weight", label: "Your profile" },
+      sources: {
+        hint: "What each figure of Gloups stands on",
+        label: "Calculations and sources",
+      },
     },
     export: {
       hint: "Your journal, to keep or take elsewhere",

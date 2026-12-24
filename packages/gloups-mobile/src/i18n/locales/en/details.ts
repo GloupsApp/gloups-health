@@ -143,9 +143,7 @@ export const details = {
       source: "Source",
     },
     missing: "Nothing to show for this nutrient.",
-    officialThresholds: "The official thresholds",
     per100g: "per 100 g",
-    scale: "The scale",
     source: "Read from the product label, via Open Food Facts.",
     summaryLabel:
       "{{value}} {{unit}} per 100 g, {{level}}. Marks at {{low}} and {{high}} {{scaleUnit}}.",
@@ -215,6 +213,165 @@ export const details = {
       sugars:
         "All the sugars on the label, whether added or already in the food.",
     },
+  },
+  sources: {
+    choice: "Our own choice",
+    figures: {
+      adults: {
+        title: "Adults only",
+        words:
+          "Gloups is for people aged {{age}} and over. The equations we use were built on adults, and the exact age is our choice.",
+      },
+      average: {
+        title: "Your average weight",
+        words:
+          "From day to day, your weight moves mostly with water. So we show the average of your last seven days, and read the trend over four weeks. Those lengths are ours.",
+      },
+      carbs: {
+        title: "Carbs",
+        words:
+          "Carbs take the calories left once protein and fat are set. That is often a little under the 45 to 60% that EFSA, the European food agency, gives as a reference.",
+      },
+      claims: {
+        title: "Source of, and rich in",
+        words:
+          "These two levels follow the European rules for food packages: 3 g and 6 g of fiber per 100 g, 12% and 20% of the energy from protein.",
+      },
+      coach: {
+        title: "The coach and the tips",
+        words:
+          "They are written by an AI from your own journal. They are ideas, can be wrong, and never replace a doctor or a dietitian.",
+      },
+      cooling: {
+        title: "Cooling and thawing",
+        words:
+          "Put a cooked dish in the fridge within two hours, and thaw a frozen box in the fridge.",
+      },
+      date: {
+        title: "The date you reach your goal",
+        words:
+          "It follows your own trend, and slows down as you get lighter, because a lighter body burns less. It is a projection, not a promise.",
+      },
+      energyMarks: {
+        title: "Low, medium and high in calories",
+        words:
+          "The two marks for calories, {{low}} and {{high}} per 100 g, are ours. The official traffic lights give no color to calories.",
+      },
+      estimates: {
+        title: "The calories of a meal",
+        words:
+          "From a photo or a sentence, an AI estimates the foods and the portions, then we use the values of the French Ciqual table when it has the food. It can be wrong: check the quantities.",
+      },
+      fat: {
+        title: "Fat",
+        words:
+          "Fat gets about {{percent}}% of your day, the most the WHO advises. Anses, the French food agency, advises 35 to 40%. Fat gives you fatty acids your body cannot make, and helps you absorb vitamins A, D and E.",
+      },
+      fiber: {
+        title: "Fiber",
+        words:
+          "We aim for at least {{grams}} g a day, as the British health service, the NHS, advises. We ask a little more when your daily goal is high, which is our choice.",
+      },
+      floor: {
+        title: "The safety floor",
+        words:
+          "We never set a daily goal under {{woman}} calories for a woman or {{man}} for a man, the low end of the ranges in American obesity guidelines.",
+      },
+      gaining: {
+        title: "The pace of a gain",
+        words:
+          "To gain, we start with {{rate}} kg a week, a small surplus. It builds muscle only together with strength training.",
+      },
+      healthyWeight: {
+        title: "The lowest healthy weight",
+        words:
+          "We take a body mass index of {{index}} as the lowest healthy weight for an adult. We plan no weight loss below it.",
+      },
+      kcalPerGram: {
+        title: "Calories in a gram",
+        words:
+          "A gram of protein or carbs counts for 4 calories, a gram of fat for 9 and a gram of alcohol for 7, the values European food labels use.",
+      },
+      kilo: {
+        title: "Calories in a kilo",
+        words:
+          "We count about {{kcal}} calories for a kilo of weight. It is a rule of thumb: your body can need more or less.",
+      },
+      levels: {
+        title: "Low, medium and high",
+        words:
+          "For sugars, fat, saturated fat and salt, they follow the British traffic-light labels, per 100 g. Drinks have lower limits.",
+      },
+      losing: {
+        title: "The pace of a loss",
+        words:
+          "The British health service, the NHS, advises losing 0.5 to 1 kg a week. We stay at {{rate}} kg or less, and warn you when a pace takes more than a quarter of what you burn. That limit is ours.",
+      },
+      meals: {
+        title: "What each meal should bring",
+        words:
+          "We split your day between meals: about a fifth for breakfast, a bit more than a quarter each for lunch and dinner, a tenth for a snack.",
+      },
+      ordinaryDay: {
+        title: "An ordinary day",
+        words:
+          "For a whole day, we multiply your energy at rest by {{factor}}, a common factor for light activity. It is a starting guess, which your weigh-ins then correct.",
+      },
+      pregnancy: {
+        title: "Pregnancy and breastfeeding",
+        words:
+          "We plan no weight loss then. Your daily goal does not count the extra energy you may need: follow your doctor or midwife.",
+      },
+      processing: {
+        title: "Processing",
+        words:
+          "The group, from 1 to 4, is the NOVA classification. Open Food Facts works it out from the ingredients.",
+      },
+      protein: {
+        title: "Protein",
+        words:
+          "We aim for {{grams}} g per kilo of your target weight, the top of the range studied for losing weight, where eating enough helps you keep muscle. Counting on the target is our choice. The usual reference for adults is lower, 0.83 g per kilo.",
+      },
+      rest: {
+        title: "What your body burns at rest",
+        words:
+          "We estimate it from your sex, age, height and weight, with the Mifflin-St Jeor equation. It was built on adults, and your own figure can differ.",
+      },
+      review: {
+        title: "The review every two weeks",
+        words:
+          "We compare what you logged with how your weight moved over four weeks, and adjust your goal by {{kcal}} calories at most. The method is ours, and you can undo it.",
+      },
+      score: {
+        title: "The score out of 100",
+        words:
+          "It is our own reading, not an official one. It counts the Nutri-Score for {{nutrition}} points, additives for {{additives}}, processing for {{processing}} and an organic label for {{organic}}.",
+      },
+      walking: {
+        title: "Walking times",
+        words:
+          "They assume a moderate pace on flat ground and your weight. They are rounded to five minutes.",
+      },
+      watch: {
+        title: "What a watch adds",
+        words:
+          "A watch can be wrong by a fifth or more on the calories you burn. So we count only half of what you move beyond your usual day, a cautious choice of ours.",
+      },
+    },
+    link: "{{name}}, on {{site}}",
+    linkHint: "Opens in your browser",
+    notMedical:
+      "Gloups gives estimates, not medical advice. Ask a doctor or a dietitian before you change how you eat, above all if you are pregnant, breastfeeding, ill, on a treatment, or have or have had an eating disorder.",
+    sections: {
+      goal: "Your daily goal",
+      keeping: "Keeping food",
+      macros: "Protein, fat, carbs and fiber",
+      meals: "Meals, coach and tips",
+      people: "Who Gloups is not for",
+      products: "Products",
+      weight: "Your weight",
+    },
+    title: "Calculations and sources",
   },
   weight: {
     arrival: "{{arrival}}.",

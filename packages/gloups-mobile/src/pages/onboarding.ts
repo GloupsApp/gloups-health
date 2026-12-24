@@ -11,6 +11,7 @@ import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { formatKcal } from "#format/format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
@@ -827,6 +828,8 @@ export const OnboardingPage = Native.component({
                 .prop("accessibilityLiveRegion", "polite")
                 .style({ paddingHorizontal: space.lg, textAlign: "center" })
                 .children(t(language, "account.onboarding.saveFailed")),
+            // Before Finish: this page is left a second after it.
+            isLast && SourcesLink(h, { props: { look: "line" } }),
             h.view
               .style({
                 alignItems: "center",

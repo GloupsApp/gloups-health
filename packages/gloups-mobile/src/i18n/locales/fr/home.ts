@@ -444,6 +444,10 @@ export const home: Messages<typeof en> = {
         hint: "Morphologie, activité, poids visé",
         label: "Ton profil",
       },
+      sources: {
+        hint: "Sur quoi repose chaque chiffre de Gloups",
+        label: "Calculs et sources",
+      },
     },
     export: {
       hint: "Ton journal, à garder ou à emporter ailleurs",

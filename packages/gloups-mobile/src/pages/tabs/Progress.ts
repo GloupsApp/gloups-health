@@ -10,6 +10,7 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { SourcesLink } from "#cards/SourcesLink";
 import { TabTitle } from "#cards/TabTitle";
 import { failureOf } from "#days/day";
 import { formatKcal } from "#format/format";
@@ -214,7 +215,7 @@ export const ProgressTab = Native.component({
     },
     view: (h, { open, refreshing }) => {
       const { language, scheme } = h.reads.app;
-      const { color } = theme(scheme);
+      const { color, space } = theme(scheme);
       const progress = h.queries.progress.pipe(
         AsyncResult.value,
         Option.getOrNull
@@ -299,7 +300,10 @@ export const ProgressTab = Native.component({
                     props: { weighIns },
                   }),
               ]
-            )
+            ),
+          h.view
+            .style({ paddingHorizontal: space.lg })
+            .children(SourcesLink(h, { props: { look: "line" } }))
         );
     },
   })
