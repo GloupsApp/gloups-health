@@ -139,16 +139,10 @@ export const privacy = {
         head: ["Provider", "What it does", "What it receives", "Location"],
         rows: [
           [
-            "Anthropic",
-            "Runs Claude, the AI models behind meal estimates, meal tips, meal planning, and the coach",
-            "The AI inputs described in section 6",
-            "United States",
-          ],
-          [
             "Cloudflare",
-            "Runs the API, hosts gloups.app and my.gloups.app, stores meal photos in EU R2 storage, resizes photo thumbnails, and counts anonymous app events",
-            "Network traffic (including your IP address), meal photos, and closed-list anonymous app events",
-            "Global network, with meal photos and catalog storage restricted to the EU",
+            "Runs the API, hosts gloups.app and my.gloups.app, stores meal photos in EU R2 storage, resizes photo thumbnails, counts anonymous app events, and runs the AI model behind meal estimates, meal tips, meal planning, and the coach",
+            "Network traffic (including your IP address), meal photos, the AI inputs described in section 6, and closed-list anonymous app events",
+            "Global network, with meal photos and catalog storage restricted to the EU. The AI model can run outside the EU",
           ],
           [
             "Neon",
@@ -186,7 +180,7 @@ export const privacy = {
     },
     {
       after: [
-        "We currently use Claude models made and run by Anthropic: Claude Sonnet 5.5 to read meal photos, and Claude Haiku 5.5 for everything else. We ask Anthropic to process every request in the United States. Under its terms for business customers, Anthropic doesn't use what we send or what the model answers to train its models, and it deletes both within 30 days, unless it must keep them longer to enforce its usage policy or to comply with the law. Its data processing addendum, with the EU standard contractual clauses, applies to these transfers. These are the provider's commitments. This choice may change, and if the provider or its terms change, we'll update this page and ask for your consent again.",
+        "We currently use one model for all of this: Gemma 4, an open model made by Google, which Cloudflare hosts and runs for us on its service Workers AI. Workers AI runs on Cloudflare's global network, and Cloudflare doesn't offer its regional processing controls for it, so your request can be processed outside the EU. The outside companies Cloudflare lists for Workers AI are in the United States and England. Cloudflare says it keeps what we send and what the model answers only as long as it needs to answer, and doesn't use either to train AI models. It may analyze or keep some of it where its legal obligations or commitments require it. Its data processing addendum, with the EU standard contractual clauses, applies. These are the provider's commitments. This choice may change, and if the provider or its terms change, we'll update this page and tell you in the app.",
         "Your nutritional data comes from ANSES-CIQUAL and Open Food Facts, which are public databases. Our server queries them directly, so nothing personal is sent to them.",
         "AI can be wrong. Check estimates before you rely on them. Gloups and its coach don't give medical advice and don't replace a health professional. If you have an eating disorder, are pregnant, or have a medical condition or treatment, talk to a professional.",
       ],
@@ -355,7 +349,7 @@ export const privacy = {
     },
     {
       before: [
-        "AI requests, subscription data, and sign-in with Apple or Google are handled outside the EU, as listed in section 5, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates, meal tips, meal planning, or the coach. An assistant you connect may also handle your data outside the EU, under its own terms, as section 7 explains.",
+        "Subscription data and sign-in with Apple or Google are handled outside the EU, and AI requests can be, as listed in sections 5 and 6, including in the United States and possibly in other countries. Those countries may not offer the same protection as EU law. These transfers are needed to provide the features you choose to use. You can avoid AI transfers by not using meal estimates, meal tips, meal planning, or the coach. An assistant you connect may also handle your data outside the EU, under its own terms, as section 7 explains.",
       ],
       id: "transfers",
       title: "International transfers",
@@ -379,7 +373,7 @@ export const privacy = {
     "You sign in with an email address, Apple, or Google. Gloups keeps your address, never your name or picture.",
     "Your data is stored in the European Union (Neon PostgreSQL in Frankfurt and Cloudflare R2 EU).",
     "Your data is never sold, and health data is never used for advertising.",
-    "AI features send your meal, planning, or coach context to an outside AI provider. This can happen outside the EU.",
+    "AI features send your meal, planning, or coach context to an AI model that Cloudflare runs for us. This can happen outside the EU.",
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
