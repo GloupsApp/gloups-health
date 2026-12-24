@@ -155,7 +155,7 @@ export const FavoriteEditor = Native.component({
       ),
   },
   view: (h, { lines, title }) => {
-    const { insets, language, os, scheme } = h.reads.app;
+    const { insets, language, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
     const name = t(language, "logging.favoriteEditor.name");
 
@@ -209,7 +209,7 @@ export const FavoriteEditor = Native.component({
       statusBarTranslucent: true,
     }).children(
       KeyboardAvoidingView(h, {
-        props: { enabled: os === "ios", offset: sheetTop(h.reads.app) },
+        props: { offset: sheetTop(h.reads.app) },
         view: ({ root }) =>
           root(
             h.view.style({ backgroundColor: color.background, flex: 1 })

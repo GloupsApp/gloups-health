@@ -219,7 +219,10 @@ const ScreensView = Native.component({
               Products: () => ProductsPage(h, { ...page }),
               Profile: () => ProfilePage(h, { ...page }),
               Scanner: ({ search }) =>
-                ScannerPage(h, { ...page, props: search }),
+                ScannerPage(h, {
+                  ...page,
+                  props: { ...search, covered: id !== top.id },
+                }),
               Session: () => SessionPage(h, { ...page }),
               SignIn: ({ search }) => SignInPage(h, { ...page, props: search }),
               Tabs: () =>

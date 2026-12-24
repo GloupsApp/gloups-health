@@ -24,6 +24,7 @@ import { Unsaved } from "#ambient/components/Unsaved";
 import { formatArrival } from "#format/progress-format";
 import { formatNumber } from "#i18n/format";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Button } from "#kit/Button";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -519,7 +520,7 @@ export const ProfilePage = Native.component({
 
     const limits = limitsOf({ draft: form.draft, now: moment.now });
 
-    return h.view
+    const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
         TopRow(h, { canSave: isSavable(limits), isSaving: saving === "now" }),
@@ -536,5 +537,7 @@ export const ProfilePage = Native.component({
             })
           )
       );
+
+    return AboveKeyboard(h, page);
   },
 });

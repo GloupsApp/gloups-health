@@ -112,6 +112,13 @@
         }
       ],
       "./plugins/without-push-entitlement.cjs",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#B85A1B"
+        }
+      ],
       "@react-native-community/datetimepicker",
       "@bacons/apple-targets",
       "./plugins/with-android-layout-animation.cjs",

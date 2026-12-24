@@ -36,6 +36,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { MealPhoto } from "#cards/MealPhoto";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { DishArt } from "#kit/DishArt";
@@ -711,7 +712,7 @@ const Page = Native.component({
     // The menu holds the sentence correction, so its wait shows on the button.
     const busy = reread?.kind === "whole" && reread.state === "going";
 
-    return h.view
+    const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
         MealEditor(h, {
@@ -783,6 +784,8 @@ const Page = Native.component({
           ),
         menu && Menu(h, actionsOf({ at, favorites, language, meal, person }))
       );
+
+    return AboveKeyboard(h, page);
   },
 });
 

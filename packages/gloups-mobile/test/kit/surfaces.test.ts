@@ -1,9 +1,11 @@
+import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { Locator } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, vi } from "vitest";
 
 import type { Surroundings } from "../../src/ambient/components/Ambient.ts";
+import { AboveKeyboard } from "../../src/kit/AboveKeyboard.ts";
 import { BottomSheet } from "../../src/kit/BottomSheet.ts";
 import { Glass } from "../../src/kit/Glass.ts";
 import { Scroll } from "../../src/kit/Scroll.ts";
@@ -110,4 +112,44 @@ layer(phone, { buildPerTest: true })("a sheet", (it) => {
       yield* drawn.play.expect(Locator.text("Lunch")).toExist();
     })
   );
+});
+
+const raised = withProp("paddingBottom")(300);
+/** The keyboard comes over what fills the screen. */
+const typing = Effect.gen(function* () {
+  const device = yield* TestDevice.TestDevice;
+  const { height, width } = { height: 844, width: 390 };
+  device.setMeasure(() => ({ height, width, x: 0, y: 0 }));
+  yield* TestHost.settle;
+  device.showKeyboard(300);
+  yield* TestHost.settle;
+});
+
+layer(phone, { buildPerTest: true })("over the keyboard", (it) => {
+  it.effect("stands a sheet from the bottom", () =>
+    Effect.gen(function* () {
+      const { play } = yield* bench((h) =>
+        BottomSheet(h, { children: h.view, onClose: say("closed") })
+      );
+      yield* play.expect(raised).toBeAbsent();
+      yield* typing;
+      yield* play.expect(raised).toExist();
+    })
+  );
+
+  for (const [os, lifts] of [
+    // Its scroll views make the room themselves.
+    ["ios", 0],
+    ["android", 1],
+  ] as const) {
+    it.effect(`ends a page that scrolls, on ${os}`, () =>
+      Effect.gen(function* () {
+        const { play } = yield* benchIn({ os })((h) =>
+          AboveKeyboard(h, h.view)
+        );
+        yield* typing;
+        yield* play.expect(raised).toHaveCount(lifts);
+      })
+    );
+  }
 });
