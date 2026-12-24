@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 
 import { expo } from "../app.json";
 import { App, props } from "./App.ts";
+import * as CrashReports from "./crash/CrashReports.ts";
 import * as Files from "./native/services/Files.ts";
 import * as Haptics from "./native/services/Haptics.ts";
 import * as HealthStore from "./native/services/HealthStore.ts";
@@ -52,12 +53,8 @@ const phone = Layer.mergeAll(
   Widget.layer
 );
 
-const { __DEV__: isDevelopment = false } = globalThis as {
-  readonly __DEV__?: boolean;
-};
-
 /** Development counts nothing. */
-const events = isDevelopment
+const events = __DEV__
   ? Layer.empty
   : Telemetry.layer({ origin: expo.extra.apiUrl, release: expo.version });
 
@@ -79,4 +76,4 @@ const drawn = Layer.merge(
   Telemetry.started(startedAt)
 ).pipe(Layer.provide(NativeApp.mount(App, props)));
 
-NativeApp.register(drawn.pipe(Layer.provide(services)));
+NativeApp.register(drawn.pipe(Layer.provide(services), CrashReports.reported));

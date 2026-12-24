@@ -1,6 +1,7 @@
 /**
  * Bundles the app as Xcode and Gradle do, in development and in release, and
- * fails when React is in a bundle or a release is over its size budget.
+ * fails when React or Sentry's JavaScript is in a bundle, or a release is over
+ * its size budget.
  *
  *   bun run bundle [--platform ios|android]
  */
