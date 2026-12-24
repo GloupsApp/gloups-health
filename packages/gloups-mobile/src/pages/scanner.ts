@@ -73,7 +73,8 @@ const Message = UiSchema.TaggedEnum({
   Missed: { barcode: Schema.String, unknown: Schema.Boolean },
   /** The same code may be looked up again. */
   Forgot: { barcode: Schema.String },
-  Took: { listed: Schema.Boolean, kept: Schema.Boolean },
+  Took: { listed: Schema.Boolean },
+  NotTaken: {},
   Hushed: {},
 });
 
@@ -194,6 +195,8 @@ export const ScannerPage = Native.component({
     looking: Schema.Array(Schema.String),
     note: Schema.NullOr(Schema.String),
     recent: Schema.Array(Schema.String),
+    /** Whether a line is on its way: a second press comes before it is ticked. */
+    taking: Schema.Boolean,
     typing: Schema.Boolean,
   }),
   message: Message,
@@ -214,6 +217,7 @@ export const ScannerPage = Native.component({
       looking: [],
       note: null,
       recent: [],
+      taking: false,
       typing: false,
     }).run(ReadPermission.make({})),
   update: ($, message) => {
@@ -242,6 +246,10 @@ export const ScannerPage = Native.component({
         )
           .evolve({ looking: Arr.filter((one) => one !== barcode) })
           .run(Feel.make({ how: "warning" }).pipe(Command.asNoop)),
+      NotTaken: () =>
+        say(t(language, "logging.scanner.failed"))
+          .evolve({ taking: false })
+          .run(Feel.make({ how: "warning" }).pipe(Command.asNoop)),
       PressedAllow: () => $.run(AskPermission.make({})),
       PressedClose: () => $.run(Router.Back.make({}).pipe(Command.asNoop)),
       PressedCompare: () => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
@@ -254,13 +262,16 @@ export const ScannerPage = Native.component({
       PressedSettings: () =>
         $.run(Linking.OpenSettings.make({}).pipe(Command.asNoop)),
       PressedTake: ({ itemId, name }) =>
-        $.run(
-          TakeOffList.make({ itemId, name, person: $.reads.person }).pipe(
-            Command.map((kept) =>
-              Message.Took({ kept, listed: itemId !== null })
-            )
-          )
-        ),
+        $.model.taking
+          ? $.model
+          : $.evolve({ taking: true }).run(
+              TakeOffList.make({ itemId, name, person: $.reads.person }).pipe(
+                Command.match({
+                  onFailure: () => Message.NotTaken(),
+                  onSuccess: () => Message.Took({ listed: itemId !== null }),
+                })
+              )
+            ),
       PressedType: () => $.evolve({ typing: true }),
       Saw: ({ barcode }) => {
         const isKnown =
@@ -286,20 +297,15 @@ export const ScannerPage = Native.component({
               )
             );
       },
-      Took: ({ kept, listed }) => {
-        if (!kept) {
-          return say(t(language, "logging.scanner.failed")).run(
-            Feel.make({ how: "warning" }).pipe(Command.asNoop)
-          );
-        }
-
-        return say(
+      Took: ({ listed }) =>
+        say(
           t(
             language,
             listed ? "logging.scanner.checked" : "logging.scanner.added"
           )
-        ).run(Feel.make({ how: "success" }).pipe(Command.asNoop));
-      },
+        )
+          .evolve({ taking: false })
+          .run(Feel.make({ how: "success" }).pipe(Command.asNoop)),
     });
   },
   subscriptions: ({ model }) => [

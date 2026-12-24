@@ -45,7 +45,7 @@ const WeekScreen = Html.component({
   update: {
     ClickedPlan: ($) =>
       $.run(
-        Keep.make({ draft: { write: soup }, commandId: 'c-1' }).pipe(
+        Keep.make({ drafts: [{ write: soup }] }).pipe(
           Command.match({ onSuccess: () => Message.Told(), onFailure: () => Message.Told() }),
         ),
       ),

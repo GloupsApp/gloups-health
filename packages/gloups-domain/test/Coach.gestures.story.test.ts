@@ -11,6 +11,8 @@ import type { Estimated } from '../src/Ai/Estimation.ts';
 import { AiFailure } from '../src/Ai/Failure.ts';
 import type { CorrectionRequest, MealReader, TextRequest } from '../src/Ai/MealReader.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';
+import { ProfileSaved } from '../src/Body/SaveProfile.command.ts';
+import { SetTimeZone } from '../src/Body/SetTimeZone.command.ts';
 import { HealthSynced } from '../src/Body/SyncHealth.command.ts';
 import { CoachThread } from '../src/Coach/CoachThread.aggregate.ts';
 import { CoachTurn } from '../src/Coach/CoachTurn.aggregate.ts';
@@ -39,6 +41,18 @@ const thread = CoachThread.ref(sam);
 const account = Account.ref(sam);
 const today = Day.ref(dayOf(sam, '2026-12-21'));
 const yesterday = Day.ref(dayOf(sam, '2026-12-20'));
+const anyProfile = {
+  sex: 'female',
+  birthYear: 1990,
+  heightCm: 168,
+  weightKg: 70,
+  activityLevel: 'light',
+  goal: 'maintain',
+  rateKgPerWeek: 0,
+  targetWeightKg: null,
+  expecting: false,
+  skippedMoments: [],
+} as const;
 const start = [Story.clock(noon), asSam] as const;
 
 const milk: Food = {
@@ -131,6 +145,24 @@ describe('logMeal', () => {
           record: { timeZone: 'Europe/Paris', meals: [{ title: 'Soupe' }] },
         }),
       ),
+    );
+  });
+
+  it.effect('files it on the day the phone shows, wherever they travelled since the profile was made', () => {
+    // Half past nine in the evening in New York, and the day after in Paris.
+    const evening = Date.UTC(2026, 11, 22, 2, 30);
+    const profile = { ...anyProfile, timeZone: 'Europe/Paris' };
+    const body = Body.ref(sam);
+    return coach({ voice: logs, reader: reading(cafe) })(
+      Story.clock(evening),
+      asSam,
+      Story.given(body, ProfileSaved.make({ profile })),
+      Story.when(SetTimeZone.make({ person: sam, timeZone: 'America/New_York' })),
+      Story.then(body, ProfileSaved.make({ profile: { ...profile, timeZone: 'America/New_York' } })),
+      ask(one),
+      ...turns('Café au lait logged', setAside(), touched()),
+      Story.then(account, reserved(one), AnalysisReserved.make({ runId: `${one}/call-1`, on: '2026-12-22' })),
+      Story.then(today, logged({ eatenAt: evening })),
     );
   });
 

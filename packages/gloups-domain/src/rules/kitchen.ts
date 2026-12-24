@@ -79,7 +79,63 @@ export function normalizeKitchen(kitchen: Kitchen): Kitchen {
   };
 }
 
+/** The most things a pantry holds. */
+export const MAX_PANTRY = 80;
+
+const tidied = (words: readonly string[]) => Arr.map(words, (word) => Str.toLowerCase(Str.trim(word)));
+
 /** What is always at home, each thing once and in lower case: "riz", "huile d'olive". */
 export function normalizePantry(pantry: readonly string[]): string[] {
-  return [...new Set(Arr.map(pantry, (entry) => Str.toLowerCase(Str.trim(entry))))];
+  return [...new Set(tidied(pantry))];
+}
+
+/** A pantry with some things more and some less. One that is full keeps what it was told last. */
+export function changedPantry({ add, pantry, remove }: {
+  readonly pantry: readonly string[];
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+}): string[] {
+  const left = Arr.difference(tidied(pantry), tidied(remove));
+  return Arr.takeRight(normalizePantry([...left, ...add]), MAX_PANTRY);
+}
+
+const toggled = <S extends Schema.Constraint>(one: S) => {
+  const some = Schema.Array(one).check(Schema.isMaxLength(15));
+  return Schema.Struct({ add: some, remove: some });
+};
+
+/**
+ * What someone changes of their kitchen, and nothing of the rest: sent whole
+ * from a phone that had not caught up, it would take back an allergy said on
+ * another. It is what a command takes, so it has limits.
+ */
+export const KitchenChange = Schema.Struct({
+  household: Schema.optionalKey(Kitchen.fields.household.check(Schema.isBetween({ minimum: 1, maximum: 8 }))),
+  diet: Schema.optionalKey(Kitchen.fields.diet),
+  dislikes: Schema.optionalKey(Kitchen.fields.dislikes.check(Schema.isMaxLength(200))),
+  cookingLevel: Schema.optionalKey(Kitchen.fields.cookingLevel),
+  novelty: Schema.optionalKey(Kitchen.fields.novelty),
+  equipment: Appliance.pipe(toggled, Schema.optionalKey),
+  allergies: Allergy.pipe(toggled, Schema.optionalKey),
+});
+export type KitchenChange = typeof KitchenChange.Type;
+
+function toggledIn<A>(
+  all: readonly A[],
+  change: { readonly add: readonly A[]; readonly remove: readonly A[] } | undefined,
+): readonly A[] {
+  return change === undefined ? all : Arr.dedupe([...Arr.difference(all, change.remove), ...change.add]);
+}
+
+/** The kitchen once that is said. */
+export function changedKitchen({ change, kitchen }: {
+  readonly kitchen: Kitchen;
+  readonly change: KitchenChange;
+}): Kitchen {
+  return normalizeKitchen({
+    ...kitchen,
+    ...change,
+    equipment: toggledIn(kitchen.equipment, change.equipment),
+    allergies: toggledIn(kitchen.allergies, change.allergies),
+  });
 }

@@ -11,8 +11,10 @@ import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
 import { TestHost } from "effect/ui/testing";
 
+import { Unpin, UnpinLive } from "../../src/favorites/commands.ts";
 import * as Meals from "../../src/meals/commands.ts";
 import { MealEdit } from "../../src/meals/edits.ts";
+import { LogKnown } from "../../src/meals/log-known.ts";
 import { type Known, usuals } from "../../src/meals/usual.ts";
 import { answers, eventually, monday, now, sam } from "../sync/journal.ts";
 import { breaks } from "../weights/session.ts";
@@ -36,7 +38,7 @@ const noonOf19 = atWallClock(
 );
 
 const meals = <A, E, R>(body: Effect.Effect<A, E, R>) =>
-  Effect.provide(body, Meals.layer);
+  Effect.provide(body, [Meals.layer, UnpinLive]);
 
 const eaten = Effect.map(today, ({ meals: all }) =>
   Arr.map(all, ({ eatenAt, mealType, source, title }) => ({
@@ -50,7 +52,7 @@ const eaten = Effect.map(today, ({ meals: all }) =>
 it.effect("a meal typed in is logged now, and can be taken back", () =>
   onPhone(({ played }) =>
     Effect.gen(function* () {
-      const said = yield* Meals.LogKnown.make(asked).effect;
+      const said = yield* LogKnown.make(asked).effect;
       expect(said.message).toBe("Added to lunch, 240\u00A0cal");
       expect(played).toStrictEqual(["success"]);
       yield* eventually(eaten, [
@@ -66,7 +68,7 @@ it.effect("a meal typed in is logged now, and can be taken back", () =>
 it.effect("a meal of a past day is logged at noon of that day", () =>
   onPhone(() =>
     Effect.gen(function* () {
-      yield* Meals.LogKnown.make({ ...asked, date: "2026-12-19" }).effect;
+      yield* LogKnown.make({ ...asked, date: "2026-12-19" }).effect;
       const outbox = yield* Outbox;
       const { entries } = yield* outbox.current;
 
@@ -82,7 +84,7 @@ it.effect("a meal of a past day is logged at noon of that day", () =>
 it.effect("a moment the clock would not have said is explained once", () =>
   onPhone(() =>
     Effect.gen(function* () {
-      const breakfast = Meals.LogKnown.make({
+      const breakfast = LogKnown.make({
         ...asked,
         mealType: "breakfast",
       });
@@ -101,8 +103,7 @@ it.effect("with no network, a meal is kept and says that it waits", () =>
   onPhone(({ network }) =>
     Effect.gen(function* () {
       network.up = false;
-      const said = yield* Meals.LogKnown.make({ ...asked, online: false })
-        .effect;
+      const said = yield* LogKnown.make({ ...asked, online: false }).effect;
       expect(said).toStrictEqual({
         message: "Saved: it will go out as soon as you’re back online.",
       });
@@ -135,12 +136,10 @@ it.effect("a favourite counts as used once it is logged", () =>
 
       const { favorites } = yield* Favorites.use((all) => all.get(sam));
       const [usual] = usuals({ favorites, language: "en", meals: [] });
-      yield* Meals.LogKnown.make({ ...asked, known: usual?.known ?? known })
-        .effect;
+      yield* LogKnown.make({ ...asked, known: usual?.known ?? known }).effect;
       yield* eventually(kept, [{ ...pinned, uses: 1 }]);
 
-      yield* Meals.Unpin.make({ favoriteId: usual?.id ?? "", person: sam })
-        .effect;
+      yield* Unpin.make({ favoriteId: usual?.id ?? "", person: sam }).effect;
       yield* eventually(kept, []);
     }).pipe(meals)
   )
@@ -337,7 +336,7 @@ it.effect("what ended with nothing is let go of", () =>
 it.effect("a way back the phone cannot store is told", () =>
   onPhone(({ store }) =>
     Effect.gen(function* () {
-      const logged = yield* Meals.LogKnown.make(asked).effect;
+      const logged = yield* LogKnown.make(asked).effect;
       const deleted = yield* Meals.DeleteMeal.make({
         day: monday,
         language: "en",
@@ -369,7 +368,7 @@ it.effect(
         };
         const kept = yield* Effect.all(
           [
-            Meals.LogKnown.make({
+            LogKnown.make({
               ...asked,
               known: { ...known, items: [heavy] },
             }).effect,

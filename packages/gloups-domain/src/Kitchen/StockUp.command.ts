@@ -7,7 +7,7 @@ import { PersonId } from '../Person.id.ts';
 import { IsoDate } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
 import { Throttle } from '../Throttle.middleware.ts';
-import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
+import { ShoppingItemsRemoved } from './RemoveShoppingItems.command.ts';
 import { Origin, PlannedFor, ShoppingItem } from './ShoppingItem.ts';
 
 export class ShoppingItemsAdded extends Domain.Event('ShoppingItemsAdded', { items: Schema.Array(ShoppingItem) }) {}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@effect/vitest';
 
 import { lowestHealthyKg } from '../../src/rules/nutrition.ts';
-import { goalRefusal, type Profile, profileBudget, tidyProfile } from '../../src/rules/profile.ts';
+import { goalRefusal, type Profile, profileBudget, savedProfile } from '../../src/rules/profile.ts';
 
 const profile: Profile = {
   sex: 'female',
@@ -45,13 +45,13 @@ describe('goalRefusal', () => {
   });
 });
 
-describe('tidyProfile', () => {
+describe('savedProfile', () => {
   it('keeps no target for someone maintaining', () => {
-    expect(tidyProfile({ ...profile, goal: 'maintain' }).targetWeightKg).toBeNull();
+    expect(savedProfile({ known: null, said: { ...profile, goal: 'maintain' } })?.targetWeightKg).toBeNull();
   });
 
   it('keeps a skipped moment once, and the rest as it was said', () => {
-    expect(tidyProfile({ ...profile, skippedMoments: ['breakfast', 'breakfast'] })).toEqual({
+    expect(savedProfile({ known: profile, said: { skippedMoments: ['breakfast', 'breakfast'] } })).toEqual({
       ...profile,
       skippedMoments: ['breakfast'],
     });

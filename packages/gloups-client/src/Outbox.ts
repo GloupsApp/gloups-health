@@ -2,6 +2,7 @@ import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import * as Arr from 'effect/Array';
 import * as Clock from 'effect/Clock';
 import * as Context from 'effect/Context';
+import { uuidV4Unsafe } from 'effect/crypto/SecureRandom';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
@@ -231,6 +232,13 @@ function shownUpTo(state: OutboxState, stream: string, cursor: number): OutboxSt
   return { ...state, entries };
 }
 
+/** The phone could not store what someone did, or no command holds it: nothing was kept. */
+export const NotKept = Schema.TaggedStruct('NotKept', {});
+export const notKept = NotKept.make({});
+
+/** A name nothing else has, for a write, a meal, or a line. */
+export const newId = Effect.sync(() => uuidV4Unsafe());
+
 /** Any command of the Api, sent by its name. */
 type Send = (
   input: object,
@@ -248,10 +256,10 @@ export class Outbox extends Context.Service<
     readonly changes: Stream.Stream<OutboxState>;
     readonly current: Effect.Effect<OutboxState>;
     /**
-     * Keeps a write, which is sent as soon as it can be. It fails when the phone
-     * could not store it: nothing was kept then. The same id is kept once.
+     * Keeps a write, which is sent as soon as it can be, under this id or one of
+     * its own. The same id is kept once. It ends even if whoever asked is gone.
      */
-    readonly add: (draft: Draft, commandId: string) => Effect.Effect<void, KeyValueStore.KeyValueStoreError>;
+    readonly add: (draft: Draft, commandId?: string) => Effect.Effect<void, typeof NotKept.Type>;
     /**
      * Sends what may go now, in order, and ends when all of it was tried. The
      * outbox does it by itself after each write and when a wait is over; the app
@@ -461,7 +469,8 @@ export const OutboxLive = Layer.effect(
     return Outbox.of({
       changes: SubscriptionRef.changes(state),
       current,
-      add: Effect.fn('Outbox.add')(function* (draft, commandId) {
+      add: Effect.fn('Outbox.add')(function* (draft: Draft, given?: string) {
+        const commandId = given ?? (yield* newId);
         const at = yield* Clock.currentTimeMillis;
         const entry: Entry = {
           commandId,
@@ -482,7 +491,7 @@ export const OutboxLive = Layer.effect(
                   entries: [...before.entries, entry],
                   unwanted: Arr.difference(before.unwanted, photosIn(draft.write)),
                 },
-          Effect.fail,
+          () => Effect.fail(notKept),
         );
         yield* flushSoon;
       }, toTheEnd),

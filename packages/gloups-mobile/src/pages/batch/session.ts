@@ -1,6 +1,6 @@
 import * as Native from "@effect/ui-native/Native";
 import { SavedCooking, SavedShopping } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { Keep, Waiting } from "@gloups/client/waiting";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { CheckShoppingItem } from "@gloups/domain/Kitchen/CheckShoppingItem.command";
 import {
@@ -52,16 +52,15 @@ import {
 } from "#plans/components/parts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
-import { Now, onNow } from "#plans/now";
 import { isUnreached, shoppingOf, stateOf } from "#plans/sheets";
 import { SignedIn } from "#session/components/SignedIn";
-import { KeepAll } from "#shopping/commands";
 import { aboutLine, nameAndQuantity, openFirst, usesOf } from "#shopping/lines";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   ReadProgress: { progress: Schema.NullOr(Kept.Progress) },
   PressedStep: { batchId: Schema.String, step: Schema.Int },
   PressedTimer: {
@@ -570,7 +569,7 @@ const BatchSessionPageNoDeps = Native.component({
   name: "BatchSessionPage",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     /** Whether the phone said how far it is. */
     isRead: Schema.Boolean,
     kept: Schema.NullOr(Kept.Progress),
@@ -591,7 +590,7 @@ const BatchSessionPageNoDeps = Native.component({
   },
 }).make({
   init: () => ({ isRead: false, kept: null, leaving: false, now: null }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now })), awake],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now })), awake],
   update: {
     AnsweredCallOff: ($, { batchId, sure }) =>
       sure
@@ -639,7 +638,7 @@ const BatchSessionPageNoDeps = Native.component({
     },
     PressedItem: ($, { checked, itemId }) =>
       $.run(
-        KeepAll.make({
+        Keep.make({
           drafts: [
             {
               write: CheckShoppingItem.make({
@@ -722,7 +721,7 @@ const BatchSessionPageNoDeps = Native.component({
 
     const session = currentAt({
       cooking: stateOf(cooking).pipe(Option.getOrElse(() => nothingCooking)),
-      now: now.at,
+      now: now.now,
     });
 
     if (session === null) {

@@ -31,6 +31,7 @@ import {
   eventually,
   journal,
   logged,
+  logging,
   makePhone,
   sam,
   setClock,
@@ -114,7 +115,7 @@ export const launch = Effect.gen(function* () {
   const phone = yield* makePhone;
   const app = yield* Layer.build(
     behindTheScreens({ person: sam, shopping: Stream.never }).pipe(
-      Layer.merge(SearchNamesLive),
+      Layer.merge(Layer.merge(SearchNamesLive, logging)),
       Layer.provideMerge(phone.app(HealthStore.layerTest())),
       Layer.provideMerge(
         ReminderCommands.layer.pipe(Layer.provideMerge(phone.launched))

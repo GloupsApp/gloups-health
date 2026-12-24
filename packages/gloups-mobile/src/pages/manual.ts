@@ -29,6 +29,7 @@ import { UndoRow } from "#kit/UndoRow";
 import * as Meals from "#meals/commands";
 import { AddFood } from "#meals/components/AddFood";
 import { Card, Dot } from "#meals/components/look";
+import { LogKnown, Told } from "#meals/log-known";
 import { answers } from "#meals/saved";
 import { Haptics } from "#native/services/Haptics";
 import { SignedIn } from "#session/components/SignedIn";
@@ -47,7 +48,7 @@ const Message = UiSchema.TaggedEnum({
   UndidRemove: {},
   ForgotRemoved: {},
   PressedSave: {},
-  Logged: { told: Meals.Told },
+  Logged: { told: Told },
   Failed: {},
   PressedClose: {},
 });
@@ -242,7 +243,7 @@ const Page = Native.component({
       return saving || !Arr.isReadonlyArrayNonEmpty(lines)
         ? $.model
         : $.evolve({ failed: false, saving: true }).run(
-            Meals.LogKnown.make({
+            LogKnown.make({
               date: $.props.date,
               known: {
                 favorite: null,

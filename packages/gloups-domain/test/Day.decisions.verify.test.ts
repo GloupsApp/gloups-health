@@ -3,6 +3,7 @@ import { it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Option from 'effect/Option';
 import * as Schema from 'effect/Schema';
 
 import { Account } from '../src/Account/Account.aggregate.ts';
@@ -19,6 +20,7 @@ import { MoveMeal } from '../src/Day/MoveMeal.command.ts';
 import { MovingMeal } from '../src/Day/MovingMeal.decision.ts';
 import { runOf } from '../src/Day/Reading.ts';
 import { MealType } from '../src/rules/meal.ts';
+import { dishOf } from '../src/rules/planned.ts';
 import { keepsTheRules } from './broken-steps.ts';
 import { Days, monday, noon, sam, tuesday } from './Day.fixtures.ts';
 import { heldDay, type HeldDay, historyOf, photoOf, words } from './held-day.ts';
@@ -78,9 +80,14 @@ it.effect.prop(
   ({ held, mealId, mealType, sameDay }) =>
     Effect.gen(function* () {
       const eating = yield* EatingPlanned;
-      const command = EatPlanned.make({ from: monday, to: sameDay ? monday : tuesday, mealId, mealType, eatenAt: noon });
       yield* hold(monday, held[0]);
       yield* hold(tuesday, held[1]);
+      const { plans } = yield* (yield* Day).get(monday);
+      const dish = Arr.findFirst(plans, (plan) => plan.mealType === mealType).pipe(
+        Option.match({ onNone: () => ({ title: 'Lentils', batchId: null }), onSome: dishOf }),
+      );
+      const to = sameDay ? monday : tuesday;
+      const command = EatPlanned.make({ from: monday, to, mealId, mealType, dish, eatenAt: noon });
       yield* keepsTheRules(EatingPlanned, { command, look: lookAt(command), send: eating.send });
     }).pipe(asSam),
   runs,

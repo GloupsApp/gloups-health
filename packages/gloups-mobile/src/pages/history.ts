@@ -32,7 +32,6 @@ import {
   type PastDay,
   touchedSince,
 } from "#days/past";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
@@ -44,6 +43,7 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { DayTotal } from "../cards/DayTotal.ts";
 import { MealCard } from "../cards/MealCard.ts";
@@ -389,7 +389,7 @@ export const HistoryPage = Native.component({
     Searched: ($, { query }) => $.evolve({ query, refreshing: false }),
     Ticked: ($, { time }) => $.evolve({ time: () => time }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { query, refreshing, time }) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;

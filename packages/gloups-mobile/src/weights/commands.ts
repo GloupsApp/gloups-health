@@ -1,3 +1,4 @@
+import { NotKept, Outbox } from "@gloups/client/Outbox";
 import { CorrectWeighIn } from "@gloups/domain/Body/CorrectWeighIn.command";
 import { DeleteWeighIn } from "@gloups/domain/Body/DeleteWeighIn.command";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
@@ -13,8 +14,6 @@ import { ToastEffect } from "#kit/Toasts";
 import { undoing } from "#kit/undoing";
 import { HealthMeals } from "#sync/HealthMeals";
 
-import { keeping, NotKept } from "./keeping.ts";
-
 /** Keeps a weight read just now, and copies it to Health. */
 export class LogWeight extends Command.Service<LogWeight>()(
   "weights/LogWeight",
@@ -27,7 +26,7 @@ export class LogWeight extends Command.Service<LogWeight>()(
 
 const LogWeightLive = LogWeight.toLayer(
   Effect.gen(function* () {
-    const keep = yield* keeping;
+    const { add } = yield* Outbox;
     const { writeWeight } = yield* HealthMeals;
 
     return Effect.fnUntraced(function* ({ kg, person }) {
@@ -35,7 +34,7 @@ const LogWeightLive = LogWeight.toLayer(
       // finds this very reading, and does not add another.
       const now = yield* Clock.currentTimeMillis;
       const at = Math.floor(now / 1000) * 1000;
-      yield* keep({ write: WeighIn.make({ at, kg, person }) });
+      yield* add({ write: WeighIn.make({ at, kg, person }) });
       yield* writeWeight({ at, kg });
     }, Effect.uninterruptible);
   })
@@ -53,8 +52,10 @@ export class CorrectWeight extends Command.Service<CorrectWeight>()(
 
 const CorrectWeightLive = CorrectWeight.toLayer(
   Effect.map(
-    keeping,
-    (keep) => (reading) => keep({ write: CorrectWeighIn.make(reading) })
+    Outbox,
+    ({ add }) =>
+      (reading) =>
+        add({ write: CorrectWeighIn.make(reading) })
   )
 );
 
@@ -79,17 +80,17 @@ export class RemoveWeight extends Command.Service<RemoveWeight>()(
 
 const RemoveWeightLive = RemoveWeight.toLayer(
   Effect.gen(function* () {
-    const keep = yield* keeping;
+    const { add } = yield* Outbox;
     const undo = yield* undoing;
 
     return Effect.fnUntraced(function* ({ at, kg, notRestored, person }) {
-      yield* keep({ write: DeleteWeighIn.make({ at, person }) });
+      yield* add({ write: DeleteWeighIn.make({ at, person }) });
 
       // At its own instant, so it is the same reading that comes back.
       return {
         undo: undo({
           failed: notRestored,
-          run: keep({ write: WeighIn.make({ at, kg, person }) }),
+          run: add({ write: WeighIn.make({ at, kg, person }) }),
         }),
       };
     });

@@ -14,7 +14,7 @@ import { Eyebrow, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
-import { LogKnown, Told } from "../commands.ts";
+import { LogKnown, Told } from "../log-known.ts";
 import { answers, entriesOf, mealsOf, sheetOf } from "../saved.ts";
 import { Known, usuals } from "../usual.ts";
 import { Card } from "./look.ts";

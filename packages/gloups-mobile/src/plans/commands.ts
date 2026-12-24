@@ -1,4 +1,4 @@
-import { Outbox } from "@gloups/client/Outbox";
+import { newId, NotKept, Outbox } from "@gloups/client/Outbox";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { EatPlanned } from "@gloups/domain/Day/EatPlanned.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
@@ -6,17 +6,14 @@ import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
 import { StartOver } from "@gloups/domain/Kitchen/StartOver.command";
 import { PersonId } from "@gloups/domain/Person.id";
-import { dayKey } from "@gloups/domain/rules/calendar";
-import { PlannedMeal } from "@gloups/domain/rules/planned";
-import * as Clock from "effect/Clock";
+import { dishOf, PlannedMeal } from "@gloups/domain/rules/planned";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
-import { KeepAllLive, newId, NotKept, notKept } from "#shopping/commands";
-import { phoneZone } from "#sync/moments";
+import { phoneTime } from "#sync/clock";
 
 import {
   AskForMealsLive,
@@ -68,27 +65,22 @@ export class EatPlan extends Command.Service<EatPlan>()("plans/EatPlan", {
   success: Schema.Void,
 }) {}
 
-const EatPlanLive = EatPlan.toLayer(
+export const EatPlanLive = EatPlan.toLayer(
   Effect.map(Outbox, ({ add }) =>
-    Effect.fnUntraced(
-      function* ({ date, person, plan }) {
-        const eatenAt = yield* Clock.currentTimeMillis;
-        const zone = yield* phoneZone;
-        const mealId = yield* newId;
-        const commandId = yield* newId;
-        const write = EatPlanned.make({
-          eatenAt,
-          from: dayOf(person, date),
-          mealId,
-          mealType: plan.mealType,
-          to: dayOf(person, dayKey(eatenAt, zone)),
-        });
+    Effect.fnUntraced(function* ({ date, person, plan }) {
+      const time = yield* phoneTime;
+      const mealId = yield* newId;
+      const write = EatPlanned.make({
+        dish: dishOf(plan),
+        eatenAt: time.now,
+        from: dayOf(person, date),
+        mealId,
+        mealType: plan.mealType,
+        to: dayOf(person, time.date),
+      });
 
-        yield* add({ plan, write }, commandId);
-      },
-      Effect.mapError(() => notKept),
-      Effect.uninterruptible
-    )
+      yield* add({ plan, write });
+    })
   )
 );
 
@@ -97,7 +89,6 @@ export const layer = Layer.mergeAll(
   AskForMealsLive,
   AskInTurnLive,
   EatPlanLive,
-  KeepAllLive,
   KitchenRunsLive,
   TellLive
 );

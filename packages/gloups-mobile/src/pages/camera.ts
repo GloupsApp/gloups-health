@@ -33,12 +33,13 @@ import { FILL, OverPicture } from "#meals/components/look";
 import { PhotoConfirmation } from "#meals/components/PhotoConfirmation";
 import { UsualMeals } from "#meals/components/UsualMeals";
 import { Writing } from "#meals/components/Writing";
-import { Moment, onMinute } from "#meals/moment";
+import { Told } from "#meals/log-known";
 import { quotaLabel } from "#meals/quota";
 import { analysesOf } from "#meals/saved";
 import * as Camera from "#native/PlateCamera";
 import { Photos } from "#native/services/Photos";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 import { returns } from "#sync/moments";
 
 import { AppRoute } from "../routes.ts";
@@ -73,7 +74,7 @@ const Permission = Schema.Struct({
 });
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { at: Moment },
+  Ticked: { at: PhoneTime },
   /** The app is back, maybe from the settings that allow the camera. */
   Returned: {},
   ReadPermission: { permission: Permission },
@@ -95,7 +96,7 @@ const Message = UiSchema.TaggedEnum({
   PressedWrite: {},
   PressedUsuals: {},
   PressedSearch: {},
-  LoggedUsual: { told: Meals.Told },
+  LoggedUsual: { told: Told },
   Wrote: { text: Schema.String },
   /** To log the meal by hand, from what was written so far. */
   WroteByHand: { text: Schema.String },
@@ -362,7 +363,7 @@ const Page = Native.component({
   name: "CameraPage",
   props: Schema.Struct(AppRoute.routes.Camera.search),
   model: Schema.Struct({
-    at: Schema.NullOr(Moment),
+    at: Schema.NullOr(PhoneTime),
     permission: Schema.NullOr(Permission),
     /** Whether a picture is being taken. */
     busy: Schema.Boolean,
@@ -418,7 +419,7 @@ const Page = Native.component({
       writing: false,
     }).run(ReadPermission.make({})),
   subscriptions: ({ model }) => [
-    onMinute((at) => Message.Ticked({ at })),
+    ticking((at) => Message.Ticked({ at })),
     model.writing &&
       Keyboard.onChange((keyboard) =>
         Message.ChangedKeyboard({ height: keyboard?.height ?? 0 })

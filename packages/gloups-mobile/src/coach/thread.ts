@@ -7,6 +7,7 @@ import { formatTime } from "#format/format";
 import { dateFormat } from "#i18n/format";
 import { t } from "#i18n/index";
 import type { Speech } from "#i18n/language";
+import type { PhoneTime } from "#sync/clock";
 
 /** A turn that came to nothing: its question goes back to the person instead. */
 export const isUnanswered = ({ meals, status, text }: ThreadTurn): boolean =>
@@ -23,15 +24,15 @@ export const isPlateRead = ({ id, meals, plate }: ThreadTurn): boolean =>
 /** A pause this long gets its time written above the next question. */
 const STAMP_GAP_MS = 60 * 60_000;
 
-interface Clock {
-  readonly today: string;
-  readonly zone: string;
-}
-
 /** "Today 6:52 PM", "Yesterday 9:05 AM", "October 12 6:52 PM". */
 const stampOf = (
   at: number,
-  { language, locale, today, zone }: Clock & Speech
+  {
+    date: today,
+    language,
+    locale,
+    zone,
+  }: Pick<PhoneTime, "date" | "zone"> & Speech
 ): string => {
   const time = formatTime(at, { language, locale });
   const date = dayKey(at, zone);
@@ -49,7 +50,7 @@ const stampOf = (
 export const stampsOf = ({
   turns,
   ...reader
-}: Clock &
+}: Pick<PhoneTime, "date" | "zone"> &
   Speech & {
     readonly turns: readonly Pick<ThreadTurn, "askedAt">[];
   }): (string | null)[] =>

@@ -18,6 +18,7 @@ import {
 } from "@gloups/domain/Kitchen/KitchenRun.state";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import type { PlannedMeal } from "@gloups/domain/rules/planned";
+import { mealTypeAt } from "@gloups/domain/rules/slot";
 import * as Arr from "effect/Array";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -57,7 +58,6 @@ import {
   Tick,
 } from "#plans/components/parts";
 import * as Kept from "#plans/kept";
-import { Now, onNow } from "#plans/now";
 import {
   AskedInTurn,
   AskFailure,
@@ -86,6 +86,7 @@ import {
 } from "#plans/week";
 import { askLabel, kitchenLine, weekTrouble } from "#plans/words";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
@@ -100,7 +101,7 @@ const MODES: Readonly<Record<Mode, IconName>> = {
 };
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   ReadChoices: { choices: Choices },
   PressedMode: { mode: Mode },
   PressedBoxed: { moment: BoxedMoment },
@@ -671,7 +672,7 @@ const WeekPageNoDeps = Native.component({
   name: "WeekPage",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     choices: Choices,
     /** The cooking day chosen, instead of Sunday. */
     cookDate: Schema.NullOr(Schema.String),
@@ -735,7 +736,7 @@ const WeekPageNoDeps = Native.component({
         Command.map((choices) => Message.ReadChoices({ choices }))
       )
     ),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     Asked: ($, { began, refused }) => {
       const week = Arr.findFirst(
@@ -912,7 +913,7 @@ const WeekPageNoDeps = Native.component({
       cookDate,
       mixed,
       mode,
-      moment: now.moment,
+      moment: mealTypeAt(now.now, now.zone),
       planned: Arr.flatMap(daysOf({ days, outbox }), ({ date, day }) =>
         Arr.map(day.plans, ({ mealType }) => ({ date, mealType }))
       ),

@@ -14,7 +14,7 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 
-import { Told } from "../commands.ts";
+import { Told } from "../log-known.ts";
 import { Paragraph } from "./Paragraph.ts";
 import { UsualMeals } from "./UsualMeals.ts";
 

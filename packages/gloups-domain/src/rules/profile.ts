@@ -32,13 +32,24 @@ export const Profile = Schema.Struct({
 });
 export type Profile = typeof Profile.Type;
 
+const isWhole = Schema.is(Profile);
+
 /** As it is kept: no target for someone maintaining, and each skipped moment once. */
-export function tidyProfile(profile: Profile): Profile {
+function tidyProfile(profile: Profile): Profile {
   return {
     ...profile,
     targetWeightKg: profile.goal === 'maintain' ? null : profile.targetWeightKg,
     skippedMoments: [...new Set(profile.skippedMoments)],
   };
+}
+
+/** The profile once this was said of it, tidied. Null while something is still missing. */
+export function savedProfile({ known, said }: {
+  readonly known: Profile | null;
+  readonly said: Partial<Profile>;
+}): Profile | null {
+  const profile = { ...known, ...said };
+  return isWhole(profile) ? tidyProfile(profile) : null;
 }
 
 /**

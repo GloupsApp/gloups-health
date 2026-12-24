@@ -7,7 +7,7 @@ import {
   SavedHabits,
   SavedShopping,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { Keep, Waiting } from "@gloups/client/waiting";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { currentAt } from "@gloups/domain/Kitchen/Cooking.state";
 import type { CookingSession } from "@gloups/domain/Kitchen/CookingSession";
@@ -47,7 +47,6 @@ import { boxCount } from "#plans/batch";
 import { EatPlan, layer, Tell } from "#plans/commands";
 import { Card, confirm, sayTrouble, Unreached } from "#plans/components/parts";
 import { AskedIdeas, SlotSheet } from "#plans/components/SlotSheet";
-import { Now, onNow } from "#plans/now";
 import { planHabit, planIdea, stockUp, unplan } from "#plans/planning";
 import { AskFailure, AskForMeals } from "#plans/runs";
 import {
@@ -60,7 +59,7 @@ import {
 } from "#plans/sheets";
 import { DAY_MOMENTS, dayLabel, weekdayOf, weekFrom } from "#plans/week";
 import { SignedIn } from "#session/components/SignedIn";
-import { KeepAll } from "#shopping/commands";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
@@ -76,7 +75,7 @@ const FIRST_OPEN: readonly MealType[] = [
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   PulledToRefresh: {},
   PressedWeek: {},
   PressedGroceries: {},
@@ -95,7 +94,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedPlan: {},
   Shopped: { date: Schema.String, plan: PlannedMeal },
   Ate: { date: Schema.String, plan: PlannedMeal },
-  Removed: { slot: Slot },
+  Removed: { date: Schema.String, plan: PlannedMeal },
   Changed: { slot: Slot },
   SheetGone: { slot: Slot },
   /** A gesture went through, or did not. */
@@ -515,7 +514,7 @@ const KitchenTabNoDeps = Native.component({
   name: "KitchenTab",
   model: Schema.Struct({
     /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
+    now: Schema.NullOr(PhoneTime),
     /** The moment being filled. */
     slot: Schema.NullOr(Slot),
     /** The planned meal looked at. */
@@ -552,7 +551,7 @@ const KitchenTabNoDeps = Native.component({
   },
 }).make({
   init: () => ({ asks: 0, ideas: null, now: null, open: null, slot: null }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     AnsweredStartOver: ($, { sure }) => {
       const { person } = $.reads;
@@ -636,7 +635,7 @@ const KitchenTabNoDeps = Native.component({
       return slot === null
         ? $.model
         : $.evolve({ slot: () => null }).run(
-            KeepAll.make({
+            Keep.make({
               drafts: planIdea({ ...slot, idea, mealType, person }),
             }).pipe(kept)
           );
@@ -654,7 +653,7 @@ const KitchenTabNoDeps = Native.component({
       return slot === null || meal === null
         ? $.model
         : $.evolve({ slot: () => null }).run(
-            KeepAll.make({
+            Keep.make({
               drafts: planHabit({ ...slot, meal, mealType, person }),
             }).pipe(kept)
           );
@@ -685,16 +684,21 @@ const KitchenTabNoDeps = Native.component({
     },
     PressedWeek: ($) => $.run(AppRoute.Week.push().pipe(Command.asNoop)),
     PulledToRefresh: ($) => $.run(Refresh.make({}).pipe(Command.asNoop)),
-    Removed: ($, { slot }) =>
+    Removed: ($, { date, plan }) =>
       $.evolve({ open: () => null }).run(
-        KeepAll.make({
-          drafts: unplan({ ...slot, person: $.reads.person }),
+        Keep.make({
+          drafts: unplan({
+            date,
+            mealType: plan.mealType,
+            person: $.reads.person,
+            plan,
+          }),
         }).pipe(kept)
       ),
     SheetGone: ($, { slot }) => $.evolve({ slot: () => slot }),
     Shopped: ($, { date, plan }) =>
       $.evolve({ open: () => null }).run(
-        KeepAll.make({
+        Keep.make({
           drafts: [
             stockUp({
               date,
@@ -724,7 +728,7 @@ const KitchenTabNoDeps = Native.component({
       plans: uneaten(one),
     }));
     const session = stateOf(cooking).pipe(
-      Option.map((state) => currentAt({ cooking: state, now: now.at })),
+      Option.map((state) => currentAt({ cooking: state, now: now.now })),
       Option.getOrNull
     );
     const planned =
@@ -780,7 +784,7 @@ const KitchenTabNoDeps = Native.component({
           })
           .children(
             t(language, "planning.cuisine.week.weekOf", {
-              day: formatDay(today, { language, now: now.at }),
+              day: formatDay(today, { language, now: now.now }),
             })
           ),
         Card(h).children(
@@ -801,7 +805,7 @@ const KitchenTabNoDeps = Native.component({
           },
           props: {
             asked: ideas,
-            at: now.at,
+            at: now.now,
             date: slot.date,
             initialMealType: slot.mealType,
             label: dayLabel(slot.date, { ...app, today }),
@@ -814,7 +818,7 @@ const KitchenTabNoDeps = Native.component({
             Ate: () => Message.Ate({ date: open.date, plan: planned }),
             Changed: () => Message.Changed({ slot: open }),
             Closed: () => Message.ClosedPlan(),
-            Removed: () => Message.Removed({ slot: open }),
+            Removed: () => Message.Removed({ date: open.date, plan: planned }),
             Shopped: () => Message.Shopped({ date: open.date, plan: planned }),
           },
           props: {

@@ -41,7 +41,7 @@ const DayScreen = Html.component({
       const mealId = `m-${$.model.made}`;
       const draft = { write: logged({ mealId, items: [rice] }) };
       return $.evolve({ made: (made) => made + 1 }).run(
-        Keep.make({ draft, commandId: mealId }).pipe(
+        Keep.make({ drafts: [draft], commandId: mealId }).pipe(
           Command.match({ onSuccess: () => Message.Kept(), onFailure: () => Message.NotKept() }),
         ),
       );

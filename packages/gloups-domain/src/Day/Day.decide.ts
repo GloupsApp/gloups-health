@@ -5,8 +5,8 @@ import * as Option from 'effect/Option';
 import { NotYours } from '../NotYours.rejection.ts';
 import { mustOwn } from '../owned.ts';
 import { declared, eatenShares, scaleSizes } from '../rules/meal.ts';
+import { plannedDish } from '../rules/planned.ts';
 import { type AddFoods, FoodsAdded } from './AddFoods.command.ts';
-import { type ClearPlans } from './ClearPlans.command.ts';
 import { type ConfirmCooking, CookingConfirmed } from './ConfirmCooking.command.ts';
 import { type ConfirmMealItem, MealItemConfirmed } from './ConfirmMealItem.command.ts';
 import { type DayId, isDayId } from './Day.id.ts';
@@ -285,14 +285,9 @@ export const decideDay = {
     yield* mustOwn(id, isDayId);
     return [MealPlanned.make({ plan: { ...plan, mealType, doneMealId: null } })];
   }),
-  RemovePlan: Effect.fn(function* (day: DayState, { day: id, mealType }: RemovePlan) {
+  RemovePlan: Effect.fn(function* (day: DayState, { day: id, dish, mealType }: RemovePlan) {
     yield* mustOwn(id, isDayId);
-    return Arr.some(day.plans, (plan) => plan.mealType === mealType) ? [PlanRemoved.make({ mealType })] : [];
-  }),
-  ClearPlans: Effect.fn(function* (day: DayState, command: ClearPlans) {
-    yield* mustOwn(command.day, isDayId);
-    const uneaten = Arr.filter(day.plans, (plan) => plan.doneMealId === null);
-    return Arr.map(uneaten, ({ mealType }) => PlanRemoved.make({ mealType }));
+    return plannedDish({ plans: day.plans, mealType, dish }) === null ? [] : [PlanRemoved.make({ mealType })];
   }),
   RemoveBoxes: (day: DayState, { batchId }: RemoveBoxes) => {
     const boxes = Arr.filter(day.plans, (plan) => plan.batchId === batchId && plan.doneMealId === null);

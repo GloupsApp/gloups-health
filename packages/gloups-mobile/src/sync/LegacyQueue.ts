@@ -39,11 +39,11 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Command from "effect/ui/Command";
 import * as Query from "effect/ui/Query";
 
+import { phoneZone } from "#native/phone-zone";
 import { Files } from "#native/services/Files";
 import { Locales } from "#native/services/Locales";
 
 import { spokenLanguage } from "./language.ts";
-import { phoneZone } from "./moments.ts";
 import { keepPhoto } from "./WaitingPhotos.ts";
 
 const QUEUE_KEY = "gloups.pendingQueue";

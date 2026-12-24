@@ -52,7 +52,7 @@ import { KitchenRun } from '../src/Kitchen/KitchenRun.aggregate.ts';
 import { KitchenRunId } from '../src/Kitchen/KitchenRun.id.ts';
 import { KitchenRunSheet } from '../src/Kitchen/KitchenRunSheet.view.ts';
 import { FavoritePinned } from '../src/Kitchen/PinFavorite.command.ts';
-import { PantrySet } from '../src/Kitchen/SetPantry.command.ts';
+import { PantrySet } from '../src/Kitchen/ChangePantry.command.ts';
 import { ShoppingList } from '../src/Kitchen/ShoppingList.aggregate.ts';
 import { ShoppingSheet } from '../src/Kitchen/ShoppingSheet.view.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';

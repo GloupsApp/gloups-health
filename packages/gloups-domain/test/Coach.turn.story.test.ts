@@ -12,7 +12,7 @@ import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
 import { QuotaExhausted } from '../src/Account/QuotaExhausted.rejection.ts';
 import { PlanStarted } from '../src/Account/RecordStoreEvent.command.ts';
 import { QuestionReturned } from '../src/Account/ReturnAllowance.command.ts';
-import { KitchenSet } from '../src/Account/SetKitchen.command.ts';
+import { KitchenSet } from '../src/Account/ChangeKitchen.command.ts';
 import type { CoachRequest } from '../src/Ai/CoachVoice.ts';
 import { AiFailure } from '../src/Ai/Failure.ts';
 import { Body } from '../src/Body/Body.aggregate.ts';

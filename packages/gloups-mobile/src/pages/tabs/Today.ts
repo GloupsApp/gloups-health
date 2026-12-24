@@ -4,8 +4,9 @@ import { VirtualList } from "@effect/ui-native/kit/VirtualList";
 import * as Native from "@effect/ui-native/Native";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedDay, SavedHabits } from "@gloups/client/saved";
+import { Keep } from "@gloups/client/waiting";
 import { Draft } from "@gloups/client/Write";
-import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
+import { dateOf, DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import { NoteFast } from "@gloups/domain/Day/NoteFast.command";
 import { NoteHunger } from "@gloups/domain/Day/NoteHunger.command";
 import { RemovePlan } from "@gloups/domain/Day/RemovePlan.command";
@@ -14,9 +15,10 @@ import type { PersonId } from "@gloups/domain/Person.id";
 import { pendingReview } from "@gloups/domain/rules/body";
 import { localHour } from "@gloups/domain/rules/calendar";
 import { MealType } from "@gloups/domain/rules/meal";
-import { PlannedMeal } from "@gloups/domain/rules/planned";
+import { dishOf, PlannedMeal } from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -25,13 +27,7 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient, type Surroundings } from "#ambient/components/Ambient";
-import {
-  EatPlan,
-  layer as dayCommands,
-  Refresh,
-  RepeatMeal,
-  Write,
-} from "#days/commands";
+import { layer as dayCommands, Refresh } from "#days/commands";
 import { Banner } from "#days/components/Banner";
 import { BudgetNotice } from "#days/components/BudgetNotice";
 import { CalorieRing } from "#days/components/CalorieRing";
@@ -67,17 +63,20 @@ import {
   objectiveOf,
   touchedSince,
 } from "#days/past";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { usualMeals } from "#days/usual";
-import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { makeRoom } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { Toasts, ToastsMessage } from "#kit/Toasts";
+import { LogKnown, Told } from "#meals/log-known";
+import { answers } from "#meals/saved";
+import { again } from "#meals/usual";
+import { EatPlan, EatPlanLive } from "#plans/commands";
 import { RemindersOffer } from "#reminders/components/RemindersOffer";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 import { HealthReadAt } from "#sync/HealthSync";
 
 import { PlannedSheet } from "../../cards/PlannedSheet.ts";
@@ -108,8 +107,8 @@ const Message = UiSchema.TaggedEnum({
   OpenedPlan: { mealType: MealType },
   ClosedPlan: {},
   AtePlan: { day: DayId, plan: PlannedMeal },
-  PressedUsual: { day: DayId, meal: PastDayMeal },
-  Repeated: { repeated: RepeatMeal.success },
+  PressedUsual: { meal: PastDayMeal },
+  Repeated: { told: Told },
   NotRepeated: { title: Schema.String },
   /** Something said of the day, to be kept. */
   Wrote: { draft: Draft },
@@ -176,14 +175,14 @@ const Head = (
     person,
     readAt,
     shown: { body, day, entries, summary },
-    time: { date, now, timeZone },
+    time: { date, now, zone },
     trouble,
     waiting,
   }: Shown
 ) => {
   const { space } = theme(h.reads.app.scheme);
   const id = dayOf(person, date);
-  const hour = localHour(now, timeZone);
+  const hour = localHour(now, zone);
   const review = pendingReview(body.reviews);
   const moments = todayMoments({
     hour,
@@ -191,7 +190,7 @@ const Head = (
     returning: isReturning || Arr.some(habits, (meal) => meal.date !== date),
     skipped: body.profile?.skippedMoments ?? [],
     summary,
-    timeZone,
+    timeZone: zone,
     usual: usualMeals({ meals: habits, summary, today: date }),
   });
   const plan = Arr.findFirst(
@@ -251,7 +250,7 @@ const Head = (
               onOpenMeal: (meal) => Message.OpenedMeal({ date, id: meal }),
               onOpenPlan: ({ mealType }) => Message.OpenedPlan({ mealType }),
               onOpenReading: (mealId) => Message.OpenedReading({ mealId }),
-              onRepeat: (meal) => Message.PressedUsual({ day: id, meal }),
+              onRepeat: (meal) => Message.PressedUsual({ meal }),
             })
       ),
     QuotaLink(h, { fallback: () => h.view, props: { now } }),
@@ -275,6 +274,7 @@ const Head = (
               draft: {
                 write: RemovePlan.make({
                   day: id,
+                  dish: dishOf(plan.value),
                   mealType: plan.value.mealType,
                 }),
               },
@@ -335,7 +335,11 @@ const TodayTabNoDeps = Native.component({
       $.run(AppRoute.Camera.push({ search: { date } }).pipe(Command.asNoop)),
     AtePlan: ($, { day, plan }) =>
       $.evolve({ plan: () => null }).run(
-        EatPlan.make({ day, plan }).pipe(written)
+        EatPlan.make({
+          date: dateOf(day),
+          person: $.reads.person,
+          plan,
+        }).pipe(written)
       ),
     Changed: ($) => {
       const { held, time, touched } = $.model;
@@ -352,13 +356,13 @@ const TodayTabNoDeps = Native.component({
             });
 
       // Someone answers again, and may have the days before too.
-      const again =
+      const asked =
         AsyncResult.isFailure($.queries.history) && !$.queries.day.waiting
           ? next.reset("history")
           : next;
 
       if (shown === null) {
-        return again;
+        return asked;
       }
 
       const holds = [
@@ -368,10 +372,10 @@ const TodayTabNoDeps = Native.component({
       ];
 
       if (held !== null && Equal.equals(held, holds)) {
-        return again;
+        return asked;
       }
 
-      const changed = again.evolve({
+      const changed = asked.evolve({
         arrived: (arrived) =>
           arrived || (held !== null && Arr.isReadonlyArrayNonEmpty(held)),
         held: () => holds,
@@ -446,18 +450,20 @@ const TodayTabNoDeps = Native.component({
           );
     },
     PressedTop: ($) => $.run(ScrollTo.make({ y: -topOf($.reads.app) })),
-    PressedUsual: ($, { day, meal }) =>
+    PressedUsual: ($, { meal }) =>
       $.model.repeating
         ? $.model
         : $.evolve({ repeating: true }).run(
-            RepeatMeal.make({
-              day,
-              meal,
-              undoFailed: t($.reads.app.language, "logging.logged.undoFailed"),
+            LogKnown.make({
+              known: again(meal),
+              language: $.reads.app.language,
+              mealType: meal.mealType,
+              online: answers($.queries.day),
+              person: $.reads.person,
             }).pipe(
               Command.match({
                 onFailure: () => Message.NotRepeated({ title: meal.title }),
-                onSuccess: (repeated) => Message.Repeated({ repeated }),
+                onSuccess: (told) => Message.Repeated({ told }),
               })
             )
           ),
@@ -475,24 +481,11 @@ const TodayTabNoDeps = Native.component({
             );
     },
     Refreshed: ($) => $.evolve({ refreshing: false }),
-    Repeated: ($, { repeated: { explains, kcal, mealType, undo } }) => {
-      const { language } = $.reads.app;
-      const said = t(language, `logging.logged.added.${mealType}`, {
-        calories: formatCalories(kcal, language),
-      });
-
-      return $.evolve({ repeating: false }).send(
+    Repeated: ($, { told }) =>
+      $.evolve({ repeating: false }).send(
         Toasts,
-        ToastsMessage.Shown({
-          toast: {
-            action: { label: t(language, "logging.logged.undo"), run: undo },
-            message: explains
-              ? t(language, "logging.logged.momentExplained", { said })
-              : said,
-          },
-        })
-      );
-    },
+        ToastsMessage.Shown({ toast: told })
+      ),
     Ticked: ($, { time }) => {
       const before = $.model.time;
       const next = $.evolve({ time: () => time });
@@ -507,9 +500,11 @@ const TodayTabNoDeps = Native.component({
     Written: ($) => $.model,
     Wrote: ($, { draft }) =>
       // What was open was about the plan this takes away.
-      $.evolve({ plan: () => null }).run(Write.make({ draft }).pipe(written)),
+      $.evolve({ plan: () => null }).run(
+        Keep.make({ drafts: [draft] }).pipe(written)
+      ),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, model) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;
@@ -661,4 +656,6 @@ const TodayTabNoDeps = Native.component({
 });
 
 /** Today, then every day before it: the journal has no bottom. */
-export const TodayTab = TodayTabNoDeps.pipe(Component.provide(dayCommands));
+export const TodayTab = TodayTabNoDeps.pipe(
+  Component.provide(Layer.merge(dayCommands, EatPlanLive))
+);

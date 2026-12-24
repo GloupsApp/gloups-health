@@ -29,7 +29,7 @@ const turn = (said: Partial<ThreadTurn> = {}): ThreadTurn => ({
 });
 const failed = turn({ status: "failed", text: "" });
 
-const moment = { now, today: date, zone: "UTC" };
+const moment = { date, now, zone: "UTC" };
 const talk = (said: Partial<Talk> = {}): Talk => ({
   ...newTalk(""),
   moment,

@@ -35,10 +35,19 @@ export const draftOf = (profile: Profile): ProfileDraft => ({
   skippedMoments: Arr.filter(profile.skippedMoments, Schema.is(Moment)),
 });
 
+/** What they changed, and nothing else. */
+export const changesIn = ({
+  draft,
+  from,
+}: {
+  readonly draft: ProfileDraft;
+  readonly from: ProfileDraft;
+}): Partial<ProfileDraft> =>
+  Rec.filter(draft, (value, field) => !Equal.equals(value, from[field]));
+
 /**
  * A draft over what the server holds now: they keep what they changed, and the
- * rest follows. A weight read from Health meanwhile would otherwise be saved
- * back as it was, as a weigh-in of its own.
+ * rest follows.
  */
 export const rebased = ({
   draft,
@@ -50,7 +59,7 @@ export const rebased = ({
   readonly onto: ProfileDraft;
 }): ProfileDraft => ({
   ...onto,
-  ...Rec.filter(draft, (value, field) => !Equal.equals(value, from[field])),
+  ...changesIn({ draft, from }),
 });
 
 export const RATES = [0.25, 0.5, 0.75] as const;

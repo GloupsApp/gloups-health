@@ -94,7 +94,7 @@ export interface Home {
   /** Between this phone and the journal. */
   readonly network: Network;
   /** What no network carries. */
-  readonly unasked: Set<"DaySheet" | "SaveProfile" | "SetKitchen">;
+  readonly unasked: Set<"DaySheet" | "SaveProfile" | "ChangeKitchen">;
   /** The photos the server was asked to remove. */
   readonly takenBack: string[];
   /** What the store and Google were told, in order. */
@@ -163,8 +163,12 @@ const connection = ({ erasing, network, refused, takenBack, unasked }: Home) =>
               },
               SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
                 unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
-              SetKitchen: (...asked: Parameters<typeof api.SetKitchen>) =>
-                unasked.has("SetKitchen") ? away : api.SetKitchen(...asked),
+              ChangeKitchen: (
+                ...asked: Parameters<typeof api.ChangeKitchen>
+              ) =>
+                unasked.has("ChangeKitchen")
+                  ? away
+                  : api.ChangeKitchen(...asked),
             })).pipe(
               Layer.effect(GloupsApi.Client),
               (server) => Layer.provide(overNetwork(network), server),

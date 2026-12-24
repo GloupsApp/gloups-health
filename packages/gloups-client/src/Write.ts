@@ -1,10 +1,10 @@
 import { CorrectWeighIn } from '@gloups/domain/Body/CorrectWeighIn.command';
 import { DeleteWeighIn } from '@gloups/domain/Body/DeleteWeighIn.command';
+import { SetTimeZone } from '@gloups/domain/Body/SetTimeZone.command';
 import { SyncHealth } from '@gloups/domain/Body/SyncHealth.command';
 import { WeighIn } from '@gloups/domain/Body/WeighIn.command';
 import { AddFoods } from '@gloups/domain/Day/AddFoods.command';
 import { AskEstimate } from '@gloups/domain/Day/AskEstimate.command';
-import { ClearPlans } from '@gloups/domain/Day/ClearPlans.command';
 import { ConfirmCooking } from '@gloups/domain/Day/ConfirmCooking.command';
 import { ConfirmMealItem } from '@gloups/domain/Day/ConfirmMealItem.command';
 import { DismissReading } from '@gloups/domain/Day/DismissReading.command';
@@ -27,23 +27,21 @@ import { SetEatenShare } from '@gloups/domain/Day/SetEatenShare.command';
 import { SplitMeal } from '@gloups/domain/Day/SplitMeal.command';
 import { SwapMealItem } from '@gloups/domain/Day/SwapMealItem.command';
 import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
+import { ChangePantry } from '@gloups/domain/Kitchen/ChangePantry.command';
 import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
-import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
-import { RemoveShoppingItem } from '@gloups/domain/Kitchen/RemoveShoppingItem.command';
+import { RemoveShoppingItems } from '@gloups/domain/Kitchen/RemoveShoppingItems.command';
 import { RetouchFavorite } from '@gloups/domain/Kitchen/RetouchFavorite.command';
-import { SetPantry } from '@gloups/domain/Kitchen/SetPantry.command';
 import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
 import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
 import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
-import { MealType } from '@gloups/domain/rules/meal';
 import { PlannedMeal } from '@gloups/domain/rules/planned';
 import * as Arr from 'effect/Array';
 import * as Match from 'effect/Match';
 import * as Schema from 'effect/Schema';
 
-const onBody = [WeighIn, CorrectWeighIn, DeleteWeighIn, SyncHealth] as const;
-const onShopping = [AddShoppingItem, CheckShoppingItem, RemoveShoppingItem, ClearShopping, SetPantry, StockUp] as const;
+const onBody = [WeighIn, CorrectWeighIn, DeleteWeighIn, SyncHealth, SetTimeZone] as const;
+const onShopping = [AddShoppingItem, CheckShoppingItem, RemoveShoppingItems, ChangePantry, StockUp] as const;
 const onFavorites = [PinFavorite, RetouchFavorite, UnpinFavorite] as const;
 
 /**
@@ -70,7 +68,6 @@ export const Draft = Schema.Union([
       NoteFast,
       PlanMeal,
       RemovePlan,
-      ClearPlans,
       ...onBody,
       ...onShopping,
       ...onFavorites,
@@ -151,7 +148,6 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
   EatPlanned: ({ from, mealId, mealType }) => [`meal/${mealId}`, plan(from, mealType)],
   PlanMeal: ({ day, mealType }) => [plan(day, mealType)],
   RemovePlan: ({ day, mealType }) => [plan(day, mealType)],
-  ClearPlans: ({ day }) => Arr.map(MealType.literals, (mealType) => plan(day, mealType)),
   NoteHunger: ({ day }) => [`hunger/${day}`],
   NoteFast: ({ day, mealType }) => [`fast/${day}/${mealType}`],
   WeighIn: weight,
@@ -161,11 +157,11 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
     ...Arr.map(activity, ({ date }) => `activity/${date}`),
     ...Arr.flatMap(weights, weight),
   ],
+  SetTimeZone: () => ['time zone'],
   AddShoppingItem: line,
   CheckShoppingItem: line,
-  RemoveShoppingItem: line,
-  ClearShopping: () => [SHOPPING],
-  SetPantry: () => [SHOPPING],
+  RemoveShoppingItems: () => [SHOPPING],
+  ChangePantry: () => [SHOPPING],
   StockUp: ({ person, plannedFor }) =>
     plannedFor === null ? [SHOPPING] : [SHOPPING, plan(dayOf(person, plannedFor.date), plannedFor.mealType)],
   PinFavorite: ({ favorite: { id } }) => favorite({ favoriteId: id }),
@@ -179,7 +175,6 @@ export function madeBy({ commandId, draft: { write } }: { readonly commandId: st
   switch (write._tag) {
     case 'PlanMeal':
     case 'RemovePlan':
-    case 'ClearPlans':
       // Each says what a moment holds from then on, whatever it held.
       return namesOf(write);
     case 'LogMeal':

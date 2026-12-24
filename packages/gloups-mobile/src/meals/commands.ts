@@ -1,8 +1,7 @@
 // What the meal pages write. Each write ends once it has begun, whatever
 // becomes of its page, and shows on the day at once: see `@gloups/client`.
-import { Outbox } from "@gloups/client/Outbox";
+import { newId, NotKept, notKept, Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
-import type { Draft } from "@gloups/client/Write";
 import { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
 import { dateOf, DayId } from "@gloups/domain/Day/Day.id";
 import { DismissReading } from "@gloups/domain/Day/DismissReading.command";
@@ -12,29 +11,23 @@ import { Aim, Depth } from "@gloups/domain/Day/Reading";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { PinFavorite } from "@gloups/domain/Kitchen/PinFavorite.command";
-import { UnpinFavorite } from "@gloups/domain/Kitchen/UnpinFavorite.command";
-import { UseFavorite } from "@gloups/domain/Kitchen/UseFavorite.command";
 import { MealTip } from "@gloups/domain/Library/tips";
 import { PersonId } from "@gloups/domain/Person.id";
 import { Instant, IsoDate } from "@gloups/domain/rules/calendar";
 import { snapshot } from "@gloups/domain/rules/favorite";
 import { Language } from "@gloups/domain/rules/language";
-import { MealType, totalsOf } from "@gloups/domain/rules/meal";
-import { mealTypeAt } from "@gloups/domain/rules/slot";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import { MealType } from "@gloups/domain/rules/meal";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
-import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
-import { ToastEffect } from "#kit/Toasts";
 import { undoing } from "#kit/undoing";
 import { Files } from "#native/services/Files";
 import { Haptics } from "#native/services/Haptics";
+import { phoneTime } from "#sync/clock";
 import { keepPhoto } from "#sync/WaitingPhotos";
 
 import {
@@ -43,149 +36,14 @@ import {
 } from "./components/PhotoConfirmation.ts";
 import { FindShotLive } from "./components/PlatePicture.ts";
 import { draftOf, MealEdit, sentence } from "./edits.ts";
-import { dayAt, moment, notedAt } from "./moment.ts";
+import { Told } from "./log-known.ts";
+import { dayAt, notedAt } from "./moment.ts";
 import { shotName, shotsFolder } from "./shots.ts";
-import { again, Known } from "./usual.ts";
-
-/** The phone could not store it, so nothing was kept. */
-const NotKept = Schema.TaggedStruct("NotKept", {});
-
-const newName = Effect.sync(() => SecureRandom.uuidV4Unsafe());
-
-const notKept = Effect.mapError(() => NotKept.make({}));
-
-/** Keeps a write under a name of its own. */
-const keeper = Effect.map(Outbox, ({ add }) =>
-  Effect.fnUntraced(function* (draft: Draft) {
-    const commandId = yield* newName;
-    yield* add(draft, commandId);
-  })
-);
+import { again } from "./usual.ts";
 
 /** Builds a write. One with a figure the journal does not take is not kept. */
 const built = <A>(make: () => A) =>
-  Effect.try({ catch: () => NotKept.make({}), try: make });
-
-/** What a toast says of a write, with the way back. */
-export const Told = Schema.Struct({
-  message: Schema.String,
-  action: Schema.optional(
-    Schema.Struct({ label: Schema.String, run: ToastEffect })
-  ),
-});
-
-/** Set once the person was told that a meal goes by what it holds. */
-const EXPLAINED_KEY = "gloups.momentExplained";
-
-/** Whether to explain now, which is done once. */
-const explains = Effect.gen(function* () {
-  const store = yield* KeyValueStore.KeyValueStore;
-
-  if ((yield* store.get(EXPLAINED_KEY)) !== undefined) {
-    return false;
-  }
-
-  yield* store.set(EXPLAINED_KEY, "1");
-
-  return true;
-}).pipe(Effect.orElseSucceed(() => false));
-
-/**
- * Logs a meal whose foods are known, and answers what to say of it once its
- * page is gone: a sheet hides toasts.
- */
-export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
-  args: {
-    known: Known,
-    /** The day a past meal is added to. */
-    date: Schema.optional(Schema.String),
-    /** Where it goes, when it is not for the clock to say. */
-    mealType: Schema.optional(MealType),
-    person: PersonId,
-    language: Language,
-    /** Whether the server answers, or the meal waits. */
-    online: Schema.Boolean,
-  },
-  success: Told,
-  error: NotKept,
-}) {}
-
-const LogKnownLive = LogKnown.toLayer(
-  Effect.gen(function* () {
-    const keep = yield* keeper;
-    const haptics = yield* Haptics;
-    const store = yield* KeyValueStore.KeyValueStore;
-    const undo = yield* undoing;
-
-    return Effect.fn("meals/LogKnown")(
-      function* ({ date, known, language, mealType, online, person }) {
-        const at = yield* moment;
-        const eatenAt = notedAt({ at, date });
-        const usual = mealTypeAt(eatenAt, at.zone);
-        const filed = mealType ?? usual;
-        const day = dayAt({ at, date, person });
-        const { favorite, items, source, spread, title } = known;
-        const mealId = yield* newName;
-
-        const write = yield* built(() =>
-          LogMeal.make({
-            day,
-            eatenAt,
-            items,
-            mealId,
-            mealType: filed,
-            photos: [],
-            source,
-            spread,
-            title,
-          })
-        );
-        yield* keep({ write });
-
-        if (favorite !== null) {
-          const { id: favoriteId, uses } = favorite;
-          // The meal is logged either way: a use left uncounted is no failure.
-          yield* Effect.ignore(
-            keep({ uses, write: UseFavorite.make({ favoriteId, person }) })
-          );
-        }
-
-        yield* haptics.play("success");
-
-        if (!online) {
-          return { message: t(language, "logging.logged.queued") };
-        }
-
-        const said = t(language, `logging.logged.added.${filed}`, {
-          calories: formatCalories(totalsOf(known).totalKcal, language),
-        });
-        // The moment surprises only when the clock would have said another.
-        const isExplained =
-          filed !== usual &&
-          (yield* Effect.provideService(
-            explains,
-            KeyValueStore.KeyValueStore,
-            store
-          ));
-
-        return {
-          action: {
-            label: t(language, "logging.logged.undo"),
-            run: undo({
-              failed: t(language, "logging.logged.undoFailed"),
-              run: keep({ write: RemoveMeal.make({ day, mealId }) }),
-            }),
-          },
-          message: isExplained
-            ? t(language, "logging.logged.momentExplained", { said })
-            : said,
-        };
-      },
-      notKept,
-      Effect.uninterruptible
-    );
-  })
-);
+  Effect.try({ catch: () => notKept, try: make });
 
 /** Takes a meal off its day, and answers what to say of it, with the way back. */
 export class DeleteMeal extends Command.Service<DeleteMeal>()(
@@ -199,22 +57,22 @@ export class DeleteMeal extends Command.Service<DeleteMeal>()(
 
 const DeleteMealLive = DeleteMeal.toLayer(
   Effect.gen(function* () {
-    const keep = yield* keeper;
+    const { add } = yield* Outbox;
     const haptics = yield* Haptics;
     const undo = yield* undoing;
 
     return Effect.fn("meals/DeleteMeal")(
       function* ({ day, language, meal }) {
         yield* haptics.play("warning");
-        yield* keep({ write: RemoveMeal.make({ day, mealId: meal.id }) });
+        yield* add({ write: RemoveMeal.make({ day, mealId: meal.id }) });
 
         const { favorite: _, ...foods } = again(meal);
         const { eatenAt, mealType } = meal;
         // The same foods at the same hour, without the photo, which is gone.
         const restore = Effect.gen(function* () {
-          const mealId = yield* newName;
+          const mealId = yield* newId;
 
-          yield* keep({
+          yield* add({
             write: LogMeal.make({
               ...foods,
               day,
@@ -237,7 +95,7 @@ const DeleteMealLive = DeleteMeal.toLayer(
           message: t(language, "logging.meal.deleted"),
         };
       },
-      notKept,
+      Effect.mapError(() => notKept),
       Effect.uninterruptible
     );
   })
@@ -263,18 +121,18 @@ export class ChangeMeal extends Command.Service<ChangeMeal>()(
 ) {}
 
 const ChangeMealLive = ChangeMeal.toLayer(
-  Effect.map(keeper, (keep) =>
+  Effect.map(Outbox, ({ add }) =>
     Effect.fn("meals/ChangeMeal")(
       function* (change) {
-        const { zone } = yield* moment;
-        const name = yield* newName;
+        const { zone } = yield* phoneTime;
+        const name = yield* newId;
         const draft = yield* built(() => draftOf({ ...change, name, zone }));
 
         if (draft !== null) {
-          yield* keep(draft);
+          yield* add(draft);
         }
       },
-      notKept,
+      Effect.mapError(() => notKept),
       Effect.uninterruptible
     )
   )
@@ -315,7 +173,7 @@ export class AskMeal extends Command.Service<AskMeal>()("meals/AskMeal", {
 
 const AskMealLive = AskMeal.toLayer(
   Effect.gen(function* () {
-    const keep = yield* keeper;
+    const { add } = yield* Outbox;
     const files = yield* Files;
     const waiting = yield* PhotoFiles;
 
@@ -335,9 +193,9 @@ const AskMealLive = AskMeal.toLayer(
 
     return Effect.fn("meals/AskMeal")(
       function* ({ date, evidence, language, person }) {
-        const at = yield* moment;
-        const mealId = yield* newName;
-        const readingId = yield* newName;
+        const at = yield* phoneTime;
+        const mealId = yield* newId;
+        const readingId = yield* newId;
         const day = dayAt({ at, date, person });
         const ask = (aim: Aim) =>
           AskEstimate.make({
@@ -351,7 +209,7 @@ const AskMealLive = AskMeal.toLayer(
 
         if (Predicate.isTagged(evidence, "Words")) {
           const text = sentence(evidence.text);
-          yield* keep({
+          yield* add({
             write: ask({
               _tag: "NewMeal",
               evidence: { _tag: "Words", spoken: false, text },
@@ -362,7 +220,7 @@ const AskMealLive = AskMeal.toLayer(
           const photo = shotName(mealId);
           const key = photoKey({ day, mealId, position: 0 });
           yield* keepShot(uri, photo);
-          yield* keep({
+          yield* add({
             photo,
             write: ask({
               _tag: "NewMeal",
@@ -373,7 +231,7 @@ const AskMealLive = AskMeal.toLayer(
 
         return { date: dateOf(day), mealId };
       },
-      notKept,
+      Effect.mapError(() => notKept),
       Effect.uninterruptible
     );
   })
@@ -396,18 +254,18 @@ export class AskAgain extends Command.Service<AskAgain>()("meals/AskAgain", {
 }) {}
 
 const AskAgainLive = AskAgain.toLayer(
-  Effect.map(keeper, (keep) =>
+  Effect.map(Outbox, ({ add }) =>
     Effect.fn("meals/AskAgain")(
       function* ({ aim, ...asked }) {
-        yield* keep({
+        yield* add({
           write: AskEstimate.make({
             ...asked,
             aim,
-            readingId: yield* newName,
+            readingId: yield* newId,
           }),
         });
       },
-      notKept,
+      Effect.mapError(() => notKept),
       Effect.uninterruptible
     )
   )
@@ -488,39 +346,22 @@ export class Pin extends Command.Service<Pin>()("meals/Pin", {
 }) {}
 
 const PinLive = Pin.toLayer(
-  Effect.map(keeper, (keep) =>
+  Effect.map(Outbox, ({ add }) =>
     Effect.fn("meals/Pin")(
       function* ({ itemId, meal, person }) {
         const copy = snapshot(meal, itemId);
 
         if (copy !== null) {
-          const favorite = { ...copy, id: yield* newName };
+          const favorite = { ...copy, id: yield* newId };
           const write = yield* built(() =>
             PinFavorite.make({ favorite, person })
           );
-          yield* keep({ write });
+          yield* add({ write });
         }
       },
-      notKept,
+      Effect.mapError(() => notKept),
       Effect.uninterruptible
     )
-  )
-);
-
-export class Unpin extends Command.Service<Unpin>()("meals/Unpin", {
-  args: { person: PersonId, favoriteId: Schema.String },
-  success: Schema.Void,
-  error: NotKept,
-}) {}
-
-const UnpinLive = Unpin.toLayer(
-  Effect.map(
-    keeper,
-    (keep) => (unpinned) =>
-      keep({ write: UnpinFavorite.make(unpinned) }).pipe(
-        notKept,
-        Effect.uninterruptible
-      )
   )
 );
 
@@ -534,9 +375,7 @@ export const layer = Layer.mergeAll(
   ForgetSmallLive,
   ShrinkShotLive,
   LetGoLive,
-  LogKnownLive,
   PinLive,
   ReadTipsLive,
-  SendNowLive,
-  UnpinLive
+  SendNowLive
 );

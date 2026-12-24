@@ -1,7 +1,6 @@
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { Sex } from "@gloups/domain/rules/nutrition";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -11,7 +10,6 @@ import { HealthStore } from "#native/services/HealthStore";
 import type { PhoneSession } from "#session/services/KeptSession";
 import { overServices } from "#session/services/over-services";
 import { connectHealth, isHealthConnected } from "#sync/health-settings";
-import { phoneZone } from "#sync/moments";
 
 import type { ProfileDraft } from "./draft.ts";
 import { exportJournalLive } from "./export.ts";
@@ -19,29 +17,18 @@ import * as HealthCommands from "./health.ts";
 import * as KitchenCommands from "./kitchen.ts";
 import * as LanguageCommands from "./language.ts";
 
-/** The time, and the clock their days are cut by. */
-export const PhoneMoment = Schema.Struct({
-  now: Schema.Int,
-  timeZone: Schema.String,
-});
-
-export const ReadMoment = Command.make("profile.readMoment", {}, () =>
-  Effect.all(
-    { now: Clock.currentTimeMillis, timeZone: phoneZone },
-    { concurrency: "unbounded" }
-  )
-);
-
-export const saveProfile = (options: {
-  readonly draft: ProfileDraft;
+/** Says what they changed, or everything the first time. */
+export const saveProfile = ({
+  person,
+  said,
+  timeZone,
+}: {
+  readonly said: Partial<ProfileDraft>;
   readonly person: PersonId;
   readonly timeZone: string;
 }) =>
   GloupsUI.SaveProfile.make({
-    input: {
-      person: options.person,
-      profile: { ...options.draft, timeZone: options.timeZone },
-    },
+    input: { person, profile: { ...said, timeZone } },
   });
 
 /** What Health holds of a body, each part null when it does not say. */

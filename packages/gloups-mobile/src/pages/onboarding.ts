@@ -26,9 +26,7 @@ import { type Look, theme } from "#kit/theme";
 import {
   ConnectBody,
   KnownBody,
-  PhoneMoment,
   ReadBody,
-  ReadMoment,
   saveProfile,
 } from "#profile/commands";
 import { MeasureRow } from "#profile/components/MeasureRow";
@@ -48,6 +46,7 @@ import {
 } from "#profile/draft";
 import { StartFrom } from "#session/commands";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ReadTime } from "#sync/clock";
 import { ReadHealth } from "#sync/HealthSync";
 
 import { AppRoute } from "../routes.ts";
@@ -56,7 +55,7 @@ import { Opening } from "./Opening.ts";
 const STEPS = 3;
 
 const Message = UiSchema.TaggedEnum({
-  Started: { moment: PhoneMoment },
+  Started: { moment: PhoneTime },
   Changed: { change: Change },
   /** What Health answered: a body, or that it can be connected. */
   ReadBody: { body: Schema.NullOr(KnownBody), offered: Schema.Boolean },
@@ -704,7 +703,7 @@ export const OnboardingPage = Native.component({
     step: Schema.Int,
     /** Null until the phone has said what year it is. */
     asked: Schema.NullOr(
-      Schema.Struct({ draft: ProfileDraft, moment: PhoneMoment })
+      Schema.Struct({ draft: ProfileDraft, moment: PhoneTime })
     ),
     /** Health's sheet only opens from its own card, never over a question. */
     health: Schema.Literals(["hidden", "offered", "asking"]),
@@ -715,9 +714,7 @@ export const OnboardingPage = Native.component({
 }).make({
   init: ($) =>
     $.set({ asked: null, health: "hidden", saving: "no", step: 0 }).run(
-      ReadMoment.make().pipe(
-        Command.map((moment) => Message.Started({ moment }))
-      )
+      ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
   update: {
     Changed: ($, { change }) =>
@@ -751,9 +748,9 @@ export const OnboardingPage = Native.component({
         ? $.model
         : $.evolve({ saving: "now" }).run(
             saveProfile({
-              draft: asked.draft,
+              said: asked.draft,
               person: $.reads.person,
-              timeZone: asked.moment.timeZone,
+              timeZone: asked.moment.zone,
             }).pipe(
               Command.match({
                 onFailure: () => Message.NotSaved(),

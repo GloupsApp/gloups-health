@@ -45,16 +45,17 @@ import { MealEditor } from "#meals/components/MealEditor";
 import { Spoken } from "#meals/components/Spoken";
 import { TroublePanel } from "#meals/components/TroublePanel";
 import { seek } from "#meals/find";
-import { Moment, onMinute } from "#meals/moment";
+import { Told } from "#meals/log-known";
 import type { Trouble } from "#meals/plate";
 import { quotaLabel } from "#meals/quota";
 import { analysesOf, answers, entriesOf, mealsOf, sheetOf } from "#meals/saved";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { at: Moment },
+  Ticked: { at: PhoneTime },
   /** The day or the outbox changed. */
   Looked: {},
   Described: { text: Schema.String },
@@ -67,7 +68,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedCorrection: {},
   RanOut: {},
   PressedPhoto: {},
-  LoggedUsual: { told: Meals.Told },
+  LoggedUsual: { told: Told },
   /** The ways on from a question that ended with nothing. */
   PressedRetry: {},
   PressedRestart: {},
@@ -94,7 +95,7 @@ type Seeking = Parameters<typeof seek>[0];
 
 interface Asked {
   readonly model: {
-    readonly at: Moment | null;
+    readonly at: PhoneTime | null;
     readonly mealId: string | null;
   };
   readonly queries: Pick<Seeking, "days" | "outbox"> & {
@@ -298,7 +299,7 @@ const Page = Native.component({
   name: "LogPage",
   props: Schema.Struct(AppRoute.routes.Log.search),
   model: Schema.Struct({
-    at: Schema.NullOr(Moment),
+    at: Schema.NullOr(PhoneTime),
     /** What was written, kept for whoever starts over. */
     written: Schema.String,
     /** A sentence that came with the route, until it is asked about. */
@@ -356,7 +357,7 @@ const Page = Native.component({
       written: q,
     };
   },
-  subscriptions: () => [onMinute((at) => Message.Ticked({ at }))],
+  subscriptions: () => [ticking((at) => Message.Ticked({ at }))],
   update: {
     // The day it went to, which is not the one the sheet was opened on when
     // midnight has passed since.

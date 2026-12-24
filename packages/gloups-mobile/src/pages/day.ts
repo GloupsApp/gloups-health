@@ -29,7 +29,6 @@ import {
   type Trouble,
 } from "#days/day";
 import { pastMoments } from "#days/moments";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { dateFormat } from "#i18n/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
@@ -41,6 +40,7 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AbsentMoment } from "../cards/AbsentMoment.ts";
 import { cardMeal, MealCard } from "../cards/MealCard.ts";
@@ -406,7 +406,7 @@ const DayPageNoDeps = Native.component({
     Turned: ($, { days }) =>
       $.evolve({ date: (date) => addDays(date, days), refreshing: false }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { date, refreshing, time }) => {
     const { app, person } = h.reads;
     const { language, locale, scheme } = app;
@@ -453,7 +453,7 @@ const DayPageNoDeps = Native.component({
             Late(h, {
               view: ({ late }) => h.view.children(late && Stale(h, "network")),
             }),
-          Moments(h, { date, shown, timeZone: time.timeZone })
+          Moments(h, { date, shown, timeZone: time.zone })
         );
     };
 

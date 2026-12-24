@@ -49,6 +49,7 @@ import { ScanSession } from "../../src/ambient/components/ScanSession.ts";
 import * as Products from "../../src/catalogue/layer.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
+import { LogKnownLive } from "../../src/meals/log-known.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as SystemBackground from "../../src/native/services/SystemBackground.ts";
 import { NutrientPage } from "../../src/pages/nutrient.ts";
@@ -260,7 +261,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const phone = yield* makePhone;
   const played: Haptics.Haptic[] = [];
   const pictures: { answer: () => Response } = {
-    answer: () => new Response(new Uint8Array([255, 216])),
+    answer: () => new Response(new Uint8Array([255, 216, 255])),
   };
   const shop: Shop = {
     away: false,
@@ -283,7 +284,7 @@ export const makeAisle = Effect.fnUntraced(function* (
     SystemBackground.layerTest(),
     http
   );
-  const layers = yield* Products.layer.pipe(
+  const layers = yield* Layer.merge(Products.layer, LogKnownLive).pipe(
     Layer.provideMerge(phone.app()),
     Layer.provideMerge(server(shop)),
     Layer.provideMerge(shelf.app()),

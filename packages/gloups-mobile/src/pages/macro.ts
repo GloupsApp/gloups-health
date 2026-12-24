@@ -12,7 +12,6 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
 import { personal, readDay, sheetOf } from "#days/day";
-import { PhoneTime, ticking } from "#days/phone-time";
 import { partOf } from "#days/ring";
 import { formatGrams, formatKcal, formatMealType } from "#format/format";
 import { type Macro, MACROS } from "#format/macros";
@@ -24,6 +23,7 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
@@ -229,7 +229,7 @@ export const MacroPage = Native.component({
     Toggled: ($, { told }) =>
       $.evolve({ opened: (opened) => (opened === told ? null : told) }),
   },
-  subscriptions: () => [ticking(Message.Ticked)],
+  subscriptions: () => [ticking((time) => Message.Ticked({ time }))],
   view: (h, { opened, time }) => {
     const { app, person } = h.reads;
     const { language, scheme } = app;

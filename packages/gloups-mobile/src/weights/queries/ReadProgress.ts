@@ -1,7 +1,12 @@
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { shownBody } from "@gloups/client/overlay";
-import { SavedBody, SavedHabits } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import {
+  SavedBody,
+  SavedHabits,
+  SavedMonth,
+  stateOf,
+} from "@gloups/client/saved";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import type { BodyState } from "@gloups/domain/Body/Body.state";
 import { noHabits } from "@gloups/domain/Journal/Habits.state";
 import {
@@ -34,7 +39,6 @@ import { failureOf, Trouble } from "#days/day";
 import { today } from "#sync/moments";
 
 import { Report } from "../progress.ts";
-import { SavedMonth } from "./SavedMonth.ts";
 
 /** What the person aims for on an ordinary day, in grams. */
 export const Targets = Schema.Struct({
@@ -172,18 +176,13 @@ export const ReadProgressLive = ReadProgress.toLayer(({ person }) =>
           }
 
           const body = shownBody({
-            entries: AsyncResult.value(outbox).pipe(
-              Option.match({
-                onNone: () => [],
-                onSome: ({ entries }) => entries,
-              })
-            ),
+            entries: entriesOf(outbox),
             person,
             sheet,
           });
           // Only the line on corrections reads them: without them it stays out.
-          const { fixes } = AsyncResult.value(habitSheet).pipe(
-            Option.flatMap(({ state }) => state),
+          const { fixes } = habitSheet.pipe(
+            stateOf,
             Option.getOrElse(() => noHabits)
           );
 

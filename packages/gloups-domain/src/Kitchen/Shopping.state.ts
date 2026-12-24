@@ -2,8 +2,8 @@ import * as Arr from 'effect/Array';
 import * as Schema from 'effect/Schema';
 
 import type { ShoppingItemChecked } from './CheckShoppingItem.command.ts';
-import type { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
-import type { PantrySet } from './SetPantry.command.ts';
+import type { ShoppingItemsRemoved } from './RemoveShoppingItems.command.ts';
+import type { PantrySet } from './ChangePantry.command.ts';
 import { ShoppingItem } from './ShoppingItem.ts';
 import type { ShoppingItemsAdded, ShoppingItemsJoined } from './StockUp.command.ts';
 

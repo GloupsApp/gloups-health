@@ -67,7 +67,6 @@ import {
   sayTrouble,
 } from "#plans/components/parts";
 import { Recipe } from "#plans/components/Recipe";
-import { Now, onNow } from "#plans/now";
 import {
   AskFailure,
   AskForMeals,
@@ -79,6 +78,7 @@ import {
 import { stateOf } from "#plans/sheets";
 import { BoxedMoment } from "#plans/week";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 
@@ -86,7 +86,7 @@ import { AppRoute } from "../../routes.ts";
 const DISH_MS = 25_000;
 
 const Message = UiSchema.TaggedEnum({
-  ToldNow: { now: Now },
+  ToldNow: { now: PhoneTime },
   PressedDish: { title: Schema.String },
   PressedSwap: { index: Schema.Int },
   PressedAgain: {},
@@ -552,7 +552,7 @@ const repeatOf = (
   }
 
   const held = cookingIn(cooking);
-  const draft = now === null ? null : draftAt({ cooking: held, now: now.at });
+  const draft = now === null ? null : draftAt({ cooking: held, now: now.now });
   const latest = followed(run, held);
   const isOfDraft =
     draft !== null &&
@@ -565,7 +565,7 @@ const repeatOf = (
 
 const Model = Schema.Struct({
   /** Null until the clock is read. */
-  now: Schema.NullOr(Now),
+  now: Schema.NullOr(PhoneTime),
   /** The dishes shown in full, by title. */
   open: Schema.Array(Schema.String),
   /** What was last asked here, and whether the question is still on its way. */
@@ -635,7 +635,7 @@ const BatchPageNoDeps = Native.component({
     watched: null,
     wish: null,
   }),
-  subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
+  subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
   update: {
     Began: ($, { run }) =>
       $.evolve({
@@ -804,7 +804,7 @@ const BatchPageNoDeps = Native.component({
     const run = followed(model.run, cooking);
     const status = statusOf({
       cooking,
-      now: now.at,
+      now: now.now,
       result: answer,
       run,
       watched,

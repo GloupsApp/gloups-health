@@ -5,14 +5,13 @@ import * as Str from 'effect/String';
 
 import { isPersonId, mustOwn } from '../owned.ts';
 import { PersonId } from '../Person.id.ts';
-import { normalizePantry } from '../rules/kitchen.ts';
+import { changedPantry } from '../rules/kitchen.ts';
 import { linesToBuy } from '../rules/shopping.ts';
 import { AddShoppingItem } from './AddShoppingItem.command.ts';
+import { ChangePantry, PantrySet } from './ChangePantry.command.ts';
 import { CheckShoppingItem, ShoppingItemChecked } from './CheckShoppingItem.command.ts';
-import { ClearShopping } from './ClearShopping.command.ts';
 import { DropLines } from './DropLines.command.ts';
-import { RemoveShoppingItem, ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
-import { PantrySet, SetPantry } from './SetPantry.command.ts';
+import { RemoveShoppingItems, ShoppingItemsRemoved } from './RemoveShoppingItems.command.ts';
 import { foldShopping, nothingToBuy, ShoppingState } from './Shopping.state.ts';
 import { isListed, type PlannedFor, type ShoppingItem } from './ShoppingItem.ts';
 import { ShoppingItemNotFound } from './ShoppingItemNotFound.rejection.ts';
@@ -53,7 +52,7 @@ export class ShoppingList extends Domain.Aggregate('ShoppingList', {
   id: PersonId,
   state: ShoppingState,
   initial: nothingToBuy,
-  commands: [AddShoppingItem, CheckShoppingItem, RemoveShoppingItem, ClearShopping, SetPantry, StockUp, DropLines],
+  commands: [AddShoppingItem, CheckShoppingItem, RemoveShoppingItems, ChangePantry, StockUp, DropLines],
   keyOf: (command) => command.person,
   invariants: {
     ALineIsThereOnce: ({ items }) =>
@@ -72,22 +71,18 @@ export class ShoppingList extends Domain.Aggregate('ShoppingList', {
     }),
     CheckShoppingItem: Effect.fn(function* ({ items }, { checked, itemId, person }) {
       yield* mustOwn(person, isPersonId);
-      if (!isListed({ items, itemId })) return yield* ShoppingItemNotFound.make();
+      // Bought, and taken off on another phone since: nothing is left to do. Still to buy, it must not be lost in silence.
+      if (!isListed({ items, itemId })) return checked ? [] : yield* ShoppingItemNotFound.make();
       const same = Arr.some(items, (item) => item.id === itemId && item.checked === checked);
       return same ? [] : [ShoppingItemChecked.make({ itemId, checked })];
     }),
-    RemoveShoppingItem: Effect.fn(function* ({ items }, { itemId, person }) {
+    RemoveShoppingItems: Effect.fn(function* ({ items }, { itemIds, person }) {
       yield* mustOwn(person, isPersonId);
-      if (!isListed({ items, itemId })) return yield* ShoppingItemNotFound.make();
-      return [ShoppingItemsRemoved.make({ itemIds: [itemId] })];
+      return without(Arr.filter(items, (item) => Arr.contains(itemIds, item.id)));
     }),
-    ClearShopping: Effect.fn(function* ({ items }, { onlyChecked, person }) {
+    ChangePantry: Effect.fn(function* ({ pantry }, { add, person, remove }) {
       yield* mustOwn(person, isPersonId);
-      return without(Arr.filter(items, (item) => item.checked || !onlyChecked));
-    }),
-    SetPantry: Effect.fn(function* (_, { pantry, person }) {
-      yield* mustOwn(person, isPersonId);
-      return [PantrySet.make({ pantry: normalizePantry(pantry) })];
+      return [PantrySet.make({ pantry: changedPantry({ pantry, add, remove }) })];
     }),
     StockUp: Effect.fn(function* ({ items, pantry }, { batchId, lines, person, plannedFor, weekId }, { commandId }) {
       yield* mustOwn(person, isPersonId);

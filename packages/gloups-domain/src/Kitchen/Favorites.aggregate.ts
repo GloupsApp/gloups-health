@@ -43,13 +43,13 @@ export class Favorites extends Domain.Aggregate('Favorites', {
     }),
     UnpinFavorite: Effect.fn(function* ({ favorites }, { favoriteId, person }) {
       yield* mustOwn(person, isPersonId);
-      return isPinned({ favorites, favoriteId })
-        ? [FavoriteUnpinned.make({ favoriteId })]
-        : yield* FavoriteNotFound.make();
+      // Unpinned on another phone already: the outcome wanted.
+      return isPinned({ favorites, favoriteId }) ? [FavoriteUnpinned.make({ favoriteId })] : [];
     }),
     UseFavorite: Effect.fn(function* ({ favorites }, { favoriteId, person }) {
       yield* mustOwn(person, isPersonId);
-      return isPinned({ favorites, favoriteId }) ? [FavoriteUsed.make({ favoriteId })] : yield* FavoriteNotFound.make();
+      // The meal is logged all the same: there is nothing left to count it on.
+      return isPinned({ favorites, favoriteId }) ? [FavoriteUsed.make({ favoriteId })] : [];
     }),
   },
   evolve: foldFavorites,

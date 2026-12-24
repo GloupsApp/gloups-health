@@ -19,9 +19,9 @@ import { arrive } from "#kit/motion";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { PhoneTime } from "#sync/clock";
 
 import { MealEdit } from "../edits.ts";
-import { Moment } from "../moment.ts";
 import { Answer, Card, Dot, rule } from "./look.ts";
 import { MealItemRow } from "./MealItemRow.ts";
 import { MealMoment } from "./MealMoment.ts";
@@ -116,7 +116,7 @@ const Headline = (
     meal,
     thumbnail,
   }: {
-    readonly at: Moment;
+    readonly at: PhoneTime;
     readonly meal: DayMeal;
     readonly thumbnail: boolean;
   }
@@ -366,7 +366,7 @@ const Whole = (
 export const MealPlate = Native.component({
   name: "MealPlate",
   props: Schema.Struct({
-    at: Moment,
+    at: PhoneTime,
     meal: DayMeal,
     /** Off when the screen already shows the photo above. */
     thumbnail: Schema.Boolean,

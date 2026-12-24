@@ -38,7 +38,14 @@ import * as Photos from "../../src/native/services/Photos.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import { biscuits, holding } from "../catalogue/held.ts";
 import * as Bench from "../kit/bench.ts";
-import { logged, makePhone, monday, sam, setClock } from "../sync/journal.ts";
+import {
+  logged,
+  logging,
+  makePhone,
+  monday,
+  sam,
+  setClock,
+} from "../sync/journal.ts";
 
 type Answer = Written<EstimationItem, Estimation>;
 
@@ -194,7 +201,7 @@ const making = Effect.gen(function* () {
   const played: Haptics.Haptic[] = [];
 
   /** The app, signed in, over the journal. */
-  const app = ReadProductLive.pipe(
+  const app = Layer.merge(ReadProductLive, logging).pipe(
     Layer.provideMerge(phone.app()),
     Layer.provideMerge(journal(model)),
     Layer.provideMerge(

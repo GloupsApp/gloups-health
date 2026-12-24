@@ -18,17 +18,18 @@ under a key made of the person and the token.
 | `phone` | `keptFor`, above |
 | `connection` | The only place with the token: in the message of a call, in a header of a live read or a photo |
 | `GloupsUI` | Every command and view as Effect UI services, for what needs an answer |
-| `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`: live, and kept for a start with no network |
+| `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`, `SavedMonth`: live, and kept for a start with no network |
 | `Write`, `Outbox` | What can wait, and what waits |
-| `waiting` | `Waiting` and `Keep`: the outbox as a query and a command of a component |
+| `waiting` | `Waiting` and `Keep`: the outbox as a query and a command of a component. `entriesOf` reads the first |
 | `overlay` | `shownDay`, `shownBody`, `shownShopping` and `shownFavorites`: a sheet, then the writes it does not show yet |
 | `photos` | `photoKey`, the files the app lends, and the photos on the server |
 | `storage` | The prefix of every key: `gloups.p.<person>.` |
 
 A screen reads `SavedDay` and `Waiting`, draws `shownDay(…)`, and writes with
-`Keep`. It names the meal and the command itself. Never use a command id again
-with another input. A write that has begun is stored even if its screen closes,
-but one still queued goes with it. So a sheet or a composer that closes as it
+`Keep`, or in a service with `Outbox.add`. Either names the command by itself:
+give a `commandId` only to look for the write in `Waiting`, and never use one
+again with another input. `newId` names a meal or a line. A write that has begun
+is stored even if its screen closes, but one still queued goes with it. So a sheet or a composer that closes as it
 saves hands its draft to the component that opened it, which runs `Keep`.
 
 A week, or any run of days, is one `SavedDay` for each: `queryMany` in a
@@ -47,7 +48,7 @@ command id: they can be ticked before the server hears of them. Check
 `MAX_FAVORITES` before `PinFavorite`: past it nothing shows, and the write is
 dropped.
 
-What needs an answer goes through `GloupsUI`: `SetKitchen`, `SaveProfile`,
+What needs an answer goes through `GloupsUI`: `ChangeKitchen`, `SaveProfile`,
 `GiveHealthConsent`, and all that asks something of the kitchen or the coach
 (`AskKitchen`, `ConfirmBatch`, `CallOffBatch`, `StartOver`, `AskCoach`). So do
 `AcknowledgeReview` and `UndoReview`: they name no review, and days later they

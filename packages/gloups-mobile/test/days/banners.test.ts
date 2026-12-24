@@ -64,6 +64,7 @@ const dish = [
   entry(
     "p-3",
     EatPlanned.make({
+      dish: { batchId: null, title: "Chili" },
       eatenAt: at(19),
       from: monday,
       mealId: "m-9",

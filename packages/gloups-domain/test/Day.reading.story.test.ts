@@ -27,7 +27,7 @@ import { ReadingRestarted, RestartReading } from '../src/Day/RestartReading.comm
 import { FoodSpotted, SpotFood } from '../src/Day/SpotFood.command.ts';
 import { NotYours } from '../src/NotYours.rejection.ts';
 import type { Food } from '../src/rules/meal.ts';
-import { foodFromPlan, planOf } from '../src/rules/planned.ts';
+import { dishOf, foodFromPlan, planOf } from '../src/rules/planned.ts';
 import {
   asAlex,
   asSam,
@@ -531,7 +531,7 @@ describe('a reading nobody wants any more', () => {
       asSam,
       Story.given(Day.ref(tuesday), plan, MealLogged.make({ meal: { ...lunchLogged.meal, id: 'm-2', photos: [] } })),
       Story.given(day, asked('r-1', photo), asked('r-2', { ...photo, evidence: { ...photo.evidence, key: 'sam/m-2/0.jpg' } }, 'm-2')),
-      Story.when(EatPlanned.make({ from: tuesday, to: monday, mealType: 'lunch', mealId: 'm-1', eatenAt: noon })),
+      Story.when(EatPlanned.make({ from: tuesday, to: monday, mealType: 'lunch', dish: dishOf(plan.plan), mealId: 'm-1', eatenAt: noon })),
       Story.then(Day.ref(tuesday), PlanEaten.make({ mealType: 'lunch', mealId: 'm-1' })),
       Story.then(day, over, kept('Lentils', [foodFromPlan(planOf(lentils))])),
       Story.when(MoveMeal.make({ from: tuesday, to: monday, mealId: 'm-2', eatenAt: noon, mealType: 'lunch' })),

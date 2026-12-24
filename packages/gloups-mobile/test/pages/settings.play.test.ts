@@ -307,7 +307,7 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
       yield* sam.finds(vegan);
       const before = isPicked();
 
-      sam.home.unasked.add("SetKitchen");
+      sam.home.unasked.add("ChangeKitchen");
       yield* sam.press("planning.kitchen.diets.vegan");
       yield* sam.sees("account.kitchen.failed");
       expect(before).toMatchObject({ selected: false });

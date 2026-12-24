@@ -1,4 +1,5 @@
 import { DayId } from '@gloups/domain/Day/Day.id';
+import { MonthId } from '@gloups/domain/Journal/Month.id';
 import { PersonId } from '@gloups/domain/Person.id';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
@@ -12,6 +13,15 @@ import { GloupsUI } from './GloupsUI.ts';
 import { Outbox } from './Outbox.ts';
 import { SAVED_WITHIN } from './storage.ts';
 import { bodyStream, dayStream, favoritesStream, shoppingStream } from './Write.ts';
+
+/** What a sheet last said: none before the phone ever saw it, nor while nothing was said of it yet. */
+export const stateOf = <State>(
+  sheet: AsyncResult.AsyncResult<{ readonly state: Option.Option<State> }, unknown>,
+): Option.Option<State> =>
+  sheet.pipe(
+    AsyncResult.value,
+    Option.flatMap(({ state }) => state),
+  );
 
 /** The entry's values, ending as it fails. A failure still being looked into again is not one yet. */
 const valuesOf = <A, E, R>(changes: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>) =>
@@ -162,4 +172,20 @@ export class SavedHabits extends Query.StreamService<SavedHabits>()('gloups/Save
 
 export const SavedHabitsLive = SavedHabits.toLayer(({ person }) =>
   followed(GloupsUI.Habits.changes({ key: person }), SavedHabits.peek({ person })),
+);
+
+/**
+ * A month of the journal. Unlike the others it ends with its failure, what was
+ * last seen still there: the progress page, which alone reads it, asks for it
+ * again by itself, and says whether the network or the server is late.
+ */
+export class SavedMonth extends Query.StreamService<SavedMonth>()('gloups/SavedMonth', {
+  args: { month: MonthId },
+  success: GloupsUI.MonthBook.SnapshotSchema,
+  error: GloupsUI.MonthBook.error,
+  persist: true,
+}) {}
+
+export const SavedMonthLive = SavedMonth.toLayer(({ month }) =>
+  valuesOf(GloupsUI.MonthBook.changes({ key: month })),
 );

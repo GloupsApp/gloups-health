@@ -8,7 +8,7 @@ import { analysesState, type QuotaState } from "@gloups/domain/rules/quota";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
-import type { Moment } from "./moment.ts";
+import type { PhoneTime } from "#sync/clock";
 
 /** A sheet of the server, saved or fresh, as the `shown…` functions take it. */
 export const sheetOf = AsyncResult.value;
@@ -53,7 +53,7 @@ export const analysesOf = <E>({
     { readonly state: Option.Option<AccountState> },
     E
   >;
-  readonly at: Moment | null;
+  readonly at: PhoneTime | null;
 }): QuotaState | null =>
   at === null
     ? null

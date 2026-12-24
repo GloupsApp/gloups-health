@@ -4,7 +4,16 @@ import * as Query from 'effect/ui/Query';
 
 import { GloupsUI } from './GloupsUI.ts';
 import { OutboxLive } from './Outbox.ts';
-import { SavedBodyLive, SavedCookingLive, SavedDayLive, SavedFavoritesLive, SavedHabitsLive, SavedMeLive, SavedShoppingLive } from './saved.ts';
+import {
+  SavedBodyLive,
+  SavedCookingLive,
+  SavedDayLive,
+  SavedFavoritesLive,
+  SavedHabitsLive,
+  SavedMeLive,
+  SavedMonthLive,
+  SavedShoppingLive,
+} from './saved.ts';
 import { personStore, savedQueries } from './storage.ts';
 import { KeepLive, WaitingLive } from './waiting.ts';
 
@@ -24,6 +33,7 @@ export function keptFor(person: PersonId) {
     SavedFavoritesLive,
     SavedCookingLive,
     SavedHabitsLive,
+    SavedMonthLive,
     WaitingLive,
     KeepLive,
   ).pipe(

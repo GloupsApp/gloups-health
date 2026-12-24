@@ -8,7 +8,7 @@ import { PersonId } from '../Person.id.ts';
 import { Session } from '../Session.middleware.ts';
 import { Throttle } from '../Throttle.middleware.ts';
 import { BatchCalledOff } from './CallOffBatch.command.ts';
-import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
+import { ShoppingItemsRemoved } from './RemoveShoppingItems.command.ts';
 
 /**
  * Starts a week over: nothing planned and not yet eaten is left on these days,

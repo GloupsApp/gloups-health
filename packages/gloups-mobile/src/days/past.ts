@@ -23,9 +23,9 @@ import type * as Query from "effect/ui/Query";
 
 import { formatFullReadingDay } from "#format/progress-format";
 import { t } from "#i18n/index";
+import type { PhoneTime } from "#sync/clock";
 
 import { type CardMeal, cardMeal } from "../cards/MealCard.ts";
-import type { PhoneTime } from "./phone-time.ts";
 
 export interface PastDay {
   readonly date: string;
@@ -232,5 +232,5 @@ export const dayLabel = ({
 
   return date === addDays(time.date, -1)
     ? t(language, "logging.history.yesterday")
-    : formatFullReadingDay(atWallClock(date, 12 * 60, time.timeZone), language);
+    : formatFullReadingDay(atWallClock(date, 12 * 60, time.zone), language);
 };

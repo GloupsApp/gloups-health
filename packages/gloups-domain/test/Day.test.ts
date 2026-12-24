@@ -186,7 +186,7 @@ function commandOf({ does, line, meal: mealId, onTuesday, second }: Step) {
     cook: ConfirmCooking.make({ day, mealId, fat: false }),
     move: MoveMeal.make({ from: day, to: line === 0 ? day : elsewhere, mealId, eatenAt: noon, mealType: moment }),
     plan: PlanMeal.make({ day, mealType: moment, plan: lentils }),
-    eat: EatPlanned.make({ from: day, to: line % 2 === 0 ? day : elsewhere, mealType: moment, mealId, eatenAt: noon }),
+    eat: EatPlanned.make({ from: day, to: line % 2 === 0 ? day : elsewhere, mealType: moment, dish: { title: lentils.title, batchId: null }, mealId, eatenAt: noon }),
     ask: AskEstimate.make({
       ...asked,
       aim: { _tag: 'NewMeal', evidence: { _tag: 'Photo', key: `sam/${mealId}/${line}.jpg`, note: null, depth: null } },

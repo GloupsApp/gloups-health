@@ -13,11 +13,11 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Command from "effect/ui/Command";
 
+import { phoneZone } from "#native/phone-zone";
 import { Files } from "#native/services/Files";
 import { overServices } from "#session/services/over-services";
 import { EXPORTS } from "#session/services/phone-change";
 import { SignInServer } from "#session/services/SignInServer";
-import { phoneZone } from "#sync/moments";
 
 /** How much text Android hands from one app to another. */
 const MOST_TEXT = 200_000;

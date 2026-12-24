@@ -35,7 +35,6 @@ import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { installed } from "#native/view";
-import { PhoneMoment, ReadMoment } from "#profile/commands";
 import { SettingsRow } from "#profile/components/SettingsRow";
 import { ExportFailure, ExportJournal } from "#profile/export";
 import { ChooseLanguage, ReadLanguages } from "#profile/language";
@@ -49,6 +48,7 @@ import {
   SignOut,
   Unsent,
 } from "#session/leaving";
+import { PhoneTime, ReadTime } from "#sync/clock";
 
 import { expo } from "../../../app.json";
 import { AppRoute } from "../../routes.ts";
@@ -65,7 +65,7 @@ const Entry = Schema.Literals([
 const Message = UiSchema.TaggedEnum({
   /** The person comes to the tab, or back to the app. */
   Shown: {},
-  Started: { moment: PhoneMoment },
+  Started: { moment: PhoneTime },
   ReadReminders: { isOn: Schema.Boolean },
   ReadLanguages: { choice: LanguageChoice, system: Language },
   ToggledReminders: { isOn: Schema.Boolean },
@@ -146,7 +146,7 @@ const openPaywall = AppRoute.Paywall.push({
 
 /** What another screen, or another day, may have changed meanwhile. */
 const look = [
-  ReadMoment.make().pipe(Command.map((moment) => Message.Started({ moment }))),
+  ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment }))),
   ReadReminders.make().pipe(
     Command.map(({ on }) => Message.ReadReminders({ isOn: on }))
   ),

@@ -1,90 +1,14 @@
 import { GloupsUI } from "@gloups/client/GloupsUI";
+import { NotKept, notKept, Outbox } from "@gloups/client/Outbox";
 import { SavedFavorites } from "@gloups/client/saved";
-import { dayOf } from "@gloups/domain/Day/Day.id";
-import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
-import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
-import { PinnedFavorite } from "@gloups/domain/Kitchen/Favorites.state";
 import { RetouchFavorite } from "@gloups/domain/Kitchen/RetouchFavorite.command";
 import { UnpinFavorite } from "@gloups/domain/Kitchen/UnpinFavorite.command";
-import { UseFavorite } from "@gloups/domain/Kitchen/UseFavorite.command";
 import { PersonId } from "@gloups/domain/Person.id";
-import { dayKey } from "@gloups/domain/rules/calendar";
-import { declared, MealType, Serving } from "@gloups/domain/rules/meal";
-import { mealTypeAt } from "@gloups/domain/rules/slot";
-import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import { Serving } from "@gloups/domain/rules/meal";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
-
-import { ToastEffect } from "#kit/Toasts";
-import { undoing } from "#kit/undoing";
-import * as Haptics from "#native/services/Haptics";
-import { phoneZone } from "#sync/moments";
-import { keeping, NotKept } from "#weights/keeping";
-
-/** One made under older rules can hold what a command no longer takes. */
-const refused = () => NotKept.make({});
-
-/** Eats a favourite now, on the phone's clock, and answers with the way back. */
-export class LogFavorite extends Command.Service<LogFavorite>()(
-  "favorites/LogFavorite",
-  {
-    args: {
-      person: PersonId,
-      favorite: PinnedFavorite,
-      /** What to say when the meal cannot be taken back. */
-      undoFailed: Schema.String,
-    },
-    success: Schema.Struct({ mealType: MealType, undo: ToastEffect }),
-    error: NotKept,
-  }
-) {}
-
-const LogFavoriteLive = LogFavorite.toLayer(
-  Effect.gen(function* () {
-    const keep = yield* keeping;
-    const undo = yield* undoing;
-    const { play } = yield* Haptics.Haptics;
-
-    return Effect.fnUntraced(function* ({ favorite, person, undoFailed }) {
-      const zone = yield* phoneZone;
-      const at = yield* Clock.currentTimeMillis;
-      const day = dayOf(person, dayKey(at, zone));
-      const mealId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe());
-      const mealType = mealTypeAt(at, zone);
-      const meal = yield* LogMeal.makeEffect({
-        day,
-        eatenAt: at,
-        items: Arr.map(favorite.items, declared),
-        mealId,
-        mealType,
-        photos: [],
-        source: "manual",
-        spread: 0,
-        title: favorite.title,
-      }).pipe(Effect.mapError(refused));
-
-      yield* keep({ write: meal });
-      // It only sorts the list: the meal is logged either way.
-      yield* keep({
-        uses: favorite.uses,
-        write: UseFavorite.make({ favoriteId: favorite.id, person }),
-      }).pipe(Effect.ignore);
-      yield* play("success");
-
-      return {
-        mealType,
-        undo: undo({
-          failed: undoFailed,
-          run: keep({ write: RemoveMeal.make({ day, mealId }) }),
-        }),
-      };
-    }, Effect.uninterruptible);
-  })
-);
 
 /** Gives a favourite another name, or other foods. */
 export class Retouch extends Command.Service<Retouch>()("favorites/Retouch", {
@@ -100,25 +24,29 @@ export class Retouch extends Command.Service<Retouch>()("favorites/Retouch", {
 
 const RetouchLive = Retouch.toLayer(
   Effect.map(
-    keeping,
-    (keep) => (retouched) =>
-      RetouchFavorite.makeEffect(retouched).pipe(
-        Effect.mapError(refused),
-        Effect.flatMap((write) => keep({ write }))
-      )
+    Outbox,
+    ({ add }) =>
+      (retouched) =>
+        RetouchFavorite.makeEffect(retouched).pipe(
+          Effect.mapError(() => notKept),
+          Effect.flatMap((write) => add({ write }))
+        )
   )
 );
 
+/** Takes a favourite off, wherever it is asked from. */
 export class Unpin extends Command.Service<Unpin>()("favorites/Unpin", {
   args: { person: PersonId, favoriteId: Schema.String },
   success: Schema.Void,
   error: NotKept,
 }) {}
 
-const UnpinLive = Unpin.toLayer(
+export const UnpinLive = Unpin.toLayer(
   Effect.map(
-    keeping,
-    (keep) => (favorite) => keep({ write: UnpinFavorite.make(favorite) })
+    Outbox,
+    ({ add }) =>
+      (favorite) =>
+        add({ write: UnpinFavorite.make(favorite) })
   )
 );
 
@@ -131,9 +59,4 @@ export class ReadAgain extends Command.Service<ReadAgain>()(
 const ReadAgainLive = ReadAgain.toLayer(() => Effect.void);
 
 /** Every command of the favourites. */
-export const layer = Layer.mergeAll(
-  LogFavoriteLive,
-  ReadAgainLive,
-  RetouchLive,
-  UnpinLive
-);
+export const layer = Layer.mergeAll(ReadAgainLive, RetouchLive, UnpinLive);

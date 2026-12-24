@@ -10,10 +10,9 @@ import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { TurnId, turnOf } from "@gloups/domain/Coach/Turn.id";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PersonId } from "@gloups/domain/Person.id";
-import { dayKey, Instant } from "@gloups/domain/rules/calendar";
+import { Instant } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
 import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
 import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -21,13 +20,11 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Query from "effect/ui/Query";
 import * as Renderer from "effect/ui/Renderer";
 import * as Router from "effect/ui/Router";
-import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
@@ -55,7 +52,6 @@ import {
   hears,
   isBusy,
   MAX_LENGTH,
-  Moment,
   newTalk,
   refused,
   shownTurns,
@@ -67,13 +63,13 @@ import { Scroll } from "#kit/Scroll";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
-import { phoneZone, returns } from "#sync/moments";
+import { PhoneTime, ticking } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 import { Unavailable } from "./Unavailable.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Ticked: { moment: Moment },
+  Ticked: { moment: PhoneTime },
   /** The conversation says something new. */
   Heard: {},
   /** It cannot be followed for now. */
@@ -227,24 +223,6 @@ const LookAgain = Command.make(
     ).pipe(Effect.delay(afterMs), Effect.as(Component.noop))
 );
 
-const moment = Effect.gen(function* () {
-  const now = yield* Clock.currentTimeMillis;
-  const zone = yield* phoneZone;
-
-  return Message.Ticked({ moment: { now, today: dayKey(now, zone), zone } });
-});
-
-/** The time each minute. A phone stops its timers behind another app, so it looks again on the way back. */
-const clock = returns.pipe(
-  Stream.switchMap(() =>
-    Stream.fromEffect(moment).pipe(
-      Stream.concat(
-        moment.pipe(Effect.delay("1 minute"), Stream.fromEffectRepeat)
-      )
-    )
-  )
-);
-
 /** How close to the end still counts as there, in points. */
 const NEAR = 60;
 const isAtEnd = ({ contentHeight, height, y }: Native.ScrollPayload) =>
@@ -313,7 +291,7 @@ const CoachPageNoDeps = Native.component({
     return ask === "" ? page : page.run(Focus.make({}));
   },
   subscriptions: () => [
-    Subscription.make("clock", clock),
+    ticking((moment) => Message.Ticked({ moment })),
     Keyboard.onChange((keyboard) =>
       Message.KeyboardMoved({ height: keyboard?.height ?? null })
     ),
@@ -532,7 +510,7 @@ const CoachPageNoDeps = Native.component({
       return $.evolve({ noting: Arr.append({ taken: false, turn }) }).run(
         GloupsUI.NotePlate.make({
           input: {
-            day: dayOf(reads.person, current.today),
+            day: dayOf(reads.person, current.date),
             eatenAt: current.now,
             language: reads.app.language,
             shown: asked.value.plate?.day ?? null,
@@ -727,7 +705,7 @@ const CoachPageNoDeps = Native.component({
                   lever: leverOf(thread),
                   now: current.now,
                   person,
-                  today: current.today,
+                  today: current.date,
                 },
               })
           ),
@@ -825,7 +803,7 @@ const CoachPageNoDeps = Native.component({
                 asked: Arr.map(turns, ({ question }) => question),
                 now: current.now,
                 person,
-                today: current.today,
+                today: current.date,
                 zone: current.zone,
               },
             }),

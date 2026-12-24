@@ -16,8 +16,8 @@ import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
+import { phoneZone } from "../../src/native/phone-zone.ts";
 import { LegacyQueue, legacyQueueLive } from "../../src/sync/LegacyQueue.ts";
-import { phoneZone } from "../../src/sync/moments.ts";
 import {
   answers,
   date,

@@ -12,6 +12,7 @@ import {
   MealSource,
   totalsOf,
 } from "@gloups/domain/rules/meal";
+import { productPortion, type ProductView } from "@gloups/domain/rules/product";
 import { formatPortion } from "@gloups/domain/rules/units";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -48,6 +49,42 @@ export const again = ({
   spread,
   title,
 });
+
+/** A favourite, whose figures the person kept. */
+export const ofFavorite = ({
+  id,
+  items,
+  title,
+  uses,
+}: PinnedFavorite): Known => ({
+  favorite: { id, uses },
+  items: Arr.map(items, declared),
+  source: "manual",
+  spread: 0,
+  title,
+});
+
+/** The longest name a meal and its foods take. */
+const NAME = 200;
+
+/** So much of a packaged product. */
+export const ofProduct = ({
+  grams,
+  product,
+}: {
+  readonly product: ProductView;
+  readonly grams: number;
+}): Known => {
+  const food = productPortion(product, grams);
+
+  return {
+    favorite: null,
+    items: [{ ...food, name: Str.slice(food.name, 0, NAME) }],
+    source: "barcode",
+    spread: 0,
+    title: Str.slice(product.name, 0, NAME),
+  };
+};
 
 /** What this person logs again and again, and what a press on it logs. */
 export interface Usual extends RowHabit {
@@ -95,13 +132,7 @@ export const usuals = ({
     detail: detailOf(favorite, language),
     favorite: true,
     id: favorite.id,
-    known: {
-      favorite: { id: favorite.id, uses: favorite.uses },
-      items: Arr.map(favorite.items, declared),
-      source: "manual",
-      spread: 0,
-      title: favorite.title,
-    },
+    known: ofFavorite(favorite),
     title: favorite.title,
     totalKcal: favoriteKcal(favorite.items),
   }));

@@ -22,8 +22,8 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { DateTimeWheel } from "#native/DateTimeWheel";
+import { PhoneTime } from "#sync/clock";
 
-import { Moment } from "../moment.ts";
 import { rule } from "./look.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -60,7 +60,7 @@ const SHORTCUTS = [
 const MINUTE = 60_000;
 
 /** How many days ago it was, null for a day this sheet does not name. */
-const daysAgo = (eatenAt: number, { now, zone }: Moment) =>
+const daysAgo = (eatenAt: number, { now, zone }: PhoneTime) =>
   Option.getOrNull(
     Arr.findFirst(
       DAYS,
@@ -191,7 +191,7 @@ const Moments = (h: Look<Message>, mealType: MealType) => {
 export const MealMoment = Native.component({
   name: "MealMoment",
   props: Schema.Struct({
-    at: Moment,
+    at: PhoneTime,
     eatenAt: Instant,
     mealType: MealType,
   }),

@@ -21,10 +21,10 @@ import { Scroll } from "#kit/Scroll";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { UndoRow } from "#kit/UndoRow";
+import { PhoneTime } from "#sync/clock";
 
 import { ChangeMeal, LetGo } from "../commands.ts";
 import { MealEdit } from "../edits.ts";
-import { Moment } from "../moment.ts";
 import { Reread } from "../plate.ts";
 import { AddFood } from "./AddFood.ts";
 import { CorrectionSheet } from "./CorrectionSheet.ts";
@@ -103,7 +103,7 @@ const ended = (reread: Reread | null) =>
 export const MealEditor = Native.component({
   name: "MealEditor",
   props: Schema.Struct({
-    at: Moment,
+    at: PhoneTime,
     /** The day that holds the meal. */
     day: DayId,
     meal: DayMeal,

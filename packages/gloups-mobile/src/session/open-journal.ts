@@ -7,6 +7,7 @@ import { edgeClientLive } from "#agents/services/EdgeClient";
 import * as Billing from "#billing/commands";
 import { findPhotoLive } from "#cards/FindPhoto";
 import * as Catalogue from "#catalogue/layer";
+import { LogKnownLive } from "#meals/log-known";
 import * as Profile from "#profile/commands";
 import { behindTheScreens } from "#sync/behind";
 
@@ -34,6 +35,7 @@ export const openJournal = (session: PhoneSession) => {
     Billing.layer(person),
     Catalogue.layer,
     Leaving.layer(session),
+    LogKnownLive,
     Profile.layer(session),
     Connection.pipe(
       Effect.map(({ origin }) =>

@@ -19,6 +19,8 @@ import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
@@ -27,6 +29,7 @@ import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { LogKnownLive } from "../../src/meals/log-known.ts";
 import * as Files from "../../src/native/services/Files.ts";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
@@ -259,3 +262,17 @@ export const eventually = Effect.fnUntraced(function* <A, E, R>(
 
 /** Long enough for something to have gone wrong. */
 export const aMoment = TestClock.withLive(Effect.sleep("150 millis"));
+
+/** What logs a meal known already, with nobody to give a picture. */
+export const logging = LogKnownLive.pipe(
+  Layer.provide(
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(request, new Response("", { status: 404 }))
+        )
+      )
+    )
+  )
+);

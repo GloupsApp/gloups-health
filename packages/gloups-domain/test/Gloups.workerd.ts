@@ -87,7 +87,7 @@ const live = Effect.fnUntraced(function* (phone: Phone, person: PersonId) {
     { concurrency: 5, discard: true },
   );
   yield* phone.WeighIn({ person, at: noon, kg: 72 });
-  yield* phone.SetPantry({ person, pantry: ['rice'] });
+  yield* phone.ChangePantry({ person, add: ['rice'], remove: [] });
   yield* phone.AskEstimate({
     day: dayOf(person, LAST),
     readingId: 'r-1',

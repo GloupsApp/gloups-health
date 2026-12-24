@@ -8,7 +8,7 @@ import type { QuestionReserved } from './QuestionReserved.event.ts';
 import type { PlanEnded, PlanStarted } from './RecordStoreEvent.command.ts';
 import type { AnalysisReserved } from './ReserveAnalysis.command.ts';
 import type { AnalysisReturned, QuestionReturned } from './ReturnAllowance.command.ts';
-import type { KitchenSet } from './SetKitchen.command.ts';
+import type { KitchenSet } from './ChangeKitchen.command.ts';
 
 /**
  * What is known of an account. The aggregate decides on it and `Me` shows it,

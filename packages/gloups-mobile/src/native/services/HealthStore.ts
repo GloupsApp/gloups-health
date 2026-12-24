@@ -14,6 +14,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
+import { phoneZone } from "../phone-zone.ts";
 import { type Calls, type NativeError, turbo } from "./Module.ts";
 
 /** A calendar day of the phone's, and what was moved in it. */
@@ -230,11 +231,6 @@ const characteristics = health("CharacteristicTypeModule");
 
 const dateOf = (at: number): Date =>
   DateTime.toDateUtc(DateTime.makeUnsafe(at));
-
-/** Health cuts its days where the phone is, and so does the app that reads it. */
-const phoneZone = Effect.sync(
-  () => new Intl.DateTimeFormat().resolvedOptions().timeZone
-);
 
 const isAvailable = Effect.flatMap(Native.Device, ({ os }) =>
   os === "ios"

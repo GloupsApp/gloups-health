@@ -33,7 +33,7 @@ import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import { PhoneMoment, ReadMoment, saveProfile } from "#profile/commands";
+import { saveProfile } from "#profile/commands";
 import { BudgetCard } from "#profile/components/BudgetCard";
 import { Details, Panel } from "#profile/components/Details";
 import { GoalCard } from "#profile/components/GoalCard";
@@ -42,6 +42,7 @@ import {
   budgetOf,
   Change,
   changed,
+  changesIn,
   draftOf,
   isSavable,
   isTooFast,
@@ -54,13 +55,14 @@ import {
 import { ratesOf } from "#profile/rates";
 import { SignedIn } from "#session/components/SignedIn";
 import { AskAgain } from "#session/refresh";
+import { PhoneTime, ReadTime } from "#sync/clock";
 
 import { AppRoute } from "../../routes.ts";
 import { Opening } from "../Opening.ts";
 import { Unavailable } from "../Unavailable.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Started: { moment: PhoneMoment },
+  Started: { moment: PhoneTime },
   /** The server's profile came, or changed. */
   Learned: {},
   Changed: { change: Change },
@@ -78,7 +80,7 @@ const Message = UiSchema.TaggedEnum({
 type Message = typeof Message.Type;
 
 const Model = Schema.Struct({
-  moment: Schema.NullOr(PhoneMoment),
+  moment: Schema.NullOr(PhoneTime),
   /** The profile as the server has it, and as they changed it. */
   form: Schema.NullOr(
     Schema.Struct({ draft: ProfileDraft, saved: ProfileDraft })
@@ -223,13 +225,13 @@ const Form = (
     failed,
     form: { draft, saved },
     limits,
-    moment: { now, timeZone },
+    moment: { now, zone },
     open,
   }: {
     readonly body: BodyState;
     readonly form: NonNullable<(typeof Model.Type)["form"]>;
     readonly limits: Limits;
-    readonly moment: typeof PhoneMoment.Type;
+    readonly moment: PhoneTime;
     readonly open: Panel | null;
     readonly failed: boolean;
   }
@@ -239,7 +241,7 @@ const Form = (
   const { adjustKcal } = body;
   const usualMovingKcal = usualActivity(
     body.activity,
-    dayKey(now, timeZone)
+    dayKey(now, zone)
   ).usualKcal;
   const measured = { adjustKcal, now, usualMovingKcal };
   // The server's own arithmetic. Half typed, the figures of before stay.
@@ -394,9 +396,7 @@ export const ProfilePage = Native.component({
 }).make({
   init: ($) =>
     $.set({ form: null, moment: null, open: null, saving: "no" }).run(
-      ReadMoment.make().pipe(
-        Command.map((moment) => Message.Started({ moment }))
-      )
+      ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
   subscriptions: ({ model }) => [
     isDirty(model) &&
@@ -483,9 +483,11 @@ export const ProfilePage = Native.component({
         ? $.model
         : $.evolve({ saving: "now" }).run(
             saveProfile({
-              draft: form.draft,
+              // Not all of it: the profile kept here may be days old, and its
+              // weight would be saved as one of now.
+              said: changesIn({ draft: form.draft, from: form.saved }),
               person: $.reads.person,
-              timeZone: moment.timeZone,
+              timeZone: moment.zone,
             }).pipe(
               Command.match({
                 onFailure: () => Message.NotSaved(),

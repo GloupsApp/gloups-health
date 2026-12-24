@@ -1,6 +1,6 @@
 import { expect, layer as suite } from "@effect/vitest";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
-import { SetKitchen } from "@gloups/domain/Account/SetKitchen.command";
+import { ChangeKitchen } from "@gloups/domain/Account/ChangeKitchen.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -245,8 +245,11 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       const kitchen = yield* makeKitchen;
       yield* Account.use((accounts) =>
         accounts.send(
-          SetKitchen.make({
-            kitchen: { ...DEFAULT_KITCHEN, equipment: [], household: 2 },
+          ChangeKitchen.make({
+            change: {
+              equipment: { add: [], remove: DEFAULT_KITCHEN.equipment },
+              household: 2,
+            },
             person: sam,
           })
         )

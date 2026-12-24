@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import type { MealTip } from "@gloups/domain/Library/tips";
-import { atWallClock } from "@gloups/domain/rules/calendar";
+import { atWallClock, dayKey } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
@@ -18,6 +18,9 @@ const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const DATE = "2026-09-10";
 const at = (hour: number, minute: number, date = DATE) =>
   atWallClock(date, hour * 60 + minute, zone);
+
+/** The phone's time, at this instant. */
+const timeAt = (now: number) => ({ date: dayKey(now, zone), now, zone });
 
 const dinner = curry({ eatenAt: at(19, 20), mealType: "dinner" });
 
@@ -37,7 +40,7 @@ const plate = (
       },
       props: {
         adding: false,
-        at: { now: at(20, 20), zone },
+        at: timeAt(at(20, 20)),
         corrects: true,
         meal,
         pinned: null,
@@ -283,7 +286,7 @@ layer(phone(), { buildPerTest: true })("the moment of a meal", (it) => {
   it.effect("says so when the meal is not from today", () =>
     Effect.gen(function* () {
       const { play } = yield* plate(dinner, {
-        at: { now: at(9, 0, "2026-09-11"), zone },
+        at: timeAt(at(9, 0, "2026-09-11")),
       });
       yield* play
         .expect(Locator.text("Dinner · yesterday 7:20\u00A0PM"))

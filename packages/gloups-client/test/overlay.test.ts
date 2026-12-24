@@ -99,7 +99,7 @@ it('every write of the Api can wait, but those that need an answer or name nothi
   );
   expect(online).toEqual([
     'GiveHealthConsent',
-    'SetKitchen',
+    'ChangeKitchen',
     'SaveProfile',
     'AcknowledgeReview',
     'UndoReview',
@@ -138,7 +138,7 @@ describe('the day shown', () => {
     const refused: readonly Draft[] = [
       { write: MoveMeal.make({ from: monday, to: monday, mealId: 'gone', eatenAt: noon, mealType: 'snack' }), meal },
       {
-        write: EatPlanned.make({ from: monday, to: monday, mealType: 'snack', mealId: 'm-9', eatenAt: noon }),
+        write: EatPlanned.make({ from: monday, to: monday, mealType: 'snack', dish: { title: 'Lentils', batchId: null }, mealId: 'm-9', eatenAt: noon }),
         plan: { ...planOf({ title: 'Lentils', totalKcal: 500 }), mealType: 'snack' },
       },
       { write: asked({ mealId: 'gone', aim: { _tag: 'Correction', text: 'no rice' } }) },

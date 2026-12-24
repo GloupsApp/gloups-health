@@ -6,11 +6,10 @@ import * as Str from 'effect/String';
 import { MealPlanned, PlanMeal } from '../src/Day/PlanMeal.command.ts';
 import { AddShoppingItem } from '../src/Kitchen/AddShoppingItem.command.ts';
 import { CheckShoppingItem, ShoppingItemChecked } from '../src/Kitchen/CheckShoppingItem.command.ts';
-import { ClearShopping } from '../src/Kitchen/ClearShopping.command.ts';
 import { DropLines } from '../src/Kitchen/DropLines.command.ts';
 import { fittedLines, fittedPlan } from '../src/Kitchen/fitted.ts';
-import { RemoveShoppingItem, ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItem.command.ts';
-import { PantrySet, SetPantry } from '../src/Kitchen/SetPantry.command.ts';
+import { RemoveShoppingItems, ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItems.command.ts';
+import { ChangePantry, PantrySet } from '../src/Kitchen/ChangePantry.command.ts';
 import type { ShoppingState } from '../src/Kitchen/Shopping.state.ts';
 import type { ShoppingItem } from '../src/Kitchen/ShoppingItem.ts';
 import { ShoppingItemNotFound } from '../src/Kitchen/ShoppingItemNotFound.rejection.ts';
@@ -88,10 +87,25 @@ describe('the shopping list', () => {
   it.effect('leaves out what is always at home, and names the others by their place', () =>
     story(
       asSam,
-      Story.when(SetPantry.make({ person: sam, pantry: [' Riz', 'riz', 'Sel'] })),
+      Story.when(ChangePantry.make({ person: sam, add: [' Riz', 'riz', 'Sel'], remove: [] })),
       Story.then(shopping, PantrySet.make({ pantry: ['riz', 'sel'] })),
       Story.when(StockUp.make({ ...cod, lines: [line('Riz basmati'), line('Cod')] }), { commandId: 'c-1' }),
       Story.then(shopping, added(item({ id: 'c-1.1', name: 'Cod', plannedFor: dinner }))),
+    ),
+  );
+
+  it.effect('keeps what another phone said is always at home', () =>
+    story(
+      asSam,
+      Story.when(ChangePantry.make({ person: sam, add: ['Sel'], remove: [] })),
+      Story.when(ChangePantry.make({ person: sam, add: ['Farine'], remove: [] })),
+      Story.when(ChangePantry.make({ person: sam, add: ['Huile'], remove: [' SEL '] })),
+      Story.then(
+        shopping,
+        PantrySet.make({ pantry: ['sel'] }),
+        PantrySet.make({ pantry: ['sel', 'farine'] }),
+        PantrySet.make({ pantry: ['farine', 'huile'] }),
+      ),
     ),
   );
 
@@ -142,7 +156,7 @@ describe('the shopping list', () => {
     ),
   );
 
-  it.effect('ticks a line, takes the tick back, and empties only what is ticked', () =>
+  it.effect('ticks a line, takes the tick back, and takes off the lines that were named', () =>
     story(
       asSam,
       Story.when(StockUp.make(cod), { commandId: 'c-1' }),
@@ -158,25 +172,26 @@ describe('the shopping list', () => {
         ShoppingItemChecked.make({ itemId: 'c-1.1', checked: true }),
         ShoppingItemChecked.make({ itemId: 'c-1.1', checked: false }),
       ),
-      Story.when(ClearShopping.make({ person: sam, onlyChecked: true })),
+      Story.when(RemoveShoppingItems.make({ person: sam, itemIds: ['c-1.0'] })),
       Story.then(shopping, ShoppingItemsRemoved.make({ itemIds: ['c-1.0'] })),
-      Story.when(ClearShopping.make({ person: sam, onlyChecked: true })),
-      Story.then(shopping),
-      Story.when(ClearShopping.make({ person: sam, onlyChecked: false })),
+      // Taken off on another phone already: only what is left goes, and nothing is refused.
+      Story.when(RemoveShoppingItems.make({ person: sam, itemIds: ['c-1.0', 'c-1.1'] })),
       Story.then(shopping, ShoppingItemsRemoved.make({ itemIds: ['c-1.1'] })),
+      Story.when(RemoveShoppingItems.make({ person: sam, itemIds: ['c-1.0', 'c-1.1'] })),
+      Story.then(shopping),
       lists(),
     ),
   );
 
-  it.effect('refuses to tick or remove a line it does not have', () =>
+  it.effect('is told of a line that is gone only when it was still to buy', () =>
     story(
       asSam,
       Story.given(shopping, added(item({ id: 'i-1', name: 'Parsley' }))),
-      Story.when(RemoveShoppingItem.make({ person: sam, itemId: 'i-1' })),
+      Story.when(RemoveShoppingItems.make({ person: sam, itemIds: ['i-1'] })),
       Story.then(shopping, ShoppingItemsRemoved.make({ itemIds: ['i-1'] })),
-      Story.when(RemoveShoppingItem.make({ person: sam, itemId: 'i-1' })),
-      Story.rejected(ShoppingItemNotFound.make()),
       Story.when(CheckShoppingItem.make({ person: sam, itemId: 'i-1', checked: true })),
+      Story.then(shopping),
+      Story.when(CheckShoppingItem.make({ person: sam, itemId: 'i-1', checked: false })),
       Story.rejected(ShoppingItemNotFound.make()),
     ),
   );
@@ -275,9 +290,8 @@ describe('the shopping list', () => {
         [
           AddShoppingItem.make({ person: sam, itemId: 'i-1', name: 'Parsley', quantity: null }),
           CheckShoppingItem.make({ person: sam, itemId: 'i-1', checked: true }),
-          RemoveShoppingItem.make({ person: sam, itemId: 'i-1' }),
-          ClearShopping.make({ person: sam, onlyChecked: false }),
-          SetPantry.make({ person: sam, pantry: [] }),
+          RemoveShoppingItems.make({ person: sam, itemIds: ['i-1'] }),
+          ChangePantry.make({ person: sam, add: [], remove: [] }),
           StockUp.make(cod),
         ],
         (command) => [Story.when(command), Story.rejected(NotYours.make())],

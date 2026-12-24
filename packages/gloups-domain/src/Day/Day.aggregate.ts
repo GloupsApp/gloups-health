@@ -2,7 +2,6 @@ import * as Domain from '@alchemy.run/domain';
 
 import { AddFoods } from './AddFoods.command.ts';
 import { EstimateAsked } from './AskEstimate.command.ts';
-import { ClearPlans } from './ClearPlans.command.ts';
 import { ConfirmCooking } from './ConfirmCooking.command.ts';
 import { ConfirmMealItem } from './ConfirmMealItem.command.ts';
 import { decideDay } from './Day.decide.ts';
@@ -60,7 +59,6 @@ export class Day extends Domain.Aggregate('Day', {
     NoteFast,
     PlanMeal,
     RemovePlan,
-    ClearPlans,
     RemoveBoxes,
   ],
   events: [EstimateAsked, MealMovedAway, PlanEaten],

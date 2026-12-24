@@ -28,13 +28,13 @@ import { Sheet } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import { PhoneMoment, ReadMoment } from "#profile/commands";
 import { SignedIn } from "#session/components/SignedIn";
+import { PhoneTime, ReadTime } from "#sync/clock";
 
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Started: { moment: PhoneMoment },
+  Started: { moment: PhoneTime },
   ReadOffer: { offer: Offer },
   PressedBuy: {},
   Bought: { outcome: Bought },
@@ -258,7 +258,7 @@ export const PaywallPage = Native.component({
       now: 0,
       offer: { managementUrl: null, price: null },
     }).run(
-      ReadMoment.make().pipe(
+      ReadTime.make().pipe(
         Command.map((moment) => Message.Started({ moment }))
       ),
       // Nothing is shown of a price until the store says it.

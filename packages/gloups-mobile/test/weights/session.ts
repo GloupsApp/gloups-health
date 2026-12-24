@@ -34,6 +34,7 @@ import {
   agree,
   inFront,
   journal,
+  logging,
   makePhone,
   now,
   sam,
@@ -188,7 +189,7 @@ export const onPage = Effect.fnUntraced(function* <
 
   // Built once, for the page and for what the test itself asks of it.
   const session = yield* Layer.build(
-    Layer.mergeAll(healthMealsLive(sam), healthSyncLive(sam)).pipe(
+    Layer.mergeAll(healthMealsLive(sam), healthSyncLive(sam), logging).pipe(
       Layer.provideMerge(held.app(HealthStore.layerTest({ weights })))
     )
   );
