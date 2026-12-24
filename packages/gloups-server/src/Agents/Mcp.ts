@@ -73,7 +73,7 @@ const authentication = Effect.fnUntraced(function* (metadataUrl: string) {
       },
     );
 
-  return <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+  return <E, R, E2, R2>(server: Effect.Effect<Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>, E2, R2>) =>
     Effect.gen(function* () {
       const { headers } = yield* HttpServerRequest.HttpServerRequest;
       const { authorization } = headers;
@@ -94,7 +94,8 @@ const authentication = Effect.fnUntraced(function* (metadataUrl: string) {
           { status: 429 },
         );
       }
-      return yield* inSession(effect).pipe(
+      // One server for the whole request: a session it opens is known to no other.
+      return yield* Effect.flatMap(server, inSession).pipe(
         Effect.provideService(CurrentAgent, grant.value),
         Effect.provideService(HttpServerRequest.MaxBodySize, BODY_LIMIT),
       );
@@ -107,8 +108,12 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
 /**
  * The server and its tools, built by the first agent let in and kept as long as
  * the Worker's memory. Most of a Worker's lives see no agent, and it has one
- * second to start: only this loads them. Two that come at once may build it
- * twice, since one request cannot wait for what another has begun.
+ * second to start: only this loads them.
+ *
+ * Those that come before the first is answered each build their own. A server
+ * just made runs what it is sent in the request that made it, and Cloudflare
+ * refuses a request that another one carries on. So it is kept for the others
+ * only once that request is over.
  */
 const agentsServer = Effect.gen(function* () {
   // Not the span around this Layer, which would take every later call into its own trace.
@@ -127,11 +132,10 @@ const agentsServer = Effect.gen(function* () {
     Ref.get(kept).pipe(
       Effect.flatMap(
         Option.match({
-          onNone: () => Effect.tap(load, (built) => Ref.set(kept, Option.some(built))),
+          onNone: () => Effect.tap(load, (built) => Effect.addFinalizer(() => Ref.set(kept, Option.some(built)))),
           onSome: Effect.succeed,
         }),
       ),
-      Effect.flatten,
     ),
   ),
 );

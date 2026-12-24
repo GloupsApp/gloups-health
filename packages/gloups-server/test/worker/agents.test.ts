@@ -269,16 +269,17 @@ const statusOf = <E, R>(answer: Effect.Effect<HttpClientResponse.HttpClientRespo
   Effect.map(answer, ({ status }) => status);
 
 /**
- * The first agent let in wakes the server, which serves everyone after it. It
- * may do little and names a session, whose opening leaves no trace. None of
- * that may stay behind, or the tests below would fail.
+ * What the first agents let in are answered, four at once: they wake the
+ * server, which serves everyone after them. They may do little and name a
+ * session, whose opening leaves no trace. None of that may stay behind, or the
+ * tests below would fail.
  */
 const woken = beforeAll(
   Effect.gen(function* () {
     const { token } = yield* Effect.flatMap(signUp('first'), (someone) => connect(someone, 'meals:read'));
     const headers = { 'mcp-protocol-version': '2025-11-25', 'mcp-session-id': 'opened-elsewhere' };
-    const listed = yield* rpc(token, { id: 1, method: 'tools/list' }, headers);
-    expect(listed.status).toBe(200);
+    const list = (id: number) => statusOf(rpc(token, { id, method: 'tools/list' }, headers));
+    return yield* Effect.forEach([1, 2, 3, 4], list, { concurrency: 'unbounded' });
   }),
   { timeout: 60_000 },
 );
@@ -336,6 +337,10 @@ describe('an agent finding its way in', () => {
 });
 
 describe('a connected agent', () => {
+  run('is answered when it asks several things at once of an API no agent has woken', () =>
+    gives(woken, [200, 200, 200, 200]),
+  );
+
   run('finds the tools it was built on, whichever protocol it speaks', () =>
     Effect.gen(function* () {
       const { token } = yield* Effect.flatMap(signUp('tools'), (someone) => connect(someone, 'meals:read'));
