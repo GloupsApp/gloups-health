@@ -1,4 +1,6 @@
+import * as NativeRouter from "@effect/ui-native/NativeRouter";
 import { IsoDate } from "@gloups/domain/rules/calendar";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Route from "effect/ui/Route";
 import * as Router from "effect/ui/Router";
@@ -77,6 +79,18 @@ export const AppRoute = Router.navigable(
   })
 );
 export type AppRoute = typeof AppRoute.Type;
+
+const isTabs = AppRoute.isAnyOf(["Tabs"]);
+
+/**
+ * The path a link opens. One to the tabs only brings the app forward: pushed,
+ * the tabs would open a second time, over whatever page is open.
+ */
+export const linkedPath = (url: string): string | undefined =>
+  NativeRouter.pathOf(["gloups://"], url).pipe(
+    Option.filter((path) => !Option.exists(AppRoute.parse(path), isTabs)),
+    Option.getOrUndefined
+  );
 
 const pushed: ScreenOptions = { presentation: "push" };
 /** Between the screens of an account, which are steps and not places. */

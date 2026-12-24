@@ -22,7 +22,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { Unsaved } from "#ambient/components/Unsaved";
 import { formatArrival } from "#format/progress-format";
-import { formatNumber } from "#i18n/format";
+import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Button } from "#kit/Button";
@@ -234,7 +234,7 @@ const Form = (
     readonly failed: boolean;
   }
 ) => {
-  const { language, locale, scheme } = h.reads.app;
+  const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
   const { adjustKcal } = body;
   const usualMovingKcal = usualActivity(
@@ -250,7 +250,7 @@ const Form = (
     maintenanceKcal = 0,
     safeRateKgPerWeek = 0.25,
   } = budget ?? {};
-  const rates = ratesOf({ draft, language, locale, maintenanceKcal, now });
+  const rates = ratesOf({ draft, language, maintenanceKcal, now });
   const arrival = Arr.findFirst(
     rates,
     ({ kgPerWeek }) => kgPerWeek === draft.rateKgPerWeek
@@ -351,7 +351,7 @@ const Form = (
           Note(
             h,
             t(language, "account.profile.maxPace", {
-              rate: formatNumber(safeRateKgPerWeek, locale),
+              rate: formatDecimal(safeRateKgPerWeek, language),
             }),
             isTooFast({ draft, maintenanceKcal })
           )

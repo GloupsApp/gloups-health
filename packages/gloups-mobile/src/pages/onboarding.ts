@@ -12,7 +12,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { formatKcal } from "#format/format";
-import { formatNumber } from "#i18n/format";
+import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Button } from "#kit/Button";
@@ -556,7 +556,7 @@ const GoalStep = (
   h: Look<Message>,
   { draft, hints, now }: Step & { readonly now: number }
 ) => {
-  const { language, locale, scheme } = h.reads.app;
+  const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
   const budget = budgetOf({ adjustKcal: 0, draft, now, usualMovingKcal: null });
   // The step before let no figure through that gives no day.
@@ -581,7 +581,7 @@ const GoalStep = (
             onPick: (rate) => say(Change.Rate({ rateKgPerWeek: Number(rate) })),
             options: Arr.map(RATES, (rate) => ({
               label: t(language, "account.onboarding.goal.rate", {
-                rate: formatNumber(rate, locale),
+                rate: formatDecimal(rate, language),
               }),
               value: String(rate),
             })),
@@ -591,7 +591,7 @@ const GoalStep = (
             Warning(
               h,
               t(language, "account.onboarding.goal.tooFast", {
-                rate: formatNumber(safeRateKgPerWeek, locale),
+                rate: formatDecimal(safeRateKgPerWeek, language),
               })
             )
         ),

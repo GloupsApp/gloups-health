@@ -28,7 +28,7 @@ import * as Widget from "./native/services/Widget.ts";
 import * as ReminderCommands from "./reminders/commands.ts";
 import * as OpenedReminders from "./reminders/opened.ts";
 import { Reminders } from "./reminders/Reminders.ts";
-import { AppRoute } from "./routes.ts";
+import { AppRoute, linkedPath } from "./routes.ts";
 import * as SessionCommands from "./session/commands.ts";
 import { phoneCatalogue } from "./session/phone-catalogue.ts";
 import { Connection } from "./session/services/Connection.ts";
@@ -48,7 +48,7 @@ const phone = Layer.mergeAll(
   HealthStore.layer,
   KeepAwake.layer,
   Locales.layer,
-  NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute }),
+  NativeRouter.layer({ prefixes: linkedPath, routes: AppRoute }),
   Notifications.layer,
   Photos.layer,
   Purchases.layer,

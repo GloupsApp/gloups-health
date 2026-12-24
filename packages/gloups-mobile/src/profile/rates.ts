@@ -10,7 +10,7 @@ import * as Num from "effect/Number";
 
 import { formatKcal } from "#format/format";
 import { formatDay } from "#format/progress-format";
-import { formatNumber } from "#i18n/format";
+import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 
 import { type ProfileDraft, RATES } from "./draft.ts";
@@ -30,7 +30,6 @@ export interface Rate {
 interface Asked {
   readonly draft: ProfileDraft;
   readonly language: Language;
-  readonly locale: string;
   /** What this body spends on an ordinary day, 0 while it is not known. */
   readonly maintenanceKcal: number;
   readonly now: number;
@@ -43,7 +42,6 @@ interface Asked {
 export const ratesOf = ({
   draft,
   language,
-  locale,
   maintenanceKcal,
   now,
 }: Asked): readonly Rate[] => {
@@ -74,7 +72,7 @@ export const ratesOf = ({
     const arrival =
       reached === null ? null : formatDay(reached.onDate, { language, now });
     const pace = t(language, "account.profile.rates.perWeek", {
-      rate: formatNumber(rate, locale),
+      rate: formatDecimal(rate, language),
     });
     const kcal = formatKcal(daily, language);
     const detail = () => {

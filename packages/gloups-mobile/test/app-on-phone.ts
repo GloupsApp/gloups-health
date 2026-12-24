@@ -46,7 +46,7 @@ import * as SystemBackground from "../src/native/services/SystemBackground.ts";
 import * as Widget from "../src/native/services/Widget.ts";
 import * as ReminderCommands from "../src/reminders/commands.ts";
 import { Reminders } from "../src/reminders/Reminders.ts";
-import { AppRoute } from "../src/routes.ts";
+import { AppRoute, linkedPath } from "../src/routes.ts";
 import * as SessionCommands from "../src/session/commands.ts";
 import { phoneCatalogue } from "../src/session/phone-catalogue.ts";
 import { Connection } from "../src/session/services/Connection.ts";
@@ -363,7 +363,7 @@ export const phone = ({
       ).pipe(
         Layer.provideMerge(phoneCatalogue),
         Layer.provideMerge(
-          NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute })
+          NativeRouter.layer({ prefixes: linkedPath, routes: AppRoute })
         ),
         Layer.provideMerge(
           Layer.mergeAll(

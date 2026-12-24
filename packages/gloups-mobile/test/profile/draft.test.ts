@@ -139,7 +139,6 @@ describe("the figures", () => {
     const rates = ratesOf({
       draft,
       language: "en",
-      locale: "en-US",
       maintenanceKcal: 2000,
       now,
     });

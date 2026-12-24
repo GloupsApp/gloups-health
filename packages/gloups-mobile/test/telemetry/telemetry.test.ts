@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 
-import { AppRoute } from "../../src/routes.ts";
+import { AppRoute, linkedPath } from "../../src/routes.ts";
 import * as Telemetry from "../../src/telemetry/Telemetry.ts";
 import { aMoment, inFront } from "../sync/journal.ts";
 
@@ -100,7 +100,7 @@ test("sorts a status into its class", () => {
 });
 
 layer(
-  NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute }).pipe(
+  NativeRouter.layer({ prefixes: linkedPath, routes: AppRoute }).pipe(
     Layer.provideMerge(TestDevice.layer("ios"))
   ),
   { buildPerTest: true }
