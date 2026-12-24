@@ -41,6 +41,9 @@ const confirm = role("button", { name: "Disconnect" });
 const signOut = role("button", { name: "Sign out" });
 const status = role("status");
 const alert = role("alert");
+const unreachable = HttpApiClientError.HttpApiClientError.make({
+  kind: "TransportError",
+});
 const goToSignIn = AppNavigation.SignIn.push();
 
 const scene = (test: (s: HtmlScene.Steps<typeof AgentsPageNoDeps>) => void) =>
@@ -95,10 +98,7 @@ describe("the list of connected assistants", () => {
 
   it("says why it could not be read", () =>
     scene((s) => {
-      s.loadFailed(
-        "agents",
-        HttpApiClientError.HttpApiClientError.make({ kind: "TransportError" })
-      )
+      s.loadFailed("agents", unreachable)
         .expect(alert)
         .toHaveText(/could not be reached/u);
     }));
@@ -147,6 +147,8 @@ describe("disconnecting an assistant", () => {
           DisconnectAgent.make({ params: { clientId: agent.clientId } })
         )
         .fail(DisconnectAgent, TooManyRequests.make({}))
+        .expectExact(Focus.error)
+        .resolve(Focus.error, { found: true })
         .expect(alert)
         .toHaveText("Too many tries. Wait a minute, then try again.")
         .expect(confirm)
@@ -169,11 +171,24 @@ describe("disconnecting an assistant", () => {
       ask(s)
         .click(confirm)
         .fail(DisconnectAgent, SignedOut.make({}))
+        .expectExact(Focus.error)
+        .resolve(Focus.error, { found: true })
         .loadFailed("agents", SignedOut.make({}))
         .expect(alert)
         .toHaveText("You are signed out. Sign in, then try again.")
         .expect(role("link", { name: "Sign in" }))
         .toExist();
+    }));
+
+  it("says once that nothing can be reached, even when the list cannot either", () =>
+    scene((s) => {
+      ask(s)
+        .click(confirm)
+        .fail(DisconnectAgent, unreachable)
+        .resolve(Focus.error, { found: true })
+        .loadFailed("agents", unreachable)
+        .expect(alert)
+        .toHaveText(/could not be reached/u);
     }));
 });
 
@@ -192,6 +207,8 @@ describe("signing out", () => {
       s.loaded("agents", [])
         .click(signOut)
         .resolve(SignOut, AgentsMessage.FailedSignOut({ code: "NETWORK" }))
+        .expectExact(Focus.error)
+        .resolve(Focus.error, { found: true })
         .expect(alert)
         .toHaveText(/could not be reached/u)
         .expect(signOut)

@@ -13,15 +13,26 @@ the flow these pages are part of.
 
 ## Run it
 
+From the repository root, start the API, this site and the landing page in local
+`workerd`. It needs no Cloudflare account, only `BETTER_AUTH_SECRET` in `.env`,
+as [`.env.example`](../gloups-server/.env.example) of the API says:
+
 ```sh
-cp packages/gloups-web/.env.example packages/gloups-web/.env.local
-nx run @gloups/web:dev        # http://127.0.0.1:3001
+bun run dev        # then open http://127.0.0.1:3001
 ```
 
-Vite forwards `/api` to `VITE_GLOUPS_API_URL`, so the browser sees one origin as
-it does in production. Run the API with `GLOUPS_WEB_URL=http://127.0.0.1:3001`,
-so that it trusts this origin and sends agents here. Open that exact address: to
-the browser and the API, `localhost` is another site.
+Open that exact address, not the `localhost` one that is printed. To the browser
+and the API, `localhost` is another site, and signing in there is refused.
+
+With an API already running elsewhere, run the site alone. Vite forwards `/api`
+to `VITE_GLOUPS_API_URL`, so the browser sees one origin as it does in
+production. That API must trust this one, with
+`GLOUPS_WEB_URL=http://127.0.0.1:3001`.
+
+```sh
+cp packages/gloups-web/.env.example packages/gloups-web/.env.local
+nx run @gloups/web:dev
+```
 
 | Variable              | Meaning                                                      |
 | --------------------- | ------------------------------------------------------------ |
@@ -49,12 +60,17 @@ The tests run without a browser, under `bun test`:
 - [`src/headers.test.ts`](src/headers.test.ts) checks the content security
   policy against the installed Effect.
 
+No test here reads the stylesheet, the security headers in action or a real
+browser's focus. After changing any of them, go through the pages in a browser at
+1280 and 390 px, light and dark. The development server does not send
+`public/_headers`: check those on a preview.
+
 A page is exported twice: `SignInPageNoDeps` for a Scene, and `SignInPage` with
 its Layers.
 
 ## Open the devtools
 
-`nx run @gloups/web:dev` also starts the Effect UI devtools. It prints their
+Either way of running it also starts the Effect UI devtools, and prints their
 address, `http://127.0.0.1:4774`, where every message, state and Command shows.
 Agents connect to `http://127.0.0.1:4774/mcp`. If another worktree already holds
 that port, the plugin says so and the site runs without them. Passwords are

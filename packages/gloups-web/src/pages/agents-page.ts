@@ -81,11 +81,15 @@ export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
 const ConfirmButton = Html.ref("AgentsPage.confirm", "button");
 const AskedButton = Html.ref("AgentsPage.asked", "button");
 const Notice = Html.ref("AgentsPage.notice", "p");
+const Problem = Html.ref("AgentsPage.problem", "p");
 
 /** Where the focus goes when the element that had it goes away. */
 export const Focus = {
   asked: HtmlCommand.focus(AskedButton, () => Component.noop),
   confirm: HtmlCommand.focus(ConfirmButton, () => Component.noop),
+  // The list is read again after a failure, and may not come back: only the
+  // words of the failure are sure to stay.
+  error: HtmlCommand.focus(Problem, () => Component.noop),
   notice: HtmlCommand.focus(Notice, () => Component.noop),
 };
 
@@ -157,9 +161,9 @@ export const AgentsPageNoDeps = Html.component({
         ? $.model
         : $.evolve({ busy: true, error: null }).run(SignOut.make({})),
     FailedDisconnectAgent: ($, { code }) =>
-      $.evolve({ busy: false, error: messageFor(code) }),
+      $.evolve({ busy: false, error: messageFor(code) }).run(Focus.error),
     FailedSignOut: ($, { code }) =>
-      $.evolve({ busy: false, error: messageFor(code) }),
+      $.evolve({ busy: false, error: messageFor(code) }).run(Focus.error),
     SucceededDisconnectAgent: ($, { name }) =>
       $.evolve({
         asked: null,
@@ -264,10 +268,16 @@ export const AgentsPageNoDeps = Html.component({
             .children("Sign in")
         )
       )
-      .onError((failure) =>
-        ErrorText(h).children(pipe(failure, codeOf, messageFor))
+      // What failed first already says why.
+      .onError(
+        (failure) =>
+          model.error === null &&
+          ErrorText(h).children(pipe(failure, codeOf, messageFor))
       )
-      .onFailure(() => ErrorText(h).children(messageFor("UNKNOWN")))
+      .onFailure(
+        () =>
+          model.error === null && ErrorText(h).children(messageFor("UNKNOWN"))
+      )
       .onSuccess((agents) =>
         agents.length === 0
           ? h.div
@@ -309,7 +319,11 @@ export const AgentsPageNoDeps = Html.component({
                 .class("text-sm")
                 .attrs({ role: "status", tabindex: "-1" })
                 .children(model.notice),
-            model.error !== null && ErrorText(h).children(model.error),
+            model.error !== null &&
+              ErrorText(h)
+                .ref(Problem)
+                .attr("tabindex", "-1")
+                .children(model.error),
             list
           ),
         AsyncResult.isSuccess(h.queries.agents) && Separator(h),

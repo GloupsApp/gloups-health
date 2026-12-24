@@ -111,6 +111,26 @@ describe("signing in", () => {
 });
 
 describe("creating an account", () => {
+  it.each([
+    [
+      "someone on their own",
+      false,
+      "It is the same account in the Gloups app.",
+    ],
+    [
+      "someone an agent sent",
+      true,
+      "An assistant asked to connect to your Gloups. Create your account first, then choose what it may do.",
+    ],
+  ])("tells %s what it is for", (_, fromAgent, lead) =>
+    scene(
+      (s) => {
+        s.click("Create an account").expect(Locator.text(lead)).toExist();
+      },
+      { fromAgent }
+    )
+  );
+
   it("shows the password rule and the terms, and sends the new account", () =>
     scene((s) => {
       s.expect(role("link", { name: "Terms of Use" }))

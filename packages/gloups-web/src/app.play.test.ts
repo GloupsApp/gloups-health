@@ -220,6 +220,21 @@ describe("the web site", () => {
     }).pipe(at("/agents"), Effect.scoped, Effect.runPromise);
   });
 
+  it("keeps the keyboard's place when the session ends during a disconnect", () => {
+    const session: Session = { check: Effect.void };
+
+    return Effect.gen(function* () {
+      const play = yield* open({ session });
+
+      yield* play.click(disconnect);
+      session.check = signedOut;
+      yield* play.click(role("button", { name: "Disconnect" }));
+      yield* play.expect(role("listitem")).toBeAbsent();
+      yield* play.expect(role("link", { name: "Sign in" })).toExist();
+      yield* play.expect(role("alert")).toBeFocused();
+    }).pipe(at("/agents"), Effect.scoped, Effect.runPromise);
+  });
+
   it("does not bring the list back once the person has signed out", () => {
     const session: Session = { check: Effect.void };
 

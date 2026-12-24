@@ -166,8 +166,12 @@ export const SignInPageNoDeps = Html.component({
           ),
           CardDescription(h).children(
             h.props.fromAgent
-              ? "An assistant asked to connect to your Gloups. Sign in first, then choose what it may do."
-              : "Use the account you have in the Gloups app."
+              ? `An assistant asked to connect to your Gloups. ${
+                  create ? "Create your account" : "Sign in"
+                } first, then choose what it may do.`
+              : create
+                ? "It is the same account in the Gloups app."
+                : "Use the account you have in the Gloups app."
           )
         ),
         CardContent(h)
