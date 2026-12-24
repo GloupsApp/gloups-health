@@ -3,7 +3,7 @@ import { Array as Arr, Effect, Schema, Stream, String as Str } from 'effect';
 
 import { type Call, rounds } from '../../src/engine/rounds.ts';
 import { defineTool } from '../../src/engine/tool-schema.ts';
-import { breaks, calls, cut, type Reply, says, stalls } from '../provider-stub.ts';
+import { breaks, calls, callsAll, cut, json, type Reply, says, stalls } from '../provider-stub.ts';
 import { engine, sam, scoped } from './engine.ts';
 
 const lookUp = defineTool({
@@ -25,6 +25,13 @@ const call = (options: Partial<Call> = {}): Call => ({
 });
 const looking = (id: string, before?: string) => calls({ id, name: 'lookup', input: { food: 'riz' } }, before);
 const LAST = 'Réponds maintenant avec ce que tu sais';
+
+/** The same tool, and what it was run for. */
+const noting = () => {
+  const ran: string[] = [];
+  const tool = { ...lookUp, run: (input: unknown) => Effect.sync(() => String(ran.push(json(input)))) };
+  return { ran, tool };
+};
 
 /** Everything said, and the requests it took. */
 const run = Effect.fnUntraced(function* (replies: readonly Reply[], ...[options]: [options?: Partial<Call>]) {
@@ -58,6 +65,51 @@ describe('rounds', () => {
       expect(bodies[1]).toContain('riz: 130 kcal');
       // A conversation is never told to stop looking.
       expect(bodies[2]).not.toContain(LAST);
+    }).pipe(scoped));
+
+  it('tell the model of a tool it made up, and go on', () =>
+    Effect.gen(function* () {
+      const madeUp = calls({ id: 'a', name: 'croissant', input: { names: ['beurre'] } });
+      const { bodies, said } = yield* run([madeUp, looking('b'), says('Du riz.')]);
+      expect(bodies[1]).toContain("Erreur: aucun outil ne s'appelle ainsi. Outils: lookup");
+      expect(bodies[2]).toContain('riz: 130 kcal');
+      expect(said.at(-1)).toMatchObject({ _tag: 'End', text: 'Du riz.' });
+    }).pipe(scoped));
+
+  it('tell the model of an input its tool cannot read, and go on', () =>
+    Effect.gen(function* () {
+      const { bodies, said } = yield* run([calls({ id: 'a', name: 'lookup', input: { food: 12 } }), says('Du riz.')]);
+      expect(bodies[1]).toContain('Erreur: ');
+      expect(said.at(-1)).toMatchObject({ _tag: 'End', text: 'Du riz.' });
+    }).pipe(scoped));
+
+  it('answer each of the tools called together', () =>
+    Effect.gen(function* () {
+      const both = callsAll({
+        tools: [
+          { id: 'a', name: 'lookup', input: { food: 'riz' } },
+          { id: 'b', name: 'lookup', input: { food: 'poulet' } },
+        ],
+      });
+      const { bodies } = yield* run([both, says('Du riz.')]);
+      expect(bodies[1]).toMatch(/"tool_use_id":"a".*riz: 130 kcal.*"tool_use_id":"b".*poulet: 130 kcal/);
+    }).pipe(scoped));
+
+  it('run no tool of an answer that was cut', () =>
+    Effect.gen(function* () {
+      const { ran, tool } = noting();
+      const half = callsAll({ cut: true, tools: [{ id: 'a', name: 'lookup', input: { food: 'riz' } }] });
+      const { bodies, said } = yield* run([half, says('Du riz.')], { tools: [tool] });
+      expect(ran).toEqual([]);
+      expect(bodies[1]).toContain("Erreur: ta réponse a été coupée, rien n'a été fait.");
+      expect(said.at(-1)).toMatchObject({ _tag: 'End', text: 'Du riz.' });
+    }).pipe(scoped));
+
+  it('run the tools of the last one too', () =>
+    Effect.gen(function* () {
+      const { ran, tool } = noting();
+      yield* run([looking('a')], { max: 1, tools: [tool] });
+      expect(ran).toEqual(['{"food":"riz"}']);
     }).pipe(scoped));
 
   it('ask for the answer on the last one, with the tools still there', () =>

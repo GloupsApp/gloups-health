@@ -12,7 +12,7 @@ import * as Redacted from 'effect/Redacted';
 import type { HttpClient } from 'effect/http';
 
 import { CoachVoiceLive } from './coach/voice.ts';
-import { providerLayer } from './engine/models.ts';
+import { anthropicLayer } from './engine/anthropic.ts';
 import { MacroWriterLive } from './macros/writer.ts';
 import { MealReaderLive } from './meals/reader.ts';
 import { PlanWriterLive } from './plans/writer.ts';
@@ -42,4 +42,4 @@ export const AiLive: AiLayer = Layer.mergeAll(
   MealReaderLive,
   PlanWriterLive,
   TipWriterLive,
-).pipe(Layer.provide(provider.pipe(Effect.map(providerLayer), Layer.unwrap)));
+).pipe(Layer.provide(provider.pipe(Effect.map(anthropicLayer), Layer.unwrap)));

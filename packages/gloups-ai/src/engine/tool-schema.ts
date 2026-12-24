@@ -1,5 +1,6 @@
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
+import * as Option from 'effect/Option';
 import * as Rec from 'effect/Record';
 import * as Schema from 'effect/Schema';
 import { Tool, Toolkit } from 'effect/ai';
@@ -54,21 +55,37 @@ export function defineTool<Fields extends Schema.Struct.Fields>(tool: {
 }
 
 /**
- * The tools with their handlers. Each keeps its schema as written: `Tool.make`
- * writes it another way, and every byte of a request counts for the cache.
+ * The tools as the model is told of them. Each keeps its schema as written:
+ * `Tool.make` writes it another way, and every byte of a request counts for the
+ * cache.
  */
-export const toolkitOf = (tools: readonly ModelTool[]) => {
-  const toolkit = Toolkit.make(
+export const toolkitOf = (tools: readonly ModelTool[]) =>
+  Toolkit.make(
     ...Arr.map(tools, ({ description, name, parameters }) =>
       Tool.dynamic(name, { description, parameters, success: Schema.String }),
     ),
   );
-  const handlers = Rec.fromEntries(
-    Arr.map(tools, ({ name, run }) => {
-      const handler = (input: unknown, { toolCallId }: Toolkit.HandlerContext<Tool.Any>) =>
-        toolCallId === undefined ? Effect.die(`${name} was run outside of a call`) : run(input, toolCallId);
-      return [name, handler] as const;
-    }),
-  );
-  return Effect.flatMap(toolkit.toHandlers(handlers), (context) => Effect.provideContext(toolkit, context));
+
+/** A tool as the model called it, by a name it may have made up and with an input nobody has read yet. */
+export interface Called {
+  readonly id: string;
+  readonly name: string;
+  readonly params: unknown;
+}
+
+/** What came of a call, as the model is told. */
+export const resultOf = ({ id, name }: Called, ...[result]: [result: string]) =>
+  ({ type: 'tool-result', id, name, isFailure: false, result }) as const;
+
+/** Runs what the model called. A name it made up is answered as a mistake, and the model goes on from there. */
+export const toolRunner = (tools: readonly ModelTool[]) => {
+  const names = Arr.join(Arr.map(tools, ({ name }) => name), ', ');
+  return (called: Called) =>
+    Arr.findFirst(tools, ({ name }) => name === called.name).pipe(
+      Option.match({
+        onNone: () => Effect.succeed(`Erreur: aucun outil ne s'appelle ainsi. Outils: ${names}`),
+        onSome: ({ run }) => run(called.params, called.id),
+      }),
+      Effect.map((result) => resultOf(called, result)),
+    );
 };

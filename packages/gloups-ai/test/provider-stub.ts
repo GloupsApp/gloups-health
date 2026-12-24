@@ -39,7 +39,7 @@ const OPENING = frame('message_start', {
   },
 });
 
-const closing = (reason: 'end_turn' | 'tool_use'): readonly string[] => [
+const closing = (reason: 'end_turn' | 'max_tokens' | 'tool_use'): readonly string[] => [
   frame('message_delta', {
     delta: { stop_reason: reason, stop_sequence: null },
     usage: { output_tokens: USED.output },
@@ -63,22 +63,36 @@ const words = (parts: readonly string[]): readonly string[] =>
 /** An answer in words. */
 export const says = (...parts: string[]): Reply => ({ frames: [OPENING, ...words(parts), ...closing('end_turn')] });
 
-/** A tool to call, after some words when there are any. */
-export const calls = (
-  ...[tool, before]: [
-    tool: { readonly id: string; readonly input: object; readonly name: string },
-    before?: string | undefined,
-  ]
-): Reply => ({
+interface Use {
+  readonly id: string;
+  readonly input: object;
+  readonly name: string;
+}
+
+/** Tools to call together, after some words when there are any. `cut` is an answer that ran out of room. */
+export const callsAll = ({
+  before,
+  cut: short = false,
+  tools,
+}: {
+  readonly tools: readonly Use[];
+  readonly before?: string | undefined;
+  readonly cut?: boolean;
+}): Reply => ({
   frames: [
     OPENING,
     ...(before === undefined ? [] : words([before])),
-    ...block(before === undefined ? 0 : 1, { type: 'tool_use', id: tool.id, name: tool.name, input: {} }, [
-      { type: 'input_json_delta', partial_json: json(tool.input) },
-    ]),
-    ...closing('tool_use'),
+    ...Arr.flatMap(tools, ({ id, input, name }, index) =>
+      block(before === undefined ? index : index + 1, { type: 'tool_use', id, name, input: {} }, [
+        { type: 'input_json_delta', partial_json: json(input) },
+      ]),
+    ),
+    ...closing(short ? 'max_tokens' : 'tool_use'),
   ],
 });
+
+/** One tool to call. */
+export const calls = (tool: Use, ...[before]: [before?: string | undefined]): Reply => callsAll({ before, tools: [tool] });
 
 /** What the provider said in a golden case. */
 export const replyTo = (answer: GoldenAnswer): Reply =>

@@ -5,7 +5,7 @@ import { PersonId } from '@gloups/domain/Person.id';
 import { Effect, Layer, Redacted, type Scope } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 
-import { providerLayer } from '../../src/engine/models.ts';
+import { anthropicLayer } from '../../src/engine/anthropic.ts';
 import { provider, type Reply } from '../provider-stub.ts';
 
 export const HAIKU = 'claude-haiku-5-5';
@@ -16,7 +16,7 @@ export const sam: Caller = { person: PersonId.make('sam'), language: 'fr' };
 export const engine = Effect.fnUntraced(function* (replies: readonly Reply[], ...[key]: [key?: string]) {
   const stub = yield* provider(...replies);
   const spent: Spend[] = [];
-  const layer = providerLayer({
+  const layer = anthropicLayer({
     apiKey: Redacted.make(key ?? 'synthetic-key'),
     apiUrl: stub.url,
     models: { photos: SONNET, words: HAIKU },

@@ -45,7 +45,7 @@ const modelRounds = Metric.counter('gloups_api_model_rounds_total', {
  * however the call ends, as soon as one of its rounds has said what it used.
  */
 export const metered =
-  ({ model, person, purpose }: Pick<Spend, 'model' | 'person' | 'purpose'>) =>
+  ({ model, person, provider, purpose }: Pick<Spend, 'model' | 'person' | 'purpose'> & { readonly provider: string }) =>
   <A, E, R>(call: Stream.Stream<A, E, R>) =>
     Effect.gen(function* () {
       const ledger = yield* SpendLedger;
@@ -101,7 +101,7 @@ export const metered =
         const outcome = outcomeOf(exit);
         span.attribute('dependency.finish_reason', reason);
         span.attribute('dependency.outcome', outcome);
-        const called = { dependency: 'model', operation: purpose, provider: 'anthropic' };
+        const called = { dependency: 'model', operation: purpose, provider };
         yield* countDependency(called, { outcome, seconds: durationMs / 1000 });
         if (tokens === undefined) return;
         yield* ledger.record({ ...tokens, costUsd: priceOf(model, tokens), durationMs, model, person, purpose });
@@ -123,7 +123,7 @@ export const metered =
         attributes: {
           'dependency.name': 'model',
           'dependency.operation': purpose,
-          'dependency.provider': 'anthropic',
+          'dependency.provider': provider,
         },
       }),
     );
