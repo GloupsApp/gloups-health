@@ -154,8 +154,10 @@ thirty an hour from one IP address. Better Auth's limiter and telemetry are off.
 
 In production, limits of ten or fewer a minute are counted strictly, by one EU
 Durable Object for each caller
-([`call-counter.ts`](src/infra/call-counter.ts)), which is named after a digest
-and stores nothing. The others use Cloudflare's rate limit counters, which are
+([`call-counter.ts`](src/infra/call-counter.ts)), which is named after a digest.
+It stores the count and when its minute ends, because Cloudflare drops an object
+from memory after 10 seconds without a call, and erases both when the minute is
+over. The others use Cloudflare's rate limit counters, which are
 only about right: 14 wrong passwords in 22 seconds once passed a limit of five.
 If a counter does not answer, the call goes through. Limits by the hour are
 counted in the memory of each isolate, so they are only about right too.
