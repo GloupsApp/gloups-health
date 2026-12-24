@@ -92,7 +92,7 @@ const Message = UiSchema.TaggedEnum({
   Ticked: { time: PhoneTime },
   /** The day, or what waits over it, has something new. */
   Changed: {},
-  Compacted: { compact: Schema.Boolean },
+  Compacted: { compact: Schema.Boolean, furthest: Schema.Finite },
   PlacedMeals: { y: Schema.Finite },
   NearedEnd: {},
   Pulled: {},
@@ -129,6 +129,8 @@ const Model = Schema.Struct({
   touched: Schema.Array(DayId),
   /** Whether the large title has scrolled away. */
   compact: Schema.Boolean,
+  /** How far the page could scroll as the title left. */
+  furthest: Schema.Finite,
   /** Where the meals start on the page. */
   mealsAt: Schema.Finite,
   refreshing: Schema.Boolean,
@@ -139,7 +141,7 @@ const Model = Schema.Struct({
 });
 
 /** How many rows before the last one the days before are asked for. */
-const AHEAD = 15;
+const AHEAD = 40;
 
 /** The top of the page: iOS counts from below the clock. */
 const topOf = ({ insets, os }: Surroundings) => (os === "ios" ? insets.top : 0);
@@ -319,6 +321,7 @@ const TodayTabNoDeps = Native.component({
   init: () => ({
     arrived: false,
     compact: false,
+    furthest: 0,
     held: null,
     mealsAt: 0,
     plan: null,
@@ -380,7 +383,7 @@ const TodayTabNoDeps = Native.component({
         : changed.viewTransition(makeRoom($.reads.app));
     },
     ClosedPlan: ($) => $.evolve({ plan: () => null }),
-    Compacted: ($, { compact }) => $.evolve({ compact }),
+    Compacted: ($, { compact, furthest }) => $.evolve({ compact, furthest }),
     NearedEnd: ($) =>
       canLoadMore($.queries.history) ? $.loadMore("history") : $.model,
     NotRepeated: ($, { title }) =>
@@ -419,13 +422,15 @@ const TodayTabNoDeps = Native.component({
     PlacedMeals: ($, { y }) => $.evolve({ mealsAt: y }),
     PressedEvening: ($) => $.emit(TodayTabEvents.OpenedKitchen()),
     PressedMeals: ($) => {
+      const { compact, furthest, mealsAt } = $.model;
       const top = topOf($.reads.app);
       const { space } = theme($.reads.app.scheme);
-
       // Clear of the bar, which covers what is below the clock.
+      const y = mealsAt - top - BAR - space.sm;
+
       return $.run(
         ScrollTo.make({
-          y: Math.max(-top, $.model.mealsAt - top - BAR - space.sm),
+          y: Math.max(-top, compact ? Math.min(y, furthest) : y),
         })
       );
     },
@@ -525,14 +530,22 @@ const TodayTabNoDeps = Native.component({
 
     const page = Scroll(h)
       .ref(PAGE)
-      .prop("scrollEnabled", shown !== null)
+      .props({
+        scrollEnabled: shown !== null,
+        // Native stops a page at 0, under the clock, unless it may go past its
+        // ends. Only the bar asks for the top.
+        scrollToOverflowEnabled: compact,
+      })
       .contentContainerStyle({ paddingHorizontal: 0 })
-      .on("scroll", ({ y }) => {
+      .on("scroll", ({ contentHeight, height, y }) => {
         const isGone = y + topOf(app) > TITLE_GONE;
 
         return isGone === compact
           ? undefined
-          : Message.Compacted({ compact: isGone });
+          : Message.Compacted({
+              compact: isGone,
+              furthest: contentHeight - height,
+            });
       });
 
     const head = () => {
@@ -564,79 +577,82 @@ const TodayTabNoDeps = Native.component({
       });
     };
 
-    return h.view
-      .style({ backgroundColor: color.background, flex: 1 })
-      .children(
-        // One list from the first frame: the tab bar shrinks with the first
-        // scroll it finds.
-        VirtualList(h, {
-          onEmit: {
-            Scrolled: ({ atEnd, last }) =>
-              Arr.isReadonlyArrayNonEmpty(rows) &&
-              (atEnd || last >= rows.length - AHEAD)
-                ? Message.NearedEnd()
-                : undefined,
-          },
-          props: {
-            itemSize: 64,
-            keys: Arr.map(rows, ({ key }) => key),
-            sizes: Arr.map(rows, sizeOf),
-          },
-          view: (list) =>
-            list.list(page).children(
-              RefreshControl(h)
-                .refreshing(model.refreshing)
-                .style({
-                  colors: [color.accent],
-                  progressViewOffset: app.os === "android" ? app.insets.top : 0,
-                  tintColor: color.accent,
-                })
-                .on("refresh", Message.Pulled()),
-              head().key("head"),
-              time !== null &&
-                shown !== null &&
-                Arr.map(list.items, (index) => {
-                  const row = Arr.getUnsafe(rows, index);
-                  const { date } = row.day;
+    return h.view.style({ flex: 1 }).children(
+      // One list from the first frame, and no colour on the view around it:
+      // iOS shrinks the tab bar with the first scroll it finds, and a view
+      // that draws would hide the list one level too deep.
+      VirtualList(h, {
+        onEmit: {
+          Scrolled: ({ atEnd, last }) =>
+            Arr.isReadonlyArrayNonEmpty(rows) &&
+            (atEnd || last >= rows.length - AHEAD)
+              ? Message.NearedEnd()
+              : undefined,
+        },
+        props: {
+          itemSize: 64,
+          keys: Arr.map(rows, ({ key }) => key),
+          overscan: 20,
+          sizes: Arr.map(rows, sizeOf),
+        },
+        view: (list) =>
+          list.list(page).children(
+            RefreshControl(h)
+              .refreshing(model.refreshing)
+              .style({
+                colors: [color.accent],
+                progressViewOffset: app.os === "android" ? app.insets.top : 0,
+                tintColor: color.accent,
+              })
+              .on("refresh", Message.Pulled()),
+            head().key("head"),
+            time !== null &&
+              shown !== null &&
+              Arr.map(list.items, (index) => {
+                const row = Arr.getUnsafe(rows, index);
+                const { date } = row.day;
 
-                  return list.item({
-                    element: PastRowView(h, {
-                      label: dayLabel({ date, language, time }),
-                      objective: objectiveOf({
-                        body: shown.body,
-                        date,
-                        now: time.now,
-                      }),
-                      onAdd: Message.AddedTo({ date }),
-                      onOpenDay: Message.OpenedDay({ date }),
-                      onOpenMeal: Message.OpenedMeal({
-                        date,
-                        id: row.kind === "meal" ? row.meal.id : "",
-                      }),
-                      row,
-                    }).key(row.key),
-                    index,
-                  });
-                }),
-              past.isLoading &&
-                ActivityIndicator(h, { props: { color: color.accent } })
-                  .key("loading")
-                  .style({ marginTop: space.xl }),
-              past.ended &&
-                Arr.isReadonlyArrayNonEmpty(rows) &&
-                Text(h, "caption", "inkSecondary")
-                  .key("end")
-                  .style({ marginTop: space.xl, textAlign: "center" })
-                  .children(t(language, "home.today.end"))
-            ),
-        }),
-        shown !== null &&
-          TodayBar(h, {
-            isShown: compact,
-            onTop: Message.PressedTop(),
-            summary: shown.summary,
-          })
-      );
+                return list.item({
+                  element: PastRowView(h, {
+                    label: dayLabel({ date, language, time }),
+                    objective:
+                      row.kind === "name"
+                        ? objectiveOf({
+                            body: shown.body,
+                            date,
+                            now: time.now,
+                          })
+                        : undefined,
+                    onAdd: Message.AddedTo({ date }),
+                    onOpenDay: Message.OpenedDay({ date }),
+                    onOpenMeal: Message.OpenedMeal({
+                      date,
+                      id: row.kind === "meal" ? row.meal.id : "",
+                    }),
+                    row,
+                  }).key(row.key),
+                  index,
+                });
+              }),
+            past.isLoading &&
+              ActivityIndicator(h, { props: { color: color.accent } })
+                .key("loading")
+                .style({ alignSelf: "center", marginTop: space.xl }),
+            past.ended &&
+              Arr.isReadonlyArrayNonEmpty(rows) &&
+              Text(h, "caption", "inkSecondary")
+                .key("end")
+                .style({ marginTop: space.xl, textAlign: "center" })
+                .children(t(language, "home.today.end"))
+          ),
+      }),
+      shown !== null &&
+        TodayBar(h, {
+          isShown: compact,
+          onTop: Message.PressedTop(),
+          summary: shown.summary,
+        })
+    );
   },
 });
 

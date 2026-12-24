@@ -9,7 +9,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { logged } from "../sync/journal.ts";
 import { eachOf, earlier, today } from "./journal-page.ts";
-import { called, written } from "./locate.ts";
+import { called, firstOf, written } from "./locate.ts";
 import { elsewhere, remembered, world } from "./signed-in.ts";
 
 const page = Locator.tag("scroll");
@@ -133,6 +133,28 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
         expect.objectContaining({ args: [0, -47, true], name: "scrollTo" })
       );
       expect(props(page)["scrollEnabled"]).toBe(true);
+    })
+  );
+
+  it.effect("let native go up to the clock, and no lower than the end", () =>
+    Effect.gen(function* () {
+      const device = yield* TestDevice.TestDevice;
+      const { play, press, props, shows } = yield* today(eachOf({ days: [0] }));
+      yield* shows(written("Lunch"));
+      const goesPast = () => props(page)["scrollToOverflowEnabled"];
+      const top = goesPast();
+      yield* play.fire(firstOf(written("Lunch")), "layout", {
+        layout: { height: 400, width: 390, x: 0, y: 460 },
+      });
+      yield* play.fire(page, "scroll", scrolled(30, HEIGHT + 90));
+
+      // Native stops at the end of the page on its own, but at 0 too: under
+      // the clock, short of the title.
+      expect([top, goesPast()]).toStrictEqual([false, true]);
+      yield* press(/^Eaten, 130/u);
+      expect(device.log()).toContainEqual(
+        expect.objectContaining({ args: [0, 90, true], name: "scrollTo" })
+      );
     })
   );
 });
