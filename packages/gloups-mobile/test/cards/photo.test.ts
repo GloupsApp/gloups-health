@@ -1,9 +1,10 @@
 import { expect, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { Locator } from "effect/ui/testing";
 
-import { widthFor } from "../../src/cards/FindPhoto.ts";
+import { FindPhoto, widthFor } from "../../src/cards/FindPhoto.ts";
 import { MealPhoto } from "../../src/cards/MealPhoto.ts";
 import { bench } from "../kit/bench.ts";
 import { phone } from "./phone.ts";
@@ -35,6 +36,21 @@ layer(phone(), { buildPerTest: true })("a photo of a meal", (it) => {
         },
         width: 44,
       });
+    })
+  );
+
+  it.effect("is an outline, not a dish, while it is looked up", () =>
+    Effect.gen(function* () {
+      const found = yield* Deferred.make<null>();
+      const Slow = FindPhoto.toLayer(() => Deferred.await(found));
+      const drawn = yield* bench((h) =>
+        MealPhoto(h, { ...plate, photo: key })
+      ).pipe(Effect.provide(Slow));
+
+      yield* drawn.play.expect(shapes).toBeAbsent();
+      yield* drawn.play.expect(outline).toExist();
+      yield* Deferred.succeed(found, null);
+      yield* drawn.play.expect(shapes).toExist();
     })
   );
 

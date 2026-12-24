@@ -137,6 +137,11 @@ layer(phone(), { buildPerTest: true })("a meal eaten", (it) => {
   );
 });
 
+/** What a press does, as the row draws it at its end. */
+const sign = {
+  chevron: withProp("d")("M9 5.5l6.5 6.5L9 18.5"),
+  plus: withProp("d")("M12 5v14M5 12h14"),
+};
 const plan = {
   ...planOf({ title: "Dhal de lentilles", totalKcal: 520 }),
   mealType: "dinner",
@@ -155,6 +160,10 @@ layer(phone(), { buildPerTest: true })("a meal planned", (it) => {
       yield* drawn.press("Dîner prévu, Dhal de lentilles, 520 calories");
 
       expect(drawn.said()).toStrictEqual(["a"]);
+      yield* drawn.play.expect(sign.chevron).toExist();
+      yield* drawn.play.expect(sign.plus).toBeAbsent();
+      // The day it describes has not happened: its picture is faded.
+      expect(drawn.play.root.all(withProp("opacity")(0.55))).toHaveLength(2);
       yield* drawn.play.expect(Locator.text("Dîner prévu")).toExist();
       yield* drawn.play
         .expect(Locator.text("Collation prévue · boîte du batch"))
@@ -173,6 +182,8 @@ layer(phone(), { buildPerTest: true })("a meal planned", (it) => {
           usual: true,
         }),
       ]);
+      expect(drawn.play.root.all(sign.plus)).toHaveLength(2);
+      yield* drawn.play.expect(sign.chevron).toBeAbsent();
       yield* drawn.press(
         "Ajouter ton dîner habituel, Dhal de lentilles, 520 calories"
       );

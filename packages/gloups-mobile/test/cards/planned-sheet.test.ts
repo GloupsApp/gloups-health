@@ -80,7 +80,11 @@ layer(phone(), { buildPerTest: true })("a planned meal, opened", (it) => {
   it.effect("is eaten once, however often it is pressed", () =>
     Effect.gen(function* () {
       const drawn = yield* sheet();
-      yield* drawn.press("I ate it");
+      const ate = drawn.play.root.get(labelled("I ate it"));
+      // The second press comes before the button is drawn as disabled.
+      ate.fire("press", { x: 0, y: 0 });
+      ate.fire("press", { x: 0, y: 0 });
+      yield* TestHost.settle;
 
       expect(drawn.props(labelled("I ate it"))).toMatchObject({
         accessibilityState: { busy: true, disabled: true },
