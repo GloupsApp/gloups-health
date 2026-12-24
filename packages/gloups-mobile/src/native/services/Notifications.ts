@@ -51,6 +51,14 @@ export class Notifications extends Context.Service<
     readonly permission: Effect.Effect<Permission, NativeError>;
     /** Shows the system's question if it still can, and says the answer. */
     readonly request: Effect.Effect<Permission, NativeError>;
+    /** Whether an alert comes on time. Without it Android may hold it back. */
+    readonly exact: Effect.Effect<Permission, NativeError>;
+    /**
+     * Opens the system's screen that allows it, and says the answer once the
+     * person is back. Android restarts an app that loses it there, and then
+     * this never ends: nothing may wait for it.
+     */
+    readonly requestExact: Effect.Effect<Permission, NativeError>;
     readonly schedule: (
       planned: Alert | Reminder
     ) => Effect.Effect<void, NativeError>;
@@ -78,6 +86,8 @@ interface PermissionsModule {
         }
       | undefined
   ) => Promise<PermissionResponse>;
+  readonly getExactAlarmPermissionsAsync: () => Promise<PermissionResponse>;
+  readonly requestExactAlarmPermissionsAsync: () => Promise<PermissionResponse>;
 }
 
 interface Scheduler {
@@ -95,7 +105,12 @@ interface Scheduler {
           readonly hour: number;
           readonly minute: number;
         }
-      | { readonly type: "date"; readonly timestamp: number }
+      | {
+          readonly type: "date";
+          readonly timestamp: number;
+          /** On Android, on time if `exact` is allowed. iOS reads none of it. */
+          readonly delivery: "alarmClock";
+        }
   ) => Promise<string>;
   readonly getAllScheduledNotificationsAsync: () => Promise<
     readonly { readonly identifier: string }[]
@@ -136,6 +151,17 @@ interface Handler {
 const permissions = expo<PermissionsModule>(
   "ExpoNotificationPermissionsModule"
 );
+
+/** iOS is always on time, and has no such question. */
+const exactly = (
+  method: string,
+  ask: (native: PermissionsModule) => Promise<PermissionResponse>
+): Effect.Effect<Permission, NativeError> =>
+  Effect.flatMap(Native.Device, ({ os }) =>
+    os === "ios"
+      ? Effect.succeed("granted")
+      : Effect.map(permissions(method, ask), permissionOf)
+  );
 
 const scheduler = expo<Scheduler>("ExpoNotificationScheduler");
 
@@ -244,6 +270,12 @@ const service = Layer.succeed(
         )
       )
     ).pipe(Effect.map(permissionOf)),
+    exact: exactly("getExact", (native) =>
+      native.getExactAlarmPermissionsAsync()
+    ),
+    requestExact: exactly("requestExact", (native) =>
+      native.requestExactAlarmPermissionsAsync()
+    ),
     schedule: (planned) => {
       const { id, title, body, href } = planned;
       const content = { title, body, data: { href } };
@@ -254,7 +286,11 @@ const service = Layer.succeed(
             ? native.scheduleNotificationAsync(
                 id,
                 { ...content, sound: "default" },
-                { type: "date", timestamp: planned.at }
+                {
+                  type: "date",
+                  timestamp: planned.at,
+                  delivery: "alarmClock",
+                }
               )
             : native.scheduleNotificationAsync(id, content, {
                 type: "daily",
@@ -305,6 +341,9 @@ export interface TestNotifications {
   readonly answer?: Permission;
   /** How often the system's question was asked. */
   readonly asked?: { count: number };
+  readonly exact?: Permission;
+  /** How often the system's screen for exact alarms was opened. */
+  readonly exactAsked?: { count: number };
   readonly scheduled?: Map<string, Alert | Reminder>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
@@ -314,6 +353,8 @@ export const layerTest = ({
   permission = "granted",
   answer = permission,
   asked = { count: 0 },
+  exact = "granted",
+  exactAsked = { count: 0 },
   scheduled = new Map(),
   opened: taps = Stream.empty,
 }: TestNotifications = {}): Layer.Layer<Notifications> =>
@@ -327,6 +368,12 @@ export const layerTest = ({
         given = answer;
 
         return given;
+      }),
+      exact: Effect.succeed(exact),
+      requestExact: Effect.sync(() => {
+        exactAsked.count += 1;
+
+        return exact;
       }),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),

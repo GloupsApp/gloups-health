@@ -394,6 +394,12 @@ export const planning = {
     cook: "Let's cook",
     cool: "Let it cool for under 2 h, then refrigerate.",
     dessert: "dessert",
+    exactAlert: {
+      message: "Android asks you to allow alarms for Gloups.",
+      no: "Not now",
+      title: "Ring on time?",
+      yes: "Allow",
+    },
     gotEverything: "Got everything, let's cook",
     inCart:
       "{{bought}} of {{total}} in the cart · everything is also on your grocery list",

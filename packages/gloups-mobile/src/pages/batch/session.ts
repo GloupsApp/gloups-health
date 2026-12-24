@@ -52,14 +52,16 @@ import {
   Unreached,
 } from "#plans/components/parts";
 import {
-  alertsOf,
   AskToRing,
   AskToRingLive,
+  AskToRingOnTime,
+  AskToRingOnTimeLive,
   TimerAlerts,
 } from "#plans/components/TimerAlerts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
 import { isUnreached, shoppingOf } from "#plans/sheets";
+import { alertsOf, timersOf } from "#plans/timer-alerts";
 import { SignedIn } from "#session/components/SignedIn";
 import { aboutLine, nameAndQuantity, openFirst, usesOf } from "#shopping/lines";
 import { PhoneTime, ticking } from "#sync/clock";
@@ -81,6 +83,7 @@ const Message = UiSchema.TaggedEnum({
     endsAt: Schema.Int,
   },
   AnsweredRing: { asked: Schema.Boolean },
+  AnsweredOnTime: { allowed: Schema.Boolean },
   PressedShopped: { batchId: Schema.String, shopped: Schema.Boolean },
   PressedItem: { itemId: Schema.String, checked: Schema.Boolean },
   PressedCallOff: { batchId: Schema.String },
@@ -625,8 +628,14 @@ const BatchSessionPageNoDeps = Native.component({
             )
           )
         : $.model,
+    AnsweredOnTime: ($, { allowed }) =>
+      allowed ? $.evolve({ answers: Num.increment }) : $.model,
     AnsweredRing: ($, { asked }) =>
-      asked ? $.evolve({ answers: Num.increment }) : $.model,
+      (asked ? $.evolve({ answers: Num.increment }) : $).run(
+        AskToRingOnTime.make({ language: $.reads.app.language }).pipe(
+          Command.map((allowed) => Message.AnsweredOnTime({ allowed }))
+        )
+      ),
     // Straight back to the choices, so a new session starts from scratch.
     CalledOff: ($) => $.run(AppRoute.Week.replace().pipe(Command.asNoop)),
     Failed: ($, { trouble }) =>
@@ -767,23 +776,9 @@ const BatchSessionPageNoDeps = Native.component({
       )
     );
 
-    const timers = Arr.flatMap(progress.timers, ({ endsAt, step: place }) => {
-      const step = session.steps[place];
-
-      if (step === undefined || Arr.contains(progress.checked, place)) {
-        return [];
-      }
-
-      const { minutes, recipe, text } = step;
-      const dish = recipe === null ? undefined : session.recipes[recipe];
-
-      return [
-        { endsAt, minutes, name: dish?.title ?? text, step: place, text },
-      ];
-    });
-
+    const timers = timersOf({ progress, session });
     const alerts = TimerAlerts(h, {
-      props: { alerts: alertsOf(timers, language), answers },
+      props: { alerts: alertsOf({ language, timers }), answers },
     });
 
     if (!progress.shopped && items.length > 0) {
@@ -806,5 +801,12 @@ const BatchSessionPageNoDeps = Native.component({
 });
 
 export const BatchSessionPage = BatchSessionPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(AskToRingLive, Kept.layer, Kitchen.layer))
+  Component.provide(
+    Layer.mergeAll(
+      AskToRingLive,
+      AskToRingOnTimeLive,
+      Kept.layer,
+      Kitchen.layer
+    )
+  )
 );

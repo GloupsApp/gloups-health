@@ -417,6 +417,10 @@ for (const os of PLATFORMS) {
           has: {
             "ExpoNotificationPermissionsModule.getPermissionsAsync": notYet,
             "ExpoNotificationPermissionsModule.requestPermissionsAsync": notYet,
+            "ExpoNotificationPermissionsModule.getExactAlarmPermissionsAsync":
+              notYet,
+            "ExpoNotificationPermissionsModule.requestExactAlarmPermissionsAsync":
+              notYet,
             "ExpoNotificationScheduler.getAllScheduledNotificationsAsync": () =>
               Promise.resolve([
                 {
@@ -443,9 +447,14 @@ for (const os of PLATFORMS) {
         const { dismissAllNotificationsAsync } = vendor<
           typeof NotificationsVendor
         >(`${BUILD}/dismissAllNotificationsAsync.js`);
-        const { getPermissionsAsync, requestPermissionsAsync } = vendor<
-          typeof NotificationsVendor
-        >(`${BUILD}/NotificationPermissions.js`);
+        const {
+          getExactAlarmPermissionsAsync,
+          getPermissionsAsync,
+          requestExactAlarmPermissionsAsync,
+          requestPermissionsAsync,
+        } = vendor<typeof NotificationsVendor>(
+          `${BUILD}/NotificationPermissions.js`
+        );
         const { scheduleNotificationAsync } = vendor<
           typeof NotificationsVendor
         >(`${BUILD}/scheduleNotificationAsync.js`);
@@ -469,6 +478,8 @@ for (const os of PLATFORMS) {
           inTurn(
             () => getPermissionsAsync(),
             () => requestPermissionsAsync(),
+            () => getExactAlarmPermissionsAsync(),
+            () => requestExactAlarmPermissionsAsync(),
             () =>
               scheduleNotificationAsync({
                 content: {
@@ -494,6 +505,7 @@ for (const os of PLATFORMS) {
                 identifier: "gloups.timer.2",
                 trigger: {
                   date: 90_000,
+                  delivery: "alarmClock",
                   type: SchedulableTriggerInputTypes.DATE,
                 },
               }),
@@ -509,6 +521,8 @@ for (const os of PLATFORMS) {
             const notifications = yield* Notifications.Notifications;
             yield* notifications.permission;
             yield* notifications.request;
+            yield* notifications.exact;
+            yield* notifications.requestExact;
             yield* notifications.schedule({
               body: "Body",
               hour: 20,

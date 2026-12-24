@@ -1,18 +1,18 @@
+import * as Dialog from "@effect/ui-native/kit/Alert";
 import * as Native from "@effect/ui-native/Native";
-import type { Language } from "@gloups/domain/rules/language";
-import * as Arr from "effect/Array";
+import { Language } from "@gloups/domain/rules/language";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { t } from "#i18n/index";
-import { Notifications, timerId } from "#native/services/Notifications";
+import { Notifications } from "#native/services/Notifications";
 
 import { Alert, setAlerts } from "../timer-alerts.ts";
-import type { Timer } from "./TimerCapsule.ts";
 
 const Message = UiSchema.TaggedEnum({ Changed: {} });
 
@@ -53,17 +53,56 @@ export const AskToRingLive = AskToRing.toLayer(
   )
 );
 
-/** What the phone says as each timer ends. */
-export const alertsOf = (
-  timers: readonly (typeof Timer.Type)[],
-  language: Language
-): readonly (typeof Alert.Type)[] =>
-  Arr.map(timers, ({ endsAt, name, step, text }) => ({
-    at: endsAt,
-    body: text,
-    id: timerId(step),
-    title: t(language, "planning.session.alert", { what: name }),
-  }));
+/** Set once the person was asked whether the phone may ring on time. */
+const EXACT_ASKED_KEY = "gloups.timers.exactAsked";
+
+/**
+ * Asks once whether the phone may ring on time, and says whether it now may.
+ * Android alone has the question, on a screen of its own, so a word comes
+ * first. Only for a phone that may ring at all.
+ */
+export class AskToRingOnTime extends Command.Service<AskToRingOnTime>()(
+  "TimerAlerts/AskToRingOnTime",
+  { args: { language: Language }, success: Schema.Boolean }
+) {}
+
+export const AskToRingOnTimeLive = AskToRingOnTime.toLayer(
+  Effect.gen(function* () {
+    const { exact, permission, requestExact } = yield* Notifications;
+    const store = yield* KeyValueStore.KeyValueStore;
+
+    return Effect.fnUntraced(
+      function* ({ language }) {
+        const isAskable =
+          (yield* permission) === "granted" &&
+          (yield* exact) === "askable" &&
+          (yield* store.get(EXACT_ASKED_KEY)) === undefined;
+
+        if (!isAskable) {
+          return false;
+        }
+
+        // Before the question: the app may not live to hear the answer.
+        yield* store.set(EXACT_ASKED_KEY, "1");
+        const pressed = yield* Dialog.alert({
+          buttons: [
+            {
+              id: "no",
+              style: "cancel",
+              text: t(language, "planning.session.exactAlert.no"),
+            },
+            { id: "yes", text: t(language, "planning.session.exactAlert.yes") },
+          ],
+          message: t(language, "planning.session.exactAlert.message"),
+          title: t(language, "planning.session.exactAlert.title"),
+        });
+
+        return pressed === "yes" && (yield* requestExact) === "granted";
+      },
+      Effect.orElseSucceed(() => false)
+    );
+  })
+);
 
 /**
  * Has the phone ring for the timers that run, for whoever put it down or left
@@ -73,7 +112,10 @@ export const TimerAlerts = Native.component({
   name: "TimerAlerts",
   props: Schema.Struct({
     alerts: Schema.Array(Alert),
-    /** How often the person answered: iOS plans nothing before they said yes. */
+    /**
+     * How often the person answered: iOS plans nothing before they said yes,
+     * and Android plans on time only what is planned after it.
+     */
     answers: Schema.Int,
   }),
   model: Schema.Null,
