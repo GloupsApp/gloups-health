@@ -13,6 +13,7 @@ import * as Command from "effect/ui/Command";
 
 import { Files } from "#native/services/Files";
 import { overServices } from "#session/services/over-services";
+import { EXPORTS } from "#session/services/phone-change";
 import { SignInServer } from "#session/services/SignInServer";
 import { phoneZone } from "#sync/moments";
 
@@ -43,13 +44,15 @@ const shareFile = Effect.fnUntraced(function* (json: string) {
   const files = yield* Files;
   const now = yield* Clock.currentTimeMillis;
   const zone = yield* phoneZone;
-  const url = `${yield* files.cache}gloups-${dayKey(now, zone)}.json`;
+  const folder = `${yield* files.cache}${EXPORTS}/`;
+  const url = `${folder}gloups-${dayKey(now, zone)}.json`;
 
   yield* files
-    .write(url, json)
+    .makeDirectory(folder)
     .pipe(
+      Effect.andThen(files.write(url, json)),
       Effect.andThen(Share.share({ url })),
-      Effect.ensuring(Effect.ignore(files.remove(url)))
+      Effect.ensuring(Effect.ignore(files.remove(folder)))
     );
 });
 

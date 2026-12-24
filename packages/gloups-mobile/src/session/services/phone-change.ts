@@ -44,10 +44,17 @@ const forgetCatalogue = Effect.gen(function* () {
 });
 
 /**
+ * The folder of the cache a journal is exported to. An app closed under the
+ * share sheet leaves it there, for whoever empties the phone.
+ */
+export const EXPORTS = "export";
+
+/**
  * Where the camera, the picker and what makes a photo smaller leave their
  * files, and where Android and iOS keep the photos they have shown.
  */
-const PICTURES = [
+const LEFT_BEHIND = [
+  EXPORTS,
   "Camera",
   "ImagePicker",
   "ImageManipulator",
@@ -55,12 +62,12 @@ const PICTURES = [
   expo.ios.bundleIdentifier,
 ];
 
-const forgetPictures = Effect.gen(function* () {
+const forgetCached = Effect.gen(function* () {
   const files = yield* Files;
   const cache = yield* files.cache;
 
   yield* Effect.forEach(
-    PICTURES,
+    LEFT_BEHIND,
     (folder) => Effect.ignore(files.remove(`${cache}${folder}/`)),
     { concurrency: 1, discard: true }
   );
@@ -120,7 +127,7 @@ export const changeHands = Effect.fn("changeHands")(function* ({
 
   yield* bestEffort(purchases.signOut);
   yield* bestEffort(sheets.forgetGoogle);
-  yield* bestEffort(forgetPictures);
+  yield* bestEffort(forgetCached);
   yield* bestEffort(clearPhone);
 
   if (next !== null) {

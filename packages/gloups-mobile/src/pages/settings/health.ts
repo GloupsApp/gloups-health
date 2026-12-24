@@ -261,7 +261,10 @@ const Choices = (
                   disabled: !available,
                   trackColor: { false: color.line, true: color.primaryFill },
                 },
-              }).prop("accessibilityLabel", label)
+              })
+                .prop("accessibilityLabel", label)
+                // The kit puts it at the top of its row.
+                .style({ alignSelf: "center" })
             )
         );
     })

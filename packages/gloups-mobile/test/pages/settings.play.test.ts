@@ -99,7 +99,9 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the export", (it) => {
       );
       yield* soon(shared);
       const [[path, contents] = ["", new Uint8Array()]] = [...sam.home.files];
-      expect(path).toMatch(/^file:\/\/\/cache\/gloups-\d{4}-\d\d-\d\d\.json$/u);
+      expect(path).toMatch(
+        /^file:\/\/\/cache\/export\/gloups-\d{4}-\d\d-\d\d\.json$/u
+      );
       expect(new TextDecoder().decode(contents)).toContain(
         '"createdAt":"2026-06-01T08:00:00.000Z"'
       );

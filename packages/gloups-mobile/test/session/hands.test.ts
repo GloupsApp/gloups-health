@@ -28,6 +28,7 @@ const lived = (): Home => {
     "documents/pending/plate.jpg",
     "documents/SQLite/catalog-fr.db",
     "cache/Camera/plate.jpg",
+    "cache/export/gloups-2026-12-24.json",
     "cache/ImageManipulator/plate.jpg",
     "cache/app.gloups.health/fsCachedData/plate",
   ]) {
