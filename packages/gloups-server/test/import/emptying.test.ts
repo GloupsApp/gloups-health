@@ -21,7 +21,7 @@ const patched = Effect.fnUntraced(function* (...patches: readonly string[]) {
   yield* fs.symlink(path.join(ROOT, 'node_modules'), path.join(copy, 'node_modules'));
   for (const patch of patches) {
     const applied = yield* ran({ command: ['git', '-C', copy, 'apply', path.join(PATCHES, patch)] });
-    expect(applied).toEqual({ code: 0, out: '' });
+    expect(applied).toMatchObject({ code: 0, out: '' });
   }
   const { gloups }: { readonly gloups: Declaration } = yield* Effect.promise(() => import(path.join(copy, 'alchemy.run.ts')));
   const { actions, resources } = yield* declaredBy(gloups)('prod');

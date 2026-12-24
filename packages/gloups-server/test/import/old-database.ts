@@ -10,7 +10,10 @@ const MIGRATIONS = `${import.meta.dirname}/fixtures`;
 
 export interface Ran {
   readonly code: number;
+  /** All it said, its answer first. */
   readonly out: string;
+  /** What it said on its error output alone. */
+  readonly err: string;
 }
 
 /** Runs a program to its end, and gives all it said. */
@@ -18,13 +21,14 @@ export const ran = ({ command, env }: { readonly command: string[]; readonly env
   Effect.promise((): Promise<Ran> => {
     const child = Bun.spawn(command, { stdout: 'pipe', stderr: 'pipe', ...(env === undefined ? {} : { env }) });
     return Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]).then(
-      ([out, err, code]) => ({ out: out + err, code }),
+      ([out, err, code]) => ({ out: out + err, err, code }),
     );
   });
 
 const docker = Effect.fnUntraced(function* (...args: readonly string[]) {
-  const { code, out } = yield* ran({ command: ['docker', ...args] });
-  return code === 0 ? Str.trim(out) : yield* Effect.die(new Error(`docker ${args[0]}: ${out}`));
+  const { code, err, out } = yield* ran({ command: ['docker', ...args] });
+  // On a machine without the image, it tells there how the download goes.
+  return code === 0 ? Str.trim(Str.slice(0, out.length - err.length)(out)) : yield* Effect.die(new Error(`docker ${args[0]}: ${out}`));
 });
 
 /** The old database, empty, as a deploy of the old server made it, in a container of its own. */
