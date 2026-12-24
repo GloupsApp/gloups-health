@@ -80,9 +80,15 @@ nothing: `test/Reading.runs.test.ts` moves the clock instead, and
 
 Tests run with Vitest under Node: the prover does not run under Bun. Every
 command of `Day` is proved in a process of its own, named `<group>.<command>`:
-`--project 'DayOfMeals.LogMeal'` runs one. The three decisions of `Day` are more
-than the prover can follow: `Day.decisions.verify.test.ts` searches for a broken
-rule on random days instead.
+`--project 'DayOfMeals.LogMeal'` runs one.
+
+A decision that has more paths than the prover follows is sent on random states
+instead, and held to the same rules: `Day.decisions.verify.test.ts` for the
+three of `Day`, `Gloups.decisions.verify.test.ts` for the others.
+`Gloups.proofs.test.ts` fails when an aggregate or a decision is in neither.
+`Gloups.verify.test.ts` sends a few random commands in a row through the whole
+model, with all that reacts to them. A failure ends with a `Replay` line: give it
+to the test as `arbitrary: { replay: … }` to run that case again.
 
 `test/rules/golden/days.json` is what the server showed for two hundred
 synthetic days before the rebuild. It is not a snapshot to refresh when a test
