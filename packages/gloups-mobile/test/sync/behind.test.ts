@@ -1,0 +1,305 @@
+import { TestDevice } from "@effect/ui-native/testing";
+import { expect, layer } from "@effect/vitest";
+import { Outbox } from "@gloups/client/Outbox";
+import { SavedDay } from "@gloups/client/saved";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
+import { dayOf } from "@gloups/domain/Day/Day.id";
+import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
+import type { ShoppingItem } from "@gloups/domain/Kitchen/ShoppingItem";
+import type { PersonId } from "@gloups/domain/Person.id";
+import { DAY_MS } from "@gloups/domain/rules/calendar";
+import { planOf } from "@gloups/domain/rules/planned";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Order from "effect/Order";
+import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as HealthStore from "../../src/native/services/HealthStore.ts";
+import { behindTheScreens } from "../../src/sync/behind.ts";
+import { clearPhone } from "../../src/sync/leaving.ts";
+import {
+  alex,
+  aMoment,
+  date,
+  eventually,
+  inFront,
+  journal,
+  logged,
+  makePhone,
+  monday,
+  now,
+  sam,
+  setClock,
+} from "./journal.ts";
+
+const tomorrow = "2026-12-22";
+
+const eggs: ShoppingItem = {
+  id: "i1",
+  name: "Eggs",
+  quantity: null,
+  alternative: null,
+  checked: false,
+  plannedFor: { date, mealType: "dinner", title: "Omelette" },
+  usedFor: null,
+  batchId: null,
+  weekId: null,
+};
+
+/** One launch of the app, with all that goes on behind it. */
+const signedIn = Effect.gen(function* () {
+  yield* setClock;
+  const phone = yield* makePhone;
+  const meals = new Map<string, HealthStore.MealExport>();
+  yield* phone.store.set("gloups.health.connected", "true");
+  yield* phone.store.set("gloups.reminders", "on");
+
+  const launch = (
+    person: PersonId = sam,
+    shopping: readonly ShoppingItem[] = []
+  ) =>
+    behindTheScreens({
+      person,
+      shopping: Stream.concat(Stream.succeed(shopping), Stream.never),
+    }).pipe(
+      Layer.provideMerge(phone.app(HealthStore.layerTest({ meals }), person))
+    );
+
+  return { ...phone, launch, meals };
+});
+
+/** What the server learns from elsewhere, such as an assistant. */
+const elsewhere = (meal: Parameters<typeof logged>[0]) =>
+  Day.use((days) => days.send(logged(meal))).pipe(
+    Effect.provideService(CurrentPerson, { personId: sam })
+  );
+
+const tick = TestClock.adjust("1 second");
+
+layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
+  "behind the screens",
+  (it) => {
+    it.effect("Health and the widget follow what is eaten today", () =>
+      Effect.gen(function* () {
+        const { launch, meals, widget } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          const eaten = Effect.andThen(
+            tick,
+            Effect.sync(() => widget.day?.eaten)
+          );
+          yield* eventually(eaten, 0);
+
+          yield* elsewhere({ mealId: "m-1" });
+          yield* eventually(eaten, 130);
+          yield* eventually(
+            Effect.sync(() => meals.get("m-1")?.kcal),
+            130
+          );
+          expect(widget.day).toStrictEqual({
+            date,
+            budget: 2000,
+            eaten: 130,
+            remaining: 1870,
+            moved: 0,
+            usual: 0,
+            bonus: 0,
+          });
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect(
+      "the widget counts a meal that still waits, Health does not",
+      () =>
+        Effect.gen(function* () {
+          const { launch, meals, network, widget } = yield* signedIn;
+          yield* Effect.gen(function* () {
+            const eaten = Effect.andThen(
+              tick,
+              Effect.sync(() => widget.day?.eaten)
+            );
+            yield* eventually(eaten, 0);
+
+            network.up = false;
+            const { add } = yield* Outbox;
+            yield* add({ write: logged({ mealId: "m-1" }) }, "c-1");
+            yield* eventually(eaten, 130);
+            expect(meals.size).toBe(0);
+
+            network.up = true;
+            yield* inFront(false);
+            yield* TestClock.adjust("2 minutes");
+            yield* inFront(true);
+            yield* eventually(
+              Effect.sync(() => meals.get("m-1")?.kcal),
+              130
+            );
+          }).pipe(Effect.provide(launch()));
+        })
+    );
+
+    it.effect("Health hears nothing from a day that may be out of date", () =>
+      Effect.gen(function* () {
+        const { launch, meals, network, store } = yield* signedIn;
+        yield* elsewhere({ mealId: "m-1" });
+        const written = Effect.andThen(
+          tick,
+          Effect.sync(() => meals.size)
+        );
+        yield* eventually(written, 1).pipe(Effect.provide(launch()));
+        yield* store.remove("gloups.p.sam.health.meals");
+        meals.clear();
+
+        network.up = false;
+        yield* Effect.gen(function* () {
+          const day = yield* SavedDay.changes({ day: monday }).pipe(
+            Stream.runHead
+          );
+          expect(day).toMatchObject({ value: { waiting: true } });
+          yield* aMoment;
+          yield* eventually(written, 0);
+
+          network.up = true;
+          yield* TestClock.adjust("10 seconds");
+          yield* eventually(written, 1);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("Health hears of a meal put on another day from here", () =>
+      Effect.gen(function* () {
+        const { launch, meals } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          const { add } = yield* Outbox;
+          yield* add(
+            {
+              write: logged({
+                mealId: "m-0",
+                day: dayOf(sam, "2026-12-14"),
+                eatenAt: now - 7 * DAY_MS,
+              }),
+            },
+            "c-1"
+          );
+          yield* eventually(
+            Effect.sync(() => meals.get("m-0")?.kcal),
+            130
+          );
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("all move to the next day at midnight", () =>
+      Effect.gen(function* () {
+        const { launch, widget } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          const day = Effect.andThen(
+            tick,
+            Effect.sync(() => widget.day?.date)
+          );
+          yield* eventually(day, date);
+          yield* TestClock.adjust("1 day");
+          yield* eventually(day, tomorrow);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("the reminders know tonight's dinner and what it needs", () =>
+      Effect.gen(function* () {
+        const { launch, scheduled } = yield* signedIn;
+        yield* Day.use((days) =>
+          days.send(
+            PlanMeal.make({
+              day: monday,
+              mealType: "dinner",
+              plan: planOf({ title: "Omelette", totalKcal: 400 }),
+            })
+          )
+        ).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
+        yield* eventually(
+          Effect.andThen(
+            tick,
+            Effect.sync(() =>
+              Arr.map([...scheduled.values()], ({ body }) => body)
+            )
+          ),
+          [
+            "You're missing eggs, if you pass a shop.",
+            "A photo is enough, even late: Gloups does the counting.",
+          ]
+        ).pipe(Effect.provide(launch(sam, [eggs])));
+      })
+    );
+
+    it.effect("what waits goes when the app comes back to the front", () =>
+      Effect.gen(function* () {
+        const { launch, network } = yield* signedIn;
+        yield* Effect.gen(function* () {
+          const outbox = yield* Outbox;
+          network.up = false;
+          yield* outbox.add({ write: logged({ mealId: "m-1" }) }, "c-1");
+          const landed = Effect.map(outbox.current, ({ entries }) =>
+            Arr.every(entries, ({ committed }) => committed !== null)
+          );
+          yield* eventually(landed, false);
+
+          network.up = true;
+          yield* inFront(false);
+          yield* inFront(true);
+          yield* eventually(landed, true);
+        }).pipe(Effect.provide(launch()));
+      })
+    );
+
+    it.effect("nothing of who left is there for the next person", () =>
+      Effect.gen(function* () {
+        const { files, launch, launched, scheduled, store, widget } =
+          yield* signedIn;
+        yield* store.set("gloups.language", "fr");
+        yield* store.set("gloups.catalog.country", "fr");
+        yield* store.set("gloups.ring.celebrated", date);
+        files.set("file:///documents/pending/x.jpg", new Uint8Array([1]));
+        yield* elsewhere({ mealId: "m-1" });
+
+        yield* Effect.gen(function* () {
+          yield* eventually(
+            Effect.andThen(
+              tick,
+              Effect.sync(() => widget.day?.eaten)
+            ),
+            130
+          );
+          yield* SavedDay.get({ day: monday });
+          const { clear } = yield* Outbox;
+          yield* clear;
+        }).pipe(Effect.provide(launch()));
+        const before = yield* store.keys;
+        expect(Arr.some(before, Str.startsWith("gloups.p.sam."))).toBe(true);
+
+        yield* clearPhone.pipe(Effect.provide(launched));
+
+        const keys = yield* store.keys;
+        expect(Arr.sort(keys, Order.String)).toStrictEqual([
+          "gloups.catalog.country",
+          "gloups.language",
+        ]);
+        expect([files.size, scheduled.size, widget.day]).toStrictEqual([
+          0,
+          0,
+          undefined,
+        ]);
+
+        yield* TestClock.adjust("5 seconds").pipe(
+          Effect.andThen(aMoment),
+          Effect.provide(launch(alex))
+        );
+        const theirs = yield* store.keys;
+        expect(Arr.some(theirs, Str.includes("sam"))).toBe(false);
+      })
+    );
+  }
+);

@@ -1,0 +1,105 @@
+import { TestDevice } from "@effect/ui-native/testing";
+import { expect, layer } from "@effect/vitest";
+import { emptyDay } from "@gloups/domain/Day/Day.state";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { TestHost } from "effect/ui/testing";
+
+import * as Locales from "../../src/native/services/Locales.ts";
+import * as Notifications from "../../src/native/services/Notifications.ts";
+import * as Storage from "../../src/native/services/Storage.ts";
+import * as ReminderCommands from "../../src/reminders/commands.ts";
+import { RemindersOffer } from "../../src/reminders/components/RemindersOffer.ts";
+import { Reminders } from "../../src/reminders/Reminders.ts";
+import { bench, labelled, phone as benchPhone } from "../kit/bench.ts";
+import { answers, date } from "../sync/journal.ts";
+
+const phone = (options: Notifications.TestNotifications) =>
+  ReminderCommands.layer.pipe(
+    Layer.provideMerge(Reminders.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Notifications.layerTest(options),
+        Locales.layerTest([]),
+        Storage.layerMemory,
+        benchPhone
+      )
+    )
+  );
+
+const stored = (key: string) =>
+  KeyValueStore.KeyValueStore.use((store) => store.get(key));
+const offered = stored("gloups.reminders.offered");
+
+const card = Effect.gen(function* () {
+  const drawn = yield* bench((h) => RemindersOffer(h, {}));
+  yield* TestHost.settle;
+
+  return drawn;
+});
+
+const scheduled = new Map<string, Notifications.Reminder>();
+
+layer(phone({ permission: "askable", answer: "granted", scheduled }), {
+  buildPerTest: true,
+})("the offer of the reminders", (it) => {
+  it.effect("turns them on after a yes, and is not made twice", () =>
+    Effect.gen(function* () {
+      scheduled.clear();
+      yield* Reminders.use(({ sync }) =>
+        sync({ date, day: emptyDay, shopping: [] })
+      );
+      const { play, press } = yield* card;
+      yield* play.expect(labelled("Yes")).toExist();
+      yield* press("Yes");
+      yield* TestHost.settle;
+
+      yield* play.expect(labelled("Yes")).toHaveCount(0);
+      yield* offered.pipe(answers("yes"));
+      yield* stored("gloups.reminders").pipe(answers("on"));
+      expect([...scheduled.keys()]).toStrictEqual(["gloups.reminder.journal"]);
+
+      const again = yield* card;
+      yield* again.play.expect(labelled("Yes")).toHaveCount(0);
+    })
+  );
+
+  it.effect("asks the phone nothing after a later", () =>
+    Effect.gen(function* () {
+      const { play, press } = yield* card;
+      yield* press("Later");
+      yield* TestHost.settle;
+
+      yield* play.expect(labelled("Later")).toHaveCount(0);
+      yield* offered.pipe(answers("later"));
+      yield* stored("gloups.reminders").pipe(answers(undefined));
+    })
+  );
+
+  it.effect("is not made to someone who chose in the settings", () =>
+    Effect.gen(function* () {
+      yield* Reminders.use(({ turnOff }) => turnOff);
+      const { play } = yield* card;
+      yield* play.expect(labelled("Yes")).toHaveCount(0);
+    })
+  );
+});
+
+layer(phone({ permission: "blocked" }), { buildPerTest: true })(
+  "the offer, on a phone that no longer asks",
+  (it) => {
+    it.effect("opens the system's settings", () =>
+      Effect.gen(function* () {
+        const device = yield* TestDevice.TestDevice;
+        const { press } = yield* card;
+        yield* press("Yes");
+        yield* TestHost.settle;
+
+        expect(device.log()).toContainEqual(
+          expect.objectContaining({ _tag: "OpenSettings" })
+        );
+      })
+    );
+  }
+);
