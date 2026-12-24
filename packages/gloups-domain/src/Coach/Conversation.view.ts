@@ -9,6 +9,7 @@ import { CoachMeal } from '../Ai/CoachActions.ts';
 import { CoachPlate } from '../Ai/CoachVoice.ts';
 import { AiCode } from '../Ai/Failure.ts';
 import { Day } from '../Day/Day.aggregate.ts';
+import { DayId } from '../Day/Day.id.ts';
 import { NotYours } from '../NotYours.rejection.ts';
 import { isPersonId, ownedView, personOf } from '../owned.ts';
 import { PersonId } from '../Person.id.ts';
@@ -45,6 +46,8 @@ const ThreadTurn = Schema.Struct({
       ...CoachPlate.fields,
       /** The meal it became, or is being read as: null while it can be noted. */
       mealId: Schema.NullOr(Schema.String),
+      /** The day it was last noted for: `NotePlate` is told of it. */
+      day: Schema.NullOr(DayId),
     }),
   ),
 });
@@ -129,14 +132,14 @@ export class Conversation extends Domain.View('Conversation', {
         ...turn,
         status: 'answered',
         text,
-        plate: plate === null ? null : { ...plate, mealId: null },
+        plate: plate === null ? null : { ...plate, mealId: null, day: null },
       })),
     TurnFailed: (thread, { code }, recorded) => onTurn(thread, recorded, (turn) => ({ ...turn, status: 'failed', code })),
     TurnCancelled: (thread, { text }, recorded) =>
       onTurn(thread, recorded, (turn) => ({ ...turn, status: 'cancelled', text })),
-    PlateNoted: (thread, { mealId }, recorded) =>
+    PlateNoted: (thread, { day, mealId }, recorded) =>
       onTurn(thread, recorded, (turn) =>
-        turn.plate === null ? turn : { ...turn, plate: { ...turn.plate, mealId } },
+        turn.plate === null ? turn : { ...turn, plate: { ...turn.plate, mealId, day } },
       ),
     LeverSet: (thread, { lever }) => ({ ...thread, lever }),
     ThreadCleared: (thread) => ({ ...thread, turns: [] }),

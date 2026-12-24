@@ -12,7 +12,7 @@ import { NotePlate, PlateNoted } from '../src/Coach/NotePlate.command.ts';
 import { PlateNotFound } from '../src/Coach/PlateNotFound.rejection.ts';
 import { AskEstimate, EstimateAsked } from '../src/Day/AskEstimate.command.ts';
 import { Day } from '../src/Day/Day.aggregate.ts';
-import { dayOf } from '../src/Day/Day.id.ts';
+import { type DayId, dayOf } from '../src/Day/Day.id.ts';
 import { EstimateFailed, FailEstimate } from '../src/Day/FailEstimate.command.ts';
 import { MealLogged } from '../src/Day/LogMeal.command.ts';
 import { newMeal } from '../src/Day/Meal.ts';
@@ -38,7 +38,9 @@ const plate: CoachPlate = {
   proteinG: 40,
 };
 
-const note = (day = today.id) => Story.when(NotePlate.make({ turn: one, day, eatenAt: noon, language: 'fr' }));
+/** Notes it, as a phone does that shows the plate noted for this day, or for none. */
+const note = (day = today.id, shown: DayId | null = null) =>
+  Story.when(NotePlate.make({ turn: one, day, shown, eatenAt: noon, language: 'fr' }));
 const aim = {
   _tag: 'NewMeal',
   evidence: { _tag: 'Words', text: '250 g de patate douce rôtie, 30 g de feta', spoken: false },
@@ -47,7 +49,7 @@ const aim = {
 const noted = (time = 0, day = today) => {
   const readingId = `coach_one_plate_${time}`;
   return [
-    Story.then(turn, PlateNoted.make({ mealId })),
+    Story.then(turn, PlateNoted.make({ mealId, day: day.id })),
     Story.then(day, EstimateAsked.make({ readingId, mealId, aim, eatenAt: noon, language: 'fr' })),
     Story.then(account, AnalysisReserved.make({ runId: `${day.id}/${readingId}`, on: '2026-12-21' })),
   ];
@@ -76,10 +78,10 @@ describe('NotePlate', () => {
     coach()(
       ...start,
       Story.view(CoachTurnSheet, turn, { plate }),
-      shows({ plate: { ...plate, mealId: null }, meals: [] }),
+      shows({ plate: { ...plate, mealId: null, day: null }, meals: [] }),
       note(),
       ...noted(),
-      shows({ plate: { mealId }, meals: [] }),
+      shows({ plate: { mealId, day: today.id }, meals: [] }),
       // A second tap, while it is read and once it is there.
       note(),
       Story.then(today),
@@ -87,6 +89,30 @@ describe('NotePlate', () => {
       shows({ plate: { mealId }, meals: [{ ...dinner, undone: false }] }),
       note(),
       Story.then(today),
+    ),
+  );
+
+  it.effect('is on one day only, whatever day a phone that missed it asks for', () =>
+    coach()(
+      ...start,
+      note(),
+      ...noted(),
+      // Midnight has passed: while it is read, and once it is there.
+      note(tomorrow.id),
+      Story.then(tomorrow),
+      ...read(),
+      note(tomorrow.id),
+      note(tomorrow.id, today.id),
+      Story.then(tomorrow),
+      Story.then(turn),
+      Story.then(account),
+      // Removed, it can be noted elsewhere, by a phone that knows of it.
+      Story.when(RemoveMeal.make({ day: today.id, mealId })),
+      Story.then(today, MealRemoved.make({ mealId, photos: [], unread: [] })),
+      note(tomorrow.id),
+      Story.then(tomorrow),
+      note(tomorrow.id, today.id),
+      ...noted(1, tomorrow),
     ),
   );
 
@@ -99,7 +125,7 @@ describe('NotePlate', () => {
       Story.when(RemoveMeal.make({ day: today.id, mealId })),
       Story.then(today, MealRemoved.make({ mealId, photos: [], unread: [] })),
       shows({ plate: { mealId: null }, meals: [{ undone: true }] }),
-      note(tomorrow.id),
+      note(tomorrow.id, today.id),
       ...noted(1, tomorrow),
       ...read('coach_one_plate_1', tomorrow),
       shows({ plate: { mealId }, meals: [{ ...dinner, undone: false }] }),
@@ -165,6 +191,8 @@ describe('NotePlate', () => {
     coach()(
       ...start,
       note(dayOf(alex, '2026-12-21')),
+      Story.rejected(NotYours.make()),
+      note(today.id, dayOf(alex, '2026-12-21')),
       Story.rejected(NotYours.make()),
       asAlex,
       note(),

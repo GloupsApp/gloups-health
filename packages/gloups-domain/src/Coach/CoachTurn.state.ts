@@ -3,9 +3,11 @@ import * as Schema from 'effect/Schema';
 
 import { CoachMeal } from '../Ai/CoachActions.ts';
 import { CoachPlate } from '../Ai/CoachVoice.ts';
+import { DayId } from '../Day/Day.id.ts';
 import type { AnswerBegan } from './BeginAnswer.command.ts';
 import type { TurnAnswered } from './FinishTurn.command.ts';
 import type { MealTouched } from './KeepCoachGesture.command.ts';
+import type { PlateNoted } from './NotePlate.command.ts';
 import type { CoachAnalysisReserved } from './ReserveCoachAnalysis.command.ts';
 import type { TurnId } from './Turn.id.ts';
 import type { AnswerWritten } from './WriteAnswer.command.ts';
@@ -28,6 +30,8 @@ export const TurnState = Schema.Union([
     plate: Schema.NullOr(CoachPlate),
     /** How many times the plate was noted. */
     noted: Schema.Int,
+    /** The day it was last noted for. */
+    day: Schema.NullOr(DayId),
   }),
 ]);
 export type TurnState = typeof TurnState.Type;
@@ -57,7 +61,7 @@ export function unspentOf(input: {
   return [...(answered ? [] : [turn]), ...Arr.map(state.reserved, (callId) => gestureRunOf({ turn, callId }))];
 }
 
-const closed: TurnState = { _tag: 'Closed', plate: null, noted: 0 };
+const closed = { _tag: 'Closed', plate: null, noted: 0, day: null } satisfies TurnState;
 
 export const foldTurn = {
   CoachAsked: (): TurnState => ({ _tag: 'Open', attempt: 0, text: '', touched: [], reserved: [] }),
@@ -77,9 +81,9 @@ export const foldTurn = {
           reserved: Arr.filter(turn.reserved, (one) => one !== callId),
         }
       : turn,
-  TurnAnswered: (_: TurnState, { plate }: TurnAnswered): TurnState => ({ _tag: 'Closed', plate, noted: 0 }),
+  TurnAnswered: (_: TurnState, { plate }: TurnAnswered): TurnState => ({ ...closed, plate }),
   TurnFailed: (): TurnState => closed,
   TurnCancelled: (): TurnState => closed,
-  PlateNoted: (turn: TurnState): TurnState =>
-    turn._tag === 'Closed' ? { ...turn, noted: turn.noted + 1 } : turn,
+  PlateNoted: (turn: TurnState, { day }: PlateNoted): TurnState =>
+    turn._tag === 'Closed' ? { ...turn, noted: turn.noted + 1, day } : turn,
 };

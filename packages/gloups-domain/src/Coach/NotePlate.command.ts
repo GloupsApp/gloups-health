@@ -13,16 +13,24 @@ import { Throttle } from '../Throttle.middleware.ts';
 import { PlateNotFound } from './PlateNotFound.rejection.ts';
 import { TurnId } from './Turn.id.ts';
 
-/** The plate is on its way to a day, as this meal. */
-export class PlateNoted extends Domain.Event('PlateNoted', { mealId: Schema.String }) {}
+/** The plate is on its way to this day, as this meal. */
+export class PlateNoted extends Domain.Event('PlateNoted', { mealId: Schema.String, day: DayId }) {}
 
 /**
  * Notes the plate an answer portioned out, through the same analysis as a meal
- * told in words: the day shows it being read. A second tap changes nothing.
+ * told in words: the day shows it being read. A second tap changes nothing,
+ * be it on another phone or past midnight.
  */
 export class NotePlate extends Domain.Command('NotePlate', {
   middleware: [Session, Throttle],
-  input: { turn: TurnId, day: DayId, eatenAt: GivenInstant, language: Language },
+  input: {
+    turn: TurnId,
+    day: DayId,
+    /** The day it was last noted for, as `Conversation` shows it: a phone that missed one notes nothing. */
+    shown: Schema.NullOr(DayId),
+    eatenAt: GivenInstant,
+    language: Language,
+  },
   events: [PlateNoted, EstimateAsked, AnalysisReserved],
   rejects: [NotYours, PlateNotFound, QuotaExhausted],
 }) {}

@@ -25,6 +25,7 @@ import { CoachThread } from '../src/Coach/CoachThread.aggregate.ts';
 import { CoachTurn } from '../src/Coach/CoachTurn.aggregate.ts';
 import { CoachTurnSheet } from '../src/Coach/CoachTurnSheet.view.ts';
 import { Conversation } from '../src/Coach/Conversation.view.ts';
+import { EndTurn, TurnEnded } from '../src/Coach/EndTurn.command.ts';
 import { ExpireTurn } from '../src/Coach/ExpireTurn.command.ts';
 import { FailTurn, TurnFailed } from '../src/Coach/FailTurn.command.ts';
 import { FinishTurn } from '../src/Coach/FinishTurn.command.ts';
@@ -448,6 +449,23 @@ describe('ClearThread', () => {
       Story.then(CoachTurn.ref('sam.three'), asked(), began(), said({ text: 'Oui.' })),
       Story.then(account, reserved(turnOf(sam, 'three'))),
       Story.then(thread, ...wentBy(turnOf(sam, 'three'))),
+    ),
+  );
+
+  it.effect('leaves the thread to the question asked since, when the end of a forgotten turn comes late', () =>
+    coach()(
+      ...start,
+      Story.given(
+        thread,
+        TurnOpened.make({ turn: one }),
+        ThreadCleared.make({ turns: [one] }),
+        TurnOpened.make({ turn: two }),
+      ),
+      Story.when(EndTurn.make({ person: sam, turn: one })),
+      Story.then(thread),
+      Story.state(thread, { open: two }),
+      Story.when(EndTurn.make({ person: sam, turn: two })),
+      Story.then(thread, TurnEnded.make({ turn: two })),
     ),
   );
 
