@@ -393,6 +393,12 @@ export const planning: Messages<typeof en> = {
     cook: "On cuisine",
     cool: "Laisse tiédir moins de 2 h, puis au frais.",
     dessert: "dessert",
+    exactAlert: {
+      message: "Android te demande d'autoriser les alarmes pour Gloups.",
+      no: "Pas maintenant",
+      title: "Sonner à l'heure ?",
+      yes: "Autoriser",
+    },
     gotEverything: "J'ai tout, on cuisine",
     inCart:
       "{{bought}} sur {{total}} dans le panier · tout est aussi dans ta liste de courses",

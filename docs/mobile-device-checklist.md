@@ -66,9 +66,7 @@ account of a real person.
       rings. A daily reminder that comes then stays silent.
 - [ ] The phone rings when a timer ends while it is locked, and a tap on the alert
       opens the session. A step ticked off before rings no more, nor does a batch
-      called off. On Android, without the permission for exact alarms, the alert
-      may come late by three quarters of the timer: 19 minutes for one of 25, as
-      an emulator did. Note how late a real phone is.
+      called off.
 
 ### VoiceOver
 
@@ -93,8 +91,14 @@ phone speaks.
 - [ ] The field of the groceries and the drawer of the camera over the keyboard,
       with buttons and with gestures.
 - [ ] The same two with the keyboard of another maker than Google.
+- [ ] On a phone never asked, the first timer starts at once, then come the
+      question about notifications and "Ring on time?". "Allow" opens the system's
+      screen for alarms. Back with a yes, the timer rings on time on a locked
+      phone. The next timer asks nothing.
+- [ ] After "Not now", an alert may come late by three quarters of the timer: 19
+      minutes for one of 25, as an emulator did. Note how late a real phone is.
 - [ ] A reminder after a night with the phone asleep: the system may hold it back
-      for up to an hour.
+      for up to an hour. With alarms allowed, it comes at its time.
 - [ ] Back closes a sheet, then goes to Today, then leaves the app.
 - [ ] Rows leave and close the gap without a jump.
 - [ ] TalkBack: a closed row hides its Edit and Delete, and offers them as actions.

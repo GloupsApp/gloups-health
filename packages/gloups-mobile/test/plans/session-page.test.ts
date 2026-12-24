@@ -14,7 +14,7 @@ import * as Notifications from "../../src/native/services/Notifications.ts";
 import { BatchSessionPage } from "../../src/pages/batch/session.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually, now, sam } from "../sync/journal.ts";
+import { answers, eventually, now, sam } from "../sync/journal.ts";
 import { confirmBatch } from "./kitchen.ts";
 import { alerts, answer, holds, layer, makeKitchen, shows } from "./phone.ts";
 
@@ -253,6 +253,127 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       });
     })
   );
+
+  it.effect("asks once to ring on time, and plans again after a yes", () =>
+    Effect.gen(function* () {
+      yield* confirmBatch;
+      const kitchen = yield* makeKitchen;
+      const exactAsked = { count: 0 };
+      const planned: string[] = [];
+      const phone = yield* Notifications.Notifications.pipe(
+        Effect.provide(
+          Notifications.layerTest({ exact: "askable", exactAsked })
+        )
+      );
+      const back = yield* Deferred.make<void>();
+      const Page = BatchSessionPage.pipe(
+        Component.provide(
+          Layer.succeed(Notifications.Notifications, {
+            ...phone,
+            // The system's screen is open until they come back.
+            requestExact: Effect.andThen(
+              phone.requestExact,
+              Effect.as(Deferred.await(back), "granted" as const)
+            ),
+            schedule: ({ id }) => Effect.sync(() => void planned.push(id)),
+          })
+        )
+      );
+      const drawn = yield* kitchen.open((h) => Page(h, {}));
+      yield* shows(drawn, labelled("Let's cook"));
+      yield* drawn.press("Let's cook");
+      yield* drawn.press("Start a 40-minute timer");
+      yield* holds(() => {
+        expect(planned).toStrictEqual(["gloups.timer.0"]);
+      });
+      yield* alerts.pipe(answers(["Ring on time?"]));
+      expect(exactAsked.count).toBe(0);
+      yield* answer("Allow");
+      expect(exactAsked.count).toBe(1);
+
+      // They may never come back to this app: nothing waits for it.
+      yield* drawn.press("Check off Roast the chicken");
+      yield* drawn.press("Roast the chicken");
+      yield* holds(() => {
+        expect(planned).toHaveLength(2);
+      });
+
+      yield* Deferred.succeed(back, undefined);
+      yield* holds(() => {
+        expect(planned).toHaveLength(3);
+      });
+    })
+  );
+
+  for (const { asks, phone, title, was } of [
+    {
+      asks: ["Ring on time?"],
+      phone: { answer: "granted", permission: "askable" },
+      title: "asks to ring on time once it may ring",
+    },
+    {
+      asks: [],
+      phone: { answer: "blocked", permission: "askable" },
+      title: "asks nothing more of someone who just refused",
+    },
+    {
+      asks: [],
+      phone: { exact: "granted" },
+      title: "asks nothing when the phone rings on time already",
+    },
+    {
+      asks: [],
+      phone: {},
+      title: "asks to ring on time once, whatever the answer was",
+      was: "1",
+    },
+  ] satisfies readonly {
+    readonly asks: readonly string[];
+    readonly phone: Notifications.TestNotifications;
+    readonly title: string;
+    readonly was?: string;
+  }[]) {
+    it.effect(title, () =>
+      Effect.gen(function* () {
+        yield* confirmBatch;
+        const kitchen = yield* makeKitchen;
+        const exactAsked = { count: 0 };
+        const scheduled = new Map();
+
+        if (was !== undefined) {
+          yield* kitchen.store.set("gloups.timers.exactAsked", was);
+        }
+
+        const Page = BatchSessionPage.pipe(
+          Component.provide(
+            Notifications.layerTest({
+              exact: "askable",
+              exactAsked,
+              scheduled,
+              ...phone,
+            })
+          )
+        );
+        const drawn = yield* kitchen.open((h) => Page(h, {}));
+        yield* shows(drawn, labelled("Let's cook"));
+        yield* drawn.press("Let's cook");
+        yield* alerts.pipe(answers([]));
+        yield* drawn.press("Start a 40-minute timer");
+        yield* TestHost.settle;
+        yield* alerts.pipe(answers(asks));
+
+        if (asks.length > 0) {
+          yield* answer("Not now");
+          yield* kitchen.store
+            .get("gloups.timers.exactAsked")
+            .pipe(answers("1"));
+        }
+
+        expect(exactAsked.count).toBe(0);
+        expect([...scheduled.keys()]).toStrictEqual(["gloups.timer.0"]);
+      })
+    );
+  }
 
   it.effect("rings no more for a timer that ended while nobody looked", () =>
     Effect.gen(function* () {
