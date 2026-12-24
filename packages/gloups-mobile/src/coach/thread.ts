@@ -4,7 +4,7 @@ import { addDays, dayKey } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 
 import { formatTime } from "#format/format";
-import { dateFormat } from "#i18n/format";
+import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
 import type { Speech } from "#i18n/language";
 import type { PhoneTime } from "#sync/clock";
@@ -43,7 +43,7 @@ const stampOf = (
 
   return date === addDays(today, -1)
     ? `${t(language, "planning.coach.stamp.yesterday")} ${time}`
-    : `${dateFormat({ day: "numeric", month: "long" }, locale).format(at)} ${time}`;
+    : `${formatDate(at, { day: "numeric", locale, month: "long" })} ${time}`;
 };
 
 /** The time to write above each turn, null where it follows the one before. Oldest first. */

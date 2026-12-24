@@ -3,8 +3,10 @@ import * as Arr from "effect/Array";
 
 import {
   dateFormat,
+  formatDate,
   formatDecimal,
   formatNumber,
+  withRank,
 } from "../../src/i18n/format.ts";
 
 const NOON = Date.UTC(2026, 10, 10, 12);
@@ -18,6 +20,25 @@ it("writes a date the way each region does", () => {
   );
 
   expect(written).toStrictEqual(["November 10", "10 November", "10 novembre"]);
+});
+
+it("ranks the first day of a month in French, and no other", () => {
+  const long = { day: "numeric", month: "long", weekday: "long" } as const;
+  const first = Date.UTC(2027, 0, 1, 12);
+
+  expect([
+    formatDate(first, { ...long, locale: "fr-FR", timeZone: "UTC" }),
+    formatDate(first, { ...long, locale: "en-US", timeZone: "UTC" }),
+    withRank("21 janvier", "fr"),
+    withRank("11 janvier", "fr"),
+    withRank("1", "fr"),
+  ]).toStrictEqual([
+    "vendredi 1er janvier",
+    "Friday, January 1",
+    "21 janvier",
+    "11 janvier",
+    "1er",
+  ]);
 });
 
 it("keeps one formatter for each locale and set of options", () => {
