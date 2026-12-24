@@ -1,4 +1,4 @@
-import { SavedMe } from "@gloups/client/saved";
+import { SavedMe, stateOf } from "@gloups/client/saved";
 import { SyncHealth } from "@gloups/domain/Body/SyncHealth.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import type { PersonId } from "@gloups/domain/Person.id";
@@ -63,9 +63,7 @@ const isWeight = Schema.is(Weights.value);
 const hasAgreed = (
   me: AsyncResult.AsyncResult<typeof SavedMe.success.Type, unknown>
 ): boolean =>
-  me.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
+  stateOf(me).pipe(
     Option.exists(({ consent }) => consent?.version === CONSENT_VERSION)
   );
 

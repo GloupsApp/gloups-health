@@ -1,8 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedMe } from "@gloups/client/saved";
+import { SavedMe, stateOf } from "@gloups/client/saved";
 import { analysesState } from "@gloups/domain/rules/quota";
 import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -44,9 +43,7 @@ export const QuotaLink = Native.component({
   },
   view: (h) => {
     const { language, scheme } = h.reads.app;
-    const left = h.queries.me.pipe(
-      AsyncResult.value,
-      Option.flatMap(({ state }) => state),
+    const left = stateOf(h.queries.me).pipe(
       Option.map((account) => analysesState(account, h.props.now).remaining),
       Option.getOrNull
     );

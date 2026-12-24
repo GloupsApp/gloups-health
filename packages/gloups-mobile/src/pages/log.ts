@@ -8,7 +8,7 @@ import {
   SavedHabits,
   SavedMe,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
 import { type Aim, photosOf } from "@gloups/domain/Day/Reading";
 import { MealTip } from "@gloups/domain/Library/tips";
@@ -47,7 +47,7 @@ import { seek } from "#meals/find";
 import { Told } from "#meals/log-known";
 import type { Trouble } from "#meals/plate";
 import { quotaLabel } from "#meals/quota";
-import { analysesOf, answers, entriesOf, mealsOf, sheetOf } from "#meals/saved";
+import { analysesOf, answers, mealsOf, sheetOf } from "#meals/saved";
 import { SentSentence } from "#meals/SentSentence";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";

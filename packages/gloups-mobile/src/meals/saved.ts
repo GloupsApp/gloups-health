@@ -1,4 +1,5 @@
 import type { OutboxState } from "@gloups/client/Outbox";
+import { stateOf } from "@gloups/client/saved";
 import {
   type AccountState,
   newAccount,
@@ -25,9 +26,6 @@ export const outboxOf = <E>(outbox: AsyncResult.AsyncResult<OutboxState, E>) =>
     Option.getOrElse(() => nothingWaits)
   );
 
-export const entriesOf = <E>(outbox: AsyncResult.AsyncResult<OutboxState, E>) =>
-  outboxOf(outbox).entries;
-
 /** The person's latest meals, newest first. */
 export const mealsOf = <E>(
   habits: AsyncResult.AsyncResult<
@@ -35,8 +33,7 @@ export const mealsOf = <E>(
     E
   >
 ) =>
-  AsyncResult.value(habits).pipe(
-    Option.flatMap(({ state }) => state),
+  stateOf(habits).pipe(
     Option.match({ onNone: () => [], onSome: ({ meals }) => meals })
   );
 

@@ -4,7 +4,7 @@ import { Modal } from "@effect/ui-native/kit/Modal";
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import { SavedFavorites, SavedHabits } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import { byUse } from "@gloups/domain/Kitchen/Favorites.state";
 import {
   type FoodSuggestion,
@@ -40,7 +40,7 @@ import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme, type Tone } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
-import { entriesOf, mealsOf, sheetOf } from "../saved.ts";
+import { mealsOf, sheetOf } from "../saved.ts";
 
 /** What is typed of a food, as it is typed. */
 const Form = Schema.Struct({

@@ -1,4 +1,4 @@
-import { SavedMe } from "@gloups/client/saved";
+import { SavedMe, stateOf } from "@gloups/client/saved";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { isPaid } from "@gloups/domain/rules/billing";
 import * as Clock from "effect/Clock";
@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
@@ -20,8 +19,7 @@ const PATIENCE = "12 seconds";
 /** Whether the account pays, once the server has heard it from the store. */
 const isPaidSoon = (person: PersonId) =>
   SavedMe.changes({ person }).pipe(
-    Stream.map(AsyncResult.value),
-    Stream.map(Option.flatMap(({ state }) => state)),
+    Stream.map(stateOf),
     Stream.mapEffect((account) =>
       Effect.map(Clock.currentTimeMillis, (now) =>
         Option.exists(account, ({ plan }) => isPaid(plan, now))

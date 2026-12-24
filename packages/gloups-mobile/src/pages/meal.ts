@@ -9,7 +9,7 @@ import {
   SavedHabits,
   SavedMe,
 } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import { dateOf, dayOf } from "@gloups/domain/Day/Day.id";
 import { DayMeal } from "@gloups/domain/Day/Meal";
 import {
@@ -54,7 +54,7 @@ import { rule } from "#meals/components/look";
 import { MealEditor } from "#meals/components/MealEditor";
 import { seek, type Sought } from "#meals/find";
 import { LogKnown, Told } from "#meals/log-known";
-import { answers, entriesOf, mealsOf, sheetOf } from "#meals/saved";
+import { answers, mealsOf, sheetOf } from "#meals/saved";
 import { again } from "#meals/usual";
 import { type Action, showActionSheet } from "#native/ActionSheet";
 import { SignedIn } from "#session/components/SignedIn";

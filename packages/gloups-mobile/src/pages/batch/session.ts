@@ -1,5 +1,5 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedCooking, SavedShopping } from "@gloups/client/saved";
+import { SavedCooking, SavedShopping, stateOf } from "@gloups/client/saved";
 import { Keep, Waiting } from "@gloups/client/waiting";
 import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { CheckShoppingItem } from "@gloups/domain/Kitchen/CheckShoppingItem.command";
@@ -52,7 +52,7 @@ import {
 } from "#plans/components/parts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
-import { isUnreached, shoppingOf, stateOf } from "#plans/sheets";
+import { isUnreached, shoppingOf } from "#plans/sheets";
 import { SignedIn } from "#session/components/SignedIn";
 import { aboutLine, nameAndQuantity, openFirst, usesOf } from "#shopping/lines";
 import { PhoneTime, ticking } from "#sync/clock";

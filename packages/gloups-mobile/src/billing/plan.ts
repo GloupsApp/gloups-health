@@ -1,9 +1,9 @@
+import { stateOf } from "@gloups/client/saved";
 import type { SavedMe } from "@gloups/client/saved";
 import { isPaid } from "@gloups/domain/rules/billing";
 import type { Language } from "@gloups/domain/rules/language";
 import { analysesState } from "@gloups/domain/rules/quota";
 import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Query from "effect/ui/Query";
 
 import { quotaLabel } from "#meals/quota";
@@ -14,21 +14,17 @@ export interface Reader {
   readonly now: number;
 }
 
-const accountOf = ({ me }: Reader) =>
-  me.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state)
-  );
-
 export const paysNow = (reader: Reader): boolean =>
-  Option.exists(accountOf(reader), ({ plan }) => isPaid(plan, reader.now));
+  stateOf(reader.me).pipe(
+    Option.exists(({ plan }) => isPaid(plan, reader.now))
+  );
 
 /** What is left of the day's analyses, in words. Null while unknown or endless. */
 export const analysesLeft = ({
   language,
   ...reader
 }: Reader & { readonly language: Language }): string | null =>
-  accountOf(reader).pipe(
+  stateOf(reader.me).pipe(
     Option.map((account) =>
       quotaLabel(analysesState(account, reader.now), language)
     ),

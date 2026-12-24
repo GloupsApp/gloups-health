@@ -1,9 +1,13 @@
 // What the page of the coach reads, and what it makes of it.
 import { GloupsUI } from "@gloups/client/GloupsUI";
-import type { Entry } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
-import { SavedBody, SavedDay, type SavedMe } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import {
+  SavedBody,
+  SavedDay,
+  type SavedMe,
+  stateOf,
+} from "@gloups/client/saved";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { monthIdOf } from "@gloups/domain/Journal/Month.id";
@@ -35,15 +39,6 @@ export const present = {
   },
   outbox: { query: Waiting, args: () => ({}) },
 } as const;
-
-/** What waits on this phone. */
-export const entriesOf = (
-  outbox: Query.Result<typeof Waiting>
-): readonly Entry[] =>
-  outbox.pipe(
-    AsyncResult.value,
-    Option.match({ onNone: () => [], onSome: ({ entries }) => entries })
-  );
 
 /** The day and the body as the person left them. None before the server ever answered. */
 export const presentOf = ({
@@ -100,24 +95,15 @@ export const daysOf = (books: Books): Option.Option<readonly BookDay[]>[] =>
 
 type Thread = Query.Result<typeof GloupsUI.Conversation>;
 
-/** What the conversation last said. */
-const saidIn = (thread: Thread) =>
-  thread.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state)
-  );
-
 /** The turns, latest first. */
 export const turnsOf = (thread: Thread): readonly ThreadTurn[] =>
-  thread.pipe(
-    saidIn,
+  stateOf(thread).pipe(
     Option.match({ onNone: () => [], onSome: ({ turns }) => turns })
   );
 
 /** The challenge of the week, or the last one chosen. */
 export const leverOf = (thread: Thread) =>
-  thread.pipe(
-    saidIn,
+  stateOf(thread).pipe(
     Option.match({ onNone: () => null, onSome: ({ lever }) => lever })
   );
 
@@ -136,9 +122,7 @@ export const remainingOf = ({
   readonly me: Query.Result<typeof SavedMe>;
   readonly moment: { readonly now: number } | null;
 }): number | null =>
-  me.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
+  stateOf(me).pipe(
     Option.map((account) =>
       moment === null ? null : questionsState(account, moment.now).remaining
     ),

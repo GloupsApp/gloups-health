@@ -1,7 +1,8 @@
-import type { GloupsUI } from "@gloups/client/GloupsUI";
 // What the pages of the kitchen read, as the person left it.
+import type { GloupsUI } from "@gloups/client/GloupsUI";
 import type { OutboxState } from "@gloups/client/Outbox";
 import { shownDay, shownShopping } from "@gloups/client/overlay";
+import { entriesOf } from "@gloups/client/waiting";
 import {
   type AccountState,
   newAccount,
@@ -20,15 +21,6 @@ type Snapshot<
   View extends { readonly SnapshotSchema: { readonly Type: unknown } },
 > = View["SnapshotSchema"]["Type"];
 
-/** What a sheet of the server last said: none before the phone ever saw it. */
-export const stateOf = <State>(
-  sheet: Read<{ readonly state: Option.Option<State> }>
-): Option.Option<State> =>
-  sheet.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state)
-  );
-
 /** The account: none until someone answered, and a new one when nothing was said of it yet. */
 export const accountOf = (
   me: Read<Snapshot<typeof GloupsUI.Me>>
@@ -36,12 +28,6 @@ export const accountOf = (
   me.pipe(
     AsyncResult.value,
     Option.map(({ state }) => Option.getOrElse(state, () => newAccount))
-  );
-
-const entriesOf = (outbox: Read<OutboxState>): OutboxState["entries"] =>
-  outbox.pipe(
-    AsyncResult.value,
-    Option.match({ onNone: () => [], onSome: ({ entries }) => entries })
   );
 
 export interface DayRead {

@@ -1,7 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import { SavedFavorites, SavedHabits, SavedMe } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -16,7 +16,7 @@ import { theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { LogKnown, Told } from "../log-known.ts";
-import { answers, entriesOf, mealsOf, sheetOf } from "../saved.ts";
+import { answers, mealsOf, sheetOf } from "../saved.ts";
 import { Known, usuals } from "../usual.ts";
 
 const Message = UiSchema.TaggedEnum({

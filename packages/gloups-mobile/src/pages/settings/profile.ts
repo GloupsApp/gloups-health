@@ -2,7 +2,7 @@ import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Native from "@effect/ui-native/Native";
-import { SavedBody } from "@gloups/client/saved";
+import { SavedBody, stateOf } from "@gloups/client/saved";
 import type { BodyState } from "@gloups/domain/Body/Body.state";
 import { dayKey } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
@@ -93,11 +93,7 @@ const isDirty = ({ form }: typeof Model.Type): boolean =>
   form !== null && !Equal.equals(form.draft, form.saved);
 
 const bodyOf = (body: Query.Result<typeof SavedBody>): BodyState | null =>
-  body.pipe(
-    AsyncResult.value,
-    Option.flatMap(({ state }) => state),
-    Option.getOrNull
-  );
+  stateOf(body).pipe(Option.getOrNull);
 
 /** A profile the server would refuse offers its own way out. */
 const fixOf = ({

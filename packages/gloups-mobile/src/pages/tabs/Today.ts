@@ -3,7 +3,7 @@ import { RefreshControl } from "@effect/ui-native/kit/RefreshControl";
 import { VirtualList } from "@effect/ui-native/kit/VirtualList";
 import * as Native from "@effect/ui-native/Native";
 import { GloupsUI } from "@gloups/client/GloupsUI";
-import { SavedDay, SavedHabits } from "@gloups/client/saved";
+import { SavedDay, SavedHabits, stateOf } from "@gloups/client/saved";
 import { Keep } from "@gloups/client/waiting";
 import { Draft } from "@gloups/client/Write";
 import { dateOf, DayId, dayOf } from "@gloups/domain/Day/Day.id";
@@ -564,9 +564,7 @@ const TodayTabNoDeps = Native.component({
       }
 
       return Head(h, {
-        habits: h.queries.habits.pipe(
-          AsyncResult.value,
-          Option.flatMap(({ state }) => state),
+        habits: stateOf(h.queries.habits).pipe(
           Option.match({ onNone: () => [], onSome: ({ meals }) => meals })
         ),
         isReturning: Arr.isReadonlyArrayNonEmpty(rows),

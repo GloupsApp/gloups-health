@@ -6,6 +6,7 @@ import {
   SavedDay,
   SavedMe,
   SavedShopping,
+  stateOf,
 } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -66,7 +67,7 @@ import {
   KitchenWish,
   NamedQuestion,
 } from "#plans/runs";
-import { accountOf, daysOf, shoppingOf, stateOf, toBuy } from "#plans/sheets";
+import { accountOf, daysOf, shoppingOf, toBuy } from "#plans/sheets";
 import {
   type Asked,
   BoxedMoment,

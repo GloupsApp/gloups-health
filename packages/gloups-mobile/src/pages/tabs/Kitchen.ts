@@ -6,6 +6,7 @@ import {
   SavedDay,
   SavedHabits,
   SavedShopping,
+  stateOf,
 } from "@gloups/client/saved";
 import { Keep, Waiting } from "@gloups/client/waiting";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -56,7 +57,6 @@ import {
   daysOf,
   isUnreached,
   shoppingOf,
-  stateOf,
   toBuy,
 } from "#plans/sheets";
 import { DAY_MOMENTS, dayLabel, weekdayOf, weekFrom } from "#plans/week";

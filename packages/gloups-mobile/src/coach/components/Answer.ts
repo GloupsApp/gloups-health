@@ -2,11 +2,11 @@ import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
 import * as Animation from "@effect/ui-native/kit/Animation";
 import * as Native from "@effect/ui-native/Native";
 import { GloupsUI } from "@gloups/client/GloupsUI";
+import { stateOf } from "@gloups/client/saved";
 import type { CoachTool } from "@gloups/domain/Ai/CoachVoice";
 import { TurnId } from "@gloups/domain/Coach/Turn.id";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -124,10 +124,7 @@ export const Answer = Native.component({
         : $.model,
   },
   view: (h) => {
-    const sheet = AsyncResult.value(h.queries.sheet).pipe(
-      Option.flatMap(({ state }) => state),
-      Option.getOrNull
-    );
+    const sheet = stateOf(h.queries.sheet).pipe(Option.getOrNull);
     const { text = "", tool = null } = sheet ?? {};
 
     return h.view

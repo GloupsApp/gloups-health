@@ -5,7 +5,7 @@ import * as Native from "@effect/ui-native/Native";
 import type { NativeNode } from "@effect/ui-native/NativeHost";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedMe } from "@gloups/client/saved";
-import { Waiting } from "@gloups/client/waiting";
+import { entriesOf, Waiting } from "@gloups/client/waiting";
 import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { TurnId, turnOf } from "@gloups/domain/Coach/Turn.id";
 import { dayOf } from "@gloups/domain/Day/Day.id";
@@ -39,7 +39,6 @@ import { Turn } from "#coach/components/Turn";
 import { Errand, errandsOn, monthsFor } from "#coach/errands";
 import {
   booksOf,
-  entriesOf,
   isPassing,
   leverOf,
   remainingOf,

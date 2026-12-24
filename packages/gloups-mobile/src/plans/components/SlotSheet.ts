@@ -1,5 +1,5 @@
 import * as Native from "@effect/ui-native/Native";
-import { SavedHabits, SavedMe } from "@gloups/client/saved";
+import { SavedHabits, SavedMe, stateOf } from "@gloups/client/saved";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { unasked } from "@gloups/domain/Kitchen/KitchenRun.state";
@@ -32,7 +32,7 @@ import { type Look, theme } from "#kit/theme";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { AskFailure, KitchenRuns } from "../runs.ts";
-import { accountOf, stateOf } from "../sheets.ts";
+import { accountOf } from "../sheets.ts";
 import { DAY_MOMENTS } from "../week.ts";
 import {
   cookingLines,
