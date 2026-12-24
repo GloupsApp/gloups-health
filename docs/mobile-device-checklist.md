@@ -76,6 +76,9 @@ phone speaks.
       reminder, the speed of a fling.
 - [ ] The field of the groceries and the drawer of the camera over the keyboard,
       with buttons and with gestures.
+- [ ] The same two with the keyboard of another maker than Google.
+- [ ] A reminder after a night with the phone asleep: the system may hold it back
+      for up to an hour.
 - [ ] Back closes a sheet, then goes to Today, then leaves the app.
 - [ ] Rows leave and close the gap without a jump.
 - [ ] TalkBack: a closed row hides its Edit and Delete, and offers them as actions.
