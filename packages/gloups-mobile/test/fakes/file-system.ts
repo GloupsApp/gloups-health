@@ -10,6 +10,7 @@ export const memoryFiles = (): PhotoFiles => {
 
       return Promise.resolve();
     },
+    cacheDirectory: "file:///cache/",
     documentDirectory: "file:///docs/",
     makeDirectoryAsync: () => Promise.resolve(),
     readAsStringAsync: (uri) => {

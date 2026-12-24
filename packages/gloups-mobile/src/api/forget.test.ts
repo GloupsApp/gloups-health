@@ -1,4 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
+
+import { setPhotoFiles } from "@/queue/store";
 
 import { clearLocalAccountData } from "./forget";
 
@@ -7,6 +10,31 @@ jest.mock("expo-router", () => ({ router: { replace: jest.fn() } }));
 jest.mock("./native-sign-in", () => ({ forgetGoogleAccount: jest.fn() }));
 
 describe("clearLocalAccountData", () => {
+  it("removes the photos that wait, and those the camera left", async () => {
+    const removed: string[] = [];
+    setPhotoFiles({
+      ...FileSystem,
+      cacheDirectory: "file:///cache/",
+      deleteAsync: (uri) => {
+        removed.push(uri);
+
+        return Promise.resolve();
+      },
+      documentDirectory: "file:///documents/",
+    });
+
+    await clearLocalAccountData();
+    setPhotoFiles(FileSystem);
+
+    expect(removed).toEqual([
+      "file:///documents/pending/",
+      "file:///cache/Camera/",
+      "file:///cache/DepthCamera/",
+      "file:///cache/ImagePicker/",
+      "file:///cache/ImageManipulator/",
+    ]);
+  });
+
   it("removes what the account left, and keeps the catalogue and the language", async () => {
     await AsyncStorage.setMany({
       "gloups.catalog.country": "fr",
