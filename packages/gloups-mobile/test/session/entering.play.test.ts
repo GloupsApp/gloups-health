@@ -50,6 +50,29 @@ const signUp = Effect.fnUntraced(function* ({
   yield* press("account.signIn.submit.signUp");
 });
 
+const adasProfile = Body.use((bodies) =>
+  Effect.map(
+    bodies.get(Body.ref(PersonId.make("ada"))),
+    ({ profile }) => profile
+  )
+);
+
+/** Presses Finish on a phone that hears of nothing the server then holds. */
+const finishUnheard = Effect.fnUntraced(function* (
+  phoneOf: Effect.Success<typeof using>
+) {
+  const { home, press, sees } = phoneOf;
+  yield* signUp(phoneOf);
+  yield* press("account.consent.accept");
+  yield* press("common.continue");
+  yield* press("common.continue");
+  yield* sees("account.onboarding.goal.title");
+  home.late.add("BodySheet");
+  yield* press("account.onboarding.finish");
+  yield* soon(adasProfile.pipe(Effect.filterOrFail(Predicate.isNotNull)));
+  yield* TestClock.adjust("2 seconds");
+});
+
 layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
   "someone new",
   (it) => {
@@ -83,24 +106,11 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
       Effect.gen(function* () {
         yield* setClock;
         const phoneOf = yield* using;
-        const { finds, home, play, press, sees } = phoneOf;
+        const { finds, home, play, sees } = phoneOf;
         const person = PersonId.make("ada");
         const bodies = yield* Body;
-        yield* signUp(phoneOf);
-        yield* press("account.consent.accept");
-        yield* press("common.continue");
-        yield* press("common.continue");
-        yield* sees("account.onboarding.goal.title");
-
         // The server takes the profile, and the phone does not hear of it yet.
-        home.late.add("BodySheet");
-        yield* press("account.onboarding.finish");
-        yield* soon(
-          bodies
-            .get(Body.ref(person))
-            .pipe(Effect.filterOrFail(({ profile }) => profile !== null))
-        );
-        yield* TestClock.adjust("2 seconds");
+        yield* finishUnheard(phoneOf);
         yield* sees("account.onboarding.goal.title");
 
         // It is not held there for ever, but no other goal stands in.
@@ -117,6 +127,65 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* finds(
           called(saidWith("home.ring.goalLabel")({ kcal: "1 772" }))
         );
+      })
+    );
+
+    it.effect("is not sent on with an answer changed after Finish", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, home, press, presses, sees } = phoneOf;
+        yield* finishUnheard(phoneOf);
+        yield* presses(rate("0,25"));
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* sees("account.onboarding.goal.title");
+
+        home.late.clear();
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+        // Nor by one changed over the figure it ends on.
+        yield* presses(rate("0,5"));
+        yield* TestClock.adjust("1 second");
+        yield* sees("account.onboarding.goal.title");
+
+        yield* presses(rate("0,25"));
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.tabs.addMeal")));
+        const profile = yield* adasProfile;
+        expect(profile?.rateKgPerWeek).toBe(0.25);
+      })
+    );
+
+    it.effect("cannot step back from a profile that is being saved", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        yield* finishUnheard(phoneOf);
+        expect(
+          phoneOf.play.root.get(labelled(said("common.back"))).props
+        ).toMatchObject({ accessibilityState: { disabled: true } });
+      })
+    );
+
+    it.effect("is told when their day does not come, and asks again", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, play, press, sees } = phoneOf;
+        yield* finishUnheard(phoneOf);
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.today.loading")));
+        yield* play
+          .expect(Locator.text(said("home.today.trouble.title")))
+          .toBeAbsent();
+        yield* TestClock.adjust("3 seconds");
+        yield* sees("home.today.trouble.server");
+        yield* press("common.retry");
+        yield* finds(called(/^Objectif du jour, /u));
       })
     );
 

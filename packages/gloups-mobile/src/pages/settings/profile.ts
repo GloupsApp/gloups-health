@@ -60,7 +60,7 @@ import {
   suggestedTarget,
 } from "#profile/draft";
 import { ratesOf } from "#profile/rates";
-import { SaveProfile } from "#profile/save";
+import { HoldProfile, Said, SaveProfile } from "#profile/save";
 import { SignedIn } from "#session/components/SignedIn";
 import { AskAgain } from "#session/refresh";
 import { PhoneTime, ReadTime } from "#sync/clock";
@@ -77,7 +77,10 @@ const Message = UiSchema.TaggedEnum({
   Toggled: { panel: Panel },
   PressedLinkHealth: {},
   PressedSave: {},
-  Saved: {},
+  /** The server has it, as this version. */
+  Taken: { version: Schema.Int },
+  /** This phone holds it too, or is no longer waited for. */
+  Held: {},
   /** What was over this page is gone. */
   Uncovered: {},
   NotSaved: {},
@@ -98,8 +101,13 @@ const Model = Schema.Struct({
     Schema.Struct({ draft: ProfileDraft, saved: ProfileDraft })
   ),
   open: Schema.NullOr(Panel),
-  /** Once "done", the page leaves as soon as nothing is over it. */
-  saving: Schema.Literals(["no", "now", "failed", "done"]),
+  /** What they saved, until this phone holds it. */
+  sent: Schema.NullOr(Said),
+  /**
+   * "taken" by the server, it is saved, and only this phone is waited for. Once
+   * "done", the page leaves as soon as nothing is over it.
+   */
+  saving: Schema.Literals(["no", "now", "failed", "taken", "done"]),
   /** The sources are about to open over this page, which loses nothing by it. */
   passing: Schema.Boolean,
 });
@@ -108,6 +116,11 @@ const Props = Schema.Struct({
   /** Whether another screen is over it: closing that one leaves this one. */
   covered: Schema.Boolean,
 });
+
+type Saving = (typeof Model.Type)["saving"];
+
+const isBusy = (saving: Saving): boolean =>
+  saving === "now" || saving === "taken";
 
 /** Whether leaving now would lose what they changed. */
 const holds = (
@@ -442,6 +455,7 @@ export const ProfilePage = Native.component({
       open: null,
       passing: false,
       saving: "no",
+      sent: null,
     }).run(
       ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
@@ -466,6 +480,18 @@ export const ProfilePage = Native.component({
             ? null
             : { ...form, draft: changed({ change, draft: form.draft }) },
       }).viewTransition(makeRoom($.reads.app)),
+    // What they changed meanwhile was not sent: the page stays with it. Going
+    // back would close what opened over it.
+    Held: ($) => {
+      const { form } = $.model;
+      const isMoved = form !== null && !Equal.equals(form.draft, form.saved);
+      const held = $.evolve({
+        saving: isMoved ? "no" : "done",
+        sent: () => null,
+      });
+
+      return isMoved || $.props.covered ? held : held.run(back);
+    },
     // A fresher profile takes the place of all they have not changed.
     Learned: ($) => {
       const profile = bodyOf($.queries.body)?.profile ?? null;
@@ -474,15 +500,23 @@ export const ProfilePage = Native.component({
         return $.model;
       }
 
-      const saved = draftOf(profile);
+      const { saving, sent } = $.model;
+      const fresh = draftOf(profile);
+      // It may be of before what they saved, or of after: only what they
+      // changed since is a change.
+      const onto = { ...fresh, ...sent };
 
       return $.evolve({
         form: (form) => ({
           draft:
             form === null
-              ? saved
-              : rebased({ draft: form.draft, from: form.saved, onto: saved }),
-          saved,
+              ? fresh
+              : rebased({
+                  draft: form.draft,
+                  from: { ...form.saved, ...sent },
+                  onto,
+                }),
+          saved: saving === "taken" ? onto : fresh,
         }),
       });
     },
@@ -524,7 +558,7 @@ export const ProfilePage = Native.component({
       );
     },
     NotSaved: ($) =>
-      $.evolve({ saving: "failed" }).run(
+      $.evolve({ saving: "failed", sent: () => null }).run(
         AccessibilityInfo.Announce.make({
           announcement: t($.reads.app.language, "account.profile.failed"),
         }).pipe(Command.asNoop)
@@ -537,33 +571,36 @@ export const ProfilePage = Native.component({
     PressedSave: ($) => {
       const { form, moment, saving } = $.model;
 
-      return form === null || moment === null || saving === "now"
-        ? $.model
-        : $.evolve({ saving: "now" }).run(
-            SaveProfile.make({
-              // Not all of it: the profile kept here may be days old, and its
-              // weight would be saved as one of now.
-              said: changesIn({ draft: form.draft, from: form.saved }),
-              timeZone: moment.zone,
-            }).pipe(
-              Command.match({
-                onFailure: () => Message.NotSaved(),
-                onSuccess: () => Message.Saved(),
-              })
-            )
-          );
-    },
-    // Nothing is unsaved any more, so nothing holds the sheet. Going back would
-    // close what opened over it meanwhile.
-    Saved: ($) => {
-      const saved = $.evolve({
-        form: (form) => (form === null ? null : { ...form, saved: form.draft }),
-        saving: "done",
-      });
+      if (form === null || moment === null || isBusy(saving)) {
+        return $.model;
+      }
 
-      return $.props.covered ? saved : saved.run(back);
+      // Not all of it: the profile kept here may be days old, and its weight
+      // would be saved as one of now.
+      const said = changesIn({ draft: form.draft, from: form.saved });
+
+      return $.evolve({ saving: "now", sent: () => said }).run(
+        SaveProfile.make({ said, timeZone: moment.zone }).pipe(
+          Command.match({
+            onFailure: () => Message.NotSaved(),
+            onSuccess: (version) => Message.Taken({ version }),
+          })
+        )
+      );
     },
     Started: ($, { moment }) => $.evolve({ moment: () => moment }),
+    // What was sent is saved from here on, so it no longer holds the sheet.
+    Taken: ($, { version }) => {
+      const { sent } = $.model;
+
+      return $.evolve({
+        form: (form) =>
+          form === null ? null : { ...form, saved: { ...form.saved, ...sent } },
+        saving: "taken",
+      }).run(
+        HoldProfile.make({ version }).pipe(Command.map(() => Message.Held()))
+      );
+    },
     Toggled: ($, { panel }) =>
       $.evolve({
         open: (open) => (open === panel ? null : panel),
@@ -588,7 +625,7 @@ export const ProfilePage = Native.component({
     const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
-        TopRow(h, { canSave: isSavable(limits), isSaving: saving === "now" }),
+        TopRow(h, { canSave: isSavable(limits), isSaving: isBusy(saving) }),
         Scroll(h, { sheet: true })
           .prop("automaticallyAdjustKeyboardInsets", true)
           .children(
