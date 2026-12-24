@@ -346,6 +346,11 @@ describe('the new server, once open', () => {
       yield* sql(erased.out);
       const none = yield* importing('--erased', '--api', origin);
       expect(none.out).toContain('Nobody has to be erased in the old database.');
+
+      // What the new server wrote by itself or for anyone since the import does not go unseen.
+      const later = yield* importing('--verify', '--api', origin, '--without-photos');
+      expect(later.code).toBe(1);
+      expect(later.out).toMatch(/Day ada\.2026-12-10 \(.*\) was written to since it was brought in/u);
     }),
   );
 });
