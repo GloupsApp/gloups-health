@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { GloupMark } from "../../src/drawings/GloupMark.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { bench, benchIn, phone, type Said } from "../kit/bench.ts";
-import { moves, moving } from "./moves.ts";
+import { framesIn, moves, moving } from "./moves.ts";
 
 const mark = (enter: boolean) => (h: Look<Said>) =>
   GloupMark(h, { props: { enter, size: 46 } });
@@ -33,6 +33,22 @@ layer(phone, { buildPerTest: true })("the Gloup", (it) => {
         translateY: expect.closeTo(-7.84, 9),
       });
       expect(poses[4]?.[0]).toStrictEqual({ translateY: 0 });
+    })
+  );
+
+  it.effect("lets the screen settle before it hops, and only then", () =>
+    Effect.gen(function* () {
+      const drawn = yield* bench(mark(true));
+      const waits = () => {
+        const frames =
+          moves(drawn)[0]?.transform?.transition.config.frames ?? [];
+
+        return Arr.takeWhile(frames, (at) => at === 0).length - 1;
+      };
+
+      expect(waits()).toBe(framesIn(250));
+      yield* drawn.play.fire(moving, "animationEnd", {});
+      expect(waits()).toBe(0);
     })
   );
 

@@ -64,9 +64,23 @@ const draw = (props: CurveProps) =>
 layer(phone, { buildPerTest: true })("the weight curve", (it) => {
   it.effect("draws the readings and their trend alone without a target", () =>
     Effect.gen(function* () {
-      const { all, play } = yield* draw(plain);
+      const { all, play } = yield* draw({
+        ...plain,
+        readings: [
+          { x: 0, y: 30 },
+          { x: 20, y: 50 },
+        ],
+        trend: [
+          { x: 0, y: 10 },
+          { x: 50, y: 90 },
+        ],
+      });
 
-      expect(all("svgPath")).toHaveLength(2);
+      // A faint dot for each reading, under the line of what they come to.
+      expect(all("svgPath")).toMatchObject([
+        { d: "M0 30h0M20 50h0", strokeOpacity: 0.4, strokeWidth: 4.4 },
+        { d: "M0 10L50 90", strokeWidth: 2.6 },
+      ]);
       expect(all("svgLine")).toHaveLength(0);
       yield* play.expect(Locator.text("72 kg")).toBeAbsent();
     })

@@ -1,4 +1,5 @@
 import { expect, layer } from "@effect/vitest";
+import { ring as colors } from "@gloups/ui/tokens";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { Locator } from "effect/ui/testing";
@@ -12,6 +13,17 @@ import { framesByHand } from "./phone-frames.ts";
 
 /** The colour of what was eaten. */
 const EATEN = "url(#day)";
+const GREEN = "#30d158";
+const LAP = colors.lap;
+const TRACK = colors.line;
+
+interface Fades {
+  readonly opacity: {
+    readonly transition: {
+      readonly config: { readonly frames: readonly number[] };
+    };
+  };
+}
 
 const day: RingProps = {
   bonus: 0,
@@ -49,19 +61,26 @@ const watch = (days: readonly RingProps[], reduceMotion = false) =>
         found
       );
 
+    /** Where an arc of this colour starts on its circle, and the part of it that it covers. */
+    const spanOf = (stroke: string, r?: number) => {
+      const [found] = drawn(
+        (props) =>
+          props["stroke"] === stroke &&
+          props["strokeDasharray"] !== undefined &&
+          (r === undefined || props["r"] === r)
+      );
+      const [length = 0, around = 1] = (found?.["strokeDasharray"] ??
+        []) as readonly number[];
+      const offset = Number(found?.["strokeDashoffset"] ?? 0);
+
+      return { length: length / around, start: -offset / around };
+    };
+
     return {
       ...frames,
-      /** The part of its circle an arc of this colour is drawn on. */
-      arc: (stroke: string) => {
-        const [found] = drawn(
-          (props) =>
-            props["stroke"] === stroke && props["strokeDasharray"] !== undefined
-        );
-        const [length = 0, around = 1] = (found?.["strokeDasharray"] ??
-          []) as readonly number[];
-
-        return length / around;
-      },
+      arc: (stroke: string) => spanOf(stroke).length,
+      drawn,
+      spanOf,
       painted: (color: string) =>
         Arr.isArrayNonEmpty(
           drawn(
@@ -75,6 +94,18 @@ const watch = (days: readonly RingProps[], reduceMotion = false) =>
       pulse: () => drawn(({ borderWidth }) => borderWidth === 18),
     };
   });
+
+/** Where an arc is expected, as `spanOf` answers. */
+const span = (start: number, length: number) => ({
+  length: expect.closeTo(length, 9),
+  start: expect.closeTo(start, 9),
+});
+
+/** The bolt of a day with movement. */
+const boltOf = (props: Partial<RingProps>) =>
+  Effect.map(watch([{ ...day, moved: 0.5, ...props }], true), ({ drawn }) =>
+    drawn(({ width }) => width === 14)
+  );
 
 layer(phone, { buildPerTest: true })("the calorie ring", (it) => {
   it.effect("sweeps from nothing to the day, then asks for no frame", () =>
@@ -113,6 +144,77 @@ layer(phone, { buildPerTest: true })("the calorie ring", (it) => {
       expect(arc(EATEN)).toBeCloseTo(0.8, 9);
       expect(isAsked()).toBe(false);
     })
+  );
+
+  it.effect("puts each part of the day where it belongs on its circle", () =>
+    Effect.gen(function* () {
+      const { drawn, play, spanOf } = yield* watch(
+        [{ ...day, bonus: 0.1, lap: 0.2, moved: 1, planned: 0.25 }],
+        true
+      );
+      const spans = {
+        bonus: spanOf(GREEN, 59),
+        consumed: spanOf(EATEN, 59),
+        lap: spanOf(LAP, 44),
+        moved: spanOf(GREEN, 44),
+        planned: spanOf("#ffc26673", 59),
+      };
+
+      expect(spans).toStrictEqual({
+        // It closes the circle: the movement is what the day ends with.
+        bonus: span(0.9, 0.1),
+        consumed: span(0, 0.5),
+        lap: span(0, 0.2),
+        moved: span(0, 1),
+        // It goes on from what was eaten.
+        planned: span(0.5, 0.25),
+      });
+      // The grey track lies under the day, and not under the halo.
+      expect(drawn(({ stroke }) => stroke === TRACK)).toMatchObject([
+        { r: 59, strokeWidth: 14 },
+      ]);
+      // Every circle starts at the top, not at three o'clock.
+      const group = play.root.get(Locator.tag("svgG"));
+      expect(group.props?.["rotate"]).toStrictEqual([-90, 74, 74]);
+      expect(play.root.all(Locator.tag("svgCircle"))).toHaveLength(
+        group.children?.length ?? 0
+      );
+    })
+  );
+
+  it.effect("puts a notch where its meal ended, once the arc has passed", () =>
+    Effect.gen(function* () {
+      const quarter = { ...day, notches: [0.25, 0.5] };
+      const moves = yield* watch([quarter]);
+      const still = yield* watch([quarter], true);
+
+      // On the middle of the arc: at three o'clock, then at six.
+      expect(still.notches()).toMatchObject([
+        { left: 133 - 2.5, top: expect.closeTo(74 - 2.5, 9) },
+        { left: expect.closeTo(74 - 2.5, 9), top: 133 - 2.5 },
+      ]);
+      expect(moves.notches()).toHaveLength(2);
+      for (const { animation } of moves.notches()) {
+        const { config } = (animation as Fades).opacity.transition;
+        // Fifty-four frames are nine tenths of a second.
+        expect(Arr.takeWhile(config.frames, (at) => at === 0)).toHaveLength(55);
+      }
+    })
+  );
+
+  it.effect(
+    "dims the bolt of a movement no longer known, but for a bonus",
+    () =>
+      Effect.gen(function* () {
+        const fresh = yield* boltOf({});
+        const stale = yield* boltOf({ stale: true });
+        const earned = yield* boltOf({ bonus: 0.1, stale: true });
+
+        // At the top of the movement ring.
+        expect(fresh).toMatchObject([{ left: 67, opacity: 1, top: 23 }]);
+        expect(stale).toMatchObject([{ opacity: 0.45 }]);
+        expect(earned).toMatchObject([{ opacity: 1 }]);
+      })
   );
 
   it.effect("keeps still when only a notch is added", () =>

@@ -15,7 +15,7 @@ import {
   say,
   withProp,
 } from "../kit/bench.ts";
-import { type Drawn, moves, moving } from "./moves.ts";
+import { type Drawn, framesIn, moves, moving } from "./moves.ts";
 
 const box = (width: number) => ({
   layout: { height: 4, width, x: 0, y: 0 },
@@ -99,6 +99,39 @@ layer(phone, { buildPerTest: true })("a row still cooking", (it) => {
       for (const { transform } of loops) {
         expect(transform?.transition.config).toMatchObject({ iterations: -1 });
       }
+    })
+  );
+
+  it.effect("starts each loop at its turn, from its start", () =>
+    Effect.gen(function* () {
+      const drawn = yield* bench(row);
+      yield* drawn.play.fire(
+        labelled("Evening, being prepared"),
+        "layout",
+        box(300)
+      );
+      const drivers = moves(drawn);
+      const waits = Arr.flatMap(drivers, ({ opacity }) => {
+        const { frames = [], iterations = -1 } =
+          opacity?.transition.config ?? {};
+
+        return iterations === 1
+          ? [Arr.takeWhile(frames, (at) => at === 0).length]
+          : [];
+      });
+      /** How far a loop has come one frame after it shows. */
+      const step = (driver: number, wait: number) =>
+        drivers[driver]?.transform?.transition.config.frames[
+          framesIn(wait) + 1
+        ];
+
+      // Two wisps of steam, then the sheen.
+      expect(waits).toStrictEqual(Arr.map([250, 950, 250], framesIn));
+      expect([step(0, 250), step(2, 950), step(4, 250)]).toStrictEqual([
+        expect.closeTo(0.0184, 4),
+        expect.closeTo(0.0184, 4),
+        expect.closeTo(0.0002, 4),
+      ]);
     })
   );
 

@@ -24,6 +24,8 @@ layer(phone, { buildPerTest: true })("the score gauge", (it) => {
 
       expect(half).toMatchObject({
         props: {
+          // From the top, not from three o'clock.
+          rotate: [-90, 13.5, 13.5],
           stroke: "#c4000f",
           strokeDasharray: [
             expect.closeTo(10 * Math.PI, 9),

@@ -5,12 +5,25 @@ import { Locator } from "effect/ui/testing";
 import type { benchIn } from "../kit/bench.ts";
 
 interface Moves {
-  readonly opacity?: { readonly value: number };
+  readonly opacity?: {
+    readonly value: number;
+    readonly transition: { readonly config: Frames };
+  };
   readonly transform?: {
     readonly value: readonly Readonly<Record<string, number>>[];
-    readonly transition: { readonly config: object };
+    readonly transition: { readonly config: Frames };
   };
 }
+
+/** Where a movement is at each frame, from its start to its end. */
+interface Frames {
+  readonly frames: readonly number[];
+  /** -1 goes on for ever. */
+  readonly iterations: number;
+}
+
+/** The frames there are in this many milliseconds. */
+export const framesIn = (ms: number): number => Math.round((ms * 60) / 1000);
 
 export const moving = Locator.make("what moves", (root) =>
   Arr.filter(
