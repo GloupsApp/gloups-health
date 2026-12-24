@@ -132,6 +132,8 @@ export const account: Messages<typeof en> = {
     dishes: "Tes plats",
     dislikes: "Ce que tu n'aimes pas",
     dislikesPlaceholder: "Coriandre, champignons, abats...",
+    failed:
+      "Ta cuisine n’a pas été enregistrée. Vérifie ta connexion et réessaie.",
     fewer: "Moins",
     householdOne: "{{count}} personne",
     householdOther: "{{count}} personnes",
@@ -312,6 +314,11 @@ export const account: Messages<typeof en> = {
       googlePlay:
         "Impossible de joindre Google Play. Réessaie dans un instant.",
     },
+  },
+  policy: {
+    body: "Elle dit maintenant où ton journal est conservé, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
+    read: "La lire",
+    title: "Notre politique de confidentialité a changé",
   },
   profile: {
     activity: "Ton activité",

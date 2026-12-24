@@ -127,6 +127,7 @@ export const account = {
     dishes: "Your dishes",
     dislikes: "What you don’t like",
     dislikesPlaceholder: "Cilantro, mushrooms, offal...",
+    failed: "Your kitchen wasn’t saved. Check your connection and try again.",
     fewer: "Fewer",
     householdOne: "{{count}} person",
     householdOther: "{{count}} people",
@@ -301,6 +302,11 @@ export const account = {
       appStore: "Can’t reach the App Store. Try again in a moment.",
       googlePlay: "Can’t reach Google Play. Try again in a moment.",
     },
+  },
+  policy: {
+    body: "It now says where your journal is kept, who handles crash reports, and how long erasing your account takes.",
+    read: "Read it",
+    title: "Our privacy policy has changed",
   },
   profile: {
     activity: "Your activity",

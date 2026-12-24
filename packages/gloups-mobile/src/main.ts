@@ -1,4 +1,5 @@
 import "./native/runtime.ts";
+import "@effect/ui-native/networking";
 import * as AppState from "@effect/ui-native/kit/AppState";
 import * as NativeApp from "@effect/ui-native/NativeApp";
 import * as NativeHttpClient from "@effect/ui-native/NativeHttpClient";
@@ -28,6 +29,11 @@ import * as ReminderCommands from "./reminders/commands.ts";
 import * as OpenedReminders from "./reminders/opened.ts";
 import { Reminders } from "./reminders/Reminders.ts";
 import { AppRoute } from "./routes.ts";
+import * as SessionCommands from "./session/commands.ts";
+import { Connection } from "./session/services/Connection.ts";
+import { KeptSession } from "./session/services/KeptSession.ts";
+import { OpenJournal } from "./session/services/OpenJournal.ts";
+import { SignInServer } from "./session/services/SignInServer.ts";
 import * as LanguageSync from "./sync/language.ts";
 import * as WaitingPhotos from "./sync/WaitingPhotos.ts";
 import * as Telemetry from "./telemetry/Telemetry.ts";
@@ -53,19 +59,31 @@ const phone = Layer.mergeAll(
   Widget.layer
 );
 
+const origin = expo.extra.apiUrl;
+
 /** Development counts nothing. */
 const events = __DEV__
   ? Layer.empty
-  : Telemetry.layer({ origin: expo.extra.apiUrl, release: expo.version });
+  : Telemetry.layer({ origin, release: expo.version });
 
 /** What the app adds to the phone, before its first screen. */
 const services = Layer.mergeAll(
   LanguageSync.layer,
   ReminderCommands.layer,
-  Telemetry.countedHttp,
-  WaitingPhotos.layer
+  SessionCommands.layer
 ).pipe(
-  Layer.provideMerge(Layer.merge(events, Reminders.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      Connection.layer({ origin }),
+      KeptSession.layer,
+      OpenJournal.layer,
+      Reminders.layer,
+      SignInServer.layer({ origin }),
+      WaitingPhotos.layer
+    )
+  ),
+  Layer.provideMerge(Telemetry.countedHttp),
+  Layer.provideMerge(events),
   Layer.provide(NativeHttpClient.layer),
   Layer.provideMerge(phone)
 );

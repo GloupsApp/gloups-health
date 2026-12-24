@@ -215,6 +215,8 @@ export const layer = (options: Options) =>
       yield* router.changes.pipe(
         Stream.map(({ url }) => screenOf(url)),
         Stream.changes,
+        // The tabs share one route, and count themselves.
+        Stream.filter((operation) => operation !== "home"),
         Stream.runForEach((operation) =>
           tracking.track({ name: "screen", operation, outcome: "success" })
         ),

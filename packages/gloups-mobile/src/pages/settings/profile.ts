@@ -1,25 +1,529 @@
+import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo";
+import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Native from "@effect/ui-native/Native";
+import { SavedBody } from "@gloups/client/saved";
+import type { BodyState } from "@gloups/domain/Body/Body.state";
+import { dayKey } from "@gloups/domain/rules/calendar";
+import type { Language } from "@gloups/domain/rules/language";
+import { type Goal, usualActivity } from "@gloups/domain/rules/nutrition";
+import { progressReport } from "@gloups/domain/rules/progress-report";
+import * as Arr from "effect/Array";
+import * as Equal from "effect/Equal";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
+import type * as Query from "effect/ui/Query";
 import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { Unsaved } from "#ambient/components/Unsaved";
+import { formatArrival } from "#format/progress-format";
+import { formatNumber } from "#i18n/format";
+import { t } from "#i18n/index";
+import { Button } from "#kit/Button";
+import { makeRoom } from "#kit/motion";
+import { Scroll } from "#kit/Scroll";
+import { Segmented } from "#kit/Segmented";
+import { sheetTop } from "#kit/Sheet";
+import { Tap } from "#kit/Tap";
+import { Eyebrow, Heading, Text } from "#kit/Text";
+import { type Look, theme } from "#kit/theme";
+import { PhoneMoment, ReadMoment, saveProfile } from "#profile/commands";
+import { BudgetCard } from "#profile/components/BudgetCard";
+import { Details, Panel } from "#profile/components/Details";
+import { GoalCard } from "#profile/components/GoalCard";
+import { PaceCard } from "#profile/components/PaceCard";
+import {
+  budgetOf,
+  Change,
+  changed,
+  draftOf,
+  isSavable,
+  isTooFast,
+  type Limits,
+  limitsOf,
+  ProfileDraft,
+  suggestedTarget,
+} from "#profile/draft";
+import { ratesOf } from "#profile/rates";
+import { SignedIn } from "#session/components/SignedIn";
+import { AskAgain } from "#session/refresh";
 
+import { AppRoute } from "../../routes.ts";
+import { Opening } from "../Opening.ts";
 import { Unavailable } from "../Unavailable.ts";
 
-const Message = UiSchema.TaggedEnum({ PressedClose: {} });
+const Message = UiSchema.TaggedEnum({
+  Started: { moment: PhoneMoment },
+  /** The server's profile came, or changed. */
+  Learned: {},
+  Changed: { change: Change },
+  Toggled: { panel: Panel },
+  PressedLinkHealth: {},
+  PressedSave: {},
+  Saved: {},
+  NotSaved: {},
+  PressedClose: {},
+  PressedRetry: {},
+  /** They tried to leave with changes the sheet would lose. */
+  Leaving: { attempt: Router.Attempt },
+  Answered: { attempt: Router.Attempt, discards: Schema.Boolean },
+});
+type Message = typeof Message.Type;
 
-/** Holds the place of a page that is not built yet. */
+const Model = Schema.Struct({
+  moment: Schema.NullOr(PhoneMoment),
+  /** The profile as the server has it, and as they changed it. */
+  form: Schema.NullOr(
+    Schema.Struct({ draft: ProfileDraft, saved: ProfileDraft })
+  ),
+  open: Schema.NullOr(Panel),
+  saving: Schema.Literals(["no", "now", "failed"]),
+});
+
+const isDirty = ({ form }: typeof Model.Type): boolean =>
+  form !== null && !Equal.equals(form.draft, form.saved);
+
+const bodyOf = (body: Query.Result<typeof SavedBody>): BodyState | null =>
+  body.pipe(
+    AsyncResult.value,
+    Option.flatMap(({ state }) => state),
+    Option.getOrNull
+  );
+
+/** A profile the server would refuse offers its own way out. */
+const fixOf = ({
+  language,
+  limits,
+  suggestedKg,
+}: {
+  readonly language: Language;
+  readonly limits: Limits;
+  readonly suggestedKg: number | null;
+}): { readonly change: Change; readonly label: string } | null => {
+  if (limits.isMinor) {
+    return null;
+  }
+
+  if (limits.isExpectingLoss || limits.isUnderFloor) {
+    return {
+      change: Change.Goal({
+        goal: "maintain",
+        keepsTarget: true,
+        safeRateKgPerWeek: 0,
+      }),
+      label: t(language, "account.profile.fix.maintain"),
+    };
+  }
+
+  const missing = limits.lacksTarget ? suggestedKg : null;
+  const value = limits.aimsUnderFloor ? limits.floor : missing;
+
+  return value === null
+    ? null
+    : {
+        change: Change.Figure({ field: "targetWeightKg", value }),
+        label: t(language, "account.profile.fix.aim", { kg: value }),
+      };
+};
+
+const GOALS = ["lose", "maintain", "gain"] as const;
+
+const say = (change: Change) => Message.Changed({ change });
+
+const Section = <R>(
+  h: Look<Message>,
+  title: string,
+  ...children: readonly Native.NoTextInput<Message, R>[]
+) => {
+  const { space } = theme(h.reads.app.scheme);
+
+  return h.view
+    .key(title)
+    .style({ gap: space.sm })
+    .children(
+      Eyebrow(h).style({ paddingHorizontal: space.lg }).children(title),
+      ...children
+    );
+};
+
+/** A line under a group, or a warning in its place. */
+const Note = (h: Look<Message>, words: string, isWarning = false) =>
+  Text(h, "caption", isWarning ? "accentText" : "inkSecondary")
+    .style({ paddingHorizontal: theme(h.reads.app.scheme).space.lg })
+    .children(words);
+
+const TopRow = (
+  h: Look<Message>,
+  {
+    canSave,
+    isSaving,
+  }: { readonly canSave: boolean; readonly isSaving: boolean }
+) => {
+  const { app } = h.reads;
+  const { language, scheme } = app;
+  const { color, space } = theme(scheme);
+  const top = sheetTop(app);
+  const save = t(language, "common.save");
+  const cancel = t(language, "common.cancel");
+  const side = {
+    justifyContent: "center",
+    minHeight: 44,
+    minWidth: 100,
+    paddingHorizontal: space.sm,
+  } as const;
+
+  return h.view
+    .style({
+      alignItems: "center",
+      flexDirection: "row",
+      minHeight: top + 44,
+      paddingHorizontal: space.sm,
+      paddingTop: top,
+    })
+    .children(
+      Tap(h, { id: "cancel", onPress: Message.PressedClose() })
+        .prop("accessibilityLabel", cancel)
+        .style(side)
+        .children(Text(h, "body", "accentText").children(cancel)),
+      Heading(h, "bodyStrong")
+        .prop("numberOfLines", 1)
+        .style({ flex: 1, textAlign: "center" })
+        .children(t(language, "account.profile.title")),
+      Tap(h, {
+        dim: !isSaving,
+        disabled: isSaving || !canSave,
+        id: "save",
+        onPress: Message.PressedSave(),
+        state: { busy: isSaving },
+      })
+        .prop("accessibilityLabel", save)
+        .style({ ...side, alignItems: "flex-end" })
+        .children(
+          isSaving
+            ? ActivityIndicator(h, { props: { color: color.accent } })
+            : Text(h, "bodyStrong", "accentText")
+                .style({ fontWeight: "700" })
+                .children(save)
+        )
+    );
+};
+
+/** What the form holds, with all that it comes to. */
+const Form = (
+  h: Look<Message>,
+  {
+    body,
+    failed,
+    form: { draft, saved },
+    limits,
+    moment: { now, timeZone },
+    open,
+  }: {
+    readonly body: BodyState;
+    readonly form: NonNullable<(typeof Model.Type)["form"]>;
+    readonly limits: Limits;
+    readonly moment: typeof PhoneMoment.Type;
+    readonly open: Panel | null;
+    readonly failed: boolean;
+  }
+) => {
+  const { language, locale, scheme } = h.reads.app;
+  const { space } = theme(scheme);
+  const { adjustKcal } = body;
+  const usualMovingKcal = usualActivity(
+    body.activity,
+    dayKey(now, timeZone)
+  ).usualKcal;
+  const measured = { adjustKcal, now, usualMovingKcal };
+  // The server's own arithmetic. Half typed, the figures of before stay.
+  const budget =
+    budgetOf({ ...measured, draft }) ?? budgetOf({ ...measured, draft: saved });
+  const {
+    baseKcal = 0,
+    maintenanceKcal = 0,
+    safeRateKgPerWeek = 0.25,
+  } = budget ?? {};
+  const rates = ratesOf({ draft, language, locale, maintenanceKcal, now });
+  const arrival = Arr.findFirst(
+    rates,
+    ({ kgPerWeek }) => kgPerWeek === draft.rateKgPerWeek
+  ).pipe(
+    Option.map((rate) => rate.arrival),
+    Option.getOrNull
+  );
+  // As it is saved, the road is the one the progress tab draws from the scale:
+  // the same dates in both places. Once goal or target move, only the pace can
+  // say where it leads.
+  const { projection } = progressReport({
+    body,
+    days: [],
+    now,
+    portionFixes: [],
+  });
+  const trendArrival =
+    projection !== null &&
+    draft.goal === saved.goal &&
+    draft.targetWeightKg === saved.targetWeightKg
+      ? formatArrival(projection, { language, now })
+      : null;
+  const { aimsUnderFloor, floor, isExpectingLoss, isMinor, isUnderFloor } =
+    limits;
+  const suggestedKg = suggestedTarget(draft);
+  const isBelow = isUnderFloor || aimsUnderFloor;
+  const isLosing = draft.goal === "lose";
+  const fix = fixOf({ language, limits, suggestedKg });
+  const goals: readonly { readonly label: string; readonly value: Goal }[] =
+    Arr.map(GOALS, (goal) => ({
+      label: t(language, `account.profile.goals.${goal}`),
+      value: goal,
+    }));
+
+  return h.view.style({ gap: space.xl, paddingTop: space.xs }).children(
+    BudgetCard(h, {
+      props: {
+        adjustKcal,
+        dim: !isSavable(limits),
+        goal: draft.goal,
+        kcal: baseKcal,
+        maintenanceKcal,
+      },
+    }),
+    Section(
+      h,
+      t(language, "account.profile.goal"),
+      Segmented(h, {
+        id: "goal",
+        onPick: (goal) =>
+          say(Change.Goal({ goal, keepsTarget: true, safeRateKgPerWeek })),
+        options: goals,
+        value: draft.goal,
+      }),
+      isExpectingLoss &&
+        Note(h, t(language, "account.profile.expecting"), true),
+      GoalCard(h, {
+        aimsUnderFloor,
+        arrival,
+        draft,
+        onChange: say,
+        suggestedKg,
+        trendArrival,
+      }),
+      // Always there, a fact or a warning: crossing it as they type moves
+      // nothing.
+      isLosing &&
+        Note(
+          h,
+          t(
+            language,
+            isBelow
+              ? "account.profile.floorWarning"
+              : "account.profile.floorFact",
+            { floor }
+          ),
+          isBelow
+        ).style({ minHeight: 36 }),
+      fix !== null &&
+        Button(h, {
+          id: "fix",
+          label: fix.label,
+          onPress: say(fix.change),
+          variant: "secondary",
+        })
+    ),
+    draft.goal !== "maintain" &&
+      Section(
+        h,
+        t(
+          language,
+          arrival === null ? "account.profile.pace" : "account.profile.keepPace"
+        ),
+        PaceCard(h, { chosen: draft.rateKgPerWeek, onChange: say, rates }),
+        isLosing &&
+          Note(
+            h,
+            t(language, "account.profile.maxPace", {
+              rate: formatNumber(safeRateKgPerWeek, locale),
+            }),
+            isTooFast({ draft, maintenanceKcal })
+          )
+      ),
+    h.view.style({ gap: 6 }).children(
+      Details(h, {
+        draft,
+        onChange: say,
+        onLinkHealth: Message.PressedLinkHealth(),
+        onToggle: (panel) => Message.Toggled({ panel }),
+        open,
+        usualMovingKcal,
+      }),
+      isMinor && Note(h, t(language, "account.profile.minor"), true)
+    ),
+    failed &&
+      Text(h, "caption", "danger")
+        .style({ paddingHorizontal: space.lg })
+        .children(t(language, "account.profile.failed"))
+  );
+};
+
+/** Who they are and where they want to go. Nothing is saved until they say so. */
 export const ProfilePage = Native.component({
   name: "ProfilePage",
-  model: Schema.Null,
+  model: Model,
   message: Message,
-  reads: { app: Ambient },
-}).make({
-  init: () => null,
-  update: {
-    PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
+  queries: {
+    body: {
+      query: SavedBody,
+      args: ({ reads }) => ({ person: reads.person }),
+      onChange: () => Message.Learned(),
+    },
   },
-  view: (h) => Unavailable(h, { onClose: Message.PressedClose() }),
+  reads: {
+    app: Ambient,
+    person: SignedIn,
+    unsaved: { provider: Unsaved, report: isDirty },
+  },
+}).make({
+  init: ($) =>
+    $.set({ form: null, moment: null, open: null, saving: "no" }).run(
+      ReadMoment.make().pipe(
+        Command.map((moment) => Message.Started({ moment }))
+      )
+    ),
+  subscriptions: ({ model }) => [
+    isDirty(model) &&
+      Router.blocked("profile", (attempt) => Message.Leaving({ attempt })),
+  ],
+  update: {
+    Answered: ($, { attempt, discards }) =>
+      discards
+        ? $.evolve({
+            form: (form) =>
+              form === null ? null : { ...form, draft: form.saved },
+          }).run(Router.Retry.make({ attempt }).pipe(Command.asNoop))
+        : $.model,
+    Changed: ($, { change }) =>
+      $.evolve({
+        form: (form) =>
+          form === null
+            ? null
+            : { ...form, draft: changed({ change, draft: form.draft }) },
+      }).viewTransition(makeRoom($.reads.app)),
+    // A fresher profile takes the form's place while nothing was changed.
+    Learned: ($) => {
+      const profile = bodyOf($.queries.body)?.profile ?? null;
+
+      if (profile === null || isDirty($.model)) {
+        return $.model;
+      }
+
+      const saved = draftOf(profile);
+
+      return $.evolve({ form: () => ({ draft: saved, saved }) });
+    },
+    Leaving: ($, { attempt }) => {
+      const { language } = $.reads.app;
+
+      return $.run(
+        Alert.Alert.make({
+          buttons: [
+            {
+              id: "stay",
+              style: "cancel",
+              text: t(language, "common.continue"),
+            },
+            {
+              id: "discard",
+              style: "destructive",
+              text: t(language, "account.profile.discard.confirm"),
+            },
+          ],
+          message: t(language, "account.profile.discard.body"),
+          title: t(language, "account.profile.discard.title"),
+        }).pipe(
+          Command.map((pressed) =>
+            Message.Answered({
+              attempt,
+              discards: Result.getOrUndefined(pressed) === "discard",
+            })
+          )
+        )
+      );
+    },
+    NotSaved: ($) =>
+      $.evolve({ saving: "failed" }).run(
+        AccessibilityInfo.Announce.make({
+          announcement: t($.reads.app.language, "account.profile.failed"),
+        }).pipe(Command.asNoop)
+      ),
+    PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
+    PressedLinkHealth: ($) =>
+      $.run(AppRoute.Health.push().pipe(Command.asNoop)),
+    PressedRetry: ($) => $.run(AskAgain.make()),
+    PressedSave: ($) => {
+      const { form, moment, saving } = $.model;
+
+      return form === null || moment === null || saving === "now"
+        ? $.model
+        : $.evolve({ saving: "now" }).run(
+            saveProfile({
+              draft: form.draft,
+              person: $.reads.person,
+              timeZone: moment.timeZone,
+            }).pipe(
+              Command.match({
+                onFailure: () => Message.NotSaved(),
+                onSuccess: () => Message.Saved(),
+              })
+            )
+          );
+    },
+    // Nothing is unsaved any more, so nothing holds the sheet.
+    Saved: ($) =>
+      $.evolve({
+        form: (form) => (form === null ? null : { ...form, saved: form.draft }),
+      }).run(Router.Back.make({}).pipe(Command.asNoop)),
+    Started: ($, { moment }) => $.evolve({ moment: () => moment }),
+    Toggled: ($, { panel }) =>
+      $.evolve({
+        open: (open) => (open === panel ? null : panel),
+      }).viewTransition(makeRoom($.reads.app)),
+  },
+  view: (h, { form, moment, open, saving }) => {
+    const { color } = theme(h.reads.app.scheme);
+    const body = bodyOf(h.queries.body);
+
+    if (form === null || moment === null || body === null) {
+      return AsyncResult.isFailure(h.queries.body)
+        ? Unavailable(h, {
+            onClose: Message.PressedClose(),
+            onRetry: Message.PressedRetry(),
+          })
+        : Opening(h);
+    }
+
+    const limits = limitsOf({ draft: form.draft, now: moment.now });
+
+    return h.view
+      .style({ backgroundColor: color.background, flex: 1 })
+      .children(
+        TopRow(h, { canSave: isSavable(limits), isSaving: saving === "now" }),
+        Scroll(h, { sheet: true })
+          .prop("automaticallyAdjustKeyboardInsets", true)
+          .children(
+            Form(h, {
+              body,
+              failed: saving === "failed",
+              form,
+              limits,
+              moment,
+              open,
+            })
+          )
+      );
+  },
 });
