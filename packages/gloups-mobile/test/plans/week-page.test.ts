@@ -11,6 +11,7 @@ import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import { planOf } from "@gloups/domain/rules/planned";
+import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -19,7 +20,7 @@ import { WeekPage } from "../../src/pages/week.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { sam } from "../sync/journal.ts";
-import { Cook, dal, done, part } from "./kitchen.ts";
+import { Cook, dal, done, part, spend } from "./kitchen.ts";
 import { holds, layer, makeKitchen, shows } from "./phone.ts";
 
 const asSam = Effect.provideService(CurrentPerson, { personId: sam });
@@ -160,6 +161,22 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
         )
       ).toStrictEqual([7, 6]);
       expect(asked).toMatchObject([{ _tag: "Week" }, { _tag: "Batch" }]);
+    })
+  );
+
+  it.effect("writes the meals of a mixed week whose boxes are refused", () =>
+    Effect.gen(function* () {
+      yield* spend(FREE_QUESTIONS_PER_WEEK - 1);
+      const { drawn, press, went } = yield* page;
+      yield* press("Mix, Boxes and fresh");
+      yield* press("tomorrow");
+      yield* press("6 boxes and 7 meals");
+      yield* shows(drawn, Locator.text("0 of 7"));
+      yield* shows(
+        drawn,
+        Locator.text(/^Your requests for the week are used/u)
+      );
+      expect(went).toStrictEqual([]);
     })
   );
 

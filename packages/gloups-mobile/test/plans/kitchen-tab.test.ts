@@ -2,9 +2,6 @@ import { expect, layer as suite } from "@effect/vitest";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
-import { GloupsApi } from "@gloups/domain/GloupsApi.api";
-import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
-import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
@@ -17,7 +14,7 @@ import { KitchenTab } from "../../src/pages/tabs/Kitchen.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { logged, monday, sam } from "../sync/journal.ts";
-import { Cook, dal, done, part } from "./kitchen.ts";
+import { Cook, dal, done, part, spend } from "./kitchen.ts";
 import { alerts, answer, layer, makeKitchen, shows } from "./phone.ts";
 
 const wednesday = "2026-12-23";
@@ -122,20 +119,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
   it.effect("says it when no request is left this week", () =>
     Effect.gen(function* () {
-      const api = yield* GloupsApi.Client;
-      yield* Effect.forEach(
-        Arr.range(1, FREE_QUESTIONS_PER_WEEK),
-        (n) =>
-          api.AskKitchen(
-            AskKitchen.make({
-              language: "en",
-              run: KitchenRunId.make(`${sam}.run-${n}`),
-              wish: { _tag: "Ideas", date: wednesday, mealType: "lunch" },
-            }),
-            { commandId: `run-${n}` }
-          ),
-        { concurrency: 1 }
-      );
+      yield* spend(FREE_QUESTIONS_PER_WEEK);
       const { drawn, play, press } = yield* tab;
       yield* press("Plan a meal for tomorrow");
       yield* press("See three ideas");

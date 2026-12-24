@@ -16,6 +16,7 @@ import type { BatchPlan, BatchRecipe } from "@gloups/domain/rules/batch";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
 import { Throttle } from "@gloups/domain/Throttle.middleware";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -222,3 +223,23 @@ export const confirmBatch = Effect.gen(function* () {
     dishes.shopping.length
   );
 });
+
+/** Asks as many questions as said, out of those of the week. */
+export const spend = (questions: number) =>
+  Effect.gen(function* () {
+    yield* setClock;
+    const api = yield* GloupsApi.Client;
+    yield* Effect.forEach(
+      Arr.range(1, questions),
+      (n) =>
+        api.AskKitchen(
+          AskKitchen.make({
+            language: "en",
+            run: KitchenRunId.make(`${sam}.spent-${n}`),
+            wish: { _tag: "Ideas", date: "2026-12-24", mealType: "lunch" },
+          }),
+          { commandId: `spent-${n}` }
+        ),
+      { concurrency: 1, discard: true }
+    );
+  });
