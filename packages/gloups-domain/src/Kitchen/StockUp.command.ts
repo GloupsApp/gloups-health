@@ -6,11 +6,12 @@ import { NotYours } from '../NotYours.rejection.ts';
 import { PersonId } from '../Person.id.ts';
 import { IsoDate } from '../rules/calendar.ts';
 import { Session } from '../Session.middleware.ts';
+import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
 import { Origin, PlannedFor, ShoppingItem } from './ShoppingItem.ts';
 
 export class ShoppingItemsAdded extends Domain.Event('ShoppingItemsAdded', { items: Schema.Array(ShoppingItem) }) {}
 
-/** Lines already waiting now go into the dishes of a cooking session too. */
+/** Lines already waiting are for a cooking session from now on, and no longer for the meal they were bought for. */
 export class ShoppingItemsJoined extends Domain.Event('ShoppingItemsJoined', {
   batchId: Schema.String,
   joined: Schema.Array(Schema.Struct({ itemId: Schema.String, usedFor: Schema.NullOr(Schema.String) })),
@@ -23,7 +24,8 @@ export const StockLine = Schema.Struct({
 
 /**
  * Buys what a planned meal or a cooking session needs, but for what is always
- * at home and what is already waiting: planned twice, it is bought once.
+ * at home and what is already waiting: planned twice, it is bought once. What
+ * was still to buy for another dish at that moment goes.
  */
 export class StockUp extends Domain.Command('StockUp', {
   middleware: [Session],
@@ -35,11 +37,11 @@ export class StockUp extends Domain.Command('StockUp', {
     /** The cooking session they are for: a line already waiting then says so. */
     batchId: Origin,
     /**
-     * The week they are for. What another meal of that week needs does not count
+     * The week they are for. What another planned meal needs then does not count
      * as waiting: two dinners with chicken need it twice.
      */
     weekId: Origin,
   },
-  events: [ShoppingItemsAdded, ShoppingItemsJoined],
+  events: [ShoppingItemsRemoved, ShoppingItemsAdded, ShoppingItemsJoined],
   rejects: [NotYours],
 }) {}

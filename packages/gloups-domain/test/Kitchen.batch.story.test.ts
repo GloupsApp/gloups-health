@@ -1,6 +1,7 @@
 import { Story } from '@alchemy.run/domain/Story';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
+import * as Effect from 'effect/Effect';
 
 import { QuestionReserved } from '../src/Account/QuestionReserved.event.ts';
 import { QuestionReturned } from '../src/Account/ReturnAllowance.command.ts';
@@ -9,7 +10,7 @@ import { Day } from '../src/Day/Day.aggregate.ts';
 import { type DayId, dayOf } from '../src/Day/Day.id.ts';
 import { PlanEaten } from '../src/Day/EatPlanned.command.ts';
 import { MealPlanned } from '../src/Day/PlanMeal.command.ts';
-import { PlanRemoved } from '../src/Day/RemovePlan.command.ts';
+import { PlanRemoved, RemovePlan } from '../src/Day/RemovePlan.command.ts';
 import { AskKitchen, KitchenAsked, KitchenRunStarted, RecipeNotFound } from '../src/Kitchen/AskKitchen.command.ts';
 import { BatchNotFound } from '../src/Kitchen/BatchNotFound.rejection.ts';
 import { BatchCalledOff, CallOffBatch } from '../src/Kitchen/CallOffBatch.command.ts';
@@ -359,6 +360,8 @@ describe('starting a week over', () => {
     },
   });
 
+  const over = BatchCalledOff.make({ batchId: 'b-1', dates: ['2026-12-22', '2026-12-23'] });
+
   it.effect('leaves nothing planned there, nothing to buy for it, and no session', () =>
     story(
       asSam,
@@ -374,13 +377,35 @@ describe('starting a week over', () => {
       ),
       Story.then(Day.ref(wednesday), PlanRemoved.make({ mealType: 'lunch' }), PlanRemoved.make({ mealType: 'dinner' })),
       Story.then(shopping, ShoppingItemsRemoved.make({ itemIds: [beans.id, chicken.id, 'i-2'] })),
-      Story.then(cooking, BatchCalledOff.make({ batchId: 'b-1', dates: [] })),
+      Story.then(cooking, over),
       Story.when(StartOver.make({ person: sam, days: week })),
       Story.then(Day.ref(tuesday)),
       Story.then(shopping),
       Story.then(cooking),
     ),
   );
+
+  it.effect('ends a session whose boxes were taken off by hand, some or all', () => {
+    const byHand = (day: DayId, mealType: 'lunch' | 'dinner') => Story.when(RemovePlan.make({ day, mealType }));
+    const ends = (...removed: ReturnType<typeof byHand>[]) =>
+      story(
+        asSam,
+        ...underWay,
+        ...removed,
+        Story.when(StartOver.make({ person: sam, days: week })),
+        ...Arr.map(week, (day) =>
+          Story.then(Day.ref(day), PlanRemoved.make({ mealType: 'lunch' }), PlanRemoved.make({ mealType: 'dinner' })),
+        ),
+        Story.then(shopping, ShoppingItemsRemoved.make({ itemIds: [beans.id, chicken.id] })),
+        Story.then(cooking, over),
+        Story.state(cooking, ({ current }) => expect(current).toBeNull()),
+      );
+    const one = byHand(wednesday, 'lunch');
+    return Effect.andThen(
+      ends(one),
+      ends(one, byHand(wednesday, 'dinner'), byHand(tuesday, 'lunch'), byHand(tuesday, 'dinner')),
+    );
+  });
 
   it.effect('keeps what was eaten, and a session with a box elsewhere', () =>
     story(
@@ -394,6 +419,8 @@ describe('starting a week over', () => {
       Story.when(StartOver.make({ person: sam, days: [wednesday] })),
       Story.then(Day.ref(wednesday), PlanRemoved.make({ mealType: 'lunch' }), PlanRemoved.make({ mealType: 'dinner' })),
       // One of its boxes was eaten: it was cooked.
+      Story.then(cooking),
+      Story.when(StartOver.make({ person: sam, days: week })),
       Story.then(cooking),
     ),
   );

@@ -1,5 +1,4 @@
 import * as Domain from '@alchemy.run/domain';
-import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 
 import { isPersonId, mustOwn } from '../owned.ts';
@@ -10,6 +9,7 @@ import { BatchNotFound } from './BatchNotFound.rejection.ts';
 import { BatchCalledOff, CallOffBatch } from './CallOffBatch.command.ts';
 import { BatchConfirmed, ConfirmBatch } from './ConfirmBatch.command.ts';
 import { CookingState, foldCooking, nothingCooking } from './Cooking.state.ts';
+import { datesOf } from './CookingSession.ts';
 import { BatchDrafted, DraftBatch } from './DraftBatch.command.ts';
 import { RedraftDish } from './RedraftDish.command.ts';
 
@@ -47,7 +47,7 @@ export class Cooking extends Domain.Aggregate('Cooking', {
       yield* mustOwn(person, isPersonId);
       if (draft !== null && draft.id === batchId) return [BatchCalledOff.make({ batchId, dates: [] })];
       if (current === null || current.id !== batchId) return yield* BatchNotFound.make();
-      return [BatchCalledOff.make({ batchId, dates: Arr.dedupe(Arr.map(current.boxes, (box) => box.date)) })];
+      return [BatchCalledOff.make({ batchId, dates: datesOf(current) })];
     }),
   },
   evolve: foldCooking,

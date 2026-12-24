@@ -1,6 +1,7 @@
 import * as Domain from '@alchemy.run/domain';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
+import * as Option from 'effect/Option';
 
 import { Day } from '../Day/Day.aggregate.ts';
 import { dateOf, type DayId, isDayId } from '../Day/Day.id.ts';
@@ -10,6 +11,7 @@ import type { PersonId } from '../Person.id.ts';
 import { BatchCalledOff } from './CallOffBatch.command.ts';
 import { Cooking } from './Cooking.aggregate.ts';
 import { ShoppingItemsRemoved } from './RemoveShoppingItem.command.ts';
+import { datesOf } from './CookingSession.ts';
 import type { ShoppingItem } from './ShoppingItem.ts';
 import { ShoppingList } from './ShoppingList.aggregate.ts';
 import { StartOver } from './StartOver.command.ts';
@@ -33,23 +35,32 @@ export class StartingOver extends Domain.Decision(StartOver, {
         doneMealId === null ? [{ day, date: dateOf(day.id), mealType, batchId }] : [],
       ),
     );
-    const isLeft = (slot: { readonly date: string; readonly mealType: string }) =>
-      Arr.some(left, (plan) => plan.date === slot.date && plan.mealType === slot.mealType);
-    const isForThem = ({ batchId, plannedFor }: ShoppingItem) =>
-      (plannedFor !== null && isLeft(plannedFor)) ||
-      (batchId !== null && Arr.some(left, (plan) => plan.batchId === batchId));
-    const unbought = Arr.filter(shopping.state.items, (item) => !item.checked && isForThem(item));
-
     const { current } = cooking.state;
-    const isOver =
-      current !== null && Arr.some(left, (plan) => plan.batchId === current.id) && Arr.every(current.boxes, isLeft);
+    // A box may still be on a day nobody asked about. On one of these, only what was eaten stays.
+    const isThere = ({ date }: { readonly date: string }) => {
+      const day = Option.getOrNull(Arr.findFirst(days, (one) => dateOf(one.id) === date));
+      return (
+        day === null || Arr.some(day.state.plans, (plan) => plan.batchId === current?.id && plan.doneMealId !== null)
+      );
+    };
+    const over = current === null || Arr.some(current.boxes, isThere) ? null : current;
+
+    const isForThem = ({ batchId, plannedFor }: ShoppingItem) =>
+      Arr.some(
+        left,
+        (plan) =>
+          (plan.date === plannedFor?.date && plan.mealType === plannedFor.mealType) ||
+          (batchId !== null && plan.batchId === batchId),
+      ) ||
+      (over !== null && batchId === over.id);
+    const unbought = Arr.filter(shopping.state.items, (item) => !item.checked && isForThem(item));
     return [
       ...Arr.map(left, ({ day, mealType }) => day.record(PlanRemoved.make({ mealType }))),
       ...(unbought.length === 0
         ? []
         : [shopping.record(ShoppingItemsRemoved.make({ itemIds: Arr.map(unbought, (item) => item.id) }))]),
-      // Its boxes have just left the days, so there is none to look for.
-      ...(isOver ? [cooking.record(BatchCalledOff.make({ batchId: current.id, dates: [] }))] : []),
+      // Said yes to a moment ago, its boxes may still be on their way to these days.
+      ...(over === null ? [] : [cooking.record(BatchCalledOff.make({ batchId: over.id, dates: datesOf(over) }))]),
     ];
   }),
 }) {}

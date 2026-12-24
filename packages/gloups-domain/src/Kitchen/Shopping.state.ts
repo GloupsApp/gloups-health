@@ -27,7 +27,8 @@ export const foldShopping = {
     ...list,
     items: Arr.map(list.items, (item) =>
       Arr.reduce(joined, item, (line, one) =>
-        one.itemId === line.id ? { ...line, batchId, usedFor: one.usedFor } : line,
+        // The session needs it now, whatever becomes of the meal it was first bought for.
+        one.itemId === line.id ? { ...line, batchId, usedFor: one.usedFor, plannedFor: null } : line,
       ),
     ),
   }),

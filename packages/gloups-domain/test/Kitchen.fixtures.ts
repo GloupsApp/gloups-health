@@ -46,7 +46,8 @@ export class KitchenModel extends Domain.Model('Kitchen', {
   policies: [DroppingLines, PlacingBoxes, WritingKitchen, ReturningQuestion],
 }) {}
 
-export const handlers = Layer.mergeAll(
+/** All it needs but `WritingKitchen`, whose deadline a test chooses. */
+export const besides = Layer.mergeAll(
   DaySheetLive,
   MonthBookLive,
   WeekPlanLive,
@@ -56,9 +57,9 @@ export const handlers = Layer.mergeAll(
   KitchenRunSheetLive,
   DroppingLinesLive,
   PlacingBoxesLive,
-  WritingKitchenLive,
   ReturningQuestionLive,
 );
+export const handlers = Layer.merge(besides, WritingKitchenLive);
 
 /** Someone who writes nothing they were not told to. */
 export const writer = (says: Partial<PlanWriter['Service']> = {}) =>

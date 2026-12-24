@@ -7,6 +7,7 @@ import { MealPlanned, PlanMeal } from '../src/Day/PlanMeal.command.ts';
 import { AddShoppingItem } from '../src/Kitchen/AddShoppingItem.command.ts';
 import { CheckShoppingItem, ShoppingItemChecked } from '../src/Kitchen/CheckShoppingItem.command.ts';
 import { ClearShopping } from '../src/Kitchen/ClearShopping.command.ts';
+import { DropLines } from '../src/Kitchen/DropLines.command.ts';
 import { fittedLines, fittedPlan } from '../src/Kitchen/fitted.ts';
 import { RemoveShoppingItem, ShoppingItemsRemoved } from '../src/Kitchen/RemoveShoppingItem.command.ts';
 import { PantrySet, SetPantry } from '../src/Kitchen/SetPantry.command.ts';
@@ -108,7 +109,13 @@ describe('the shopping list', () => {
   it.effect('says of a line already waiting that a cooking session needs it too', () =>
     story(
       asSam,
-      Story.given(shopping, added(item({ id: 'i-1', name: 'Cod' }), item({ id: 'i-2', name: 'Lemon', checked: true }))),
+      Story.given(
+        shopping,
+        added(
+          item({ id: 'i-1', name: 'Cod', plannedFor: dinner }),
+          item({ id: 'i-2', name: 'Lemon', checked: true }),
+        ),
+      ),
       Story.when(
         StockUp.make({
           ...cod,
@@ -129,6 +136,9 @@ describe('the shopping list', () => {
       Story.view(ShoppingSheet, shopping, (sheet) => {
         expect(sheet.items[0]).toEqual(item({ id: 'i-1', name: 'Cod', usedFor: 'Fish pie', batchId: 'b-1' }));
       }),
+      // The session still needs it once another dish is planned there.
+      Story.when(DropLines.make({ person: sam, plannedFor: { ...dinner, title: 'Soup' } })),
+      Story.then(shopping),
     ),
   );
 
@@ -170,6 +180,66 @@ describe('the shopping list', () => {
       Story.rejected(ShoppingItemNotFound.make()),
     ),
   );
+
+  it.effect('buys for the dish that takes the place of another what they both need', () => {
+    const rice = { ...cod, lines: [line('Rice'), line('Cod')], plannedFor: { ...dinner, title: 'Cod rice' } };
+    const [before, after] = [rice.plannedFor, { ...dinner, title: 'Salmon rice' }];
+    const salmon = { ...rice, lines: [line('rice'), line('Salmon')], plannedFor: after };
+    return story(
+      asSam,
+      Story.when(StockUp.make(rice), { commandId: 'c-1' }),
+      Story.then(
+        shopping,
+        added(
+          item({ id: 'c-1.0', name: 'Rice', plannedFor: before }),
+          item({ id: 'c-1.1', name: 'Cod', plannedFor: before }),
+        ),
+      ),
+      Story.when(CheckShoppingItem.make({ person: sam, itemId: 'c-1.1', checked: true })),
+      Story.then(shopping, ShoppingItemChecked.make({ itemId: 'c-1.1', checked: true })),
+      // `DroppingLines` has not come by yet: the rice of the dish before is still there.
+      Story.when(StockUp.make(salmon), { commandId: 'c-2' }),
+      Story.then(
+        shopping,
+        ShoppingItemsRemoved.make({ itemIds: ['c-1.0'] }),
+        added(
+          item({ id: 'c-2.0', name: 'rice', plannedFor: after }),
+          item({ id: 'c-2.1', name: 'Salmon', plannedFor: after }),
+        ),
+      ),
+      // It comes late, and finds nothing to take off.
+      Story.when(DropLines.make({ person: sam, plannedFor: after })),
+      Story.then(shopping),
+      lists('Cod', 'rice', 'Salmon'),
+    );
+  });
+
+  it.effect('buys for a second week on the same moments what the first one needs too', () => {
+    const slots = [{ ...dinner, mealType: 'lunch' }, dinner] as const;
+    const bought = (weekId: string, title: string) =>
+      Arr.map(slots, (slot) =>
+        added(item({ id: `${weekId}-${slot.mealType}.0`, name: 'Rice', plannedFor: { ...slot, title }, weekId })),
+      );
+    const week = (weekId: string, title: string) =>
+      Arr.map(slots, (slot) =>
+        Story.when(StockUp.make({ ...cod, lines: [line('Rice')], plannedFor: { ...slot, title }, weekId }), {
+          commandId: `${weekId}-${slot.mealType}`,
+        }),
+      );
+    return story(
+      asSam,
+      ...week('w-1', 'Cod'),
+      Story.then(shopping, ...bought('w-1', 'Cod')),
+      ...week('w-2', 'Salmon'),
+      Story.then(
+        shopping,
+        ...Arr.flatMap(bought('w-2', 'Salmon'), (lines, at) => [
+          ShoppingItemsRemoved.make({ itemIds: [`w-1-${slots[at]?.mealType}.0`] }),
+          lines,
+        ]),
+      ),
+    );
+  });
 
   it.effect('drops what was still to buy for a dish once another takes its place', () => {
     const plan = (title: string) => fittedPlan(planOf({ title, totalKcal: 500 }));

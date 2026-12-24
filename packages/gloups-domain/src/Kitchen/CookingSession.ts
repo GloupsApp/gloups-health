@@ -1,3 +1,4 @@
+import * as Arr from 'effect/Array';
 import * as Schema from 'effect/Schema';
 
 import { Instant } from '../rules/calendar.ts';
@@ -72,6 +73,11 @@ export const CookingSession = Schema.Struct({
   ),
 });
 export type CookingSession = typeof CookingSession.Type;
+
+/** The days its boxes are for, each once. */
+export function datesOf({ boxes }: Pick<CookingSession, 'boxes'>): string[] {
+  return Arr.dedupe(Arr.map(boxes, (box) => box.date));
+}
 
 /** A session nobody said yes to yet. */
 export const DraftSession = Schema.Struct({ ...CookingSession.fields, draftedAt: Instant });

@@ -1,6 +1,7 @@
 import * as Domain from '@alchemy.run/domain';
 import * as Arr from 'effect/Array';
 import * as DateTime from 'effect/DateTime';
+import type * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
 import * as Schedule from 'effect/Schedule';
@@ -120,7 +121,8 @@ const mealPart = ({ date, mealType }: Slot, meal: WeekMeal): MealPart => {
   return { _tag: 'Meal', date, plan: { ...fittedPlan(plan), mealType, doneMealId: null } };
 };
 
-export const WritingKitchenLive = WritingKitchen.toLayer(
+/** The policy, and how long after the question a run is over, whatever became of its answer. */
+export const writingKitchen = (deadline: Duration.Input) => WritingKitchen.toLayer(
   Effect.gen(function* () {
     const runs = yield* KitchenRun;
     const cookings = yield* Cooking;
@@ -291,7 +293,9 @@ export const WritingKitchenLive = WritingKitchen.toLayer(
     return Effect.fn(function* ({ envelope, event: { language, wish }, source: { id: run } }) {
       const found = yield* runs.get(run);
       if (found.status !== 'writing') return;
-      yield* runs.schedule(ExpireRun.make({ run }), { after: '5 minutes', commandId: `${run}:deadline` });
+      // Counted from the question: an attempt after the first does not put it off.
+      const deadlineAt = DateTime.addDuration(envelope.at, deadline);
+      yield* runs.schedule(ExpireRun.make({ run }), { at: deadlineAt, commandId: `${run}:deadline` });
 
       const person = personOf(run);
       const attempt = found.attempt + 1;
@@ -334,3 +338,5 @@ export const WritingKitchenLive = WritingKitchen.toLayer(
     }, Effect.orDie);
   }),
 );
+
+export const WritingKitchenLive = writingKitchen('5 minutes');
