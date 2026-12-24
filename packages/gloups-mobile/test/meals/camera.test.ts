@@ -43,7 +43,7 @@ afterEach(() => {
 /** An iPhone whose camera answers this, and what its permission is. */
 const allow = (
   permission: { granted: boolean; canAskAgain: boolean },
-  afterAsking = permission
+  ask = () => Promise.resolve(permission)
 ) => {
   vi.stubGlobal("expo", {
     modules: {
@@ -60,7 +60,7 @@ const allow = (
       },
       ExpoCamera: {
         getCameraPermissionsAsync: () => Promise.resolve(permission),
-        requestCameraPermissionsAsync: () => Promise.resolve(afterAsking),
+        requestCameraPermissionsAsync: ask,
       },
     },
   });
@@ -428,16 +428,60 @@ it.effect("the send key of the keyboard sends what was written", () =>
   )
 );
 
-it.effect("asks for the camera in our words, and shows it once allowed", () =>
+it.effect(
+  "a first visit has the system ask at once, with no word of ours",
+  () =>
+    onPhone(() =>
+      Effect.gen(function* () {
+        const answer = yield* Deferred.make<typeof granted>();
+        const context = yield* Effect.context<never>();
+        const run = Effect.runPromiseWith(context);
+        let asked = 0;
+        allow({ canAskAgain: true, granted: false }, () => {
+          asked += 1;
+
+          return answer.pipe(Deferred.await, run);
+        });
+        const { play, shows } = yield* page();
+        yield* shows(Locator.tag("activityIndicator"));
+        yield* TestHost.settle;
+        expect(asked).toBe(1);
+        yield* play.expect(Locator.tag("text")).toBeAbsent();
+        // The view of an iPhone does not start when it is allowed afterwards.
+        yield* play.expect(camera).toBeAbsent();
+
+        yield* Deferred.succeed(answer, granted);
+        yield* shows(camera);
+        expect(asked).toBe(1);
+      })
+    )
+);
+
+it.effect("refused once on Android, it asks again from a press alone", () =>
   onPhone(() =>
     Effect.gen(function* () {
-      allow({ canAskAgain: true, granted: false }, granted);
-      const { play, shows } = yield* page();
-      yield* shows(text("Gloups needs the camera"));
-      // The view of an iPhone does not start when it is allowed afterwards.
-      yield* play.expect(camera).toBeAbsent();
-      yield* play.fire(labelled("Allow"), "press", touch);
+      let asked = 0;
+      let answer = { canAskAgain: true, granted: false };
+      allow({ canAskAgain: true, granted: false }, () => {
+        asked += 1;
+
+        return Promise.resolve(answer);
+      });
+      const device = yield* TestDevice.TestDevice;
+      const { press, shows } = yield* page();
+      yield* shows(text("The camera is off for Gloups"));
+
+      // The system's question brings the app back to the front.
+      device.setAppState("background");
+      yield* TestHost.settle;
+      device.setAppState("active");
+      yield* TestHost.settle;
+      expect(asked).toBe(1);
+
+      answer = granted;
+      yield* press("Continue");
       yield* shows(camera);
+      expect(asked).toBe(2);
     })
   )
 );

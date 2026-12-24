@@ -72,13 +72,17 @@ export const logging = {
     habits: "Usuals",
     hideHabits: "Hide your favorites and usuals",
     noHabits: "Meals you log often show up here, to log again in one tap.",
-    permissionBody:
-      "That’s the whole idea: you snap your plate, we handle the rest. You can also write your meal.",
-    permissionTitle: "Gloups needs the camera",
     pickPhoto: "Pick a photo",
     shoot: "Take the photo",
     showHabits: "Show your favorites and usuals",
     writeInstead: "Write instead",
+  },
+  cameraOff: {
+    barcode:
+      "Gloups needs it to read the barcode, and records nothing. You can also type the code.",
+    photo:
+      "Gloups needs it to take a photo of your meal. You can also describe the meal in words.",
+    title: "The camera is off for Gloups",
   },
   correctionSheet: {
     footer: "Your corrections sharpen the next estimates.",
@@ -395,7 +399,6 @@ export const logging = {
   scanner: {
     addToList: "Add to the list",
     added: "Added to your list",
-    allow: "Allow",
     backToCamera: "Back to the camera",
     barcode: "Barcode",
     check: "Check off",
@@ -413,8 +416,6 @@ export const logging = {
     onList: "On your list: {{name}}",
     page: "Product page",
     pageLabel: "See the product page",
-    permissionBody: "To read the barcode, nothing else. Nothing is recorded.",
-    permissionTitle: "Gloups needs the camera",
     products_one: "{{count}} product",
     products_other: "{{count}} products",
     search: "Search",

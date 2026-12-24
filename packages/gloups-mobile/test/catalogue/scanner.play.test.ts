@@ -112,7 +112,7 @@ layer(aislePhone, { buildPerTest: true })("the scanner", (it) => {
   it.effect("takes a code typed by hand, digits alone", () =>
     Effect.gen(function* () {
       const { camera: allowed, open } = yield* makeAisle();
-      allowed.granted = false;
+      Object.assign(allowed, { answer: false, granted: false });
       const { play } = yield* open(scanner);
       yield* soon(play.expect(labelled("Type the code")).toExist());
       yield* press(play)("Type the code");
@@ -138,15 +138,27 @@ layer(aislePhone, { buildPerTest: true })("the scanner", (it) => {
 });
 
 layer(aislePhone, { buildPerTest: true })("a camera not allowed", (it) => {
-  it.effect("is asked for in our words first, then by the system", () =>
+  it.effect("is asked for by the system at once, and shows once allowed", () =>
     Effect.gen(function* () {
       const { camera: allowed, open } = yield* makeAisle();
-      allowed.granted = false;
+      Object.assign(allowed, { answer: true, granted: false });
       const { play } = yield* open(scanner);
-      yield* soon(play.expect(words("Gloups needs the camera")).toExist());
-      yield* play.expect(camera).toBeAbsent();
+      yield* soon(play.expect(camera).toExist());
+      expect(allowed.asked).toBe(1);
+    })
+  );
 
-      yield* press(play)("Allow");
+  it.effect("is asked for again from a press, where the system still can", () =>
+    Effect.gen(function* () {
+      const { camera: allowed, open } = yield* makeAisle();
+      Object.assign(allowed, { answer: false, granted: false });
+      const { play } = yield* open(scanner);
+      yield* soon(play.expect(words("The camera is off for Gloups")).toExist());
+      yield* play.expect(camera).toBeAbsent();
+      expect(allowed.asked).toBe(1);
+
+      allowed.answer = true;
+      yield* press(play)("Continue");
       yield* soon(play.expect(camera).toExist());
     })
   );

@@ -21,6 +21,12 @@ import {
   ScanSession,
   ScanSessionMessage,
 } from "#ambient/components/ScanSession";
+import {
+  AskForCamera,
+  CameraOff,
+  CameraPermission,
+  ReadCamera,
+} from "#cards/CameraOff";
 import { Feel, LookUp, TakeOffList } from "#catalogue/commands";
 import { RoundButton } from "#catalogue/components/RoundButton";
 import { TypeCode } from "#catalogue/components/TypeCode";
@@ -32,33 +38,22 @@ import {
 } from "#catalogue/components/Viewfinder";
 import { matchingItem } from "#catalogue/shopping-match";
 import { t } from "#i18n/index";
-import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
-import { Heading, Text } from "#kit/Text";
-import { type Look, theme } from "#kit/theme";
-import {
-  BarcodeCamera,
-  permission,
-  requestPermission,
-} from "#native/PlateCamera";
+import { Text } from "#kit/Text";
+import { theme } from "#kit/theme";
+import { BarcodeCamera } from "#native/PlateCamera";
 import { SignedIn } from "#session/components/SignedIn";
 
 import { AppRoute } from "../routes.ts";
 import { Unavailable } from "./Unavailable.ts";
 
-const Allowed = Schema.Struct({
-  granted: Schema.Boolean,
-  /** Once false, only the system's settings can allow the camera. */
-  canAskAgain: Schema.Boolean,
-});
-
 const Message = UiSchema.TaggedEnum({
   /** What the phone says of the camera, asked or not. */
-  Allowed: { allowed: Allowed },
+  Allowed: { allowed: CameraPermission },
   CameBack: {},
-  PressedAllow: {},
+  PressedAsk: {},
   PressedClose: {},
   PressedCompare: {},
   PressedNames: {},
@@ -78,21 +73,9 @@ const Message = UiSchema.TaggedEnum({
   Hushed: {},
 });
 
-const refused = { canAskAgain: false, granted: false };
+const told = (allowed: CameraPermission) => Message.Allowed({ allowed });
 
-const ReadPermission = Command.make("Scanner.readPermission", {}, () =>
-  permission.pipe(
-    Effect.orElseSucceed(() => refused),
-    Effect.map((allowed) => Message.Allowed({ allowed }))
-  )
-);
-
-const AskPermission = Command.make("Scanner.askPermission", {}, () =>
-  requestPermission.pipe(
-    Effect.orElseSucceed(() => refused),
-    Effect.map((allowed) => Message.Allowed({ allowed }))
-  )
-);
+const ask = AskForCamera.make({}).pipe(Command.map(told));
 
 /**
  * A barcode read again within this time is the same jar still in frame. One
@@ -109,73 +92,6 @@ const Hush = Command.make("Scanner.hush", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("2500 millis"), Message.Hushed())
 );
 
-/** Said once the system no longer asks, or before it does. */
-const Permission = <Msg>(
-  h: Look<Msg>,
-  {
-    canAskAgain,
-    onAllow,
-    onClose,
-    onSettings,
-    onType,
-  }: {
-    readonly canAskAgain: boolean;
-    readonly onAllow: Msg;
-    readonly onClose: Msg;
-    readonly onSettings: Msg;
-    readonly onType: Msg;
-  }
-) => {
-  const { insets, language, scheme } = h.reads.app;
-  const { color, space } = theme(scheme);
-
-  return h.view
-    .style({
-      backgroundColor: color.background,
-      flex: 1,
-      gap: space.md,
-      paddingHorizontal: space.screen,
-      paddingTop: insets.top + 72,
-    })
-    .children(
-      h.view
-        .style({
-          left: space.lg,
-          position: "absolute",
-          top: insets.top + space.sm,
-        })
-        .children(
-          RoundButton(h, {
-            icon: "close",
-            id: "close",
-            label: t(language, "common.close"),
-            onPress: onClose,
-          })
-        ),
-      Icon({ color: color.accentText, name: "camera", size: 40 }),
-      Heading(h, "title").children(
-        t(language, "logging.scanner.permissionTitle")
-      ),
-      Text(h, "body", "inkSecondary")
-        .style({ marginBottom: space.sm })
-        .children(t(language, "logging.scanner.permissionBody")),
-      Button(h, {
-        id: "allow",
-        label: t(
-          language,
-          canAskAgain ? "logging.scanner.allow" : "common.openSettings"
-        ),
-        onPress: canAskAgain ? onAllow : onSettings,
-      }),
-      Button(h, {
-        id: "type",
-        label: t(language, "logging.scanner.typeCode"),
-        onPress: onType,
-        variant: "ghost",
-      })
-    );
-};
-
 /**
  * A camera for barcodes alone. Reading labels in a shop is a different errand
  * from logging a meal, so it has no shutter to press by mistake. A code read
@@ -191,7 +107,7 @@ export const ScannerPage = Native.component({
   }),
   model: Schema.Struct({
     /** Null until the phone has said. */
-    allowed: Schema.NullOr(Allowed),
+    allowed: Schema.NullOr(CameraPermission),
     looking: Schema.Array(Schema.String),
     note: Schema.NullOr(Schema.String),
     recent: Schema.Array(Schema.String),
@@ -219,7 +135,7 @@ export const ScannerPage = Native.component({
       recent: [],
       taking: false,
       typing: false,
-    }).run(ReadPermission.make({})),
+    }).run(ask),
   update: ($, message) => {
     const { language } = $.reads.app;
     const say = (note: string) =>
@@ -228,7 +144,7 @@ export const ScannerPage = Native.component({
     return Message.match(message, {
       Allowed: ({ allowed }) => $.evolve({ allowed: () => allowed }),
       // The settings are left for the app, with another answer maybe.
-      CameBack: () => $.run(ReadPermission.make({})),
+      CameBack: () => $.run(ReadCamera.make({}).pipe(Command.map(told))),
       Forgot: ({ barcode }) =>
         $.evolve({ recent: Arr.filter((one) => one !== barcode) }),
       Found: ({ barcode, product }) =>
@@ -250,7 +166,7 @@ export const ScannerPage = Native.component({
         say(t(language, "logging.scanner.failed"))
           .evolve({ taking: false })
           .run(Feel.make({ how: "warning" }).pipe(Command.asNoop)),
-      PressedAllow: () => $.run(AskPermission.make({})),
+      PressedAsk: () => $.run(ask),
       PressedClose: () => $.run(Router.Back.make({}).pipe(Command.asNoop)),
       PressedCompare: () => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
       PressedNames: () => $.run(AppRoute.Products.push().pipe(Command.asNoop)),
@@ -331,12 +247,14 @@ export const ScannerPage = Native.component({
     }
 
     if (allowed !== null && !allowed.granted) {
-      return Permission(h, {
+      return CameraOff(h, {
         canAskAgain: allowed.canAskAgain,
-        onAllow: Message.PressedAllow(),
+        onAsk: Message.PressedAsk(),
         onClose: Message.PressedClose(),
         onSettings: Message.PressedSettings(),
-        onType: Message.PressedType(),
+        onWithout: Message.PressedType(),
+        why: t(language, "logging.cameraOff.barcode"),
+        without: t(language, "logging.scanner.typeCode"),
       });
     }
 

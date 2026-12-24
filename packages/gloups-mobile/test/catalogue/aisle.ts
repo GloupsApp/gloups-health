@@ -234,6 +234,8 @@ const Screens = Native.component({
 
 /** What the person allows, and what the phone then answers. */
 export interface Camera {
+  /** How often the system asked. */
+  asked: number;
   granted: boolean;
   canAskAgain: boolean;
   /** What a question changes it to. */
@@ -243,6 +245,7 @@ export interface Camera {
 const cameraModule = (camera: Camera) => ({
   getCameraPermissionsAsync: () => Promise.resolve({ ...camera }),
   requestCameraPermissionsAsync: () => {
+    camera.asked += 1;
     camera.granted = camera.answer;
 
     return Promise.resolve({ ...camera });
@@ -253,7 +256,12 @@ const cameraModule = (camera: Camera) => ({
 export const makeAisle = Effect.fnUntraced(function* (
   around: Partial<Surroundings> = {}
 ) {
-  const camera: Camera = { answer: true, canAskAgain: true, granted: true };
+  const camera: Camera = {
+    answer: true,
+    asked: 0,
+    canAskAgain: true,
+    granted: true,
+  };
   vi.stubGlobal("expo", { modules: { ExpoCamera: cameraModule(camera) } });
   yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
   yield* TestClock.setTime(now);

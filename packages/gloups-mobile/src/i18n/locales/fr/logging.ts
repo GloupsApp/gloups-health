@@ -75,13 +75,17 @@ export const logging: Messages<typeof en> = {
     hideHabits: "Masquer tes favoris et habituels",
     noHabits:
       "Les repas que tu notes souvent arrivent ici, pour les reprendre en un geste.",
-    permissionBody:
-      "C'est tout le principe\u00A0: tu photographies ton assiette, on s'occupe du reste. Tu peux aussi écrire ton repas.",
-    permissionTitle: "Gloups a besoin de l'appareil photo",
     pickPhoto: "Choisir une photo",
     shoot: "Prendre la photo",
     showHabits: "Voir tes favoris et habituels",
     writeInstead: "Écrire plutôt",
+  },
+  cameraOff: {
+    barcode:
+      "Gloups en a besoin pour lire le code-barres, et n'enregistre rien. Tu peux aussi taper le code.",
+    photo:
+      "Gloups en a besoin pour photographier ton repas. Tu peux aussi le décrire.",
+    title: "L'appareil photo est coupé pour Gloups",
   },
   correctionSheet: {
     footer: "Tes corrections affinent les estimations suivantes.",
@@ -402,7 +406,6 @@ export const logging: Messages<typeof en> = {
   scanner: {
     addToList: "Ajouter à la liste",
     added: "Ajouté à ta liste",
-    allow: "Autoriser",
     backToCamera: "Revenir à la caméra",
     barcode: "Code-barres",
     check: "Cocher",
@@ -420,9 +423,6 @@ export const logging: Messages<typeof en> = {
     onList: "Sur ta liste\u00A0: {{name}}",
     page: "La fiche",
     pageLabel: "Voir la fiche",
-    permissionBody:
-      "Pour lire le code-barres, rien d'autre. Rien n'est enregistré.",
-    permissionTitle: "Gloups a besoin de la caméra",
     // French counts 0 as one, as the screen always did.
     products_one: "{{count}} produit",
     products_other: "{{count}} produits",
