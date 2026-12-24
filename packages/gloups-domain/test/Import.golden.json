@@ -1,0 +1,3892 @@
+{
+  "columns": {
+    "account": [
+      "id",
+      "userId",
+      "providerId",
+      "accountId",
+      "password",
+      "accessToken",
+      "refreshToken",
+      "idToken",
+      "accessTokenExpiresAt",
+      "refreshTokenExpiresAt",
+      "scope",
+      "createdAt",
+      "updatedAt"
+    ],
+    "activityDay": [
+      "userId",
+      "date",
+      "activeKcal",
+      "steps",
+      "source"
+    ],
+    "additive": [
+      "code",
+      "name",
+      "risk",
+      "adi",
+      "sourceUrl",
+      "fetchedAt"
+    ],
+    "aiSpend": [
+      "id",
+      "userId",
+      "purpose",
+      "model",
+      "costUsd",
+      "inputTokens",
+      "outputTokens",
+      "cachedTokens",
+      "durationMs",
+      "createdAt"
+    ],
+    "analysisCache": [
+      "hash",
+      "result",
+      "model",
+      "hits",
+      "createdAt"
+    ],
+    "batchCook": [
+      "id",
+      "userId",
+      "cookDate",
+      "minutes",
+      "plan",
+      "boxes",
+      "confirmed",
+      "createdAt",
+      "people",
+      "slots",
+      "inBox"
+    ],
+    "budgetAdjustment": [
+      "id",
+      "userId",
+      "createdAt",
+      "deltaKcal",
+      "budgetKcal",
+      "observedKgPerWeek",
+      "askedKgPerWeek",
+      "daysLogged",
+      "weighIns",
+      "acknowledgedAt",
+      "undoneAt",
+      "hungryDays",
+      "verdict"
+    ],
+    "catalogEntry": [
+      "barcode",
+      "name",
+      "brand",
+      "kcal",
+      "protein",
+      "carb",
+      "fat",
+      "fiber",
+      "sugars",
+      "satFat",
+      "salt",
+      "grade",
+      "nova",
+      "additives",
+      "allergens",
+      "organic",
+      "servingG",
+      "packageG",
+      "imageUrl",
+      "scans",
+      "canonicalId"
+    ],
+    "coachLever": [
+      "id",
+      "userId",
+      "weekOf",
+      "title",
+      "kind",
+      "target",
+      "createdAt"
+    ],
+    "coachMessage": [
+      "id",
+      "sequence",
+      "userId",
+      "role",
+      "content",
+      "createdAt",
+      "meals",
+      "plate"
+    ],
+    "correction": [
+      "id",
+      "userId",
+      "mealId",
+      "text",
+      "createdAt"
+    ],
+    "fastedMoment": [
+      "id",
+      "userId",
+      "date",
+      "mealType",
+      "createdAt"
+    ],
+    "favorite": [
+      "id",
+      "userId",
+      "kind",
+      "title",
+      "items",
+      "totalKcal",
+      "sourceMealId",
+      "sourceItemId",
+      "uses",
+      "createdAt"
+    ],
+    "hungerDay": [
+      "id",
+      "userId",
+      "date",
+      "level",
+      "createdAt"
+    ],
+    "meal": [
+      "id",
+      "userId",
+      "eatenAt",
+      "mealType",
+      "source",
+      "status",
+      "title",
+      "totalKcal",
+      "kcalLow",
+      "kcalHigh",
+      "proteinG",
+      "carbG",
+      "fatG",
+      "createdAt",
+      "fiberG",
+      "alcoholG",
+      "model",
+      "scale",
+      "scaleFactor",
+      "eatenShare",
+      "requestId"
+    ],
+    "mealItem": [
+      "id",
+      "mealId",
+      "name",
+      "quantity",
+      "unit",
+      "kcal",
+      "proteinG",
+      "carbG",
+      "fatG",
+      "confidence",
+      "position",
+      "fiberG",
+      "alternatives",
+      "alcoholG",
+      "grams",
+      "hidden",
+      "photoId"
+    ],
+    "mealPhoto": [
+      "id",
+      "mealId",
+      "key",
+      "takenAt",
+      "position"
+    ],
+    "oauthAccessToken": [
+      "id",
+      "token",
+      "clientId",
+      "sessionId",
+      "userId",
+      "referenceId",
+      "authorizationCodeId",
+      "resources",
+      "requestedUserInfoClaims",
+      "refreshId",
+      "scopes",
+      "expiresAt",
+      "revoked",
+      "confirmation",
+      "createdAt"
+    ],
+    "oauthClient": [
+      "id",
+      "clientId",
+      "clientSecret",
+      "clientDiscoveryId",
+      "disabled",
+      "skipConsent",
+      "enableEndSession",
+      "subjectType",
+      "scopes",
+      "clientCredentialsScopes",
+      "userId",
+      "name",
+      "uri",
+      "icon",
+      "contacts",
+      "tos",
+      "policy",
+      "softwareId",
+      "softwareVersion",
+      "softwareStatement",
+      "redirectUris",
+      "postLogoutRedirectUris",
+      "backchannelLogoutUri",
+      "backchannelLogoutSessionRequired",
+      "tokenEndpointAuthMethod",
+      "applicationType",
+      "jwks",
+      "jwksUri",
+      "grantTypes",
+      "responseTypes",
+      "requirePKCE",
+      "dpopBoundAccessTokens",
+      "referenceId",
+      "metadata",
+      "createdAt",
+      "updatedAt"
+    ],
+    "oauthClientAssertion": [
+      "id",
+      "expiresAt"
+    ],
+    "oauthClientResource": [
+      "id",
+      "clientId",
+      "resourceId",
+      "metadata",
+      "createdAt"
+    ],
+    "oauthConsent": [
+      "id",
+      "clientId",
+      "userId",
+      "referenceId",
+      "resources",
+      "requestedUserInfoClaims",
+      "scopes",
+      "createdAt",
+      "updatedAt"
+    ],
+    "oauthRefreshToken": [
+      "id",
+      "token",
+      "clientId",
+      "sessionId",
+      "userId",
+      "referenceId",
+      "authorizationCodeId",
+      "resources",
+      "requestedUserInfoClaims",
+      "scopes",
+      "expiresAt",
+      "revoked",
+      "rotatedAt",
+      "rotationReplayResponse",
+      "rotationReplayExpiresAt",
+      "authTime",
+      "confirmation",
+      "createdAt"
+    ],
+    "oauthResource": [
+      "id",
+      "identifier",
+      "name",
+      "accessTokenTtl",
+      "refreshTokenTtl",
+      "signingAlgorithm",
+      "signingKeyId",
+      "allowedScopes",
+      "customClaims",
+      "dpopBoundAccessTokensRequired",
+      "disabled",
+      "policyVersion",
+      "metadata",
+      "createdAt",
+      "updatedAt"
+    ],
+    "plannedMeal": [
+      "id",
+      "userId",
+      "date",
+      "mealType",
+      "title",
+      "totalKcal",
+      "proteinG",
+      "carbG",
+      "fatG",
+      "fiberG",
+      "minutes",
+      "ingredients",
+      "doneMealId",
+      "createdAt",
+      "batchId",
+      "note",
+      "description",
+      "steps"
+    ],
+    "portionFix": [
+      "id",
+      "userId",
+      "source",
+      "name",
+      "unit",
+      "saidQuantity",
+      "realQuantity",
+      "saidKcal",
+      "realKcal",
+      "createdAt"
+    ],
+    "product": [
+      "barcode",
+      "name",
+      "nameEn",
+      "brand",
+      "kcalPer100",
+      "proteinPer100",
+      "carbPer100",
+      "fatPer100",
+      "servingG",
+      "packageG",
+      "fetchedAt",
+      "imageUrl",
+      "fiberPer100",
+      "additives",
+      "allergens",
+      "ingredients",
+      "novaGroup",
+      "nutriscoreGrade",
+      "nutriscorePoints",
+      "organic",
+      "saltPer100",
+      "satFatPer100",
+      "sugarsPer100",
+      "version",
+      "beverage",
+      "categories",
+      "macrosFilled",
+      "alcoholPer100"
+    ],
+    "profile": [
+      "userId",
+      "sex",
+      "birthYear",
+      "heightCm",
+      "weightKg",
+      "activityLevel",
+      "goal",
+      "rateKgPerWeek",
+      "updatedAt",
+      "targetWeightKg",
+      "timeZone",
+      "expecting",
+      "skippedMoments"
+    ],
+    "session": [
+      "id",
+      "userId",
+      "token",
+      "expiresAt",
+      "ipAddress",
+      "userAgent",
+      "createdAt",
+      "updatedAt"
+    ],
+    "shoppingItem": [
+      "id",
+      "userId",
+      "name",
+      "quantity",
+      "checked",
+      "plannedMealId",
+      "createdAt",
+      "batchId",
+      "usedFor",
+      "alternative"
+    ],
+    "subscription": [
+      "userId",
+      "provider",
+      "status",
+      "expiresAt",
+      "updatedAt",
+      "lastEventAt"
+    ],
+    "user": [
+      "id",
+      "email",
+      "emailVerified",
+      "name",
+      "image",
+      "tier",
+      "quotaDate",
+      "quotaUsed",
+      "createdAt",
+      "updatedAt",
+      "coachUsed",
+      "coachWeek",
+      "budgetAdjustKcal",
+      "reviewAfter",
+      "healthConsentVersion",
+      "healthConsentAt",
+      "equipment",
+      "household",
+      "diet",
+      "allergies",
+      "dislikes",
+      "pantry",
+      "cookingLevel",
+      "novelty"
+    ],
+    "verification": [
+      "id",
+      "identifier",
+      "value",
+      "expiresAt",
+      "createdAt",
+      "updatedAt"
+    ],
+    "weightEntry": [
+      "id",
+      "userId",
+      "measuredAt",
+      "kg",
+      "source"
+    ],
+    "weightTombstone": [
+      "userId",
+      "measuredAt"
+    ]
+  },
+  "rows": {
+    "user": [
+      {
+        "id": "ada",
+        "email": "ada@example.test",
+        "emailVerified": true,
+        "name": "",
+        "image": null,
+        "tier": "free",
+        "quotaDate": "2026-12-10T00:00:00.000Z",
+        "quotaUsed": 2,
+        "createdAt": "2026-10-02T06:12:13.456Z",
+        "updatedAt": "2026-12-09T06:12:13.456Z",
+        "coachUsed": 4,
+        "coachWeek": "2026-12-07T00:00:00.000Z",
+        "budgetAdjustKcal": -100,
+        "reviewAfter": "2026-12-20T09:00:00.000Z",
+        "healthConsentVersion": 2,
+        "healthConsentAt": "2026-10-02T06:15:00.000Z",
+        "equipment": [
+          "oven",
+          "cookingRobot"
+        ],
+        "household": 3,
+        "diet": "vegetarian",
+        "allergies": [
+          "nuts",
+          "lactose"
+        ],
+        "dislikes": "coriandre",
+        "pantry": [
+          "riz",
+          "huile d'olive"
+        ],
+        "cookingLevel": "keen",
+        "novelty": true
+      },
+      {
+        "id": "bob",
+        "email": null,
+        "emailVerified": false,
+        "name": "",
+        "image": null,
+        "tier": "free",
+        "quotaDate": null,
+        "quotaUsed": 0,
+        "createdAt": "2026-12-01T08:00:00.000Z",
+        "updatedAt": "2026-12-24T01:43:02.015Z",
+        "coachUsed": 0,
+        "coachWeek": null,
+        "budgetAdjustKcal": 0,
+        "reviewAfter": null,
+        "healthConsentVersion": null,
+        "healthConsentAt": null,
+        "equipment": null,
+        "household": 1,
+        "diet": "omnivore",
+        "allergies": null,
+        "dislikes": "",
+        "pantry": null,
+        "cookingLevel": "easy",
+        "novelty": false
+      }
+    ],
+    "subscription": [
+      {
+        "userId": "ada",
+        "provider": "revenuecat",
+        "status": "expired",
+        "expiresAt": "2026-11-30T00:00:00.000Z",
+        "updatedAt": "2026-11-30T00:01:00.000Z",
+        "lastEventAt": "2026-11-30T00:00:30.000Z"
+      }
+    ],
+    "profile": [
+      {
+        "userId": "ada",
+        "sex": "female",
+        "birthYear": 1990,
+        "heightCm": 165,
+        "weightKg": 63.4,
+        "activityLevel": "light",
+        "goal": "lose",
+        "rateKgPerWeek": 0.3,
+        "updatedAt": "2026-11-02T07:00:00.000Z",
+        "targetWeightKg": 60,
+        "timeZone": "Europe/Paris",
+        "expecting": false,
+        "skippedMoments": [
+          "breakfast"
+        ]
+      }
+    ],
+    "weightEntry": [
+      {
+        "id": "w-0",
+        "userId": "ada",
+        "measuredAt": "2025-06-01T07:00:00.000Z",
+        "kg": 68.1,
+        "source": "health"
+      },
+      {
+        "id": "w-1",
+        "userId": "ada",
+        "measuredAt": "2026-10-02T07:00:00.000Z",
+        "kg": 64.2,
+        "source": "manual"
+      },
+      {
+        "id": "w-3",
+        "userId": "ada",
+        "measuredAt": "2026-11-20T07:00:00.000Z",
+        "kg": 63.4,
+        "source": "health"
+      },
+      {
+        "id": "w-2",
+        "userId": "ada",
+        "measuredAt": "2026-11-02T07:00:00.000Z",
+        "kg": 63.9,
+        "source": "manual"
+      }
+    ],
+    "weightTombstone": [
+      {
+        "userId": "ada",
+        "measuredAt": "2026-11-02T07:00:00.000Z"
+      },
+      {
+        "userId": "ada",
+        "measuredAt": "2026-11-25T07:00:00.000Z"
+      }
+    ],
+    "activityDay": [
+      {
+        "userId": "ada",
+        "date": "2026-12-09T00:00:00.000Z",
+        "activeKcal": 610,
+        "steps": 12000,
+        "source": "health"
+      },
+      {
+        "userId": "ada",
+        "date": "2026-12-08T00:00:00.000Z",
+        "activeKcal": 410,
+        "steps": 9000,
+        "source": "health"
+      },
+      {
+        "userId": "ada",
+        "date": "2026-12-10T00:00:00.000Z",
+        "activeKcal": 0,
+        "steps": 120,
+        "source": "health"
+      }
+    ],
+    "budgetAdjustment": [
+      {
+        "id": "r-1",
+        "userId": "ada",
+        "createdAt": "2026-11-06T09:00:00.000Z",
+        "deltaKcal": -150,
+        "budgetKcal": 1500,
+        "observedKgPerWeek": -0.1,
+        "askedKgPerWeek": -0.3,
+        "daysLogged": 25,
+        "weighIns": 12,
+        "acknowledgedAt": "2026-11-06T10:00:00.000Z",
+        "undoneAt": "2026-11-08T10:00:00.000Z",
+        "hungryDays": 1,
+        "verdict": "adjusted"
+      },
+      {
+        "id": "r-2",
+        "userId": "ada",
+        "createdAt": "2026-11-21T09:00:00.000Z",
+        "deltaKcal": -200,
+        "budgetKcal": 1450,
+        "observedKgPerWeek": -0.05,
+        "askedKgPerWeek": -0.3,
+        "daysLogged": 26,
+        "weighIns": 14,
+        "acknowledgedAt": "2026-11-21T20:00:00.000Z",
+        "undoneAt": null,
+        "hungryDays": 2,
+        "verdict": "adjusted"
+      },
+      {
+        "id": "r-3",
+        "userId": "ada",
+        "createdAt": "2026-12-06T09:00:00.000Z",
+        "deltaKcal": 100,
+        "budgetKcal": 1550,
+        "observedKgPerWeek": -0.5,
+        "askedKgPerWeek": -0.3,
+        "daysLogged": 27,
+        "weighIns": 15,
+        "acknowledgedAt": null,
+        "undoneAt": null,
+        "hungryDays": 3,
+        "verdict": "adjusted"
+      }
+    ],
+    "meal": [
+      {
+        "id": "late",
+        "userId": "ada",
+        "eatenAt": "2026-10-31T23:20:00.000Z",
+        "mealType": "snack",
+        "source": "barcode",
+        "status": "analyzed",
+        "title": "late",
+        "totalKcal": 61,
+        "kcalLow": 61,
+        "kcalHigh": 61,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "createdAt": "2026-10-31T23:20:00.000Z",
+        "fiberG": 2.4,
+        "alcoholG": 0,
+        "model": null,
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      },
+      {
+        "id": "photo",
+        "userId": "ada",
+        "eatenAt": "2026-12-10T11:30:00.000Z",
+        "mealType": "lunch",
+        "source": "photo",
+        "status": "analyzed",
+        "title": "photo",
+        "totalKcal": 730,
+        "kcalLow": 641,
+        "kcalHigh": 821,
+        "proteinG": 30.6,
+        "carbG": 60.3,
+        "fatG": 15.9,
+        "createdAt": "2026-12-10T12:00:00.000Z",
+        "fiberG": 7.2,
+        "alcoholG": 0,
+        "model": "a-model",
+        "scale": "une assiette de 26 cm",
+        "scaleFactor": 1.42,
+        "eatenShare": 0.5,
+        "requestId": "send-1"
+      },
+      {
+        "id": "evening",
+        "userId": "ada",
+        "eatenAt": "2026-12-09T19:10:00.000Z",
+        "mealType": "dinner",
+        "source": "voice",
+        "status": "analyzed",
+        "title": "evening",
+        "totalKcal": 410,
+        "kcalLow": 348,
+        "kcalHigh": 472,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "createdAt": "2026-12-09T19:10:00.000Z",
+        "fiberG": 2.4,
+        "alcoholG": 0,
+        "model": "a-model",
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      },
+      {
+        "id": "old",
+        "userId": "ada",
+        "eatenAt": "2026-10-02T10:30:00.123Z",
+        "mealType": "lunch",
+        "source": "manual",
+        "status": "analyzed",
+        "title": "Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. ",
+        "totalKcal": 40,
+        "kcalLow": 0,
+        "kcalHigh": 100,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "createdAt": "2026-10-02T10:30:00.123Z",
+        "fiberG": 2.4,
+        "alcoholG": 0,
+        "model": "a-model",
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      },
+      {
+        "id": "water",
+        "userId": "ada",
+        "eatenAt": "2026-10-02T12:30:00.000Z",
+        "mealType": "snack",
+        "source": "text",
+        "status": "analyzed",
+        "title": "water",
+        "totalKcal": 0,
+        "kcalLow": 0,
+        "kcalHigh": 0,
+        "proteinG": 0,
+        "carbG": 0,
+        "fatG": 0,
+        "createdAt": "2026-10-02T12:30:00.000Z",
+        "fiberG": 0,
+        "alcoholG": 0,
+        "model": "a-model",
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      },
+      {
+        "id": "plate",
+        "userId": "ada",
+        "eatenAt": "2026-12-09T20:00:00.000Z",
+        "mealType": "lunch",
+        "source": "text",
+        "status": "analyzed",
+        "title": "plate",
+        "totalKcal": 480,
+        "kcalLow": 408,
+        "kcalHigh": 552,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "createdAt": "2026-12-09T20:10:00.000Z",
+        "fiberG": 2.4,
+        "alcoholG": 0,
+        "model": "a-model",
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      }
+    ],
+    "mealPhoto": [
+      {
+        "id": "p-2",
+        "mealId": "photo",
+        "key": "ada/1765368100000-0a1b2c.jpg",
+        "takenAt": "2026-12-10T11:30:00.000Z",
+        "position": 1
+      },
+      {
+        "id": "p-1",
+        "mealId": "photo",
+        "key": "ada/1765368000000-0a1b2c.jpg",
+        "takenAt": "2026-12-10T11:30:00.000Z",
+        "position": 0
+      }
+    ],
+    "mealItem": [
+      {
+        "id": "late-1",
+        "mealId": "late",
+        "name": "late-1",
+        "quantity": 1,
+        "unit": "pot",
+        "kcal": 61,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": null,
+        "hidden": false,
+        "photoId": null
+      },
+      {
+        "id": "photo-3",
+        "mealId": "photo",
+        "name": "photo-3",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 100,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 2,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": null
+      },
+      {
+        "id": "photo-1",
+        "mealId": "photo",
+        "name": "photo-1",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 430,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": "p-1"
+      },
+      {
+        "id": "photo-2",
+        "mealId": "photo",
+        "name": "photo-2",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 200,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.3,
+        "position": 1,
+        "fiberG": 2.4,
+        "alternatives": [
+          {
+            "fatG": 24,
+            "kcal": 220,
+            "name": "Beurre",
+            "carbG": 0,
+            "fiberG": 0,
+            "proteinG": 0.2
+          }
+        ],
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": true,
+        "photoId": null
+      },
+      {
+        "id": "evening-1",
+        "mealId": "evening",
+        "name": "evening-1",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 410,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": [
+          "Beurre"
+        ],
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": null
+      },
+      {
+        "id": "old-1",
+        "mealId": "old",
+        "name": "Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. ",
+        "quantity": 0,
+        "unit": "cuillère cuillère cuillère cuillère cuillère ",
+        "kcal": 40,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": null
+      },
+      {
+        "id": "water-1",
+        "mealId": "water",
+        "name": "water-1",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 0,
+        "proteinG": 0,
+        "carbG": 0,
+        "fatG": 0,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 0,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": null
+      },
+      {
+        "id": "plate-1",
+        "mealId": "plate",
+        "name": "plate-1",
+        "quantity": 150,
+        "unit": "g",
+        "kcal": 480,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 0,
+        "grams": 150,
+        "hidden": false,
+        "photoId": null
+      }
+    ],
+    "correction": [
+      {
+        "id": "c-1",
+        "userId": "ada",
+        "mealId": "evening",
+        "text": "Le pain était complet.",
+        "createdAt": "2026-12-09T19:30:00.000Z"
+      },
+      {
+        "id": "c-2",
+        "userId": "ada",
+        "mealId": "gone",
+        "text": "Sans sucre.",
+        "createdAt": "2026-12-01T19:30:00.000Z"
+      },
+      {
+        "id": "c-3",
+        "userId": "ada",
+        "mealId": null,
+        "text": "Toujours du lait entier.",
+        "createdAt": "2026-11-30T19:30:00.000Z"
+      }
+    ],
+    "portionFix": [
+      {
+        "id": "f-1",
+        "userId": "ada",
+        "source": "photo",
+        "name": "Riz",
+        "unit": "g",
+        "saidQuantity": 200,
+        "realQuantity": 120,
+        "saidKcal": 300,
+        "realKcal": 180,
+        "createdAt": "2026-12-09T12:00:00.000Z"
+      },
+      {
+        "id": "f-2",
+        "userId": "ada",
+        "source": "photo",
+        "name": "Crème",
+        "unit": "g",
+        "saidQuantity": 30,
+        "realQuantity": 0,
+        "saidKcal": 300,
+        "realKcal": 0,
+        "createdAt": "2026-11-15T12:00:00.000Z"
+      }
+    ],
+    "hungerDay": [
+      {
+        "id": "h-1",
+        "userId": "ada",
+        "date": "2026-12-09T00:00:00.000Z",
+        "level": 2,
+        "createdAt": "2026-12-09T21:30:00.000Z"
+      },
+      {
+        "id": "h-2",
+        "userId": "ada",
+        "date": "2026-10-03T00:00:00.000Z",
+        "level": 0,
+        "createdAt": "2026-10-03T21:30:00.000Z"
+      }
+    ],
+    "fastedMoment": [
+      {
+        "id": "m-1",
+        "userId": "ada",
+        "date": "2026-12-09T00:00:00.000Z",
+        "mealType": "lunch",
+        "createdAt": "2026-12-09T15:00:00.000Z"
+      }
+    ],
+    "batchCook": [
+      {
+        "id": "b-1",
+        "userId": "ada",
+        "cookDate": "2026-10-11T00:00:00.000Z",
+        "minutes": 90,
+        "plan": {
+          "steps": [
+            {
+              "text": "Couper.",
+              "recipe": 0,
+              "minutes": 10,
+              "passive": false,
+              "appliance": null
+            }
+          ],
+          "recipes": [
+            {
+              "fatG": 14,
+              "carbG": 70,
+              "title": "Curry de pois chiches, riz",
+              "fiberG": 12,
+              "finish": null,
+              "reheat": "3 min au micro-ondes",
+              "freezes": true,
+              "portions": 2,
+              "proteinG": 22,
+              "totalKcal": 520,
+              "appliances": [
+                "hob"
+              ]
+            }
+          ],
+          "shopping": [
+            {
+              "name": "Riz"
+            }
+          ]
+        },
+        "boxes": [
+          {
+            "date": "2026-10-12",
+            "recipe": 0,
+            "storage": "fridge",
+            "mealType": "lunch"
+          }
+        ],
+        "confirmed": true,
+        "createdAt": "2026-10-11T08:00:00.000Z",
+        "people": 1,
+        "slots": [],
+        "inBox": false
+      },
+      {
+        "id": "b-2",
+        "userId": "ada",
+        "cookDate": "2026-12-09T00:00:00.000Z",
+        "minutes": 60,
+        "plan": {
+          "steps": [
+            {
+              "text": "Couper.",
+              "recipe": 0,
+              "minutes": 10,
+              "passive": false,
+              "appliance": null
+            }
+          ],
+          "recipes": [
+            {
+              "why": "Doux et complet.",
+              "fatG": 14,
+              "carbG": 70,
+              "title": "Curry de pois chiches, riz",
+              "fiberG": 12,
+              "finish": null,
+              "reheat": "3 min au micro-ondes",
+              "freezes": true,
+              "mealType": "lunch",
+              "portions": 2,
+              "proteinG": 22,
+              "totalKcal": 520,
+              "appliances": [
+                "hob"
+              ]
+            }
+          ],
+          "shopping": [
+            {
+              "name": "Pois chiches",
+              "recipes": [
+                0
+              ],
+              "quantity": "400 g",
+              "alternative": "Lentilles"
+            }
+          ]
+        },
+        "boxes": [
+          {
+            "date": "2026-12-10",
+            "recipe": 0,
+            "storage": "fridge",
+            "mealType": "dinner"
+          },
+          {
+            "date": "2026-12-11",
+            "recipe": 0,
+            "storage": "fridge",
+            "mealType": "dinner"
+          }
+        ],
+        "confirmed": true,
+        "createdAt": "2026-12-08T08:00:00.000Z",
+        "people": 2,
+        "slots": [
+          {
+            "date": "2026-12-10",
+            "mealType": "dinner"
+          },
+          {
+            "date": "2026-12-11",
+            "mealType": "dinner"
+          },
+          {
+            "date": "2026-12-12",
+            "mealType": "dinner"
+          }
+        ],
+        "inBox": true
+      },
+      {
+        "id": "b-3",
+        "userId": "ada",
+        "cookDate": "2026-12-13T00:00:00.000Z",
+        "minutes": 60,
+        "plan": {
+          "steps": [
+            {
+              "text": "Couper.",
+              "recipe": 0,
+              "minutes": 10,
+              "passive": false,
+              "appliance": null
+            }
+          ],
+          "recipes": [
+            {
+              "why": "Doux et complet.",
+              "fatG": 14,
+              "carbG": 70,
+              "title": "Curry de pois chiches, riz",
+              "fiberG": 12,
+              "finish": null,
+              "reheat": "3 min au micro-ondes",
+              "freezes": true,
+              "mealType": "lunch",
+              "portions": 2,
+              "proteinG": 22,
+              "totalKcal": 520,
+              "appliances": [
+                "hob"
+              ]
+            }
+          ],
+          "shopping": []
+        },
+        "boxes": [
+          {
+            "date": "2026-12-10",
+            "recipe": 0,
+            "storage": "fridge",
+            "mealType": "dinner"
+          },
+          {
+            "date": "2026-12-11",
+            "recipe": 0,
+            "storage": "fridge",
+            "mealType": "dinner"
+          }
+        ],
+        "confirmed": false,
+        "createdAt": "2026-12-10T14:00:00.000Z",
+        "people": 1,
+        "slots": [],
+        "inBox": false
+      }
+    ],
+    "plannedMeal": [
+      {
+        "id": "pl-1",
+        "userId": "ada",
+        "date": "2026-12-10T00:00:00.000Z",
+        "mealType": "lunch",
+        "title": "Riz et légumes",
+        "totalKcal": 700,
+        "proteinG": 20,
+        "carbG": 40,
+        "fatG": 10,
+        "fiberG": 5,
+        "minutes": 25,
+        "ingredients": [
+          {
+            "name": "Riz"
+          },
+          {
+            "name": "Poireaux",
+            "quantity": "3",
+            "alternative": null
+          }
+        ],
+        "doneMealId": "photo",
+        "createdAt": "2026-12-08T18:00:00.000Z",
+        "batchId": null,
+        "note": null,
+        "description": "Doux et chaud.",
+        "steps": [
+          "Couper.",
+          "Cuire."
+        ]
+      },
+      {
+        "id": "pl-2",
+        "userId": "ada",
+        "date": "2026-12-10T00:00:00.000Z",
+        "mealType": "dinner",
+        "title": "Curry de pois chiches, riz",
+        "totalKcal": 520,
+        "proteinG": 20,
+        "carbG": 40,
+        "fatG": 10,
+        "fiberG": 5,
+        "minutes": null,
+        "ingredients": [],
+        "doneMealId": null,
+        "createdAt": "2026-12-08T18:00:00.000Z",
+        "batchId": "b-2",
+        "note": "Au frigo. 3 min au micro-ondes.",
+        "description": null,
+        "steps": []
+      },
+      {
+        "id": "pl-3",
+        "userId": "ada",
+        "date": "2026-12-11T00:00:00.000Z",
+        "mealType": "snack",
+        "title": "Pomme",
+        "totalKcal": 80,
+        "proteinG": 20,
+        "carbG": 40,
+        "fatG": 10,
+        "fiberG": 5,
+        "minutes": null,
+        "ingredients": [],
+        "doneMealId": null,
+        "createdAt": "2026-12-08T18:00:00.000Z",
+        "batchId": null,
+        "note": null,
+        "description": null,
+        "steps": []
+      }
+    ],
+    "shoppingItem": [
+      {
+        "id": "s-2",
+        "userId": "ada",
+        "name": "Pois chiches",
+        "quantity": "400 g",
+        "checked": false,
+        "plannedMealId": null,
+        "createdAt": "2026-12-08T18:02:00.000Z",
+        "batchId": "b-2",
+        "usedFor": "Curry de pois chiches",
+        "alternative": "Lentilles"
+      },
+      {
+        "id": "s-1",
+        "userId": "ada",
+        "name": "Poireaux",
+        "quantity": "3",
+        "checked": true,
+        "plannedMealId": "pl-1",
+        "createdAt": "2026-12-08T18:01:00.000Z",
+        "batchId": null,
+        "usedFor": null,
+        "alternative": null
+      },
+      {
+        "id": "s-3",
+        "userId": "ada",
+        "name": "Savon",
+        "quantity": null,
+        "checked": false,
+        "plannedMealId": null,
+        "createdAt": "2026-12-08T18:03:00.000Z",
+        "batchId": null,
+        "usedFor": null,
+        "alternative": null
+      }
+    ],
+    "favorite": [
+      {
+        "id": "fav-1",
+        "userId": "ada",
+        "kind": "food",
+        "title": "Pomme",
+        "items": [
+          {
+            "fatG": 0.2,
+            "kcal": 80,
+            "name": "Pomme",
+            "unit": "pièce",
+            "carbG": 20,
+            "proteinG": 0.3,
+            "quantity": 1
+          }
+        ],
+        "totalKcal": 80,
+        "sourceMealId": "photo",
+        "sourceItemId": "photo-2",
+        "uses": 3,
+        "createdAt": "2026-10-05T08:00:00.000Z"
+      },
+      {
+        "id": "fav-2",
+        "userId": "ada",
+        "kind": "meal",
+        "title": "Salade",
+        "items": [
+          {
+            "fatG": 0.1,
+            "kcal": 20,
+            "name": "Salade",
+            "unit": "g",
+            "carbG": 2,
+            "grams": 100,
+            "fiberG": 2,
+            "hidden": false,
+            "alcoholG": 0,
+            "proteinG": 1,
+            "quantity": 100
+          },
+          {
+            "fatG": 10,
+            "kcal": 90,
+            "name": "Huile",
+            "unit": "g",
+            "carbG": 0,
+            "grams": 10,
+            "fiberG": 0,
+            "hidden": true,
+            "alcoholG": 0,
+            "proteinG": 0,
+            "quantity": 10
+          }
+        ],
+        "totalKcal": 110,
+        "sourceMealId": "gone",
+        "sourceItemId": null,
+        "uses": 0,
+        "createdAt": "2026-10-04T08:00:00.000Z"
+      }
+    ],
+    "coachMessage": [
+      {
+        "id": "q-1",
+        "sequence": 1,
+        "userId": "ada",
+        "role": "user",
+        "content": "Que manger ce soir ?",
+        "createdAt": "2026-12-09T17:00:00.000Z",
+        "meals": null,
+        "plate": null
+      },
+      {
+        "id": "q-2",
+        "sequence": 2,
+        "userId": "ada",
+        "role": "assistant",
+        "content": "Un curry, et un café noté.",
+        "createdAt": "2026-12-09T17:00:09.500Z",
+        "meals": [
+          {
+            "id": "taken-back",
+            "title": "Café",
+            "action": "logged",
+            "totalKcal": 5
+          },
+          {
+            "id": "evening",
+            "title": "evening",
+            "action": "fixed",
+            "totalKcal": 410
+          },
+          {
+            "id": "plate",
+            "title": "Curry",
+            "action": "logged",
+            "totalKcal": 480
+          }
+        ],
+        "plate": {
+          "items": [
+            {
+              "name": "Curry",
+              "quantity": "1 bol"
+            }
+          ],
+          "title": "Ton dîner",
+          "mealId": "plate",
+          "proteinG": 22,
+          "totalKcal": 480
+        }
+      },
+      {
+        "id": "q-3",
+        "sequence": 3,
+        "userId": "ada",
+        "role": "user",
+        "content": "Allô ?",
+        "createdAt": "2026-12-09T18:00:00.000Z",
+        "meals": null,
+        "plate": null
+      },
+      {
+        "id": "q-4",
+        "sequence": 4,
+        "userId": "ada",
+        "role": "user",
+        "content": "Et demain ?",
+        "createdAt": "2026-12-10T14:30:00.000Z",
+        "meals": null,
+        "plate": null
+      },
+      {
+        "id": "q-5",
+        "sequence": 5,
+        "userId": "ada",
+        "role": "assistant",
+        "content": "Des lentilles.",
+        "createdAt": "2026-12-10T14:30:05.000Z",
+        "meals": null,
+        "plate": null
+      }
+    ],
+    "coachLever": [
+      {
+        "id": "l-1",
+        "userId": "ada",
+        "weekOf": "2026-11-30",
+        "title": "Des fibres",
+        "kind": "fiber",
+        "target": 25,
+        "createdAt": "2026-12-01T17:00:00.000Z"
+      },
+      {
+        "id": "l-2",
+        "userId": "ada",
+        "weekOf": "2026-12-07",
+        "title": "25 g de protéines",
+        "kind": "protein",
+        "target": 90,
+        "createdAt": "2026-12-09T17:00:08.000Z"
+      }
+    ]
+  },
+  "people": {
+    "ada": {
+      "export": {
+        "exportedAt": "2026-12-24T01:43:02.155Z",
+        "account": {
+          "createdAt": "2026-10-02T06:12:13.456Z",
+          "email": "ada@example.test",
+          "signInWith": [
+            "EMAIL",
+            "APPLE"
+          ],
+          "tier": "FREE",
+          "healthConsentVersion": 2,
+          "healthConsentAt": "2026-10-02T06:15:00.000Z"
+        },
+        "profile": {
+          "sex": "FEMALE",
+          "birthYear": 1990,
+          "heightCm": 165,
+          "weightKg": 63.4,
+          "activityLevel": "LIGHT",
+          "goal": "LOSE",
+          "rateKgPerWeek": 0.3,
+          "targetWeightKg": 60,
+          "timeZone": "Europe/Paris",
+          "expecting": false,
+          "skippedMoments": [
+            "BREAKFAST"
+          ]
+        },
+        "kitchen": {
+          "equipment": [
+            "oven",
+            "cookingRobot"
+          ],
+          "household": 3,
+          "diet": "vegetarian",
+          "allergies": [
+            "nuts",
+            "lactose"
+          ],
+          "dislikes": "coriandre",
+          "pantry": [
+            "riz",
+            "huile d'olive"
+          ],
+          "cookingLevel": "keen",
+          "novelty": true
+        },
+        "meals": [
+          {
+            "eatenAt": "2026-10-02T10:30:00.123Z",
+            "mealType": "LUNCH",
+            "source": "MANUAL",
+            "status": "ANALYZED",
+            "title": "Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. ",
+            "totalKcal": 40,
+            "proteinG": 10.2,
+            "carbG": 20.1,
+            "fatG": 5.3,
+            "fiberG": 2.4,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. ",
+                "quantity": 0,
+                "unit": "cuillère cuillère cuillère cuillère cuillère ",
+                "grams": 150,
+                "kcal": 40,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-10-02T12:30:00.000Z",
+            "mealType": "SNACK",
+            "source": "TEXT",
+            "status": "ANALYZED",
+            "title": "water",
+            "totalKcal": 0,
+            "proteinG": 0,
+            "carbG": 0,
+            "fatG": 0,
+            "fiberG": 0,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "water-1",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 0,
+                "proteinG": 0,
+                "carbG": 0,
+                "fatG": 0,
+                "fiberG": 0,
+                "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-10-31T23:20:00.000Z",
+            "mealType": "SNACK",
+            "source": "BARCODE",
+            "status": "ANALYZED",
+            "title": "late",
+            "totalKcal": 61,
+            "proteinG": 10.2,
+            "carbG": 20.1,
+            "fatG": 5.3,
+            "fiberG": 2.4,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "late-1",
+                "quantity": 1,
+                "unit": "pot",
+                "grams": null,
+                "kcal": 61,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-12-09T19:10:00.000Z",
+            "mealType": "DINNER",
+            "source": "VOICE",
+            "status": "ANALYZED",
+            "title": "evening",
+            "totalKcal": 410,
+            "proteinG": 10.2,
+            "carbG": 20.1,
+            "fatG": 5.3,
+            "fiberG": 2.4,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "evening-1",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 410,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-12-09T20:00:00.000Z",
+            "mealType": "LUNCH",
+            "source": "TEXT",
+            "status": "ANALYZED",
+            "title": "plate",
+            "totalKcal": 480,
+            "proteinG": 10.2,
+            "carbG": 20.1,
+            "fatG": 5.3,
+            "fiberG": 2.4,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "plate-1",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 480,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-12-10T11:30:00.000Z",
+            "mealType": "LUNCH",
+            "source": "PHOTO",
+            "status": "ANALYZED",
+            "title": "photo",
+            "totalKcal": 730,
+            "proteinG": 30.6,
+            "carbG": 60.3,
+            "fatG": 15.9,
+            "fiberG": 7.2,
+            "alcoholG": 0,
+            "eatenShare": 0.5,
+            "items": [
+              {
+                "name": "photo-1",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 430,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              },
+              {
+                "name": "photo-2",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 200,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              },
+              {
+                "name": "photo-3",
+                "quantity": 150,
+                "unit": "g",
+                "grams": 150,
+                "kcal": 100,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 0
+              }
+            ]
+          }
+        ],
+        "weighIns": [
+          {
+            "measuredAt": "2025-06-01T07:00:00.000Z",
+            "kg": 68.1,
+            "source": "HEALTH"
+          },
+          {
+            "measuredAt": "2026-10-02T07:00:00.000Z",
+            "kg": 64.2,
+            "source": "MANUAL"
+          },
+          {
+            "measuredAt": "2026-11-02T07:00:00.000Z",
+            "kg": 63.9,
+            "source": "MANUAL"
+          },
+          {
+            "measuredAt": "2026-11-20T07:00:00.000Z",
+            "kg": 63.4,
+            "source": "HEALTH"
+          }
+        ],
+        "activityDays": [
+          {
+            "date": "2026-12-08",
+            "activeKcal": 410,
+            "steps": 9000,
+            "source": "HEALTH"
+          },
+          {
+            "date": "2026-12-09",
+            "activeKcal": 610,
+            "steps": 12000,
+            "source": "HEALTH"
+          },
+          {
+            "date": "2026-12-10",
+            "activeKcal": 0,
+            "steps": 120,
+            "source": "HEALTH"
+          }
+        ],
+        "plannedMeals": [
+          {
+            "date": "2026-12-10",
+            "mealType": "LUNCH",
+            "title": "Riz et légumes",
+            "totalKcal": 700,
+            "proteinG": 20,
+            "carbG": 40,
+            "fatG": 10,
+            "fiberG": 5,
+            "minutes": 25,
+            "ingredients": [
+              {
+                "name": "Riz"
+              },
+              {
+                "name": "Poireaux",
+                "quantity": "3",
+                "alternative": null
+              }
+            ],
+            "description": "Doux et chaud.",
+            "steps": [
+              "Couper.",
+              "Cuire."
+            ]
+          },
+          {
+            "date": "2026-12-10",
+            "mealType": "DINNER",
+            "title": "Curry de pois chiches, riz",
+            "totalKcal": 520,
+            "proteinG": 20,
+            "carbG": 40,
+            "fatG": 10,
+            "fiberG": 5,
+            "minutes": null,
+            "ingredients": [],
+            "description": null,
+            "steps": []
+          },
+          {
+            "date": "2026-12-11",
+            "mealType": "SNACK",
+            "title": "Pomme",
+            "totalKcal": 80,
+            "proteinG": 20,
+            "carbG": 40,
+            "fatG": 10,
+            "fiberG": 5,
+            "minutes": null,
+            "ingredients": [],
+            "description": null,
+            "steps": []
+          }
+        ],
+        "favorites": [
+          {
+            "kind": "MEAL",
+            "title": "Salade",
+            "totalKcal": 110,
+            "items": [
+              {
+                "fatG": 0.1,
+                "kcal": 20,
+                "name": "Salade",
+                "unit": "g",
+                "carbG": 2,
+                "grams": 100,
+                "fiberG": 2,
+                "hidden": false,
+                "alcoholG": 0,
+                "proteinG": 1,
+                "quantity": 100
+              },
+              {
+                "fatG": 10,
+                "kcal": 90,
+                "name": "Huile",
+                "unit": "g",
+                "carbG": 0,
+                "grams": 10,
+                "fiberG": 0,
+                "hidden": true,
+                "alcoholG": 0,
+                "proteinG": 0,
+                "quantity": 10
+              }
+            ],
+            "createdAt": "2026-10-04T08:00:00.000Z"
+          },
+          {
+            "kind": "FOOD",
+            "title": "Pomme",
+            "totalKcal": 80,
+            "items": [
+              {
+                "fatG": 0.2,
+                "kcal": 80,
+                "name": "Pomme",
+                "unit": "pièce",
+                "carbG": 20,
+                "proteinG": 0.3,
+                "quantity": 1
+              }
+            ],
+            "createdAt": "2026-10-05T08:00:00.000Z"
+          }
+        ],
+        "coachMessages": [
+          {
+            "role": "user",
+            "content": "Que manger ce soir ?",
+            "createdAt": "2026-12-09T17:00:00.000Z"
+          },
+          {
+            "role": "assistant",
+            "content": "Un curry, et un café noté.",
+            "createdAt": "2026-12-09T17:00:09.500Z"
+          },
+          {
+            "role": "user",
+            "content": "Allô ?",
+            "createdAt": "2026-12-09T18:00:00.000Z"
+          },
+          {
+            "role": "user",
+            "content": "Et demain ?",
+            "createdAt": "2026-12-10T14:30:00.000Z"
+          },
+          {
+            "role": "assistant",
+            "content": "Des lentilles.",
+            "createdAt": "2026-12-10T14:30:05.000Z"
+          }
+        ]
+      },
+      "days": {
+        "2026-12-10": {
+          "budgetKcal": 1391,
+          "baseBudgetKcal": 1391,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 1324,
+          "movingKcal": 497,
+          "usualMovingKcal": 497,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 410,
+              "worn": true
+            },
+            {
+              "date": "2026-12-09",
+              "activeKcal": 610,
+              "worn": true
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": -100,
+          "adjustment": {
+            "id": "r-3",
+            "deltaKcal": 100,
+            "budgetKcal": 1550,
+            "observedKgPerWeek": -0.5,
+            "askedKgPerWeek": -0.3,
+            "daysLogged": 27,
+            "weighIns": 15,
+            "hungryDays": 3,
+            "verdict": "adjusted"
+          },
+          "planned": [
+            {
+              "id": "pl-2",
+              "date": "2026-12-10",
+              "mealType": "dinner",
+              "title": "Curry de pois chiches, riz",
+              "totalKcal": 520,
+              "proteinG": 20,
+              "carbG": 40,
+              "fatG": 10,
+              "fiberG": 5,
+              "minutes": null,
+              "ingredients": [],
+              "description": null,
+              "steps": [],
+              "doneMealId": null,
+              "batchId": "b-2",
+              "note": "Au frigo. 3 min au micro-ondes."
+            }
+          ],
+          "plannedKcal": 520,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 120,
+          "objectiveSource": "estimated",
+          "consumedKcal": 730,
+          "remainingKcal": 661,
+          "protein": {
+            "consumedG": 30.6,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 60.3,
+            "targetG": 148
+          },
+          "fat": {
+            "consumedG": 15.9,
+            "targetG": 46
+          },
+          "fiber": {
+            "consumedG": 7.2,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": [
+            {
+              "id": "photo",
+              "eatenAt": "2026-12-10T11:30:00.000Z",
+              "mealType": "lunch",
+              "source": "photo",
+              "status": "analyzed",
+              "title": "photo",
+              "hasPhoto": true,
+              "photos": [
+                {
+                  "id": "p-1",
+                  "takenAt": "2026-12-10T11:30:00.000Z"
+                },
+                {
+                  "id": "p-2",
+                  "takenAt": "2026-12-10T11:30:00.000Z"
+                }
+              ],
+              "totalKcal": 730,
+              "kcalLow": 641,
+              "kcalHigh": 821,
+              "proteinG": 30.6,
+              "carbG": 60.3,
+              "fatG": 15.9,
+              "fiberG": 7.2,
+              "alcoholG": 0,
+              "model": "a-model",
+              "scale": "une assiette de 26 cm",
+              "scaleFactor": 1.42,
+              "eatenShare": 0.5,
+              "items": [
+                {
+                  "id": "photo-1",
+                  "name": "photo-1",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 430,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": "p-1"
+                },
+                {
+                  "id": "photo-2",
+                  "name": "photo-2",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": true,
+                  "kcal": 200,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [
+                    {
+                      "name": "Beurre",
+                      "kcal": 220,
+                      "proteinG": 0.2,
+                      "carbG": 0,
+                      "fatG": 24,
+                      "fiberG": 0,
+                      "alcoholG": 0
+                    }
+                  ],
+                  "confidence": 0.3,
+                  "photoId": null
+                },
+                {
+                  "id": "photo-3",
+                  "name": "photo-3",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 100,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            }
+          ]
+        },
+        "2026-12-09": {
+          "budgetKcal": 1448,
+          "baseBudgetKcal": 894,
+          "activeKcal": 554,
+          "activeDoneKcal": 610,
+          "restingKcal": 1324,
+          "movingKcal": 554,
+          "usualMovingKcal": 497,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 410,
+              "worn": true
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": -100,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": "veryHungry",
+          "fasted": [
+            "lunch"
+          ],
+          "asksHunger": false,
+          "steps": 12000,
+          "objectiveSource": "measured",
+          "consumedKcal": 890,
+          "remainingKcal": 558,
+          "protein": {
+            "consumedG": 20.4,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 40.2,
+            "targetG": 158
+          },
+          "fat": {
+            "consumedG": 10.6,
+            "targetG": 48
+          },
+          "fiber": {
+            "consumedG": 4.8,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": [
+            {
+              "id": "evening",
+              "eatenAt": "2026-12-09T19:10:00.000Z",
+              "mealType": "dinner",
+              "source": "voice",
+              "status": "analyzed",
+              "title": "evening",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 410,
+              "kcalLow": 348,
+              "kcalHigh": 472,
+              "proteinG": 10.2,
+              "carbG": 20.1,
+              "fatG": 5.3,
+              "fiberG": 2.4,
+              "alcoholG": 0,
+              "model": "a-model",
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "evening-1",
+                  "name": "evening-1",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 410,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            },
+            {
+              "id": "plate",
+              "eatenAt": "2026-12-09T20:00:00.000Z",
+              "mealType": "lunch",
+              "source": "text",
+              "status": "analyzed",
+              "title": "plate",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 480,
+              "kcalLow": 408,
+              "kcalHigh": 552,
+              "proteinG": 10.2,
+              "carbG": 20.1,
+              "fatG": 5.3,
+              "fiberG": 2.4,
+              "alcoholG": 0,
+              "model": "a-model",
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "plate-1",
+                  "name": "plate-1",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 480,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            }
+          ]
+        },
+        "2026-11-01": {
+          "budgetKcal": 1502,
+          "baseBudgetKcal": 1502,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 1332,
+          "movingKcal": 500,
+          "usualMovingKcal": 500,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-10-18",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-31",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 61,
+          "remainingKcal": 1441,
+          "protein": {
+            "consumedG": 10.2,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 20.1,
+            "targetG": 167
+          },
+          "fat": {
+            "consumedG": 5.3,
+            "targetG": 50
+          },
+          "fiber": {
+            "consumedG": 2.4,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": [
+            {
+              "id": "late",
+              "eatenAt": "2026-10-31T23:20:00.000Z",
+              "mealType": "snack",
+              "source": "barcode",
+              "status": "analyzed",
+              "title": "late",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 61,
+              "kcalLow": 61,
+              "kcalHigh": 61,
+              "proteinG": 10.2,
+              "carbG": 20.1,
+              "fatG": 5.3,
+              "fiberG": 2.4,
+              "alcoholG": 0,
+              "model": null,
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "late-1",
+                  "name": "late-1",
+                  "quantity": 1,
+                  "unit": "pot",
+                  "grams": null,
+                  "hidden": false,
+                  "kcal": 61,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            }
+          ]
+        },
+        "2026-10-02": {
+          "budgetKcal": 1502,
+          "baseBudgetKcal": 1502,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 1332,
+          "movingKcal": 500,
+          "usualMovingKcal": 500,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-09-18",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-01",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 40,
+          "remainingKcal": 1462,
+          "protein": {
+            "consumedG": 10.2,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 20.1,
+            "targetG": 167
+          },
+          "fat": {
+            "consumedG": 5.3,
+            "targetG": 50
+          },
+          "fiber": {
+            "consumedG": 2.4,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": [
+            {
+              "id": "old",
+              "eatenAt": "2026-10-02T10:30:00.123Z",
+              "mealType": "lunch",
+              "source": "manual",
+              "status": "analyzed",
+              "title": "Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. Un très long titre. ",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 40,
+              "kcalLow": 0,
+              "kcalHigh": 100,
+              "proteinG": 10.2,
+              "carbG": 20.1,
+              "fatG": 5.3,
+              "fiberG": 2.4,
+              "alcoholG": 0,
+              "model": "a-model",
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "old-1",
+                  "name": "Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. Un très long nom. ",
+                  "quantity": 0,
+                  "unit": "cuillère cuillère cuillère cuillère cuillère ",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 40,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            },
+            {
+              "id": "water",
+              "eatenAt": "2026-10-02T12:30:00.000Z",
+              "mealType": "snack",
+              "source": "text",
+              "status": "analyzed",
+              "title": "water",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 0,
+              "kcalLow": 0,
+              "kcalHigh": 0,
+              "proteinG": 0,
+              "carbG": 0,
+              "fatG": 0,
+              "fiberG": 0,
+              "alcoholG": 0,
+              "model": "a-model",
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "water-1",
+                  "name": "water-1",
+                  "quantity": 150,
+                  "unit": "g",
+                  "grams": 150,
+                  "hidden": false,
+                  "kcal": 0,
+                  "proteinG": 0,
+                  "carbG": 0,
+                  "fatG": 0,
+                  "fiberG": 0,
+                  "alcoholG": 0,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            }
+          ]
+        },
+        "2026-10-03": {
+          "budgetKcal": 1502,
+          "baseBudgetKcal": 1502,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 1332,
+          "movingKcal": 500,
+          "usualMovingKcal": 500,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-09-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-02",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": "ok",
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 1502,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 167
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 50
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-12-11": {
+          "budgetKcal": 1391,
+          "baseBudgetKcal": 1391,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 1324,
+          "movingKcal": 497,
+          "usualMovingKcal": 497,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 410,
+              "worn": true
+            },
+            {
+              "date": "2026-12-09",
+              "activeKcal": 610,
+              "worn": true
+            },
+            {
+              "date": "2026-12-10",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": -330,
+          "adjustKcal": -100,
+          "adjustment": null,
+          "planned": [
+            {
+              "id": "pl-3",
+              "date": "2026-12-11",
+              "mealType": "snack",
+              "title": "Pomme",
+              "totalKcal": 80,
+              "proteinG": 20,
+              "carbG": 40,
+              "fatG": 10,
+              "fiberG": 5,
+              "minutes": null,
+              "ingredients": [],
+              "description": null,
+              "steps": [],
+              "doneMealId": null,
+              "batchId": null,
+              "note": null
+            }
+          ],
+          "plannedKcal": 80,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 1391,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 96
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 148
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 46
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        }
+      },
+      "favorites": [
+        {
+          "id": "fav-1",
+          "kind": "food",
+          "title": "Pomme",
+          "totalKcal": 80,
+          "items": [
+            {
+              "name": "Pomme",
+              "quantity": 1,
+              "unit": "pièce",
+              "grams": null,
+              "hidden": false,
+              "kcal": 80,
+              "proteinG": 0.3,
+              "carbG": 20,
+              "fatG": 0.2,
+              "fiberG": 0,
+              "alcoholG": 0
+            }
+          ],
+          "sourceMealId": "photo",
+          "sourceItemId": "photo-2"
+        },
+        {
+          "id": "fav-2",
+          "kind": "meal",
+          "title": "Salade",
+          "totalKcal": 110,
+          "items": [
+            {
+              "name": "Salade",
+              "quantity": 100,
+              "unit": "g",
+              "grams": 100,
+              "hidden": false,
+              "kcal": 20,
+              "proteinG": 1,
+              "carbG": 2,
+              "fatG": 0.1,
+              "fiberG": 2,
+              "alcoholG": 0
+            },
+            {
+              "name": "Huile",
+              "quantity": 10,
+              "unit": "g",
+              "grams": 10,
+              "hidden": true,
+              "kcal": 90,
+              "proteinG": 0,
+              "carbG": 0,
+              "fatG": 10,
+              "fiberG": 0,
+              "alcoholG": 0
+            }
+          ],
+          "sourceMealId": "gone",
+          "sourceItemId": null
+        }
+      ],
+      "shopping": [
+        {
+          "id": "s-1",
+          "name": "Poireaux",
+          "quantity": "3",
+          "checked": true,
+          "plannedMealId": "pl-1",
+          "plannedDate": "2026-12-10",
+          "usedFor": "Riz et légumes",
+          "batchId": null,
+          "alternative": null
+        },
+        {
+          "id": "s-2",
+          "name": "Pois chiches",
+          "quantity": "400 g",
+          "checked": false,
+          "plannedMealId": null,
+          "plannedDate": null,
+          "usedFor": "Curry de pois chiches",
+          "batchId": "b-2",
+          "alternative": "Lentilles"
+        },
+        {
+          "id": "s-3",
+          "name": "Savon",
+          "quantity": null,
+          "checked": false,
+          "plannedMealId": null,
+          "plannedDate": null,
+          "usedFor": null,
+          "batchId": null,
+          "alternative": null
+        }
+      ],
+      "messages": [
+        {
+          "id": "q-5",
+          "role": "assistant",
+          "content": "Des lentilles.",
+          "createdAt": "2026-12-10T14:30:05.000Z",
+          "meals": [],
+          "plate": null
+        },
+        {
+          "id": "q-4",
+          "role": "user",
+          "content": "Et demain ?",
+          "createdAt": "2026-12-10T14:30:00.000Z",
+          "meals": [],
+          "plate": null
+        },
+        {
+          "id": "q-3",
+          "role": "user",
+          "content": "Allô ?",
+          "createdAt": "2026-12-09T18:00:00.000Z",
+          "meals": [],
+          "plate": null
+        },
+        {
+          "id": "q-2",
+          "role": "assistant",
+          "content": "Un curry, et un café noté.",
+          "createdAt": "2026-12-09T17:00:09.500Z",
+          "meals": [
+            {
+              "id": "taken-back",
+              "title": "Café",
+              "totalKcal": 5,
+              "action": "logged"
+            },
+            {
+              "id": "evening",
+              "title": "evening",
+              "totalKcal": 410,
+              "action": "fixed"
+            },
+            {
+              "id": "plate",
+              "title": "Curry",
+              "totalKcal": 480,
+              "action": "logged"
+            }
+          ],
+          "plate": {
+            "title": "Ton dîner",
+            "items": [
+              {
+                "name": "Curry",
+                "quantity": "1 bol"
+              }
+            ],
+            "totalKcal": 480,
+            "proteinG": 22,
+            "mealId": "plate"
+          }
+        },
+        {
+          "id": "q-1",
+          "role": "user",
+          "content": "Que manger ce soir ?",
+          "createdAt": "2026-12-09T17:00:00.000Z",
+          "meals": [],
+          "plate": null
+        }
+      ],
+      "lever": {
+        "weekOf": "2026-12-07",
+        "title": "25 g de protéines",
+        "kind": "protein",
+        "target": 90
+      }
+    },
+    "bob": {
+      "export": {
+        "exportedAt": "2026-12-24T01:43:02.174Z",
+        "account": {
+          "createdAt": "2026-12-01T08:00:00.000Z",
+          "email": null,
+          "signInWith": [],
+          "tier": "FREE",
+          "healthConsentVersion": null,
+          "healthConsentAt": null
+        },
+        "profile": null,
+        "kitchen": {
+          "equipment": [],
+          "household": 1,
+          "diet": "omnivore",
+          "allergies": [],
+          "dislikes": "",
+          "pantry": [],
+          "cookingLevel": "easy",
+          "novelty": false
+        },
+        "meals": [],
+        "weighIns": [],
+        "activityDays": [],
+        "plannedMeals": [],
+        "favorites": [],
+        "coachMessages": []
+      },
+      "days": {
+        "2026-12-10": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-09",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-12-09": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-11-01": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-10-18",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-31",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-10-02": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-09-18",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-01",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-10-03": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-09-19",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-20",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-21",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-22",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-23",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-24",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-25",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-26",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-09-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-10-02",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        },
+        "2026-12-11": {
+          "budgetKcal": 2000,
+          "baseBudgetKcal": 2000,
+          "activeKcal": 0,
+          "activeDoneKcal": 0,
+          "restingKcal": 2000,
+          "movingKcal": 0,
+          "usualMovingKcal": 0,
+          "usualSource": "profile",
+          "untilRaiseKcal": 0,
+          "recentActivity": [
+            {
+              "date": "2026-11-27",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-28",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-29",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-11-30",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-01",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-02",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-03",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-04",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-05",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-06",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-07",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-08",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-09",
+              "activeKcal": 0,
+              "worn": false
+            },
+            {
+              "date": "2026-12-10",
+              "activeKcal": 0,
+              "worn": false
+            }
+          ],
+          "deltaKcal": 0,
+          "adjustKcal": 0,
+          "adjustment": null,
+          "planned": [],
+          "plannedKcal": 0,
+          "hunger": null,
+          "fasted": [],
+          "asksHunger": false,
+          "steps": 0,
+          "objectiveSource": "estimated",
+          "consumedKcal": 0,
+          "remainingKcal": 2000,
+          "protein": {
+            "consumedG": 0,
+            "targetG": 100
+          },
+          "carb": {
+            "consumedG": 0,
+            "targetG": 250
+          },
+          "fat": {
+            "consumedG": 0,
+            "targetG": 70
+          },
+          "fiber": {
+            "consumedG": 0,
+            "targetG": 30
+          },
+          "alcoholG": 0,
+          "pendingCount": 0,
+          "meals": []
+        }
+      },
+      "favorites": [],
+      "shopping": [],
+      "messages": [],
+      "lever": null
+    }
+  }
+}
