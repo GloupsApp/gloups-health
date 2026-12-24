@@ -8,7 +8,8 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { aislePhone, makeAisle, press, soon } from "./aisle.ts";
-import { answers, ham, spread } from "./shelf.ts";
+import { ham, spread } from "./build-catalogue.ts";
+import { answers } from "./shelf.ts";
 
 const words = Locator.text;
 const french: OfflineManifest = {

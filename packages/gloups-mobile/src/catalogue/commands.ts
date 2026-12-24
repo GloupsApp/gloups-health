@@ -1,3 +1,4 @@
+import { ResponseType } from "@effect/ui-native/NativeHttpClient";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
@@ -266,6 +267,8 @@ export class LogProduct extends Command.Service<LogProduct>()(
               .image({ params: { code: product.barcode }, query: {} })
               .pipe(
                 Effect.flatMap(Stream.mkUint8Array),
+                // By default a phone hands over text, and refuses a picture.
+                Effect.provideService(ResponseType, "binary"),
                 Effect.timeout(PICTURE_WITHIN),
                 // The server would refuse another one, and the meal with it.
                 Effect.map(

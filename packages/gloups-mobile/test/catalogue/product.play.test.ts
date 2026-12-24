@@ -8,7 +8,8 @@ import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { monday } from "../sync/journal.ts";
 import { aislePhone, makeAisle, press, skyr, soon } from "./aisle.ts";
-import { answers, ham, resembles } from "./shelf.ts";
+import { ham } from "./build-catalogue.ts";
+import { answers, resembles } from "./shelf.ts";
 
 const page = (barcode: string) => AppRoute.Product({ search: { barcode } });
 const words = Locator.text;

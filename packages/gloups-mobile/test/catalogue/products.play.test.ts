@@ -7,7 +7,8 @@ import { Locator } from "effect/ui/testing";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { aislePhone, makeAisle, press, skyr, soon } from "./aisle.ts";
-import { FRENCH, ham } from "./shelf.ts";
+import { ham } from "./build-catalogue.ts";
+import { FRENCH } from "./shelf.ts";
 
 const words = Locator.text;
 const names = AppRoute.Products();

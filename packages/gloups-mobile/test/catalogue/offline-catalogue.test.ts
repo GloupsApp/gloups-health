@@ -8,17 +8,16 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { OfflineCatalogue } from "../../src/catalogue/services/OfflineCatalogue.ts";
+import { ham, spread } from "./build-catalogue.ts";
 import {
   american,
   type Answer,
   answers,
   brought,
   FRENCH,
-  ham,
   makeShelf,
   resembles,
   settled,
-  spread,
 } from "./shelf.ts";
 
 const lookup = (barcode: string) =>

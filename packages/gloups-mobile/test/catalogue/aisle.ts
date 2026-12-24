@@ -61,7 +61,7 @@ import { AppRoute } from "../../src/routes.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import { labelled } from "../kit/bench.ts";
 import { makePhone, monday, now, sam } from "../sync/journal.ts";
-import { makeShelf } from "./shelf.ts";
+import { exact, makeShelf } from "./shelf.ts";
 
 /** A product only the server knows. */
 export const skyr: Product = {
@@ -265,8 +265,10 @@ export const makeAisle = Effect.fnUntraced(function* (
 
   const http = Layer.succeed(
     HttpClient.HttpClient,
-    HttpClient.make((request) =>
-      Effect.sync(() => HttpClientResponse.fromWeb(request, pictures.answer()))
+    HttpClient.make((request, _url, _signal, fiber) =>
+      Effect.sync(() =>
+        HttpClientResponse.fromWeb(request, exact(pictures.answer())(fiber))
+      )
     )
   );
   const native = Layer.mergeAll(

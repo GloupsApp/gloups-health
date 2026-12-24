@@ -9,7 +9,8 @@ import { Locator } from "effect/ui/testing";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
 import { aislePhone, makeAisle, press, skyr, soon } from "./aisle.ts";
-import { ham, resembles } from "./shelf.ts";
+import { ham } from "./build-catalogue.ts";
+import { resembles } from "./shelf.ts";
 
 const words = Locator.text;
 const camera = Locator.tag("expo:ExpoCamera");

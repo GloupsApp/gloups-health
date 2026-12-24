@@ -1,3 +1,4 @@
+import { ResponseType } from "@effect/ui-native/NativeHttpClient";
 import { EdgeApi } from "@gloups/contracts";
 import {
   OfflineCountry,
@@ -326,8 +327,15 @@ export class OfflineCatalogue extends Context.Service<
             return yield* CatalogueUnfit.make();
           }
 
-          const body = yield* edge.catalogue.changes({ query: { country } });
-          const json = yield* body.pipe(Stream.decodeText(), Stream.mkString);
+          const json = yield* edge.catalogue
+            .changes({ query: { country } })
+            .pipe(
+              Effect.flatMap((body) =>
+                body.pipe(Stream.decodeText(), Stream.mkString)
+              ),
+              // By default a phone hands over text, in a charset it guesses.
+              Effect.provideService(ResponseType, "binary")
+            );
           const { deleted, from, to, upserts } =
             yield* Schema.decodeEffect(Changes)(json);
 
