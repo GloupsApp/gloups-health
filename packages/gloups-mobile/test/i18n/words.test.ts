@@ -28,3 +28,16 @@ it("counts as each language does: nothing is plural in English only", () => {
     ["0 article à prendre", "1 article à prendre", "2 articles à prendre"],
   ]);
 });
+
+it("takes a decimal below two as singular in French only", () => {
+  const counted = Arr.map(["en", "fr"] as const, (language) =>
+    Arr.map([0.4, 1.2, 2.1], (count) =>
+      t(language, "details.nutrient.grams", { count })
+    )
+  );
+
+  expect(counted).toStrictEqual([
+    ["grams", "grams", "grams"],
+    ["gramme", "gramme", "grammes"],
+  ]);
+});
