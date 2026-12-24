@@ -2,6 +2,7 @@
 // to itself the queries it started. These objects do the same.
 import * as Native from "@effect/ui-native/Native";
 import { expect, it } from "@effect/vitest";
+import { eventually, settled } from "@gloups/domain/testing/turns";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -63,12 +64,16 @@ const watching = Effect.fnUntraced(function* (told: Ref.Ref<number>) {
     Stream.runForEach(() => Ref.update(told, Num.increment)),
     Effect.forkChild({ startImmediately: true })
   );
-  yield* Effect.promise(() => vi.waitUntil(() => running.size === 1));
+  yield* eventually(
+    Effect.sync(() => {
+      expect(running.size).toBe(1);
+    })
+  );
 
   return fiber;
 });
 
-it.live("stops each query it started, however often the app watches", () =>
+it.effect("stops each query it started, however often the app watches", () =>
   Effect.gen(function* () {
     const told = yield* Ref.make(0);
 
@@ -80,7 +85,7 @@ it.live("stops each query it started, however often the app watches", () =>
   }).pipe(Effect.provide([HealthStore.layer, iphone]))
 );
 
-it.live(
+it.effect(
   "tells of a movement, and not of being set up, each time it watches",
   () =>
     Effect.gen(function* () {
@@ -90,7 +95,7 @@ it.live(
         const fiber = yield* watching(told);
         yield* moves;
         yield* moves;
-        yield* Effect.sleep("10 millis");
+        yield* settled;
         const count = yield* Ref.get(told);
         expect(count).toBe(total);
         yield* Fiber.interrupt(fiber);

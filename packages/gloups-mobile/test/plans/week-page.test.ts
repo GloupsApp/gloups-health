@@ -9,10 +9,10 @@ import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { WeekPage } from "../../src/pages/week.ts";
@@ -166,15 +166,14 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
             Effect.map(wishes, (all) => all.length),
             1
           );
+          // The reply comes once the sheet has begun to close, and not before.
+          yield* Effect.addFinalizer(() =>
+            settled.pipe(
+              Effect.andThen(Deferred.succeed(replied, undefined)),
+              Effect.forkDetach
+            )
+          );
         })
-      ).pipe(
-        Effect.tap(() => Deferred.succeed(replied, undefined)),
-        Effect.raceFirst(
-          TestClock.withLive(Effect.sleep("1 second")).pipe(
-            Effect.andThen(Deferred.succeed(replied, undefined)),
-            Effect.andThen(Effect.never)
-          )
-        )
       );
       yield* eventually(
         Effect.map(wishes, (all) => all.length),

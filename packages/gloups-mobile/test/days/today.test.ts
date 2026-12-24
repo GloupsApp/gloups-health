@@ -9,6 +9,7 @@ import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
 import { DAY_MS } from "@gloups/domain/rules/calendar";
 import { planOf } from "@gloups/domain/rules/planned";
+import { turn } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -20,9 +21,11 @@ import {
   agree,
   eventually,
   logged,
+  makePhone,
   monday,
   now,
   sam,
+  setClock,
 } from "../sync/journal.ts";
 import { breaks } from "../weights/session.ts";
 import { eachOf, tabOn, today } from "./journal-page.ts";
@@ -48,7 +51,7 @@ const dinner = PlanMeal.make({
 const seconds = (count: number) =>
   TestClock.adjust("1 second").pipe(
     Effect.andThen(TestHost.settle),
-    Effect.andThen(TestClock.withLive(Effect.sleep("10 millis"))),
+    Effect.andThen(turn),
     Effect.repeat({ times: count - 1 })
   );
 
@@ -250,14 +253,23 @@ layer(world, { buildPerTest: true })("today", (it) => {
 
   it.effect("tells of the meals that wait when nothing can be drawn", () =>
     Effect.gen(function* () {
-      const before = yield* today(nothing);
-      yield* before.shows(written("Your day starts here"));
-      yield* seconds(3);
+      yield* setClock;
+      const owned = yield* makePhone;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const before = yield* launchOn(owned);
+          yield* profiled();
+          const { shows } = yield* before.open(tabOn(before));
+          yield* shows(written("Your day starts here"));
+          yield* seconds(3);
+        })
+      );
 
-      // What was read is let go of after a week.
-      before.network.up = false;
+      // What was read is let go of after a week. The app is closed meanwhile:
+      // open, each of its timers would ring for each second of it.
+      owned.network.up = false;
       yield* TestClock.setTime(now + 8 * DAY_MS);
-      const phone = yield* launchOn(before.phone);
+      const phone = yield* launchOn(owned);
       yield* Context.get(phone.app, Outbox).add({
         write: logged({
           day: dayOf(sam, "2026-12-29"),

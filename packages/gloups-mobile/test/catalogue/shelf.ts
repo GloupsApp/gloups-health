@@ -2,6 +2,7 @@
 import { ResponseType } from "@effect/ui-native/NativeHttpClient";
 import { expect } from "@effect/vitest";
 import type { OfflineManifest } from "@gloups/domain/Catalogue.external";
+import { elsewhere } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -54,6 +55,10 @@ export const exact =
       ? answer
       : new Response("no bytes", { status: 500 });
 
+/** Another thread reads and writes the files. */
+const onDisk = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  work.pipe(Effect.orDie, elsewhere);
+
 /** A phone in France, and a server that answers what a test says. */
 export const makeShelf = Effect.fnUntraced(function* () {
   const disk = yield* FileSystem.FileSystem;
@@ -79,7 +84,7 @@ export const makeShelf = Effect.fnUntraced(function* () {
   };
 
   const write = (uri: string, contents: Uint8Array | string) =>
-    Effect.orDie(
+    onDisk(
       Str.isString(contents)
         ? disk.writeFileString(pathOf(uri), contents)
         : disk.writeFile(pathOf(uri), contents)
@@ -113,10 +118,10 @@ export const makeShelf = Effect.fnUntraced(function* () {
           )
         ),
       makeDirectory: (uri) =>
-        Effect.orDie(disk.makeDirectory(pathOf(uri), { recursive: true })),
-      move: (from, to) => Effect.orDie(disk.rename(pathOf(from), pathOf(to))),
-      read: (uri) => Effect.orDie(disk.readFile(pathOf(uri))),
-      remove: (uri) => Effect.orDie(disk.remove(pathOf(uri), { force: true })),
+        onDisk(disk.makeDirectory(pathOf(uri), { recursive: true })),
+      move: (from, to) => onDisk(disk.rename(pathOf(from), pathOf(to))),
+      read: (uri) => onDisk(disk.readFile(pathOf(uri))),
+      remove: (uri) => onDisk(disk.remove(pathOf(uri), { force: true })),
       write,
     })
   );

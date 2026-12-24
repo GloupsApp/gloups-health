@@ -5,6 +5,7 @@
 import type * as WidgetVendor from "@bacons/apple-targets";
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
+import { settled } from "@gloups/domain/testing/turns";
 import type * as HealthVendor from "@kingstinct/react-native-healthkit";
 import type * as AsyncStorageVendor from "@react-native-async-storage/async-storage";
 import type * as GoogleVendor from "@react-native-google-signin/google-signin";
@@ -579,7 +580,7 @@ for (const os of PLATFORMS) {
             });
           }
 
-          yield* TestClock.withLive(Effect.sleep("10 millis"));
+          yield* settled;
         });
         const { setNotificationHandler } = vendor<typeof NotificationsVendor>(
           "expo-notifications/build/NotificationsHandler.js"

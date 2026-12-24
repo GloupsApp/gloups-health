@@ -122,14 +122,12 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
 
     it.effect("goes back two weeks, and two years for the scale once", () =>
       Effect.gen(function* () {
-        const { launch } = yield* signedIn;
+        const { firstRead, launch } = yield* signedIn;
         const { asked, store } = watch();
         yield* Effect.gen(function* () {
           const { read } = yield* HealthSync;
-          yield* eventually(
-            Effect.sync(() => asked.days.length),
-            1
-          );
+          // Asked before that, it would only join the read of the start.
+          yield* firstRead;
           yield* read({ force: true });
           expect(asked.days).toStrictEqual([14, 14]);
           expect(asked.weights).toStrictEqual([730, 14]);
@@ -250,12 +248,35 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
       })
     );
 
+    it.effect("reads for whoever asks as the app opens", () =>
+      Effect.gen(function* () {
+        const { launch } = yield* signedIn;
+        // Whether they agreed is still on its way from the server.
+        yield* HealthSync.use(({ read }) => read({ force: true })).pipe(
+          answers({ status: "synced", days: 1, weights: 1 }),
+          Effect.provide(launch(watch().store))
+        );
+      })
+    );
+
+    it.effect("reads nothing when nobody can say whether they agreed", () =>
+      Effect.gen(function* () {
+        const { launch, network } = yield* signedIn;
+        network.up = false;
+        const { asked, store } = watch();
+        yield* HealthSync.use(({ read }) => read({ force: true })).pipe(
+          answers(null),
+          Effect.provide(launch(store))
+        );
+        expect(asked.days).toStrictEqual([]);
+      })
+    );
+
     it.effect("says so on a phone without Health", () =>
       Effect.gen(function* () {
         const { launch, store, syncs } = yield* signedIn;
         yield* Effect.gen(function* () {
           const { read } = yield* HealthSync;
-          yield* aMoment;
           yield* read({ force: true }).pipe(answers(nothing("unavailable")));
           yield* eventually(syncs, 0);
           yield* store.get(lastSync).pipe(answers(undefined));
@@ -295,7 +316,6 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         const { launch, syncs } = yield* signedIn;
         yield* Effect.gen(function* () {
           const { read } = yield* HealthSync;
-          yield* aMoment;
           yield* read({ force: true }).pipe(
             answers({
               status: "synced",
@@ -358,7 +378,6 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         });
         yield* Effect.gen(function* () {
           const { read } = yield* HealthSync;
-          yield* aMoment;
           yield* read({ force: true }).pipe(answers(nothing("failed")));
         }).pipe(Effect.provide(launch(store)));
       })

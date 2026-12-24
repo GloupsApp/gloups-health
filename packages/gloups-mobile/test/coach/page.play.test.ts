@@ -6,6 +6,7 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { MealLogged } from "@gloups/domain/Day/LogMeal.command";
 import { newMeal } from "@gloups/domain/Day/Meal";
 import { quotaWeek } from "@gloups/domain/rules/quota";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -202,11 +203,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* page.ask("Am I on track?");
         // The network answers a moment after the sheet has gone.
         yield* Effect.forkChild(
-          gate.pipe(
-            Deferred.succeed<void>(undefined),
-            Effect.delay("50 millis"),
-            TestClock.withLive
-          )
+          settled.pipe(Effect.andThen(Deferred.succeed(gate, undefined)))
         );
       }).pipe(Effect.scoped, Effect.provide(phone.app()));
       yield* eventually(
@@ -600,6 +597,31 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect("takes no question of the card while it answers another", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const page = yield* open();
+        const card = "Weekly challenge: No challenge this week yet";
+        yield* page.shows(labelled(card));
+        yield* page.ask("What is left today?");
+        yield* coach.plays(wrote("You have"));
+        yield* page.shows(Locator.text("You have"));
+
+        yield* page.press(card);
+        const question = labelled("Am I on track?");
+        yield* page.play.expect(question).toExist();
+        expect(page.props(question)).toMatchObject({
+          accessibilityState: { disabled: true },
+        });
+        yield* coach.plays(answered({ text: "You have plenty." }));
+        yield* page.shows(labelled("Your coach: You have plenty."));
+        yield* page.press("Am I on track?");
+        yield* page.shows(labelled("You: Am I on track for my goal?"));
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
   it.effect("pins the challenge of the week, and asks about it", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;
@@ -623,6 +645,8 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         );
         const card = "Weekly challenge: Log every meal, kept 0 days out of 7";
         yield* page.shows(labelled(card));
+        // The card is there before the coach is done with the question.
+        yield* page.shows(labelled("Your coach: Done."));
         yield* page.press(card);
         yield* page.play.expect(labelled("Monday, to come, today")).toExist();
         yield* page.press("Check in on my challenge");

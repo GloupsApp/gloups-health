@@ -1,4 +1,5 @@
 import { expect, layer } from "@effect/vitest";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
@@ -126,7 +127,7 @@ layer(aislePhone, { buildPerTest: true })("a search by name", (it) => {
       };
       shop.manifest = () => manifest;
       const current = yield* open(names);
-      yield* TestClock.withLive(Effect.sleep("100 millis"));
+      yield* settled;
       yield* current.play.expect(labelled("Update the catalog")).toBeAbsent();
 
       shop.manifest = () => ({ ...manifest, version: "2026-12-01T00:00:00Z" });

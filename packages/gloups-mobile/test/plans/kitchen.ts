@@ -35,7 +35,10 @@ type Said =
 /** The writer of the kitchen: it answers what a test says, when it says it. */
 export class Cook extends Context.Service<
   Cook,
-  { readonly says: (...said: readonly Said[]) => Effect.Effect<void> }
+  {
+    /** Answers whoever asked, and waits until they heard it all. */
+    readonly says: (...said: readonly Said[]) => Effect.Effect<void>;
+  }
 >()("@gloups/mobile/test/plans/kitchen/Cook") {}
 
 const cook = Layer.effectContext(
@@ -56,7 +59,11 @@ const cook = Layer.effectContext(
     return Context.make(
       Cook,
       Cook.of({
-        says: (...said) => Effect.asVoid(Queue.offerAll(answers, said)),
+        // Whoever asks next must not hear them.
+        says: (...said) =>
+          Queue.offerAll(answers, said).pipe(
+            Effect.andThen(eventually(Queue.size(answers), 0))
+          ),
       })
     ).pipe(
       Context.add(

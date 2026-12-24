@@ -1,4 +1,5 @@
 import { expect, layer } from "@effect/vitest";
+import { eventually } from "@gloups/domain/testing/turns";
 import * as Effect from "effect/Effect";
 import { TestHost } from "effect/ui/testing";
 import { type Mock, vi } from "vitest";
@@ -31,8 +32,8 @@ const answering = (answer: object) => ({
 
 /** Waits until the dialog has answered, whatever it said. */
 const closed = (picker: { readonly dismiss: Mock }) =>
-  Effect.promise(() =>
-    vi.waitFor(() => {
+  eventually(
+    Effect.sync(() => {
       expect(picker.dismiss).toHaveBeenCalledOnce();
     })
   );
@@ -65,8 +66,8 @@ layer(TestHost.layer())("the wheel", (it) => {
       const phone = yield* wheel("android", picker);
 
       // The dialog answers after the page is drawn.
-      yield* Effect.promise(() =>
-        vi.waitFor(() => {
+      yield* eventually(
+        Effect.sync(() => {
           expect(phone.said()).toBe(later);
         })
       );
