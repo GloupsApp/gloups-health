@@ -93,7 +93,37 @@ it('every write of the Api can wait, but those that need an answer or name nothi
     Arr.map(GloupsApi.commands, ({ tag }): string => tag),
     tags,
   );
-  expect(online).toEqual(['GiveHealthConsent', 'SetKitchen', 'SaveProfile', 'AcknowledgeReview', 'UndoReview']);
+  const toQueue = [
+    'AddShoppingItem',
+    'CheckShoppingItem',
+    'RemoveShoppingItem',
+    'ClearShopping',
+    'SetPantry',
+    'StockUp',
+    'PinFavorite',
+    'RetouchFavorite',
+    'UnpinFavorite',
+    'UseFavorite',
+  ];
+  expect(online).toEqual([
+    'GiveHealthConsent',
+    'SetKitchen',
+    'SaveProfile',
+    'AcknowledgeReview',
+    'UndoReview',
+    // The shopping and the favourites have no drafts yet: these ten leave this list with them.
+    ...toQueue,
+    'AskKitchen',
+    'CancelRun',
+    'ConfirmBatch',
+    'CallOffBatch',
+    'StartOver',
+    'AskCoach',
+    'CancelTurn',
+    'ClearThread',
+    'NotePlate',
+    'EraseAccount',
+  ]);
 });
 
 describe('the day shown', () => {

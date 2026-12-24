@@ -1,0 +1,290 @@
+{
+  "exportedAt": "2026-12-24T00:36:38.194Z",
+  "account": {
+    "createdAt": "2026-10-01T06:12:13.456Z",
+    "email": "ada@example.test",
+    "signInWith": [
+      "EMAIL",
+      "APPLE"
+    ],
+    "tier": "PAID",
+    "healthConsentVersion": 2,
+    "healthConsentAt": "2026-10-01T06:15:00.000Z"
+  },
+  "profile": {
+    "sex": "FEMALE",
+    "birthYear": 1990,
+    "heightCm": 165,
+    "weightKg": 63.4,
+    "activityLevel": "LIGHT",
+    "goal": "LOSE",
+    "rateKgPerWeek": 0.3,
+    "targetWeightKg": 60,
+    "timeZone": "Europe/Paris",
+    "expecting": false,
+    "skippedMoments": [
+      "BREAKFAST"
+    ]
+  },
+  "kitchen": {
+    "equipment": [
+      "oven",
+      "cookingRobot"
+    ],
+    "household": 3,
+    "diet": "vegetarian",
+    "allergies": [
+      "nuts",
+      "lactose"
+    ],
+    "dislikes": "coriandre",
+    "pantry": [
+      "riz",
+      "huile d'olive"
+    ],
+    "cookingLevel": "keen",
+    "novelty": true
+  },
+  "meals": [
+    {
+      "eatenAt": "2026-10-02T10:30:00.123Z",
+      "mealType": "LUNCH",
+      "source": "VOICE",
+      "status": "ANALYZED",
+      "title": "Riz au poulet",
+      "totalKcal": 520,
+      "proteinG": 30.6,
+      "carbG": 88,
+      "fatG": 1,
+      "fiberG": 2.2,
+      "alcoholG": 0,
+      "eatenShare": 1,
+      "items": [
+        {
+          "name": "Riz",
+          "quantity": 150,
+          "unit": "g",
+          "grams": 150,
+          "kcal": 200,
+          "proteinG": 4.2,
+          "carbG": 44,
+          "fatG": 0.5,
+          "fiberG": 1.1,
+          "alcoholG": 0
+        },
+        {
+          "name": "Poulet",
+          "quantity": 150,
+          "unit": "g",
+          "grams": 150,
+          "kcal": 320,
+          "proteinG": 26.4,
+          "carbG": 44,
+          "fatG": 0.5,
+          "fiberG": 1.1,
+          "alcoholG": 0
+        }
+      ]
+    },
+    {
+      "eatenAt": "2026-10-02T18:30:00.000Z",
+      "mealType": "DINNER",
+      "source": "PHOTO",
+      "status": "ANALYZED",
+      "title": "Vin et fromage",
+      "totalKcal": 106,
+      "proteinG": 4.2,
+      "carbG": 0.3,
+      "fatG": 0.5,
+      "fiberG": 1.1,
+      "alcoholG": 13.2,
+      "eatenShare": 1,
+      "items": [
+        {
+          "name": "Vin rouge",
+          "quantity": 150,
+          "unit": "ml",
+          "grams": 150,
+          "kcal": 106,
+          "proteinG": 4.2,
+          "carbG": 0.3,
+          "fatG": 0.5,
+          "fiberG": 1.1,
+          "alcoholG": 13.2
+        }
+      ]
+    },
+    {
+      "eatenAt": "2026-10-31T23:20:00.000Z",
+      "mealType": "SNACK",
+      "source": "BARCODE",
+      "status": "ANALYZED",
+      "title": "Yaourt",
+      "totalKcal": 61,
+      "proteinG": 4.2,
+      "carbG": 44,
+      "fatG": 0.5,
+      "fiberG": 1.1,
+      "alcoholG": 0,
+      "eatenShare": 1,
+      "items": [
+        {
+          "name": "Yaourt",
+          "quantity": 1,
+          "unit": "pot",
+          "grams": null,
+          "kcal": 61,
+          "proteinG": 4.2,
+          "carbG": 44,
+          "fatG": 0.5,
+          "fiberG": 1.1,
+          "alcoholG": 0
+        }
+      ]
+    }
+  ],
+  "weighIns": [
+    {
+      "measuredAt": "2026-10-02T07:00:00.000Z",
+      "kg": 64.2,
+      "source": "MANUAL"
+    },
+    {
+      "measuredAt": "2026-11-02T07:00:00.000Z",
+      "kg": 63.4,
+      "source": "HEALTH"
+    }
+  ],
+  "activityDays": [
+    {
+      "date": "2026-10-02",
+      "activeKcal": 410,
+      "steps": 9000,
+      "source": "HEALTH"
+    },
+    {
+      "date": "2026-10-03",
+      "activeKcal": 0,
+      "steps": 120,
+      "source": "HEALTH"
+    }
+  ],
+  "plannedMeals": [
+    {
+      "date": "2026-12-01",
+      "mealType": "LUNCH",
+      "title": "Soupe",
+      "totalKcal": 350,
+      "proteinG": 12.5,
+      "carbG": 0,
+      "fatG": 0,
+      "fiberG": 0,
+      "minutes": 25,
+      "ingredients": [
+        {
+          "name": "Poireaux",
+          "quantity": "3",
+          "alternative": null
+        }
+      ],
+      "description": "Douce et chaude.",
+      "steps": [
+        "Couper.",
+        "Cuire."
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "mealType": "SNACK",
+      "title": "Pomme",
+      "totalKcal": 80,
+      "proteinG": 0,
+      "carbG": 0,
+      "fatG": 0,
+      "fiberG": 0,
+      "minutes": null,
+      "ingredients": [],
+      "description": null,
+      "steps": []
+    }
+  ],
+  "favorites": [
+    {
+      "kind": "MEAL",
+      "title": "Salade",
+      "totalKcal": 110,
+      "items": [
+        {
+          "fatG": 0.5,
+          "kcal": 20,
+          "name": "Salade",
+          "unit": "g",
+          "carbG": 44,
+          "grams": 150,
+          "fiberG": 1.1,
+          "hidden": false,
+          "alcoholG": 0,
+          "proteinG": 4.2,
+          "quantity": 150
+        },
+        {
+          "fatG": 0.5,
+          "kcal": 90,
+          "name": "Huile",
+          "unit": "g",
+          "carbG": 44,
+          "grams": 150,
+          "fiberG": 1.1,
+          "hidden": true,
+          "alcoholG": 0,
+          "proteinG": 4.2,
+          "quantity": 150
+        }
+      ],
+      "createdAt": "2026-10-04T08:00:00.000Z"
+    },
+    {
+      "kind": "FOOD",
+      "title": "Pomme",
+      "totalKcal": 80,
+      "items": [
+        {
+          "fatG": 0.5,
+          "kcal": 80,
+          "name": "Pomme",
+          "unit": "g",
+          "carbG": 44,
+          "grams": 150,
+          "fiberG": 1.1,
+          "hidden": false,
+          "alcoholG": 0,
+          "proteinG": 4.2,
+          "quantity": 150
+        }
+      ],
+      "createdAt": "2026-10-05T08:00:00.000Z"
+    }
+  ],
+  "coachMessages": [
+    {
+      "role": "user",
+      "content": "Que manger ce soir ?",
+      "createdAt": "2026-10-02T17:00:00.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Une soupe.",
+      "createdAt": "2026-10-02T17:00:09.500Z"
+    },
+    {
+      "role": "user",
+      "content": "Et demain ?",
+      "createdAt": "2026-10-31T23:59:58.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Des lentilles.",
+      "createdAt": "2026-11-01T00:00:03.000Z"
+    }
+  ]
+}

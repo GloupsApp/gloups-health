@@ -34,6 +34,13 @@ Import a file by its name: `@gloups/domain/rules/day`. There is no barrel file.
 - **A view keeps every input it is given, and every event it passes on**, for as
   long as it lives. One that lives as long as the account reads events, never a
   sheet, which would bring the whole day each time.
+- **A view's key comes from the event or its source, never from its time.** A
+  caller that waits for a write is given the wrong key, and waits in vain.
+- **A new aggregate needs a rewrite in `src/Erasure/Forget.rewrite.ts`** and its
+  place in `ForgetPerson`: `test/Erasure.story.test.ts` fails without both. A
+  new Day event that can begin a day goes in `Shelf`, where an erasure looks.
+- **`GloupsApi` serves only what it names**, and a command only the server sends
+  is never named there.
 - **Shapes in `rules/` set no limits**, because events are kept for ever and
   hold rows logged under older rules. Lengths and ranges belong to the input of
   a command.
@@ -79,3 +86,6 @@ rule on random days instead.
 synthetic days before the rebuild. It is not a snapshot to refresh when a test
 fails: `scripts/capture-days.ts` writes it from a checkout of `56d77f2`, with its
 dependencies installed and `bun run contracts:build` run.
+
+`test/Export.golden.json` is what that server exported of the synthetic person of
+`test/Export.kept.ts`. `scripts/capture-export.ts` writes it, and says how.

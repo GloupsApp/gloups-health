@@ -20,6 +20,7 @@ import { PhotoServer } from '../src/photos.ts';
 import { type Verdict, verdictOf } from '../src/verdict.ts';
 import { asked, logged, monday } from './fixtures.ts';
 import { answers } from './phone.ts';
+import { Silence } from './ports.ts';
 
 const token = Redacted.make('sam');
 type Answer = (request: Request) => Promise<Response> | Response;
@@ -57,7 +58,7 @@ const served = (throttle: Layer.Layer<Throttle>) =>
       return api.fetch.pipe(HttpEffect.toWebHandler, over);
     }),
   ).pipe(
-    Layer.provide([Gloups.layer(GloupsHandlers).pipe(Layer.provide(Domain.InMemory)), SignedInByToken, throttle]),
+    Layer.provide([Gloups.layer(GloupsHandlers).pipe(Layer.provide([Domain.InMemory, Silence])), SignedInByToken, throttle]),
   );
 const Unlimited = Layer.succeed(Throttle, (effect) => effect);
 const Busy = Layer.succeed(Throttle, () => Throttled.make());
