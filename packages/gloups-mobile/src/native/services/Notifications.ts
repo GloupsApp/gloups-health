@@ -1,6 +1,7 @@
 // Reminders the phone keeps by itself. One that comes while the app is open is
 // not shown: native only shows it when JavaScript listens for it and asks.
 import * as Native from "@effect/ui-native/Native";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 
 import { expo, type NativeError } from "./Module.ts";
 import {
@@ -28,14 +30,33 @@ export interface Reminder {
   readonly minute: number;
 }
 
+/** Comes once, with a sound. */
+export interface Alert extends Pick<
+  Reminder,
+  "body" | "href" | "id" | "title"
+> {
+  readonly at: number;
+}
+
+const TIMER = "gloups.timer.";
+
+/** The alert of a timer, by the place of its step. */
+export const timerId = (step: number): string => `${TIMER}${step}`;
+
+export const isTimer = (id: string): boolean => Str.startsWith(id, TIMER);
+
 export class Notifications extends Context.Service<
   Notifications,
   {
     readonly permission: Effect.Effect<Permission, NativeError>;
     /** Shows the system's question if it still can, and says the answer. */
     readonly request: Effect.Effect<Permission, NativeError>;
-    readonly schedule: (reminder: Reminder) => Effect.Effect<void, NativeError>;
-    readonly cancel: (id: string) => Effect.Effect<void, NativeError>;
+    readonly schedule: (
+      planned: Alert | Reminder
+    ) => Effect.Effect<void, NativeError>;
+    readonly cancelWhere: (
+      isOne: (id: string) => boolean
+    ) => Effect.Effect<void, NativeError>;
     readonly cancelAll: Effect.Effect<void, NativeError>;
     /**
      * The `href` of each reminder the person taps, the one that launched the
@@ -65,13 +86,19 @@ interface Scheduler {
       readonly title: string;
       readonly body: string;
       readonly data: { readonly href: string };
+      readonly sound?: "default";
     },
-    trigger: {
-      readonly type: "daily";
-      readonly hour: number;
-      readonly minute: number;
-    }
+    trigger:
+      | {
+          readonly type: "daily";
+          readonly hour: number;
+          readonly minute: number;
+        }
+      | { readonly type: "date"; readonly timestamp: number }
   ) => Promise<string>;
+  readonly getAllScheduledNotificationsAsync: () => Promise<
+    readonly { readonly identifier: string }[]
+  >;
   readonly cancelScheduledNotificationAsync: (id: string) => Promise<void>;
   readonly cancelAllScheduledNotificationsAsync: () => Promise<void>;
 }
@@ -157,19 +184,40 @@ export const layer = Layer.succeed(
         )
       )
     ).pipe(Effect.map(permissionOf)),
-    schedule: ({ id, title, body, href, hour, minute }) =>
-      Effect.asVoid(
+    schedule: (planned) => {
+      const { id, title, body, href } = planned;
+      const content = { title, body, data: { href } };
+
+      return Effect.asVoid(
         scheduler("schedule", (native) =>
-          native.scheduleNotificationAsync(
-            id,
-            { title, body, data: { href } },
-            { type: "daily", hour, minute }
+          "at" in planned
+            ? native.scheduleNotificationAsync(
+                id,
+                { ...content, sound: "default" },
+                { type: "date", timestamp: planned.at }
+              )
+            : native.scheduleNotificationAsync(id, content, {
+                type: "daily",
+                hour: planned.hour,
+                minute: planned.minute,
+              })
+        )
+      );
+    },
+    cancelWhere: (isOne) =>
+      scheduler("list", (native) =>
+        native.getAllScheduledNotificationsAsync()
+      ).pipe(
+        Effect.flatMap((all) =>
+          Effect.forEach(
+            Arr.filter(all, ({ identifier }) => isOne(identifier)),
+            ({ identifier }) =>
+              scheduler("cancel", (native) =>
+                native.cancelScheduledNotificationAsync(identifier)
+              ),
+            { concurrency: 1, discard: true }
           )
         )
-      ),
-    cancel: (id) =>
-      scheduler("cancel", (native) =>
-        native.cancelScheduledNotificationAsync(id)
       ),
     cancelAll: scheduler("cancelAll", (native) =>
       native.cancelAllScheduledNotificationsAsync()
@@ -183,7 +231,7 @@ export interface TestNotifications {
   readonly permission?: Permission;
   /** The answer to the system's question. */
   readonly answer?: Permission;
-  readonly scheduled?: Map<string, Reminder>;
+  readonly scheduled?: Map<string, Alert | Reminder>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
 }
@@ -202,7 +250,12 @@ export const layerTest = ({
       request: Effect.sync(() => (given = answer)),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),
-      cancel: (id) => Effect.sync(() => void scheduled.delete(id)),
+      cancelWhere: (isOne) =>
+        Effect.sync(() => {
+          for (const id of Arr.filter([...scheduled.keys()], isOne)) {
+            scheduled.delete(id);
+          }
+        }),
       cancelAll: Effect.sync(() => scheduled.clear()),
       opened: taps,
     });

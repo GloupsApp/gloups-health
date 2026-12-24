@@ -9,7 +9,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { BatchSessionPage } from "../../src/pages/batch/session.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually, sam } from "../sync/journal.ts";
+import { eventually, now, sam } from "../sync/journal.ts";
 import { confirmBatch } from "./kitchen.ts";
 import { alerts, answer, holds, layer, makeKitchen, shows } from "./phone.ts";
 
@@ -116,6 +116,50 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       yield* press("Check off Roast the chicken");
       yield* play.expect(Locator.text("It's ready")).toBeAbsent();
       yield* play.expect(Locator.text("2 of 2 steps")).toExist();
+    })
+  );
+
+  it.effect("has the phone ring for a timer, until its step is done", () =>
+    Effect.gen(function* () {
+      yield* confirmBatch;
+      const kitchen = yield* makeKitchen;
+      const { scheduled } = kitchen;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const { drawn, press } = yield* opened(kitchen);
+          yield* shows(drawn, labelled("Let's cook"));
+          yield* press("Let's cook");
+          expect(scheduled.size).toBe(0);
+          yield* press("Start a 40-minute timer");
+          yield* TestHost.settle;
+        })
+      );
+      // Leaving stops nothing.
+      const alert = {
+        at: now + 40 * 60_000,
+        body: "Roast the chicken",
+        href: "/batch/session",
+        id: "gloups.timer.0",
+        title: "Roast chicken: time's up",
+      };
+      expect([...scheduled.values()]).toStrictEqual([alert]);
+
+      const { drawn, press } = yield* opened(kitchen);
+      yield* shows(drawn, Locator.text("40:00"));
+      yield* press("Check off Roast the chicken");
+      yield* TestHost.settle;
+      expect(scheduled.size).toBe(0);
+
+      // Ticked by mistake: it still has to ring.
+      yield* press("Roast the chicken");
+      yield* TestHost.settle;
+      expect([...scheduled.values()]).toStrictEqual([alert]);
+
+      yield* press("Cancel this batch");
+      yield* answer("Cancel the batch");
+      yield* holds(() => {
+        expect(scheduled.size).toBe(0);
+      });
     })
   );
 

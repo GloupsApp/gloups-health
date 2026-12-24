@@ -3,6 +3,8 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
+import { forgetOriginals } from "#meals/shots";
+
 import { AppRoute } from "../routes.ts";
 import { KeptSession, PhoneSession } from "./services/KeptSession.ts";
 import { overServices } from "./services/over-services.ts";
@@ -84,6 +86,7 @@ const KeepPolicyReadLive = KeepPolicyRead.toLayer(
 /** What the session runs on the phone, whoever is signed in. */
 export const layer = Layer.mergeAll(
   ChangeHandsLive,
+  forgetOriginals,
   KeepPolicyReadLive,
   ReadSessionLive,
   SignIn.layer,

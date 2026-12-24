@@ -56,7 +56,10 @@ const today = (
 
 /** A phone, with what it holds and each reminder it was given. */
 const phone = (options: Notifications.TestNotifications = {}) => {
-  const scheduled = new Map<string, Notifications.Reminder>();
+  const scheduled = new Map<
+    string,
+    Notifications.Alert | Notifications.Reminder
+  >();
   const given: string[] = [];
   const notifications = Layer.effect(
     Notifications.Notifications,
@@ -101,6 +104,30 @@ const turnedOn = KeyValueStore.KeyValueStore.use((store) =>
 
 layer(Storage.layerMemory, { buildPerTest: true })("the reminders", (it) => {
   describe("written for the day", () => {
+    it.effect("leave a timer of the kitchen alone, until they sign out", () => {
+      const { launch, scheduled } = phone();
+      const id = Notifications.timerId(0);
+
+      return Effect.gen(function* () {
+        yield* turnedOn;
+        scheduled.set(id, {
+          at: now + 60_000,
+          body: "Roast the chicken",
+          href: "/batch/session",
+          id,
+          title: "Roast chicken: time's up",
+        });
+        const { clear, sync, turnOff } = yield* Reminders;
+        yield* sync(today());
+        expect([...scheduled.keys()]).toContain(id);
+        expect(scheduled.size).toBe(2);
+        yield* turnOff;
+        expect([...scheduled.keys()]).toStrictEqual([id]);
+        yield* clear;
+        expect(scheduled.size).toBe(0);
+      }).pipe(Effect.provide(launch));
+    });
+
     it.effect(
       "say what dinner still needs, and that nothing was logged",
       () => {
