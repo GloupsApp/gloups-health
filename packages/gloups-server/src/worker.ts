@@ -5,6 +5,7 @@ import * as Alchemy from 'alchemy';
 import { RemovalPolicy } from 'alchemy/RemovalPolicy';
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, String as Str } from 'effect';
 import { Etag, HttpPlatform, HttpRouter, HttpServerResponse } from 'effect/http';
+import { digestToken } from './account/infrastructure/agent-grants';
 import { KeepProducerAlive } from './ai/sse';
 import { r2CatalogImagesLayer } from './catalog/infrastructure/r2-catalog-images';
 import { r2OfflineCatalogLayer } from './catalog/infrastructure/r2-offline-catalog';
@@ -13,6 +14,7 @@ import { Database } from './db/database';
 import { relations } from './db/relations';
 import type { EdgeRateCheck } from './http/rate-limit';
 import { apiRoutes } from './http/routes';
+import { CallCounter } from './infra/call-counter';
 import {
   AxiomIngest,
   AxiomLogs,
@@ -44,7 +46,8 @@ const HttpPlatformWeb = HttpPlatform.layer.pipe(
  *
  * Infrastructure bindings (Neon EU Postgres via Hyperdrive, EU R2 buckets for
  * meal photos and catalog assets, Cloudflare Images for thumbnail resizing,
- * native Workers Rate Limit bindings, Analytics Engine for anonymous mobile
+ * native Workers Rate Limit bindings, a Durable Object that counts strictly
+ * where a few calls a minute are allowed, Analytics Engine for anonymous mobile
  * events, and Axiom OpenTelemetry traces, logs, and metrics filtered through
  * privateTracer) are declared in the Construction phase so deploy and runtime
  * share one type-checked program.
@@ -87,20 +90,26 @@ export default class Api extends Cloudflare.Worker<Api>()(
     const images = yield* Cloudflare.Images.Images('IMAGES');
     const mobileEvents = yield* Cloudflare.AnalyticsEngine.WriteDataset(MobileEvents);
 
-    const rl3 = yield* Cloudflare.Workers.RateLimit('RL_3', { namespaceId: 1005, simple: { limit: 3, period: 60 } });
-    const rl5 = yield* Cloudflare.Workers.RateLimit('RL_5', { namespaceId: 1001, simple: { limit: 5, period: 60 } });
-    const rl10 = yield* Cloudflare.Workers.RateLimit('RL_10', { namespaceId: 1002, simple: { limit: 10, period: 60 } });
+    const counters = yield* CallCounter;
     const rl30 = yield* Cloudflare.Workers.RateLimit('RL_30', { namespaceId: 1003, simple: { limit: 30, period: 60 } });
     const rl60 = yield* Cloudflare.Workers.RateLimit('RL_60', { namespaceId: 1004, simple: { limit: 60, period: 60 } });
 
     const edgeLimit: EdgeRateCheck = (key, maxPerMinute) => {
-      const binding =
-        maxPerMinute <= 3 ? rl3 : maxPerMinute <= 5 ? rl5 : maxPerMinute <= 10 ? rl10 : maxPerMinute <= 30 ? rl30 : rl60;
-      // Namespaces are account-wide: a preview's callers must not spend production's budget.
-      return binding.limit({ key: `${stage} ${key}` }).pipe(
+      // Rate limit namespaces are account-wide: a preview's callers must not spend production's budget.
+      const caller = `${stage} ${key}`;
+      const asked =
+        maxPerMinute <= 10
+          ? // Named after a digest: the key may hold an address.
+            Effect.promise(() => digestToken(caller)).pipe(
+              Effect.flatMap((name) => counters.jurisdiction('eu').getByName(name).take(maxPerMinute)),
+            )
+          : (maxPerMinute <= 30 ? rl30 : rl60)
+              .limit({ key: caller })
+              .pipe(Effect.map(({ success }) => success));
+      return asked.pipe(
         withWorkerRuntime,
-        Effect.map(({ success }) => success),
-        Effect.catch(() => Effect.logWarning('edge rate limit check failed').pipe(Effect.as(true))),
+        // Nothing types how an object fails to answer. An outage must not become everyone's.
+        Effect.catchCause(() => Effect.logWarning('edge rate limit check failed').pipe(Effect.as(true))),
       );
     };
 

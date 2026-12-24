@@ -292,6 +292,39 @@ describe('agents', () => {
   );
 
   it(
+    'answers an agent wherever its request lands, though only one place opened its session',
+    testEffect(function* () {
+      yield* signIn(app.url, 'test-agent-elsewhere');
+      const { tokens } = yield* connect('test-agent-elsewhere', 'meals:read');
+      // Cloudflare sends a request to any of its isolates: this one never heard of the session.
+      const post = (version: string, message: Readonly<Record<string, unknown>>) =>
+        send(`${app.url}/mcp`, {
+          method: 'POST',
+          headers: {
+            accept: 'application/json, text/event-stream',
+            authorization: `Bearer ${tokens.access_token}`,
+            'mcp-protocol-version': version,
+            'mcp-session-id': `opened-elsewhere-${version}`,
+          },
+          json: { jsonrpc: '2.0', ...message },
+        });
+
+      for (const version of ['2025-11-25', '2025-06-18']) {
+        const ready = yield* post(version, { method: 'notifications/initialized' });
+        expect(ready.status).toBe(202);
+        const listed = yield* post(version, { id: 1, method: 'tools/list' });
+        expect([listed.status, header(listed, 'mcp-protocol-version')]).toEqual([200, version]);
+        const params = { name: 'get_day', arguments: { date: '2026-11-09' } };
+        const called = yield* post(version, { id: 2, method: 'tools/call', params });
+        expect(called.status).toBe(200);
+        expect(yield* called.text).toContain('"isError":false');
+      }
+      const unknown = yield* post('2020-01-01', { id: 1, method: 'tools/list' });
+      expect(unknown.status).toBe(400);
+    }),
+  );
+
+  it(
     'marks which tools only read',
     testEffect(function* () {
       yield* signIn(app.url, 'test-agent-hints');
