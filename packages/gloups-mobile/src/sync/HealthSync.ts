@@ -9,7 +9,6 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as FiberHandle from "effect/FiberHandle";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -18,6 +17,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as Command from "effect/ui/Command";
 import * as Query from "effect/ui/Query";
 
@@ -94,8 +94,11 @@ export class HealthSync extends Context.Service<
         const context = yield* Effect.context<
           KeyValueStore.KeyValueStore | Query.Cache | SavedMe
         >();
-        const before = yield* lastHealthRead;
-        const readAt = yield* SubscriptionRef.make(before);
+        const scope = yield* Effect.scope;
+        const readAt = yield* Effect.flatMap(
+          lastHealthRead,
+          SubscriptionRef.make
+        );
 
         const send = Effect.fnUntraced(function* (now: number) {
           const wants = yield* healthPreferences;
@@ -162,10 +165,15 @@ export class HealthSync extends Context.Service<
           }
 
           const now = yield* Clock.currentTimeMillis;
-          const last = yield* SubscriptionRef.get(readAt);
+          const previous = yield* SubscriptionRef.get(readAt);
 
           // A clock put back leaves a last read to come, which must not hold.
-          if (!force && last !== null && now >= last && now - last < QUIET_MS) {
+          if (
+            !force &&
+            previous !== null &&
+            now >= previous &&
+            now - previous < QUIET_MS
+          ) {
             return null;
           }
 
@@ -178,11 +186,17 @@ export class HealthSync extends Context.Service<
           );
         });
 
-        const running = yield* FiberHandle.make<HealthRead | null>();
+        const running =
+          yield* SynchronizedRef.make<Fiber.Fiber<HealthRead | null> | null>(
+            null
+          );
         const read = ({ force }: { readonly force: boolean }) =>
-          FiberHandle.run(running, readNow(force), {
-            onlyIfMissing: true,
-          }).pipe(Effect.flatMap(Fiber.join), Effect.provideContext(context));
+          SynchronizedRef.modifyEffect(running, (before) =>
+            (before !== null && before.pollUnsafe() === undefined
+              ? Effect.succeed(before)
+              : Effect.forkIn(readNow(force), scope)
+            ).pipe(Effect.map((fiber) => [fiber, fiber]))
+          ).pipe(Effect.flatMap(Fiber.join), Effect.provideContext(context));
 
         const agreed = SavedMe.changes({ person }).pipe(
           Stream.map(hasAgreed),
@@ -197,6 +211,7 @@ export class HealthSync extends Context.Service<
               ? Stream.catchCause(health.activityChanges, () => Stream.empty)
               : Stream.empty
           ),
+          Stream.rechunk(1),
           Stream.throttle({
             cost: Arr.length,
             duration: "1 minute",
