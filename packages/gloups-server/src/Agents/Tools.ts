@@ -14,12 +14,13 @@ import { Kg } from '@gloups/domain/Body/WeighIn.command';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
 import { dayOf } from '@gloups/domain/Day/Day.id';
 import { emptyDay } from '@gloups/domain/Day/Day.state';
+import { Foods } from '@gloups/domain/Day/limits';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import type { PersonId } from '@gloups/domain/Person.id';
 import { timeZoneOf } from '@gloups/domain/rules/body';
 import { dayKey, GivenInstant } from '@gloups/domain/rules/calendar';
 import { daySummary } from '@gloups/domain/rules/day';
-import { declared, mealView } from '@gloups/domain/rules/meal';
+import { declared, MAX_FIGURE, mealView } from '@gloups/domain/rules/meal';
 import { mealTypeAt } from '@gloups/domain/rules/slot';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
@@ -114,6 +115,16 @@ const trusting = (personId: PersonId): Session['Service'] => (effect) =>
 
 const food = ({ name, hidden, ...portion }: typeof favoriteLineSchema.Type) => declared({ name, hidden, portion });
 
+/**
+ * What the journal takes of a food is checked here and not in the parameters:
+ * agents were built on the schema of those, which names no highest figure.
+ */
+const isAccepted = Schema.is(Foods);
+const tooBig = {
+  reason: 'invalid_input' as const,
+  message: `A food holds at most ${MAX_FIGURE} of each figure: its quantity, grams, calories and macros. Check the numbers and send the meal again.`,
+};
+
 const utf8 = new TextEncoder();
 
 export const GloupsToolHandlers = GloupsTools.toLayer(
@@ -174,8 +185,10 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
             return { recorded: true };
           }),
         ),
-      log_meal: ({ eatenAt, items, mealType, requestId, title }) =>
-        within(
+      log_meal: ({ eatenAt, items, mealType, requestId, title }) => {
+        const foods = Arr.map(items, food);
+        if (!isAccepted(foods)) return Effect.fail(tooBig);
+        return within(
           'meals:write',
           Effect.fnUntraced(function* (journal, person) {
             const mealId = yield* mealNamed(requestId);
@@ -206,11 +219,12 @@ export const GloupsToolHandlers = GloupsTools.toLayer(
               title: title ?? items[0].name,
               spread: 0,
               photos: [],
-              items: Arr.map(items, food),
+              items: foods,
             });
             return yield* Effect.flatMap(mealOn(date, { atLeast: receipt }), Effect.fromOption);
           }),
-        ),
+        );
+      },
     });
   }),
 ).pipe(Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]));

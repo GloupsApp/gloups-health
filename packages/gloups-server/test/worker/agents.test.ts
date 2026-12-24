@@ -5,6 +5,7 @@ import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
 import * as Test from '@alchemy.run/test/Bun';
 import { dayOf } from '@gloups/domain/Day/Day.id';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import { monthIdOf } from '@gloups/domain/Journal/Month.id';
 import { PersonId } from '@gloups/domain/Person.id';
 import { dayKey } from '@gloups/domain/rules/calendar';
 import * as Alchemy from 'alchemy';
@@ -435,6 +436,39 @@ describe('a connected agent', () => {
       }
       const { error } = yield* mcp.ask('tools/call', { name: 'erase_account', arguments: {} });
       expect(error?.message).toBe("Tool 'erase_account' not found");
+    }),
+  );
+
+  run('logs foods as big as a food can be, and is told why no bigger', () =>
+    Effect.gen(function* () {
+      const someone = yield* signUp('big');
+      const mcp = yield* openAs(someone);
+      const most = { kcal: 100_000, proteinG: 100_000, carbG: 100_000, fatG: 100_000, fiberG: 100_000, alcoholG: 100_000 };
+      const foods = (figures: object) => Arr.replicate({ ...EGGS[0], ...figures }, 20);
+      const at = { eatenAt: '2026-11-09T12:30:00Z' };
+      for (const more of [{ fatG: 1e308 }, { kcal: 100_001 }, { grams: 100_001 }, { quantity: 100_001 }]) {
+        const refused = yield* mcp.call('log_meal', { ...at, items: foods({ ...most, ...more }) });
+        expect(refused).toMatchObject({
+          isError: true,
+          content: [
+            {
+              text: '{"reason":"invalid_input","message":"A food holds at most 100000 of each figure: its quantity, grams, calories and macros. Check the numbers and send the meal again."}',
+            },
+          ],
+        });
+      }
+      const meal = yield* mcp.logMeal({ ...at, title: 'Biggest', items: foods(most) });
+      yield* givesAlso(mcp.getDay('2026-11-09'), { meals: [meal] });
+
+      // The month goes on, and so does all that reads it.
+      const api = yield* phone;
+      const { headers, person } = someone;
+      yield* eventually(
+        givesAlso(api.MonthBook.get(monthIdOf(person, '2026-11'), { headers }), {
+          days: [{ date: '2026-11-09', meals: [{ id: meal.id, totalKcal: 2_000_000 }] }],
+        }),
+      );
+      yield* givesAlso(api.ExportMonth({ month: '2026-11' }, { headers }), { meals: [{ title: 'Biggest' }] });
     }),
   );
 

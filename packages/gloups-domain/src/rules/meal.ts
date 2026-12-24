@@ -28,6 +28,13 @@ const figures = {
   alcoholG: Schema.Finite,
 };
 
+/**
+ * The most a food counts of anything: far more than anyone eats, and little
+ * enough that no meal, day or month of such foods is too big to add up. A
+ * command accepts no more, and no figure moves past it.
+ */
+export const MAX_FIGURE = 100_000;
+
 /** How much of a food, and what that much brings. One value, always moved whole. */
 export const Portion = Schema.Struct({
   quantity: Schema.Finite,
@@ -131,12 +138,16 @@ export interface MealTotals {
   readonly alcoholG: number;
 }
 
+/** What a meal adds up to at most, for the foods no limit was set on: what the model or the old server gave. */
+const MAX_TOTAL = 1e9;
+
 /** A meal is the sum of the lines it can name: totals are read, never stored. */
 export function totalsOf(meal: {
   readonly items: readonly { readonly portion: Portion }[];
   readonly spread: number;
 }): MealTotals {
-  const sum = (pick: (portion: Portion) => number) => Num.sumAll(Arr.map(meal.items, (item) => pick(item.portion)));
+  const sum = (pick: (portion: Portion) => number) =>
+    Math.min(Num.sumAll(Arr.map(meal.items, (item) => pick(item.portion))), MAX_TOTAL);
   const totalKcal = Math.round(sum((portion) => portion.kcal));
   const spread = Math.round(totalKcal * meal.spread);
   return {
@@ -151,6 +162,8 @@ export function totalsOf(meal: {
   };
 }
 
+const times = (figure: number, factor: number) => Math.min(figure * factor, MAX_FIGURE);
+
 /** The reference was wrong: the figures move, the portion as named does not. */
 export const rescaled: {
   (factor: number): (portion: Portion) => Portion;
@@ -159,17 +172,17 @@ export const rescaled: {
   2,
   (portion: Portion, factor: number): Portion => ({
     ...portion,
-    kcal: Math.round(portion.kcal * factor),
-    proteinG: Num.round(portion.proteinG * factor, 1),
-    carbG: Num.round(portion.carbG * factor, 1),
-    fatG: Num.round(portion.fatG * factor, 1),
-    fiberG: Num.round(portion.fiberG * factor, 1),
-    alcoholG: Num.round(portion.alcoholG * factor, 1),
+    kcal: Math.round(times(portion.kcal, factor)),
+    proteinG: Num.round(times(portion.proteinG, factor), 1),
+    carbG: Num.round(times(portion.carbG, factor), 1),
+    fatG: Num.round(times(portion.fatG, factor), 1),
+    fiberG: Num.round(times(portion.fiberG, factor), 1),
+    alcoholG: Num.round(times(portion.alcoholG, factor), 1),
   }),
 );
 
 function gramsTimes(portion: Portion, factor: number): number | null {
-  return portion.grams === null ? null : Num.round(portion.grams * factor, 1);
+  return portion.grams === null ? null : Num.round(times(portion.grams, factor), 1);
 }
 
 /** Less of it was eaten: the portion moves with the figures. */
@@ -186,6 +199,21 @@ export const served: {
 );
 
 /**
+ * How many times as much of a portion was eaten: once, when a different unit
+ * says it in other words, or when it was a portion of nothing.
+ */
+export function sizeFactor(input: {
+  readonly portion: Portion;
+  readonly quantity: number;
+  readonly unit: string | undefined;
+}): number {
+  const { portion, quantity, unit } = input;
+  const sameUnit = unit === undefined || unit === portion.unit;
+  // Of next to nothing, anything is more times than a number can say.
+  return sameUnit && portion.quantity > 0 ? Math.min(quantity / portion.quantity, Number.MAX_VALUE) : 1;
+}
+
+/**
  * A different unit says the same portion in other words (30 g of chocolate is
  * 3 squares), so the values stay put; the same unit means more or less of it,
  * and everything scales. A portion of nothing has nothing to scale from.
@@ -194,8 +222,7 @@ export const resized: {
   (quantity: number, unit: string | undefined): (portion: Portion) => Portion;
   (portion: Portion, quantity: number, unit: string | undefined): Portion;
 } = dual(3, (portion: Portion, quantity: number, unit: string | undefined): Portion => {
-  const sameUnit = unit === undefined || unit === portion.unit;
-  const factor = sameUnit && portion.quantity > 0 ? quantity / portion.quantity : 1;
+  const factor = sizeFactor({ portion, quantity, unit });
   return {
     ...rescaled(portion, factor),
     quantity,

@@ -2,11 +2,32 @@ import * as Arr from 'effect/Array';
 import * as Str from 'effect/String';
 
 import { isTurnId } from '../Coach/Turn.id.ts';
+import type { DayMeal } from '../Day/Meal.ts';
 import { favoriteKcal } from '../rules/favorite.ts';
 import { totalsOf } from '../rules/meal.ts';
 import { exchangesOf, turnIn } from './coach-history.ts';
 import { mealsOf } from './meals.ts';
-import type { Person, Table, UnmappedRow } from './PersonRows.ts';
+import { MACROS, type Person, type Table, type UnmappedRow } from './PersonRows.ts';
+
+type MealRow = Person['meal'][number];
+
+/**
+ * Whether a meal says what its lines add up to, to the tenth a rounding can
+ * move. Only a scanned drink may not: its ethanol was written on its line and
+ * left at 0 on the meal. The lines are right, and are what the model adds up.
+ */
+function isSumOfLines(row: MealRow, meal: DayMeal): boolean {
+  const totals = totalsOf(meal);
+  return (
+    totals.totalKcal === row.totalKcal &&
+    Arr.every(
+      MACROS,
+      (macro) =>
+        Math.abs(Math.round(totals[macro] * 10) - Math.round(row[macro] * 10)) <= 1 ||
+        (macro === 'alcoholG' && row.source === 'barcode' && row.alcoholG === 0),
+    )
+  );
+}
 
 /** Rows that are what they should be, and that the others contradict. The model would lose or change something of each. */
 export function strayRows(person: Person): UnmappedRow[] {
@@ -35,9 +56,9 @@ export function strayRows(person: Person): UnmappedRow[] {
       source === 'manual' || !deleted.has(measuredAt),
     ),
     // A meal is the sum of its lines, and keeps one.
-    ...without('meal', person.meal, ({ id, totalKcal }) => {
-      const meal = made.get(id);
-      return meal !== undefined && meal.items.length > 0 && totalsOf(meal).totalKcal === totalKcal;
+    ...without('meal', person.meal, (row) => {
+      const meal = made.get(row.id);
+      return meal !== undefined && meal.items.length > 0 && isSumOfLines(row, meal);
     }),
     ...without('mealItem', person.mealItem, ({ mealId }) => made.has(mealId)),
     // Removing a meal removes its photos: one of someone else's would go with it.
