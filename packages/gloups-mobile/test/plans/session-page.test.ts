@@ -1,15 +1,20 @@
 import { expect, layer as suite } from "@effect/vitest";
+import { GloupsApi } from "@gloups/domain/GloupsApi.api";
+import { CallOffBatch } from "@gloups/domain/Kitchen/CallOffBatch.command";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
+import { timerId } from "../../src/native/services/Notifications.ts";
 import { BatchSessionPage } from "../../src/pages/batch/session.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { behindTheScreens } from "../../src/sync/behind.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually, now, sam } from "../sync/journal.ts";
+import { aMoment, eventually, now, sam } from "../sync/journal.ts";
 import { confirmBatch } from "./kitchen.ts";
 import { alerts, answer, holds, layer, makeKitchen, shows } from "./phone.ts";
 
@@ -154,13 +159,44 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       yield* press("Roast the chicken");
       yield* TestHost.settle;
       expect([...scheduled.values()]).toStrictEqual([alert]);
-
-      yield* press("Cancel this batch");
-      yield* answer("Cancel the batch");
-      yield* holds(() => {
-        expect(scheduled.size).toBe(0);
-      });
     })
+  );
+
+  it.effect(
+    "has nothing ring for a session that is gone, page or no page",
+    () =>
+      Effect.gen(function* () {
+        yield* confirmBatch;
+        const { scheduled, services } = yield* makeKitchen;
+        const id = timerId(0);
+        scheduled.set(id, {
+          at: now + 40 * 60_000,
+          body: "Roast the chicken",
+          href: "/batch/session",
+          id,
+          title: "Roast chicken: time's up",
+        });
+        yield* Effect.gen(function* () {
+          yield* aMoment;
+          expect([...scheduled.keys()]).toStrictEqual([id]);
+
+          // As the page does, which closes at once, or another phone.
+          yield* GloupsApi.Client.use((api) =>
+            api.CallOffBatch(
+              CallOffBatch.make({ batchId: "batch-1", person: sam }),
+              { commandId: "no-1" }
+            )
+          );
+          yield* holds(() => {
+            expect(scheduled.size).toBe(0);
+          });
+        }).pipe(
+          Effect.provide(
+            behindTheScreens({ person: sam, shopping: Stream.never })
+          ),
+          Effect.provideContext(services)
+        );
+      })
   );
 
   it.effect("rings no more for a timer that ended while nobody looked", () =>

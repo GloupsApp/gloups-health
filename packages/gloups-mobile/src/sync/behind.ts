@@ -1,6 +1,11 @@
 import { Outbox, type OutboxState } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
-import { SavedBody, SavedDay, SavedMe } from "@gloups/client/saved";
+import {
+  SavedBody,
+  SavedCooking,
+  SavedDay,
+  SavedMe,
+} from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
 import { SetTimeZone } from "@gloups/domain/Body/SetTimeZone.command";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
@@ -21,6 +26,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
 import { phoneZone } from "#native/phone-zone";
+import { isTimer, Notifications } from "#native/services/Notifications";
 import { Widget } from "#native/services/Widget";
 import { Reminders } from "#reminders/Reminders";
 
@@ -236,6 +242,28 @@ const telling = Effect.fnUntraced(function* <R>({
 });
 
 /**
+ * Lets no timer ring for a session that is gone, whichever screen or phone
+ * called it off. The page of the session sets them, and closes at once.
+ */
+const hushing = Effect.fnUntraced(function* (person: PersonId) {
+  const notifications = yield* Notifications;
+
+  yield* SavedCooking.changes({ person }).pipe(
+    // What was saved may be older than the timers.
+    Stream.filter(AsyncResult.isSuccess),
+    Stream.filter(({ waiting }) => !waiting),
+    Stream.map(
+      ({ value: { state } }) => Option.getOrNull(state)?.current?.id ?? null
+    ),
+    Stream.changes,
+    Stream.zipWithPrevious,
+    // The first session read is the one the timers were left for.
+    Stream.filter(([before, id]) => id === null || Option.isSome(before)),
+    Stream.runForEach(() => Effect.ignore(notifications.cancelWhere(isTimer)))
+  );
+});
+
+/**
  * Everything that goes on behind the screens of whoever is signed in. It lives
  * and ends with the Layer of their session, and is built over it.
  */
@@ -248,7 +276,8 @@ export const behindTheScreens = <R>(options: Options<R>) => {
     subscribing(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     travelling(person).pipe(Effect.forkScoped, Layer.effectDiscard),
-    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard)
+    telling(options).pipe(Effect.forkScoped, Layer.effectDiscard),
+    hushing(person).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
