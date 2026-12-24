@@ -33,6 +33,8 @@ import { TodayTab } from "./tabs/Today.ts";
 import { Unavailable } from "./Unavailable.ts";
 
 const Message = UiSchema.TaggedEnum({
+  /** Nothing covers the tabs any more, or yet. */
+  Uncovered: {},
   /** Native's own count comes back with each tab it selects. */
   SelectedTab: { key: Schema.String, provenance: Schema.Int },
   OpenedKitchen: {},
@@ -50,7 +52,7 @@ const COUNTED: Readonly<Record<string, Report["operation"]>> = {
   today: "home",
 };
 
-/** The tabs share one route, so what counts the routes sees none of this. */
+/** The tabs share one route, so what counts the routes leaves it to them. */
 const CountTab = Command.make(
   "Tabs.count",
   { args: { from: Schema.String, to: Schema.String } },
@@ -81,7 +83,13 @@ export const TabsPage = Native.component({
   message: Message,
   reads: { app: Ambient, products: ScanSession },
 }).make({
-  init: () => ({ provenance: 0, selected: "today" }),
+  init: ($) => {
+    const first = $.set({ provenance: 0, selected: "today" });
+
+    return $.props.covered ? first : first.run(counted("", "today"));
+  },
+  onPropsChange: ({ covered }, before) =>
+    before.covered && !covered ? Message.Uncovered() : undefined,
   update: {
     OpenedKitchen: ($) =>
       $.evolve({ selected: "kitchen" }).run(
@@ -92,6 +100,7 @@ export const TabsPage = Native.component({
       $.evolve({ selected: "today" }).run(counted($.model.selected, "today")),
     PressedCompare: ($) => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
     PressedEnd: ($) => $.send(ScanSession, ScanSessionMessage.Cleared()),
+    Uncovered: ($) => $.run(counted("", $.model.selected)),
     SelectedTab: ($, { key, provenance }) =>
       $.evolve({ provenance, selected: key }).run(
         counted($.model.selected, key)
@@ -152,7 +161,10 @@ export const TabsPage = Native.component({
             title: t(language, "home.tabs.progress"),
           },
           {
-            content: SettingsTab(h, { fallback }),
+            content: SettingsTab(h, {
+              fallback,
+              props: { shown: selected === "settings" },
+            }),
             icon: sliders,
             key: "settings",
             selectedIcon: slidersSelected,

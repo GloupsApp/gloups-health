@@ -6,9 +6,7 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
-import { t } from "../../src/i18n/index.ts";
 import {
-  app,
   type Home,
   kept,
   newHome,
@@ -19,31 +17,8 @@ import {
 } from "../app-on-phone.ts";
 import { labelled } from "../kit/bench.ts";
 import { answers } from "../sync/journal.ts";
+import { said, saidWith, using } from "./person.ts";
 import { accepted } from "./server.ts";
-
-const touch = { x: 0, y: 0 };
-
-/** What the phone, which reads French, says for `key`. */
-const said = (key: string) => t("fr", key as never);
-
-const entering = Effect.gen(function* () {
-  const { device, home, open, play } = yield* app;
-  const sees = (what: Locator.Locator) => soon(play.expect(what).toExist());
-
-  return {
-    device,
-    home,
-    open,
-    play,
-    press: (key: string) =>
-      sees(labelled(said(key))).pipe(
-        Effect.andThen(play.fire(labelled(said(key)), "press", touch))
-      ),
-    sees: (key: string) => sees(Locator.text(said(key))),
-    types: (key: string, value: string) =>
-      play.fire(labelled(said(key)), "input", { value }),
-  };
-});
 
 const answeredBy =
   (account: { readonly id: string; readonly email: string }) => (): Home => {
@@ -58,7 +33,7 @@ const ada = { email: "ada@example.test", id: "ada" };
 const signUp = Effect.fnUntraced(function* ({
   press,
   types,
-}: Effect.Success<typeof entering>) {
+}: Effect.Success<typeof using>) {
   yield* press("account.welcome.start");
   yield* types("account.signIn.email", ada.email);
   yield* types("account.signIn.password", "synthetic-password-1");
@@ -70,7 +45,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
   (it) => {
     it.effect("agrees, says who they are, and finds their day", () =>
       Effect.gen(function* () {
-        const phoneOf = yield* entering;
+        const phoneOf = yield* using;
         const { home, press, sees } = phoneOf;
         yield* signUp(phoneOf);
 
@@ -94,7 +69,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
 
     it.effect("steps back from the consent, and forward to it again", () =>
       Effect.gen(function* () {
-        const phoneOf = yield* entering;
+        const phoneOf = yield* using;
         const { press, sees } = phoneOf;
         yield* signUp(phoneOf);
         yield* press("account.consent.decline");
@@ -106,7 +81,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
 
     it.effect("hears why the server refused, and tries again", () =>
       Effect.gen(function* () {
-        const phoneOf = yield* entering;
+        const phoneOf = yield* using;
         const { home, press, sees } = phoneOf;
         const { answer } = home.signIn;
         home.signIn.answer = () =>
@@ -123,7 +98,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
 
     it.effect("is told of a short password before the server is", () =>
       Effect.gen(function* () {
-        const { home, press, play, types } = yield* entering;
+        const { home, press, play, types } = yield* using;
         yield* press("account.welcome.start");
         yield* press("account.signIn.submit.signUp");
         yield* play
@@ -136,7 +111,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* play
           .expect(
             Locator.text(
-              t("fr", "account.signIn.troubles.password_too_short", { min: 8 })
+              saidWith("account.signIn.troubles.password_too_short")({ min: 8 })
             )
           )
           .toExist();
@@ -146,7 +121,7 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
 
     it.effect("opens no link before they are signed in", () =>
       Effect.gen(function* () {
-        const { open, play, sees } = yield* entering;
+        const { open, play, sees } = yield* using;
         yield* sees("account.welcome.title");
         yield* open("week");
         yield* play.expect(sheets).toHaveCount(0);
@@ -163,7 +138,7 @@ layer(phone({ home: answeredBy(samAgain), os: "ios" }), {
 })("someone who has a journal", (it) => {
   it.effect("goes straight to their day", () =>
     Effect.gen(function* () {
-      const { play, press, types } = yield* entering;
+      const { play, press, types } = yield* using;
       yield* press("account.welcome.haveAccount");
       yield* types("account.signIn.email", samAgain.email);
       yield* types("account.signIn.password", "synthetic");
@@ -187,7 +162,7 @@ for (const os of ["ios", "android"] as const) {
     (it) => {
       it.effect("returns to the welcome with nothing of it left", () =>
         Effect.gen(function* () {
-          const { home, open, play, sees } = yield* entering;
+          const { home, open, play, sees } = yield* using;
           yield* open("week");
           yield* sees("account.welcome.title");
 
@@ -208,7 +183,7 @@ layer(phone({ home: locked, os: "ios" }), { buildPerTest: true })(
   (it) => {
     it.effect("keeps everything, and opens once it is unlocked", () =>
       Effect.gen(function* () {
-        const { device, home, play, press, sees } = yield* entering;
+        const { device, home, play, press, sees } = yield* using;
         yield* sees("common.unavailable");
         yield* press("common.retry");
         yield* sees("common.unavailable");

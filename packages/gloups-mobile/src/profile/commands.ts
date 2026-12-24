@@ -4,6 +4,7 @@ import { Sex } from "@gloups/domain/rules/nutrition";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
@@ -13,6 +14,8 @@ import { connectHealth, isHealthConnected } from "#sync/health-settings";
 import { phoneZone } from "#sync/moments";
 
 import type { ProfileDraft } from "./draft.ts";
+import { ExportJournal } from "./export.ts";
+import * as LanguageCommands from "./language.ts";
 
 /** The time, and the clock their days are cut by. */
 export const PhoneMoment = Schema.Struct({
@@ -88,4 +91,11 @@ export class ConnectBody extends Command.Service<ConnectBody>()(
   );
 }
 
-export const layer = Layer.merge(ReadBody.layer, ConnectBody.layer);
+/** What the settings of one session run. */
+export const layer = (session: { readonly token: Redacted.Redacted }) =>
+  Layer.mergeAll(
+    ConnectBody.layer,
+    ExportJournal.layer(session),
+    LanguageCommands.layer,
+    ReadBody.layer
+  );

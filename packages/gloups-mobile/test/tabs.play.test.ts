@@ -5,9 +5,16 @@ import * as Layer from "effect/Layer";
 import { Locator } from "effect/ui/testing";
 
 import { type Report, Telemetry } from "../src/telemetry/Telemetry.ts";
-import { app, phone } from "./app-on-phone.ts";
+import { app, phone, topSheet } from "./app-on-phone.ts";
 
 const tracked: Report[] = [];
+
+const screens = (...operations: readonly string[]) =>
+  Arr.map(operations, (operation) => ({
+    name: "screen",
+    operation,
+    outcome: "success",
+  }));
 
 const counting = Layer.sync(Telemetry, () => {
   tracked.length = 0;
@@ -40,12 +47,22 @@ layer(Layer.merge(phone({ os: "ios" }), counting), { buildPerTest: true })(
         yield* select("today", 5);
 
         expect(tracked).toStrictEqual(
-          Arr.map(["cuisine", "progress", "settings", "home"], (operation) => ({
-            name: "screen",
-            operation,
-            outcome: "success",
-          }))
+          screens("home", "cuisine", "progress", "settings", "home")
         );
+      })
+    );
+
+    it.effect("count the one a closed screen uncovers", () =>
+      Effect.gen(function* () {
+        const { open, play } = yield* app;
+        yield* play.fire(Locator.tag("rnsTabs"), "tabSelected", {
+          provenance: 1,
+          selectedScreenKey: "settings",
+        });
+        yield* open("week");
+        yield* play.fire(topSheet, "dismissed", { dismissCount: 1 });
+
+        expect(tracked).toStrictEqual(screens("home", "settings", "settings"));
       })
     );
   }

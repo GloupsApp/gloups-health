@@ -116,15 +116,15 @@ layer(
       yield* flush;
 
       const events = Arr.flatten(batches);
-      expect(events).toHaveLength(3);
-      expect(events[1]).toStrictEqual({
+      expect(events).toHaveLength(2);
+      expect(events[0]).toStrictEqual({
         ...report,
         durationMs: 120,
         platform: "ios",
         release: "1.0.0--beta-",
         timestamp: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
       });
-      expect(events[2]?.durationMs).toBe(300_000);
+      expect(events[1]?.durationMs).toBe(300_000);
       expect(requests[0]?.url).toBe(
         "https://api.example.test/api/telemetry/mobile"
       );
@@ -141,11 +141,10 @@ layer(
       return Effect.gen(function* () {
         yield* aMoment;
         const { track } = yield* Telemetry.Telemetry;
-        yield* Effect.replicateEffect(track(report), 44, {
+        yield* Effect.replicateEffect(track(report), 45, {
           concurrency: 1,
           discard: true,
         });
-        // With the screen of the start: 45 in all.
         const sent = [];
         sent.push(batches.length);
         yield* TestClock.adjust("30 seconds");
@@ -228,8 +227,8 @@ layer(
       const { flush } = yield* Telemetry.Telemetry;
       yield* flush;
 
+      // The tabs count themselves: they share one route.
       expect(names()).toStrictEqual([
-        "screen home success",
         "screen meal success",
         "screen settings success",
         "startup app_start success",
@@ -252,7 +251,7 @@ layer(
       const { flush } = yield* Telemetry.Telemetry;
       yield* flush;
 
-      expect(Arr.drop(events.names(), 1)).toStrictEqual([
+      expect(events.names()).toStrictEqual([
         "http api http_2xx",
         "http api http_4xx",
         "http api http_5xx",

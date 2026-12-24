@@ -32,7 +32,7 @@ export const openJournal = (session: PhoneSession) => {
   return Layer.mergeAll(
     Billing.layer(person),
     Leaving.layer(session),
-    Profile.layer,
+    Profile.layer(session),
     Connection.pipe(
       Effect.map(({ origin }) =>
         Layer.merge(

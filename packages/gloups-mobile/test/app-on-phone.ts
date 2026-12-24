@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Rec from "effect/Record";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -81,12 +82,15 @@ export interface Home {
   readonly signIn: Answering;
   /** Whose sessions the server knows no more. */
   readonly refused: Set<string>;
+  /** How erasing an account ends: `unheard` when only the answer is lost. */
+  readonly erasing: { ends: "well" | "unasked" | "unheard" };
   /** What the app wrote on this phone before it starts. */
   readonly stored: Record<string, string>;
 }
 
 /** The phone of someone who has just installed the app. */
 export const newHome = (): Home => ({
+  erasing: { ends: "well" },
   files: new Map(),
   healthMeals: new Map(),
   keychain: new Map(),
@@ -98,8 +102,15 @@ export const newHome = (): Home => ({
   widget: {},
 });
 
+const away = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({
+    cause: "away",
+    message: "away",
+  }),
+});
+
 /** The journal of everyone, which each session opens as its own person. */
-const connection = ({ refused }: Home) =>
+const connection = ({ erasing, refused }: Home) =>
   Layer.effect(
     Connection,
     Effect.gen(function* () {
@@ -108,7 +119,22 @@ const connection = ({ refused }: Home) =>
       return Connection.of({
         open: ({ person }) =>
           Layer.merge(
-            GloupsApi.layerClientInProcess.pipe(
+            GloupsApi.Client.useSync((api) => ({
+              ...api,
+              EraseAccount: Effect.fnUntraced(function* (
+                ...asked: Parameters<typeof api.EraseAccount>
+              ) {
+                if (erasing.ends === "unasked") {
+                  return yield* away;
+                }
+
+                const receipt = yield* api.EraseAccount(...asked);
+
+                return erasing.ends === "unheard" ? yield* away : receipt;
+              }),
+            })).pipe(
+              Layer.effect(GloupsApi.Client),
+              Layer.provide(GloupsApi.layerClientInProcess),
               Layer.provide([
                 Layer.succeed(Session, (effect) =>
                   Effect.suspend(() =>
