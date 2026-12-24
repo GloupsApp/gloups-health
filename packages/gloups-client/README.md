@@ -54,6 +54,12 @@ What needs an answer goes through `GloupsUI`: `ChangeKitchen`, `SaveProfile`,
 `AcknowledgeReview` and `UndoReview`: they name no review, and days later they
 would act on one the person never saw.
 
+What changes the plans of some days goes through `Outbox.inTurn`: `StartOver`,
+`ConfirmBatch` and `CallOffBatch`. It sends what waits on those plans and on the
+shopping list, then the command, and holds the other writes until the answer. It
+waits for no photo and no other day. When something before it cannot go, it fails
+with `StillWaiting` and the command is not sent.
+
 ## What the outbox does with an answer
 
 | Answer | The write | The others |
@@ -62,6 +68,7 @@ would act on one the person never saw.
 | `Throttled` or 429 | waits | wait a minute, whoever asks |
 | `QuotaExhausted` | waits until `resetsAt`, with later writes on the same meal | go on |
 | A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal, or the same list |
+| `PlanNotFound` for a planned meal that was eaten | becomes a `LogMeal` of what the plan said | go on |
 | Any other refusal, or 400, 413, 415, 422 | dropped | go on |
 
 A dropped `PlanMeal` takes with it what was bought for that dish and the meal it

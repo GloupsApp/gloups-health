@@ -17,23 +17,27 @@ import { MAX_FAVORITES } from '@gloups/domain/Kitchen/Favorites.state';
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
 import { ShoppingList } from '@gloups/domain/Kitchen/ShoppingList.aggregate';
 import { RemoveShoppingItems } from '@gloups/domain/Kitchen/RemoveShoppingItems.command';
+import { StartOver } from '@gloups/domain/Kitchen/StartOver.command';
 import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
 import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
 import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { planOf } from '@gloups/domain/rules/planned';
 import { Unauthorized } from '@gloups/domain/Session.middleware';
+import { settled } from '@gloups/domain/testing/turns';
 import { Throttled } from '@gloups/domain/Throttle.middleware';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
+import * as Deferred from 'effect/Deferred';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
+import * as Fiber from 'effect/Fiber';
 import type * as Layer from 'effect/Layer';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import * as Rec from 'effect/Record';
 import * as TestClock from 'effect/testing/TestClock';
 
 import type { Outbox } from '../src/Outbox.ts';
-import { asked, copyOf, logged, monday, noon, sam } from './fixtures.ts';
+import { asked, copyOf, logged, monday, noon, photographed, sam, tuesday } from './fixtures.ts';
 import { answers, eventually, makePhone, resembles, restore, Server, stored, subscribed, summary } from './phone.ts';
 
 const resized = (mealId: string, quantity = 200) => ({
@@ -67,6 +71,24 @@ const addAll = (outbox: Service, drafts: Readonly<Record<string, Parameters<Serv
 const mondayMeals = Effect.gen(function* () {
   const days = yield* Day;
   return (yield* days.get(monday)).meals;
+});
+
+const dinner = { day: monday, mealType: 'dinner' } as const;
+const planned = (title: string) => ({ write: PlanMeal.make({ ...dinner, plan: planOf({ title, totalKcal: 500 }) }) });
+const eaten = (mealId: string, title: string) => ({
+  write: EatPlanned.make({
+    from: monday,
+    to: monday,
+    mealId,
+    eatenAt: noon,
+    mealType: 'dinner',
+    dish: { title, batchId: null },
+  }),
+  plan: { mealType: 'dinner' as const, ...planOf({ title, totalKcal: 500 }) },
+});
+const plans = Effect.gen(function* () {
+  const days = yield* Day;
+  return Arr.map((yield* days.get(monday)).plans, ({ doneMealId, title }) => [title, doneMealId]);
 });
 
 describe('the outbox', () => {
@@ -419,23 +441,6 @@ describe('the shopping list', () => {
   const listed = Effect.map(items, Arr.map(({ checked, id }) => [id, checked]));
   const names = Effect.map(items, Arr.map(({ name }) => name));
 
-  const dinner = { day: monday, mealType: 'dinner' } as const;
-  const planned = (title: string) => ({ write: PlanMeal.make({ ...dinner, plan: planOf({ title, totalKcal: 500 }) }) });
-  const eaten = (mealId: string, title: string) => ({
-    write: EatPlanned.make({
-      from: monday,
-      to: monday,
-      mealId,
-      eatenAt: noon,
-      mealType: 'dinner',
-      dish: { title, batchId: null },
-    }),
-    plan: { mealType: 'dinner' as const, ...planOf({ title, totalKcal: 500 }) },
-  });
-  const plans = Effect.gen(function* () {
-    const days = yield* Day;
-    return Arr.map((yield* days.get(monday)).plans, ({ doneMealId, title }) => [title, doneMealId]);
-  });
   /** Lentils are planned for dinner, and what they need is on the list. */
   const lentils = (outbox: Service) =>
     addAll(outbox, { 'l-1': planned('Lentils'), 'l-2': bought('Lentils', 'Lentils') }).pipe(Effect.andThen(outbox.flush));
@@ -582,10 +587,10 @@ describe('the shopping list', () => {
         yield* other.PlanMeal(planned('Pizza').write);
         phone.network.trouble = () => null;
         yield* outbox.retry;
-        // The pizza is still to be eaten, and the person hears that their chicken was not logged.
+        // The pizza is still to be eaten, and the chicken was: it is a meal like any other.
         yield* answers(plans, [['Pizza', null]]);
-        yield* answers(mondayMeals, []);
-        yield* answers(summary(outbox), { waiting: [], dropped: [['c-2', 'PlanNotFound']] });
+        yield* resembles(mondayMeals, [{ id: 'm-1', title: 'Chicken', mealType: 'dinner', eatenAt: noon }]);
+        yield* answers(summary(outbox), { waiting: [], dropped: [] });
       }),
     ),
   );
@@ -742,6 +747,117 @@ describe('a write that landed', () => {
         yield* outbox.flush;
         yield* resembles(outbox.current, { entries: [] });
         expect(phone.network.sent).toEqual(['c-1']);
+      }),
+    ),
+  );
+});
+
+describe('a command that cannot wait', () => {
+  const days = [monday];
+  /** The server clears the day, as when someone starts their week over. */
+  const cleared = (outbox: Service) =>
+    Effect.flatMap(GloupsApi.Client, (api) =>
+      outbox.inTurn(days, api.StartOver(StartOver.make({ person: sam, days }), { commandId: 'over' })),
+    );
+  /** The network goes under these writes, and comes back. */
+  const written = (phone: Phone, outbox: Service, drafts: Parameters<typeof addAll>[1]) =>
+    Effect.gen(function* () {
+      phone.network.trouble = () => 'away';
+      yield* addAll(outbox, drafts);
+      yield* outbox.flush;
+      phone.network.trouble = () => null;
+      phone.network.sent.length = 0;
+    });
+
+  phoneTest('goes after what waits on the plans of its days, in the order it was made', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* written(phone, outbox, {
+          'c-1': { write: logged({ mealId: 'm-1' }) },
+          'c-2': planned('Soup'),
+          'c-3': { write: AddShoppingItem.make({ person: sam, itemId: 'i-1', name: 'Milk', quantity: null }) },
+          'c-4': eaten('m-2', 'Soup'),
+        });
+        yield* cleared(outbox);
+        expect(Arr.take(phone.network.sent, 4)).toEqual(['c-2', 'c-3', 'c-4', 'over']);
+        yield* answers(plans, [['Soup', 'm-2']]);
+        // The others go too, now that somebody answers.
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('waits for no photo, nor for the plans of another day', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add(planned('Soup'), 'c-1');
+        yield* outbox.flush;
+        phone.photos.files.set('plate.jpg', new Uint8Array([1]));
+        phone.photos.uploading = Effect.never;
+        yield* outbox.add({ write: photographed('m-1'), photo: 'plate.jpg' }, 'c-2');
+        yield* outbox.add({ write: PlanMeal.make({ ...planned('Pizza').write, day: tuesday }) }, 'c-3');
+        yield* settled;
+        yield* cleared(outbox);
+        expect(phone.network.sent).toEqual(['c-1', 'over']);
+        yield* answers(plans, []);
+        yield* answers(summary(outbox), { waiting: ['c-2', 'c-3'], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('goes before all that was written on other things', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* written(phone, outbox, {
+          'c-1': { write: logged({ mealId: 'm-1' }) },
+          'c-2': { write: logged({ mealId: 'm-2' }) },
+          'c-3': { write: logged({ mealId: 'm-3' }) },
+        });
+        yield* Effect.all([outbox.flush, cleared(outbox)], { concurrency: 'unbounded' });
+        expect(phone.network.sent).toEqual(['c-1', 'over', 'c-2', 'c-3']);
+      }),
+    ),
+  );
+
+  phoneTest('is not sent while something before it cannot be, however often it is asked for', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* outbox.add(planned('Soup'), 'c-1');
+        yield* outbox.flush;
+        yield* written(phone, outbox, { 'c-2': eaten('m-1', 'Soup') });
+        for (const trouble of ['away', 'defect', { fails: Throttled.make() }] as const) {
+          phone.network.trouble = () => trouble;
+          for (const _ of Arr.range(1, 6)) {
+            yield* cleared(outbox).pipe(Effect.flip, answers({ _tag: 'StillWaiting' }));
+          }
+        }
+        expect(phone.network.sent).not.toContain('over');
+        yield* answers(summary(outbox), { waiting: ['c-2'], dropped: [] });
+        yield* answers(plans, [['Soup', null]]);
+      }),
+    ),
+  );
+
+  phoneTest('loses no meal eaten while it is on its way', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        const replied = yield* Deferred.make<void>();
+        yield* outbox.add(planned('Soup'), 'c-1');
+        yield* outbox.flush;
+        const api = yield* GloupsApi.Client;
+        const over = api.StartOver(StartOver.make({ person: sam, days }), { commandId: 'over' });
+        const telling = yield* outbox
+          .inTurn(days, Effect.andThen(over, Deferred.await(replied)))
+          .pipe(Effect.forkChild);
+        yield* eventually(plans, []);
+        yield* outbox.add(eaten('m-1', 'Soup'), 'c-2');
+        yield* settled;
+        expect(phone.network.sent).toEqual(['c-1', 'over']);
+
+        yield* Deferred.succeed(replied, undefined);
+        yield* Fiber.join(telling);
+        yield* eventually(summary(outbox), { waiting: [], dropped: [] });
+        yield* resembles(mondayMeals, [{ id: 'm-1', title: 'Soup', items: [{ portion: { kcal: 500 } }] }]);
       }),
     ),
   );
