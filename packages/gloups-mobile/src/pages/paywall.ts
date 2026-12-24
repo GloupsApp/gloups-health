@@ -17,6 +17,7 @@ import {
   RestorePurchases,
 } from "#billing/commands";
 import { paysNow, storeOf } from "#billing/plan";
+import { formatFreeAgain } from "#format/format";
 import { PRIVACY_URL, TERMS_URL } from "#format/links";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
@@ -346,7 +347,15 @@ export const PaywallPage = Native.component({
           Plan(h, price),
           Text(h, "caption", "inkSecondary")
             .style({ marginTop: space.md, paddingHorizontal: space.lg })
-            .children(t(language, "account.paywall.alwaysFree"))
+            .children(t(language, "account.paywall.alwaysFree")),
+          // Said before they pay: a subscription does not lift this one.
+          Text(h, "caption", "inkSecondary")
+            .style({ marginTop: space.sm, paddingHorizontal: space.lg })
+            .children(
+              t(language, "account.paywall.shared", {
+                time: formatFreeAgain(now, h.reads.app),
+              })
+            )
         ),
         BottomBar(h)
           .style({ gap: space.xs })

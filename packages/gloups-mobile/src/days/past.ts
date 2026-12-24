@@ -232,5 +232,7 @@ export const dayLabel = ({
 
   return date === addDays(time.date, -1)
     ? t(language, "logging.history.yesterday")
-    : formatFullReadingDay(atWallClock(date, 12 * 60, time.zone), language);
+    : Str.capitalize(
+        formatFullReadingDay(atWallClock(date, 12 * 60, time.zone), language)
+      );
 };

@@ -35,8 +35,10 @@ type Choice = typeof Choice.Type;
 
 const PATHS: Readonly<Record<Choice, string>> = {
   activity: "M13 3 5 14h6l-1 7 8-11h-6z",
-  steps: "M8 20c-1.5-2 0-4 0-6a3 3 0 1 1 6 0c0 2 1.5 4 0 6z",
-  weight: "M5 19h14M6.5 19V9.5h11V19M9.5 13h5",
+  steps:
+    "M7.5 3.5c2 0 3 2 2.7 4.5L9.6 12H6L5 8.5c-.5-3 .5-5 2.5-5zM6.2 15h3.2v.8a1.6 1.6 0 0 1-3.2 0zM16.5 7c2 0 3 2 2.5 5l-1 3.5h-3.6L13.8 11.5c-.3-2.5.7-4.5 2.7-4.5z",
+  weight:
+    "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.3 10.5a5 5 0 0 1 7.4 0M12 11l1.3-2",
 };
 
 /** How the last read went. */

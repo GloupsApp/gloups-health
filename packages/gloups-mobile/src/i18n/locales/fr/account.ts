@@ -266,8 +266,8 @@ export const account: Messages<typeof en> = {
     alwaysFree:
       "Toujours gratuit : 3 analyses par jour, le scan, la saisie et tes courbes.",
     included: {
-      coach: "Demandes au coach illimitées",
-      photos: "Analyses photo illimitées",
+      coach: "Pas de quota par semaine sur tes demandes au coach",
+      photos: "Pas de quota par jour sur tes analyses",
     },
     legal:
       "Abonnement mensuel, renouvelé automatiquement chaque mois tant que tu ne le résilies pas. Le paiement est débité sur ton compte {{store}} à la confirmation de l'achat. Pour résilier, va dans les réglages de ce compte au moins 24 heures avant la fin du mois en cours.",
@@ -281,7 +281,7 @@ export const account: Messages<typeof en> = {
     noneFound: "Aucun abonnement trouvé sur ton compte {{store}}.",
     offerUnavailable: "L'offre n'est pas disponible pour le moment.",
     paid: {
-      body: "Analyses et coach sans limite. L'abonnement se gère dans ton compte {{store}}.",
+      body: "Tu n’as plus de quota, ni sur les analyses ni sur le coach. L'abonnement se gère dans ton compte {{store}}.",
       manage: "Gérer mon abonnement",
       title: "Gloups illimité\nest à toi",
     },
@@ -307,12 +307,14 @@ export const account: Messages<typeof en> = {
         title: "Tes 3 analyses du jour sont utilisées",
       },
       settings: {
-        body: "Gratuit, 3 analyses par jour. Abonné, tout est illimité.",
+        body: "Gratuit, 3 analyses par jour. Abonné, tu n’as plus de quota.",
         stay: "Rester en gratuit",
         title: "Gloups illimité",
       },
     },
     restored: "Ton abonnement est de retour.",
+    shared:
+      "L’IA a une réserve par jour que tout le monde partage, abonnés compris. Un jour où elle est épuisée, les analyses et le coach reviennent à {{time}}.",
     subscribe: "S'abonner",
     unreachable: {
       appStore: "Impossible de joindre l'App Store. Réessaie dans un instant.",

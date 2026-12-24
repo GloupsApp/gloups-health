@@ -521,7 +521,7 @@ export const home: Messages<typeof en> = {
     subscription: {
       free: "Gratuit, 3 analyses par jour",
       manage: "Gérer mon abonnement",
-      paid: "Analyses et coach sans limite",
+      paid: "Pas de quota sur les analyses ni le coach",
       yours: "Ton abonnement",
     },
     title: "Réglages",
@@ -593,7 +593,7 @@ export const home: Messages<typeof en> = {
     },
     repeatFailed: "{{title}} n'est pas parti. Réessaie dans un instant.",
     stale: {
-      offlineBody: "Elle se met à jour au retour du réseau.",
+      offlineBody: "Ta journée se met à jour au retour du réseau.",
       offlineTitle: "Hors ligne",
       serverBody: "Voici ta journée à ta dernière ouverture.",
       serverTitle: "Le serveur n'a pas répondu",

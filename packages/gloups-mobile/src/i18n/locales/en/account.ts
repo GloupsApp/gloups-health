@@ -255,8 +255,8 @@ export const account = {
     alwaysFree:
       "Always free: 3 analyses a day, scanning, manual entry, and your charts.",
     included: {
-      coach: "Unlimited coach requests",
-      photos: "Unlimited photo analyses",
+      coach: "No weekly quota on your coach requests",
+      photos: "No daily quota on your analyses",
     },
     legal:
       "Monthly subscription, renewed automatically every month until you cancel. Payment is charged to your {{store}} account when you confirm the purchase. To cancel, go to that account’s settings at least 24 hours before the end of the current month.",
@@ -270,7 +270,7 @@ export const account = {
     noneFound: "No subscription found on your {{store}} account.",
     offerUnavailable: "The offer isn’t available right now.",
     paid: {
-      body: "Unlimited analyses and coach. Manage your subscription in your {{store}} account.",
+      body: "You have no quota on analyses or on the coach. Manage your subscription in your {{store}} account.",
       manage: "Manage my subscription",
       title: "Gloups Unlimited\nis yours",
     },
@@ -296,12 +296,14 @@ export const account = {
         title: "You’ve used your 3 analyses for today",
       },
       settings: {
-        body: "Free, 3 analyses a day. With a subscription, everything is unlimited.",
+        body: "Free, 3 analyses a day. With a subscription, you have no quota.",
         stay: "Stay on free",
         title: "Gloups Unlimited",
       },
     },
     restored: "Your subscription is back.",
+    shared:
+      "The AI has a daily allowance that everybody shares, subscribers included. On a day when it runs out, analyses and the coach come back at {{time}}.",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",
