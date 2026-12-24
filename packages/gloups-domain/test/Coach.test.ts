@@ -26,6 +26,18 @@ describe('eatenAt', () => {
   it('is never ahead', () => {
     expect(said({ time: '20:00' })).toBe(now);
   });
+
+  it.each([
+    ['the evening of a day of 23 hours', '2026-03-29T22:30:00Z', 'Europe/Paris', { daysAgo: 1 }, '2026-03-29T10:00:00Z'],
+    ['the evening of a day of 25 hours', '2026-10-25T22:30:00Z', 'Europe/Paris', { daysAgo: 1 }, '2026-10-24T10:00:00Z'],
+    ['the day the clocks go forward', '2026-03-29T18:00:00Z', 'Europe/Paris', { time: '12:30' }, '2026-03-29T10:30:00Z'],
+    ['the day the clocks go back', '2026-10-25T18:00:00Z', 'Europe/Paris', { time: '12:30' }, '2026-10-25T11:30:00Z'],
+    ['six days after a change', '2026-04-03T22:30:00Z', 'Europe/Paris', { daysAgo: 6 }, '2026-03-29T10:00:00Z'],
+    ['a change that skips midnight', '2026-03-30T00:00:00Z', 'America/Nuuk', { daysAgo: 1 }, '2026-03-28T14:00:00Z'],
+    ['a zone written as an offset', '2026-09-10T18:00:00Z', '+02', { time: '12:30' }, '2026-09-10T10:30:00Z'],
+  ])('keeps the day and the hour on %s', (_when, at, timeZone, when, expected) => {
+    expect(eatenAt({ now: Date.parse(at), timeZone, ...when })).toBe(Date.parse(expected));
+  });
 });
 
 describe('replyOfMeals', () => {

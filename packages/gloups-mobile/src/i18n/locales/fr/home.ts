@@ -161,9 +161,7 @@ export const home: Messages<typeof en> = {
     },
     screen: {
       error: "Impossible de charger tes progrès.",
-      offline: "Pas de réseau. Tes progrès reviennent avec la connexion.",
       perDay: "{{kcal}} cal/jour",
-      staleOffline: "Pas de réseau : tes progrès à ta dernière ouverture.",
       staleServer:
         "Le serveur n'a pas répondu : tes progrès à ta dernière ouverture.",
       title: "Progrès",
@@ -358,7 +356,6 @@ export const home: Messages<typeof en> = {
   },
   ring: {
     agoHours: "lu il y a {{n}} h",
-    agoMinutes: "lu il y a {{n}} min",
     alcohol: {
       label:
         "Alcool, {{grams}} grammes, {{kcal}} calories comptées dans le mangé, hors macros",
@@ -454,7 +451,6 @@ export const home: Messages<typeof en> = {
     },
     forget: {
       confirm: "Tout effacer",
-      failed: "L'effacement s'est arrêté en route. Réessaie dans un instant.",
       failedTitle: "Effacement impossible",
       message:
         "Ton profil, tes repas, tes photos et ton historique de poids. Tu ne pourras pas les retrouver.",
@@ -490,8 +486,6 @@ export const home: Messages<typeof en> = {
     restoreAlert: {
       back: "Ton abonnement est de retour.",
       none: "Aucun abonnement trouvé sur ton compte {{store}}.",
-      unavailable:
-        "L'abonnement n'est pas encore disponible sur cette version.",
       unreachableApple:
         "Impossible de joindre l'App Store. Réessaie dans un instant.",
       unreachableGoogle:

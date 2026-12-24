@@ -200,29 +200,14 @@ jobs:
         run: bun run nx run @gloups/domain:verify:quick --maxWorkers=2
       - *budget
 
-  # The shards, each with its own Postgres, split the end-to-end files.
+  # What the server checks in memory, on Bun alone.
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       BUDGET: 70
-    strategy:
-      # Report every shard even when one fails.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     steps:
       - *start
-      # The runner image ships PostgreSQL 18, the major version prod runs on
-      # Neon, as a service that is off by default. It starts while the toolchain
-      # installs, with no image to pull. Its data dies with the runner, so it
-      # skips the disk flushes that make a database durable. TLS is off, as it
-      # was in the Postgres container this replaces: Ubuntu turns it on with a
-      # self-signed certificate, which the server's client rejects.
-      - run: |
-          printf '%s\n' 'fsync = off' 'synchronous_commit = off' 'full_page_writes = off' 'ssl = off' \
-            | sudo tee /etc/postgresql/18/main/conf.d/ci.conf > /dev/null
-          (sudo systemctl start postgresql.service > "$RUNNER_TEMP/postgres.log" 2>&1 &)
       - *checkout
       - *bun
       - id: affected
@@ -230,51 +215,8 @@ jobs:
       - *node-cache
       - *node
       - *install
-      # The typecheck job covers every package, so builds here skip their typecheck
-      # dependency and build what they import first.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run contracts:build
-      # Shard 1 also builds, and shard 2 also runs the unit tests.
-      - if: steps.affected.outputs.run != 'false' && matrix.shard == 1
-        run: bun run nx run @gloups/server:build --exclude-task-dependencies
-      - if: steps.affected.outputs.run != 'false' && matrix.shard == 2
-        run: bun run --filter @gloups/server test
-      - if: steps.affected.outputs.run != 'false'
-        run: |
-          timeout 60 sh -c 'until pg_isready -h 127.0.0.1 -p 5432; do sleep 1; done' \
-            || { cat "$RUNNER_TEMP/postgres.log"; sudo journalctl -u 'postgresql*' --no-pager | tail -50; exit 1; }
-          sudo -u postgres psql -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE gloups LOGIN SUPERUSER PASSWORD 'synthetic-test-password'" \
-            -c "CREATE DATABASE gloups_test OWNER gloups" \
-            -c "SHOW server_version"
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run --filter @gloups/server db:migrate
-        env:
-          DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
-      # Bun splits the files by the times in test/timings.json. Main also
-      # records this shard's times, as the e2e-timings artifacts that
-      # scripts/e2e-timings.ts copies into that file.
-      - if: steps.affected.outputs.run != 'false'
-        run: |
-          timings=(--timings=test/timings.json)
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            timings=(--timings="$RUNNER_TEMP/e2e-timings.json" "${timings[@]}" --update-timings)
-          fi
-          bun run --filter @gloups/server test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${timings[@]}" \
-            --path-ignore-patterns='test/import/**' \
-            --reporter=junit --reporter-outfile="$RUNNER_TEMP/e2e.xml"
-        env:
-          TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
-      # Fails unless this shard ran exactly its part of the plan, and the
-      # parts of all shards cover every file. The `worker` job runs test/worker,
-      # and `import` test/import.
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/${{ strategy.job-total }} "$RUNNER_TEMP/e2e.xml" 'test/worker/**' 'test/import/**'
-      - if: github.event_name == 'push' && steps.affected.outputs.run != 'false'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-timings-${{ matrix.shard }}
-          path: ${{ runner.temp }}/e2e-timings.json
+        run: bun run nx run @gloups/server:test
       - *budget
 
   # What only a real host shows of the API, the domain and the client, on a

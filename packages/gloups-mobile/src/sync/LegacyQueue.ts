@@ -5,7 +5,13 @@ import { Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
 import { personStore } from "@gloups/client/storage";
 import { Draft } from "@gloups/client/Write";
-import { favoriteLineSchema } from "@gloups/contracts";
+import {
+  nonNegative,
+  nonNegativeInt,
+  positive,
+  text,
+  withDefault,
+} from "@gloups/domain/Ai/limits";
 import { type DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
@@ -75,13 +81,28 @@ const encode = Schema.encodeEffect(Entry);
 /** All rows of a list are asked of at once, so one that was says it of all. */
 const isAsked = Schema.is(Schema.Struct({ asked: Schema.Literal(true) }));
 
+/** A food as that build wrote it, which left out what it had nothing to say of. */
+const Food = Schema.Struct({
+  name: text(1, 80),
+  hidden: withDefault(Schema.Boolean, false),
+  quantity: positive,
+  unit: text(1, 24),
+  grams: nonNegative.pipe(Schema.NullOr, withDefault(null)),
+  kcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: withDefault(nonNegative, 0),
+  alcoholG: withDefault(nonNegative, 0),
+});
+
 /** A meal typed in, or put back after it was removed. */
 const Typed = Schema.fromJsonString(
   Schema.Struct({
     title: Schema.optionalKey(Schema.String),
     eatenAt: Schema.optionalKey(Schema.DateTimeUtcFromString),
     mealType: Schema.optionalKey(MealType),
-    items: Schema.NonEmptyArray(favoriteLineSchema),
+    items: Schema.NonEmptyArray(Food),
   })
 );
 

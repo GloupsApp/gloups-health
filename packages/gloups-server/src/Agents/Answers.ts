@@ -1,9 +1,10 @@
-import type { AgentScope, DaySummary, Meal } from '@gloups/contracts';
+import type { AgentScope } from '@gloups/contracts';
 import type { PersonId } from '@gloups/domain/Person.id';
 import type { DaySummary as Summary } from '@gloups/domain/rules/day';
 import type { MealView } from '@gloups/domain/rules/meal';
 import { Array as Arr, DateTime, Number as Num, String as Str } from 'effect';
 import { personPrefix } from '../Photos/photo-key.ts';
+import type { AgentDay, AgentMeal } from './Shapes.ts';
 
 /*
  * What the tools answer, in the words agents have had from the start. Some of
@@ -14,8 +15,8 @@ import { personPrefix } from '../Photos/photo-key.ts';
 const LEAST = 0.1;
 
 /** A meal as agents read it. */
-export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly person: PersonId }): Meal {
-  const eatenAt = DateTime.toDateUtc(DateTime.makeUnsafe(meal.eatenAt));
+export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly person: PersonId }): AgentMeal {
+  const eatenAt = DateTime.formatIso(DateTime.makeUnsafe(meal.eatenAt));
   return {
     ...meal,
     eatenAt,
@@ -26,7 +27,6 @@ export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly
     items: Arr.map(meal.items, (item) => ({
       ...item,
       quantity: item.quantity > 0 ? item.quantity : LEAST,
-      alternatives: Arr.copy(item.alternatives),
       photoId: null,
     })),
   };
@@ -36,7 +36,7 @@ export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly
  * The review of the last two weeks, by the scale alone: no permission names
  * hunger, so a rate that is too hard to live with reads as one that held.
  */
-const byTheScale = (review: NonNullable<Summary['adjustment']>): DaySummary['adjustment'] => ({
+const byTheScale = (review: NonNullable<Summary['adjustment']>): AgentDay['adjustment'] => ({
   ...review,
   hungryDays: 0,
   verdict: review.verdict === 'strained' ? 'held' : review.verdict,
@@ -53,7 +53,7 @@ export function dayAnswer(input: {
   readonly person: PersonId;
   readonly scopes: readonly AgentScope[];
   readonly summary: Summary;
-}): DaySummary {
+}): AgentDay {
   const { date, person, scopes, summary } = input;
   const planned = Arr.contains(scopes, 'plan:read') ? summary.planned : [];
   const review = Arr.contains(scopes, 'body:read') ? summary.adjustment : null;
@@ -76,8 +76,6 @@ export function dayAnswer(input: {
       // A day holds one plan a moment at most, so the moment names it.
       id: `${date}.${plan.mealType}`,
       date,
-      ingredients: Arr.copy(plan.ingredients),
-      steps: Arr.copy(plan.steps),
     })),
 
     adjustment: review === null ? null : byTheScale(review),

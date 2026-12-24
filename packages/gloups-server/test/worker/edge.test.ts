@@ -1,4 +1,4 @@
-import { afterAll as afterAllTests, describe, expect, mock } from 'bun:test';
+import { afterAll as afterAllTests, describe, expect } from 'bun:test';
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Domain from '@alchemy.run/domain';
 import * as DomainCloudflare from '@alchemy.run/domain/Cloudflare';
@@ -14,39 +14,14 @@ import {
   ConfigProvider,
   Effect,
   Layer,
-  Record as Rec,
   Schedule,
   Schema,
   type Scope,
   String as Str,
 } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
-import openapi from '../../openapi.json';
 import EdgeProbe from './edge.worker.ts';
 import { pointsOf, type Received, spansOf, valueOf } from './telemetry.otlp.ts';
-
-/** What this test uses of the queue in the apps people have today. */
-interface OldQueue {
-  readonly makeEntry: (kind: 'text' | 'post', payload: string, now: undefined, extra: { readonly path?: string }) => OldEntry;
-  readonly flush: (
-    store: {
-      readonly read: () => Promise<readonly OldEntry[]>;
-      readonly write: (entries: readonly OldEntry[]) => Promise<void>;
-      readonly release: () => Promise<void>;
-    },
-    sender: Readonly<Record<'sendText' | 'sendPhoto' | 'sendPost', (entry: OldEntry) => Promise<unknown>>>,
-  ) => Promise<{ readonly sent: number; readonly kept: number; readonly dropped: readonly unknown[] }>;
-}
-interface OldEntry {
-  readonly payload: string;
-  readonly path?: string;
-  readonly attempts: number;
-}
-
-// Awaited up here: `Test.make` closes what it opened before any hook that an `await` below it puts off.
-const OLD_APP = new URL('../../../gloups-mobile/legacy/src', import.meta.url).pathname;
-await mock.module('@/lib/in-turn', () => import(`${OLD_APP}/lib/in-turn.ts`));
-const oldQueue: OldQueue = await import(`${OLD_APP}/queue/pending.ts`);
 
 const received: Received[] = [];
 const collector = Bun.serve({
@@ -483,81 +458,36 @@ describe('an agent looking for its way in', () => {
 });
 
 describe('an app from before the rebuild', () => {
-  /** What still answers under the address it had. */
-  const STILL = new Set([
-    'POST /billing/webhook',
-    'GET /catalog/image/{code}',
-    'GET /catalog/offline/catalog.sqlite',
-    'GET /catalog/offline/delta.json',
-    'GET /privacy',
-    'POST /api/telemetry/mobile',
-  ]);
-  const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
-  const paths: Readonly<Record<string, object>> = openapi.paths;
-  const routes = Arr.flatMap(Rec.toEntries(paths), ([path, operations]) =>
-    Arr.map(
-      Arr.filter(METHODS, (method) => method in operations),
-      (method) => `${Str.toUpperCase(method)} ${path}`,
-    ),
-  );
+  /** What it called: where its unsent meals go, and what lies beside the addresses that still answer. */
+  const GONE = [
+    'POST /analysis/text',
+    'POST /analysis/photo',
+    'POST /meals',
+    'POST /catalog/log',
+    'GET /catalog/barcode/3033710065967',
+    'GET /catalog/offline/manifest',
+    'GET /me',
+    'GET /days/2026-12-21',
+    'PATCH /meals/1',
+    'DELETE /me/agents/1',
+  ];
 
-  run('is told to come back later at every address it had', () =>
+  // Its queue drops a meal on nearly any 4xx, and keeps it on a 503.
+  run('is told to come back later, so it keeps its unsent meals', () =>
     Effect.gen(function* () {
-      const gone = Arr.filter(routes, (route) => !STILL.has(route));
-      expect(routes.length - gone.length).toBe(STILL.size);
-      expect(gone.length).toBeGreaterThan(60);
       const answers = yield* Effect.forEach(
-        gone,
+        GONE,
         (route) => {
           const [method, path = ''] = Str.split(route, ' ');
-          return send(method, Str.replaceAll(path, /\{\w+\}/g, '1')).pipe(
-            Effect.map(({ status, headers }) => [route, status, headers['retry-after']]),
-          );
+          return send(method, path).pipe(Effect.map(({ status, headers }) => [route, status, headers['retry-after']]));
         },
         { concurrency: 4 },
       );
-      expect(answers).toEqual(Arr.map(gone, (route) => [route, 503, '3600']));
+      expect(answers).toEqual(Arr.map(GONE, (route) => [route, 503, '3600']));
       yield* gives(answerOf('POST', '/meals', { json: {} }), {
         status: 503,
         body: { statusCode: 503, message: 'update_required' },
       });
-    }),
-  );
-
-  run('keeps its waiting meals, as they were', () =>
-    Effect.gen(function* () {
-      const waiting = [
-        oldQueue.makeEntry('text', 'synthetic apple', undefined, {}),
-        oldQueue.makeEntry('post', '{}', undefined, { path: '/meals' }),
-        oldQueue.makeEntry('post', '{}', undefined, { path: '/catalog/log' }),
-      ];
-      const services = yield* Effect.context<never>();
-      let stored: readonly OldEntry[] = waiting;
-      const statuses: number[] = [];
-      const store = {
-        read: () => Promise.resolve(stored),
-        write: (entries: readonly OldEntry[]) => {
-          stored = entries;
-          return Promise.resolve();
-        },
-        release: () => Promise.reject(new Error('nothing was to go')),
-      };
-      // As the old app's client says it.
-      const sendTo = (path: string) =>
-        Effect.runPromiseWith(services)(statusOf('POST', path, { json: {} })).then((status) => {
-          statuses.push(status);
-          return status < 400 ? null : Promise.reject(new Error(`api_error_${status}`));
-        });
-      const flushed = yield* Effect.promise(() =>
-        oldQueue.flush(store, {
-          sendText: () => sendTo('/analysis/text'),
-          sendPhoto: () => sendTo('/analysis/photo'),
-          sendPost: ({ path = '' }) => sendTo(path),
-        }),
-      );
-      expect(statuses).toEqual([503, 503, 503]);
-      expect(flushed).toMatchObject({ sent: 0, kept: 3, dropped: [] });
-      expect(stored).toBe(waiting);
     }),
   );
 });

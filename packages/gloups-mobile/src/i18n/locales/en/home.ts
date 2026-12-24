@@ -158,9 +158,7 @@ export const home = {
     },
     screen: {
       error: "Couldn't load your progress.",
-      offline: "No network. Your progress comes back with the connection.",
       perDay: "{{kcal}} cal/day",
-      staleOffline: "No network: your progress as of your last visit.",
       staleServer:
         "The server didn't answer: your progress as of your last visit.",
       title: "Progress",
@@ -358,7 +356,6 @@ export const home = {
   },
   ring: {
     agoHours: "read {{n}} h ago",
-    agoMinutes: "read {{n}} min ago",
     alcohol: {
       label:
         "Alcohol, {{grams}} grams, {{kcal}} calories counted in what you ate, outside the macros",
@@ -449,7 +446,6 @@ export const home = {
     },
     forget: {
       confirm: "Delete everything",
-      failed: "The deletion stopped partway. Try again in a moment.",
       failedTitle: "Couldn't delete",
       message:
         "Your profile, your meals, your photos and your weight history. You can't get them back.",
@@ -485,7 +481,6 @@ export const home = {
     restoreAlert: {
       back: "Your subscription is back.",
       none: "No subscription found on your {{store}} account.",
-      unavailable: "Subscriptions aren't available in this version yet.",
       unreachableApple: "Couldn't reach the App Store. Try again in a moment.",
       unreachableGoogle: "Couldn't reach Google Play. Try again in a moment.",
     },

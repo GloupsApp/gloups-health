@@ -1,4 +1,3 @@
-import { orElse } from '@gloups/contracts';
 import { AdditiveFacts, type BetterProduct, type Product } from '@gloups/domain/rules/product';
 import { Array as Arr, Effect, HashSet, Number as Num, Order, pipe, Record as Rec, Schema, String as Str } from 'effect';
 import { dual } from 'effect/Function';
@@ -22,7 +21,10 @@ export const askingOpenFoodFacts = (http: HttpClient.HttpClient): HttpClient.Htt
 
 /** One of the wrong type reads as missing, and the rest of the product stands. */
 function lenient<S extends Schema.Top>(schema: S) {
-  return Schema.optionalKey(orElse(Schema.UndefinedOr(schema), undefined));
+  return Schema.UndefinedOr(schema).pipe(
+    Schema.catchDecoding(() => Effect.succeedSome(undefined)),
+    Schema.optionalKey,
+  );
 }
 
 const offNumber = lenient(Schema.Finite);
