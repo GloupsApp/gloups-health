@@ -11,6 +11,8 @@ const env = { API: answers("api"), ASSETS: answers("files") };
 describe("the web's Worker", () => {
   it.each([
     ["/api/me/agents", "api"],
+    // A live read of the journal, which names what it follows in the query.
+    ["/api?read=1", "api"],
     ["/api/auth/sign-in/email?x=1", "api"],
     ["/", "files"],
     ["/consent?scope=/api/", "files"],

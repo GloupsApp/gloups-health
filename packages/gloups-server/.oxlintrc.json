@@ -20,6 +20,7 @@
         "src/db/migrate.ts",
         "src/db/database.ts",
         "src/ai/claude-agent.ts",
+        "src/GloupsWorker.ts",
         "src/worker.ts"
       ],
       "rules": {

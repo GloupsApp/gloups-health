@@ -13,7 +13,8 @@ export default {
     request: Request,
     env: { readonly API: Fetcher; readonly ASSETS: Fetcher }
   ) {
-    return Str.startsWith(new URL(request.url).pathname, "/api/")
+    const { pathname } = new URL(request.url);
+    return pathname === "/api" || Str.startsWith(pathname, "/api/")
       ? env.API.fetch(request)
       : env.ASSETS.fetch(request);
   },
