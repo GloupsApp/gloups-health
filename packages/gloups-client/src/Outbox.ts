@@ -49,7 +49,10 @@ export type Entry = typeof Entry.Type;
 /** A write the server will not take, for the person to hear of. */
 export const Dropped = Schema.Struct({
   entry: Entry,
-  /** The name of the refusal, `Expired` after a week, or `Broken` when the server kept failing on it. */
+  /**
+   * The name of the refusal, `Expired` after a week, or `Broken` when the server
+   * kept failing on it. What a plan takes with it has the reason of the plan.
+   */
   reason: Schema.String,
 });
 export type Dropped = typeof Dropped.Type;
@@ -173,7 +176,7 @@ function nextOf({ entries }: OutboxState, now: number): Entry | null {
   return null;
 }
 
-/** An entry with the later ones that make no sense without the meal, the line or the favourite it was to bring. */
+/** An entry with the later ones that make no sense without the meal, the plan, the line or the favourite it was to bring. */
 function withFollowers({ entries }: OutboxState, commandId: string): Entry[] {
   const gone: Entry[] = [];
   const missing = new Set<string>();
@@ -190,6 +193,18 @@ function withFollowers({ entries }: OutboxState, commandId: string): Entry[] {
     }
   }
   return gone;
+}
+
+/**
+ * What goes with an entry the server will not take. What was done to a meal it
+ * never had, the server refuses by itself. But the moment of a plan is there
+ * without it, and may hold another: the server would eat that one, and buy for
+ * a dish nobody planned.
+ */
+function refusedWith(state: OutboxState, { commandId, draft }: Entry): Entry[] {
+  return draft.write._tag === 'PlanMeal'
+    ? Arr.filter(withFollowers(state, commandId), (one) => one.commandId !== commandId)
+    : [];
 }
 
 /** It landed: it stays only for the sheets that have still to show it. */
@@ -308,7 +323,11 @@ export class Outbox extends Context.Service<
               onNone: () => before,
               onSome: (one) => {
                 const entry = { ...one, ...change };
-                return { ...without(before, [entry]), dropped: [...before.dropped, { entry, reason }] };
+                const gone = [entry, ...refusedWith(before, one)];
+                return {
+                  ...without(before, gone),
+                  dropped: [...before.dropped, ...Arr.map(gone, (each) => ({ entry: each, reason }))],
+                };
               },
             },
           ),
