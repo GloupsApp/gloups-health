@@ -48,6 +48,7 @@ import {
   OLDEST_YEAR,
   ProfileDraft,
   RATES,
+  startingPace,
   youngestYear,
 } from "#profile/draft";
 import { StartFrom } from "#session/commands";
@@ -108,6 +109,17 @@ const filled = (draft: ProfileDraft, known: KnownBody): ProfileDraft => ({
   heightCm: Math.round(known.heightCm ?? draft.heightCm),
   sex: known.sex ?? draft.sex,
   weightKg: known.weightKg ?? draft.weightKg,
+});
+
+/**
+ * What they say, as it is asked. The pace follows their body until they pick
+ * one, and starts again with each goal.
+ */
+const asking = (draft: ProfileDraft, now: number, picksPace: boolean) => ({
+  draft: picksPace
+    ? draft
+    : { ...draft, rateKgPerWeek: startingPace({ draft, now }) },
+  picksPace,
 });
 
 type Measure = "birthYear" | "heightCm" | "targetWeightKg" | "weightKg";
@@ -709,7 +721,12 @@ export const OnboardingPage = Native.component({
     step: Schema.Int,
     /** Null until the phone has said what year it is. */
     asked: Schema.NullOr(
-      Schema.Struct({ draft: ProfileDraft, moment: PhoneTime })
+      Schema.Struct({
+        draft: ProfileDraft,
+        moment: PhoneTime,
+        /** Whether the pace is one they picked. */
+        picksPace: Schema.Boolean,
+      })
     ),
     /** Health's sheet only opens from its own card, never over a question. */
     health: Schema.Literals(["hidden", "offered", "asking"]),
@@ -728,7 +745,15 @@ export const OnboardingPage = Native.component({
         asked: (asked) =>
           asked === null
             ? null
-            : { ...asked, draft: changed({ change, draft: asked.draft }) },
+            : {
+                ...asked,
+                ...asking(
+                  changed({ change, draft: asked.draft }),
+                  asked.moment.now,
+                  Predicate.isTagged(change, "Rate") ||
+                    (asked.picksPace && !Predicate.isTagged(change, "Goal"))
+                ),
+              },
       }),
     Ended: ($) =>
       $.run(StartFrom.make({ route: AppRoute.Tabs() }).pipe(Command.asNoop)),
@@ -769,7 +794,14 @@ export const OnboardingPage = Native.component({
         asked: (asked) =>
           asked === null || body === null
             ? asked
-            : { ...asked, draft: filled(asked.draft, body) },
+            : {
+                ...asked,
+                ...asking(
+                  filled(asked.draft, body),
+                  asked.moment.now,
+                  asked.picksPace
+                ),
+              },
         health: offered ? "offered" : "hidden",
       });
 
@@ -780,9 +812,12 @@ export const OnboardingPage = Native.component({
     },
     Saved: ($) => $.evolve({ saving: "done" }).run(LetRead.make()),
     Started: ($, { moment }) =>
-      $.evolve({ asked: () => ({ draft: start(moment.now), moment }) }).run(
-        ReadBody.make().pipe(Command.map(Message.ReadBody))
-      ),
+      $.evolve({
+        asked: () => ({
+          ...asking(start(moment.now), moment.now, false),
+          moment,
+        }),
+      }).run(ReadBody.make().pipe(Command.map(Message.ReadBody))),
   },
   view: (h, { asked, health, saving, step }) => {
     const { insets, language, scheme } = h.reads.app;

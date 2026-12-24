@@ -68,7 +68,7 @@ export const rebased = ({
 export const RATES = [0.25, 0.5, 0.75] as const;
 export const FASTEST_RATE = Arr.max(RATES, Order.Number);
 
-/** The pace each goal starts with, in kilos a week. */
+/** The pace each goal starts with at the most, in kilos a week. */
 export const GOAL_RATES: Readonly<Record<Goal, number>> = {
   gain: 0.25,
   lose: 0.5,
@@ -250,6 +250,22 @@ export const gentlePace = ({
       ? safeGainKgPerWeek(weightKg)
       : safeRateKgPerWeek(maintenanceKcal)
   );
+
+/**
+ * The pace to start their goal with: the fastest there is to pick from that
+ * does not warn, and never faster than the goal's own.
+ */
+export const startingPace = ({
+  draft,
+  now,
+}: Pick<Measured, "draft" | "now">): number => {
+  const budget = budgetOf({ adjustKcal: 0, draft, now, usualMovingKcal: null });
+
+  return Math.min(
+    GOAL_RATES[draft.goal],
+    gentlePace({ draft, maintenanceKcal: budget?.maintenanceKcal ?? 0 })
+  );
+};
 
 /** What stands between a draft and the server. */
 export interface Limits {
