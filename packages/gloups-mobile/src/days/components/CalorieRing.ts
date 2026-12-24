@@ -93,7 +93,7 @@ const Alcohol = <Msg>(h: Look<Msg>, { alcoholG }: DaySummary) => {
   return Block(h)
     .props({
       accessibilityLabel: t(language, "home.ring.alcohol.label", {
-        grams: Math.round(alcoholG),
+        count: Math.round(alcoholG),
         kcal,
       }),
       accessible: true,

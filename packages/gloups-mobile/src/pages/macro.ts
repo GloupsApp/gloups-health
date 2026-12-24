@@ -62,7 +62,7 @@ const Figure = (
   return Card(h)
     .props({
       accessibilityLabel: t(language, "details.macro.summaryLabel", {
-        consumed: Math.round(consumedG),
+        count: Math.round(consumedG),
         label,
         target: Math.round(targetG),
       }),
@@ -163,7 +163,7 @@ const Sources = (
                 .prop(
                   "accessibilityLabel",
                   t(language, "details.macro.mealLabel", {
-                    grams: Math.round(meal[field]),
+                    count: Math.round(meal[field]),
                     mealType,
                     title: meal.title,
                   })

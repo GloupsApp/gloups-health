@@ -43,7 +43,7 @@ const Gauge = <Msg>(
         language,
         isPast ? "home.ring.macroLabelOver" : "home.ring.macroLabel",
         {
-          consumed: Math.round(consumedG),
+          count: Math.round(consumedG),
           label: label(language),
           target: Math.round(targetG),
         }

@@ -152,7 +152,7 @@ const Headline = (
       accessibilityLabel: Arr.join(
         Arr.map(LINE, ({ key, label }) =>
           t(language, "home.headline.macro", {
-            grams: Math.round(totals[`${key}G`]),
+            count: Math.round(totals[`${key}G`]),
             label: label(language),
           })
         ),

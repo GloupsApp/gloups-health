@@ -93,12 +93,14 @@ export const details = {
   macro: {
     left: "{{grams}} g left.",
     leftKcal: "{{grams}} g left, or {{kcal}} cal.",
-    mealLabel: "{{title}}, {{mealType}}, {{grams}} grams",
+    mealLabel_one: "{{title}}, {{mealType}}, {{count}} gram",
+    mealLabel_other: "{{title}}, {{mealType}}, {{count}} grams",
     missing: "Open your day to see the details.",
     reached: "Goal reached.",
     reachedOver: "Goal reached, {{grams}} g over.",
     sources: "Where it came from today",
-    summaryLabel: "{{label}}: {{consumed}} grams of {{target}}",
+    summaryLabel_one: "{{label}}: {{count}} gram of {{target}}",
+    summaryLabel_other: "{{label}}: {{count}} grams of {{target}}",
     what: "What it does",
     where: "Where to find it",
   },
@@ -131,7 +133,8 @@ export const details = {
   nutrient: {
     calories: "calories",
     energyShare: "% of energy",
-    grams: "grams",
+    grams_one: "gram",
+    grams_other: "grams",
     level: {
       high: "High",
       low: "Low",

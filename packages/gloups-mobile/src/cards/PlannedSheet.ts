@@ -106,7 +106,7 @@ const Macros = <Msg>(h: Look<Msg>, meal: PlannedMeal) => {
           .key(key)
           .props({
             accessibilityLabel: t(language, "planning.macroA11y", {
-              grams,
+              count: grams,
               macro: label(language),
             }),
             accessible: true,

@@ -96,12 +96,14 @@ export const details: Messages<typeof en> = {
   macro: {
     left: "Il te reste {{grams}} g.",
     leftKcal: "Il te reste {{grams}} g, soit {{kcal}} cal.",
-    mealLabel: "{{title}}, {{mealType}}, {{grams}} grammes",
+    mealLabel_one: "{{title}}, {{mealType}}, {{count}} gramme",
+    mealLabel_other: "{{title}}, {{mealType}}, {{count}} grammes",
     missing: "Ouvre ta journée pour voir le détail.",
     reached: "Objectif atteint.",
     reachedOver: "Objectif atteint, {{grams}} g au-dessus.",
     sources: "D'où ça vient aujourd'hui",
-    summaryLabel: "{{label}} : {{consumed}} grammes sur {{target}}",
+    summaryLabel_one: "{{label}} : {{count}} gramme sur {{target}}",
+    summaryLabel_other: "{{label}} : {{count}} grammes sur {{target}}",
     what: "À quoi ça sert",
     where: "Où en trouver",
   },
@@ -135,7 +137,8 @@ export const details: Messages<typeof en> = {
   nutrient: {
     calories: "calories",
     energyShare: "% de l'énergie",
-    grams: "grammes",
+    grams_one: "gramme",
+    grams_other: "grammes",
     level: {
       high: "Élevé",
       low: "Faible",
