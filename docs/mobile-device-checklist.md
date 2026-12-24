@@ -52,6 +52,8 @@ account of a real person.
       of its conversation.
 - [ ] On an iPhone, a food to correct in the log sheet stays above the keyboard,
       with no empty band under the meal.
+- [ ] "Correct in a sentence" on a meal of the journal: the field and Recalculate
+      both stand above the keyboard as it opens, on a small iPhone too.
 - [ ] The haptic of a logged meal, of the shutter and of a barcode.
 - [ ] A fling through a hundred past days shows no blank row.
 - [ ] Swiping back, swiping a sheet away and dragging a row stay under the finger
