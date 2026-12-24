@@ -234,7 +234,7 @@ export const ConsentPageNoDeps = Html.component({
                 .children(
                   "Your access will be sent to ",
                   h.strong
-                    .class("font-medium break-all")
+                    .class("font-medium wrap-anywhere")
                     .children(destination.host ?? "an app on this device"),
                   "."
                 ),
@@ -260,7 +260,9 @@ export const ConsentPageNoDeps = Html.component({
                       .children(
                         h.input
                           .attr("type", "checkbox")
-                          .class("accent-primary mt-0.5 size-4 rounded")
+                          .class(
+                            "accent-primary mt-0.5 size-4 shrink-0 rounded"
+                          )
                           .checked(model.kept.includes(scope))
                           .on("change", ({ checked }) =>
                             ConsentMessage.ToggledScope({ checked, scope })
