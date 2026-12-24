@@ -1,6 +1,7 @@
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import { noop } from "effect/ui/Component";
 import { Story } from "effect/ui/testing";
 
 import {
@@ -69,7 +70,7 @@ it.effect("forgets the small picture of a plate that is retaken or left", () =>
         .send({ _tag: tag })
         .expectExact(ForgetSmall.make({ small }))
         .emitted(told)
-        .resolve(ForgetSmall, undefined);
+        .resolve(ForgetSmall, noop);
     }
   })
 );
@@ -85,6 +86,6 @@ it.effect("leaves the picture to who sends it, even once the page closes", () =>
       .send({ _tag: "PressedClose" })
       .expectExact(ForgetSmall.make({ small: null }))
       .emitted(PhotoConfirmationEvents.Closed())
-      .resolve(ForgetSmall, undefined);
+      .resolve(ForgetSmall, noop);
   })
 );

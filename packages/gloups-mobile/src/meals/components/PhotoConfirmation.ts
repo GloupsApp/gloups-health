@@ -58,7 +58,7 @@ export const ForgetSmallLive = ForgetSmall.toLayer(
 
 /** A picture on its way is moved by who sends it. */
 const unsent = (small: string | null, sending: boolean) =>
-  ForgetSmall.make({ small: sending ? null : small }).pipe(Command.asNoop);
+  ForgetSmall.make({ small: sending ? null : small });
 
 /** The file goes with the page: the camera leaves megabytes, and a plate is personal. */
 const heldOnce = (uri: string) =>
