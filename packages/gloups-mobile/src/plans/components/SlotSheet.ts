@@ -10,6 +10,7 @@ import { frequentMeals } from "@gloups/domain/rules/habits";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import { isTagged } from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -91,7 +92,7 @@ const answerOf = (
     Option.getOrElse(() => unasked)
   );
   const ideas = Arr.flatMap(parts, (part) =>
-    part._tag === "Idea" ? [part.idea] : []
+    isTagged(part, "Idea") ? [part.idea] : []
   );
   // Its answer may have been lost, and the question taken all the same.
   const lost = status === "unasked" ? failure : null;

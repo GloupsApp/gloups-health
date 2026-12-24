@@ -25,6 +25,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import { isTagged } from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -199,14 +200,13 @@ const Composing = (
   const { language } = h.reads.app;
   const { parts, wish } = run;
   const written = Arr.flatMap(parts, (part) =>
-    part._tag === "Dish" ? [part.recipe] : []
+    isTagged(part, "Dish") ? [part.recipe] : []
   );
-  const dishes =
-    wish?._tag === "Batch"
-      ? dishCount(wish.slots)
-      : wish?._tag === "Dish"
-        ? 1
-        : 2;
+  const dishes = isTagged(wish, "Batch")
+    ? dishCount(wish.slots)
+    : isTagged(wish, "Dish")
+      ? 1
+      : 2;
   const missing = Math.max(0, dishes - written.length);
 
   return [
@@ -536,11 +536,11 @@ const repeatOf = (
     return sameAgain(draft);
   }
 
-  if (said?._tag === "Batch") {
+  if (isTagged(said, "Batch")) {
     return sameAgain(said);
   }
 
-  return lost?.wish._tag === "Batch" ? lost.wish : null;
+  return lost !== null && isTagged(lost.wish, "Batch") ? lost.wish : null;
 };
 
 /**
@@ -778,12 +778,11 @@ export const BatchPageNoDeps = Native.component({
     });
     // Said yes to a moment ago, it is no proposal any more.
     const { current } = cooking;
-    const proposal =
-      status._tag === "Ready"
-        ? status.draft
-        : confirmed !== null && current?.id === confirmed
-          ? current
-          : null;
+    const proposal = isTagged(status, "Ready")
+      ? status.draft
+      : confirmed !== null && current?.id === confirmed
+        ? current
+        : null;
     const ended = answer.pipe(
       AsyncResult.value,
       Option.exists(
@@ -793,7 +792,7 @@ export const BatchPageNoDeps = Native.component({
     const trouble =
       failure ??
       (ended && (watched === run || proposal === null) ? "error" : null);
-    const isComposing = asking || status._tag === "Composing";
+    const isComposing = asking || isTagged(status, "Composing");
     const canRepeat =
       trouble === "error" && repeatOf(model, h.queries) !== null;
 
@@ -806,7 +805,7 @@ export const BatchPageNoDeps = Native.component({
 
     if (isComposing) {
       const answered =
-        asking || status._tag !== "Composing" ? unasked : status.run;
+        asking || !isTagged(status, "Composing") ? unasked : status.run;
 
       return Sheet(h, {
         children: page.children(

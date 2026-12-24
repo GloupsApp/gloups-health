@@ -23,14 +23,14 @@ const step = (minutes: number, passive = false): Step => ({
   text: `${minutes}`,
 });
 
+const lunches = (days: number) =>
+  Array.from({ length: days }, (_, at) => ({
+    date: `2026-12-2${at + 1}`,
+    mealType: "lunch" as const,
+  }));
+
 describe("a session read over", () => {
   it("counts the dishes as the server does", () => {
-    const lunches = (days: number) =>
-      Array.from({ length: days }, (_, at) => ({
-        date: `2026-12-2${at + 1}`,
-        mealType: "lunch" as const,
-      }));
-
     expect(dishCount([])).toBe(0);
     expect(dishCount(lunches(3))).toBe(1);
     expect(dishCount(lunches(4))).toBe(2);

@@ -96,6 +96,10 @@ const folded = (text: string, ending: RegExp): string =>
     " "
   );
 
+/** What a quantity counts: only the same things add up. */
+const kindOf = ({ base, rest }: Quantity): string =>
+  base ?? folded(rest, /s$/u);
+
 /**
  * "300 g" and "0,5 kg" add up to "800 g", "2 filets" and "1 filet" to "3
  * filets"; anything that does not share a unit is kept side by side.
@@ -117,7 +121,6 @@ const sumOf = (
     return sideBySide;
   }
 
-  const kindOf = ({ base, rest }: Quantity) => base ?? folded(rest, /s$/u);
   const [one, ...others] = read.value;
 
   if (

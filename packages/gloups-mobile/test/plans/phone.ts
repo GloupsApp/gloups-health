@@ -8,6 +8,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import { isTagged } from "effect/Predicate";
 import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
@@ -140,6 +141,6 @@ export const answer = Effect.fnUntraced(function* (button: string) {
 /** The titles of the dialogs shown so far. */
 export const alerts = Effect.map(TestDevice.TestDevice, (device) =>
   Arr.flatMap(device.log(), (entry) =>
-    entry._tag === "Alert" ? [entry.title] : []
+    isTagged(entry, "Alert") ? [entry.title] : []
   )
 );

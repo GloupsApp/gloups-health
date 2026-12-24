@@ -22,6 +22,7 @@ import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { isTagged } from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -572,7 +573,7 @@ const Meal = (h: Look<Message>, meal: PlannedMeal) => {
 /** What came of a week asked for: every moment, its meal once written. */
 const weekOf = (slots: readonly Slot[], { parts, status }: RunState) => {
   const meals = Arr.flatMap(parts, (part) =>
-    part._tag === "Meal" ? [{ date: part.date, meal: part.plan }] : []
+    isTagged(part, "Meal") ? [{ date: part.date, meal: part.plan }] : []
   );
   const writing = status === "unasked" || status === "writing";
   const places = Arr.flatMap(slots, (slot) => {
@@ -744,7 +745,7 @@ export const WeekPageNoDeps = Native.component({
       const began = $.evolve({
         asking: () => asking,
         lost: () => null,
-        ...(wish._tag === "Week"
+        ...(isTagged(wish, "Week")
           ? { week: () => ({ run, slots: wish.slots }) }
           : { session: () => run }),
       });
@@ -762,7 +763,7 @@ export const WeekPageNoDeps = Native.component({
 
       const known = stateOf($.queries.cooking).pipe(runsIn);
 
-      return wish._tag === "Batch" && Arr.contains(known, run)
+      return isTagged(wish, "Batch") && Arr.contains(known, run)
         ? began.run(toBatch)
         : began;
     },

@@ -19,6 +19,7 @@ import { Throttle } from "@gloups/domain/Throttle.middleware";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { isTagged } from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
@@ -43,7 +44,7 @@ const cook = Layer.effectContext(
     const answer = <Part, Whole>() =>
       Stream.fromQueue(answers).pipe(
         Stream.mapEffect((said) =>
-          said._tag === "Broke"
+          isTagged(said, "Broke")
             ? AiFailure.make({ code: "ai_failed" })
             : // SAFETY: a test says what the question it asked calls for.
               Effect.succeed(said as Written<Part, Whole>)

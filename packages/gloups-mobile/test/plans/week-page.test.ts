@@ -155,14 +155,11 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
 
       const asked = yield* wishes;
       expect(
-        Arr.map(asked, (wish) => [
-          wish?._tag,
-          wish !== null && "slots" in wish ? wish.slots.length : 0,
-        ])
-      ).toStrictEqual([
-        ["Week", 7],
-        ["Batch", 6],
-      ]);
+        Arr.map(asked, (wish) =>
+          wish !== null && "slots" in wish ? wish.slots.length : 0
+        )
+      ).toStrictEqual([7, 6]);
+      expect(asked).toMatchObject([{ _tag: "Week" }, { _tag: "Batch" }]);
     })
   );
 
