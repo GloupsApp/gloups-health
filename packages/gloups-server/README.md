@@ -167,6 +167,11 @@ request, so disconnecting an agent ends its access at once. Better Auth's own
 `/oauth2/delete-consent` and `/oauth2/update-consent` leave the tokens working,
 so the API answers them, and the plugin's `/admin/` endpoints, with `404`.
 
+An agent opens an MCP session, then sends each call apart. Cloudflare may hand
+every one to another isolate, while the MCP server keeps sessions in memory, so
+[`Mcp.ts`](src/Agents/Mcp.ts) opens a session again for each call. Keep nothing
+about an agent between two calls.
+
 The tools are in [`Tools.ts`](src/Agents/Tools.ts): `get_day`, `log_meal` and
 `record_weight`. Each one checks its scope and runs as the person who granted the
 token. A refused scope comes back as a tool error, not a protocol error. Tool
