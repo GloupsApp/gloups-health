@@ -234,9 +234,7 @@ it.effect("writing keeps its letters while the drawer is closed", () =>
       yield* play.fire(text("Log by hand"), "press", touch);
       expect(visited).toStrictEqual([
         {
-          instead: AppRoute.Log({
-            search: { date: undefined, q: "a bowl of rice" },
-          }),
+          instead: AppRoute.Log({ search: { date: undefined } }),
         },
         {
           instead: AppRoute.Manual({
@@ -280,7 +278,7 @@ it.effect("a past day keeps to the photo and the words", () =>
       yield* press("Analyze this meal");
       expect(visited).toStrictEqual([
         {
-          instead: AppRoute.Log({ search: { date: "2026-12-19", q: "soup" } }),
+          instead: AppRoute.Log({ search: { date: "2026-12-19" } }),
         },
       ]);
     })
@@ -300,7 +298,7 @@ it.effect("the send key of the keyboard sends what was written", () =>
       yield* play.fire(field, "input", { value: "soup" });
       yield* play.fire(field, "submit", { text: "soup" });
       expect(visited).toStrictEqual([
-        { instead: AppRoute.Log({ search: { date: undefined, q: "soup" } }) },
+        { instead: AppRoute.Log({ search: { date: undefined } }) },
       ]);
     })
   )

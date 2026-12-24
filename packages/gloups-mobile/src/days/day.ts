@@ -4,11 +4,13 @@ import type { Entry } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
 import { SavedBody, SavedDay } from "@gloups/client/saved";
 import { Waiting } from "@gloups/client/waiting";
+import { dayStream, streamsOf } from "@gloups/client/Write";
 import type { BodyState } from "@gloups/domain/Body/Body.state";
-import { dayOf } from "@gloups/domain/Day/Day.id";
+import { type DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { DayState } from "@gloups/domain/Day/Day.state";
 import type { PersonId } from "@gloups/domain/Person.id";
 import { type DaySummary, daySummary } from "@gloups/domain/rules/day";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -97,35 +99,62 @@ export interface ReadDay {
   readonly waiting: boolean;
 }
 
+/** The sheet of a day, none for one nobody could read that something waits on, null otherwise. */
+const daySheetOf = (
+  day: DayId,
+  sheet: Asked["queries"]["day"],
+  entries: readonly Entry[]
+) =>
+  sheet.pipe(
+    AsyncResult.value,
+    Option.match({
+      onNone: () => {
+        const isWritten = Arr.some(entries, ({ draft: { write } }) =>
+          Arr.contains(streamsOf(write), dayStream(day))
+        );
+
+        // Without this a meal logged after a week with no network would show
+        // nowhere, and be logged again. Empty, the day would be a lie.
+        return AsyncResult.isFailure(sheet) && isWritten ? Option.none() : null;
+      },
+      onSome: Option.some,
+    })
+  );
+
 export const readDay = ({
   date,
   now,
   person,
   queries: { body, day, outbox },
-}: Asked): ReadDay => ({
-  shown: Option.all({
-    body: AsyncResult.value(body),
-    day: AsyncResult.value(day),
-    outbox: AsyncResult.value(outbox),
-  }).pipe(
-    Option.map(({ body: bodySheet, day: daySheet, outbox: { entries } }) => {
-      const state = {
-        body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
-        day: shownDay({
-          day: dayOf(person, date),
-          entries,
-          sheet: Option.some(daySheet),
-        }),
-      };
+}: Asked): ReadDay => {
+  const id = dayOf(person, date);
 
-      return {
-        ...state,
-        entries,
-        summary: daySummary({ ...state, date, now }),
-      };
-    }),
-    Option.getOrNull
-  ),
-  trouble: troubleOf(day) ?? troubleOf(body),
-  waiting: day.waiting || body.waiting,
-});
+  return {
+    shown: Option.all({
+      body: AsyncResult.value(body),
+      outbox: AsyncResult.value(outbox),
+    }).pipe(
+      Option.map(({ body: bodySheet, outbox: { entries } }) => {
+        const sheet = daySheetOf(id, day, entries);
+
+        if (sheet === null) {
+          return null;
+        }
+
+        const state = {
+          body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
+          day: shownDay({ day: id, entries, sheet }),
+        };
+
+        return {
+          ...state,
+          entries,
+          summary: daySummary({ ...state, date, now }),
+        };
+      }),
+      Option.getOrNull
+    ),
+    trouble: troubleOf(day) ?? troubleOf(body),
+    waiting: day.waiting || body.waiting,
+  };
+};

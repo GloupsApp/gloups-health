@@ -162,7 +162,10 @@ it.effect("it is kept as a favourite, with or without its foods", () =>
       yield* press("More actions");
       yield* play.fire(text("Keep as a favorite"), "press", touch);
       yield* press("Show the details of Basmati rice");
-      yield* press("Keep Basmati rice as a favorite");
+      // The second press comes before the star is drawn as kept.
+      const star = play.root.get(labelled("Keep Basmati rice as a favorite"));
+      star.fire("press", touch);
+      star.fire("press", touch);
       yield* shows(labelled("Remove Basmati rice from favorites"));
       yield* eventually(pinned, [
         ["meal", "Chicken curry"],

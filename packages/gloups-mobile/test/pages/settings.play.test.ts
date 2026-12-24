@@ -1,6 +1,7 @@
 // The settings, in the whole app over the whole journal.
 import { expect, layer } from "@effect/vitest";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
+import { ChangeKitchen } from "@gloups/domain/Account/ChangeKitchen.command";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
@@ -315,6 +316,42 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
     })
   );
 
+  it.effect("changes nothing of what another phone said meanwhile", () =>
+    Effect.gen(function* () {
+      const sam = yield* using;
+      const peanuts = labelled(said("planning.kitchen.allergies.peanuts"));
+      const picked = () =>
+        sam.play.root.get(peanuts).props?.["accessibilityState"];
+      yield* sam.open("settings/kitchen");
+      yield* sam.finds(peanuts);
+
+      // Said on another phone, which this one does not hear of yet.
+      sam.home.late.add("Me");
+      yield* Account.use((accounts) =>
+        accounts.send(
+          ChangeKitchen.make({
+            change: { allergies: { add: ["peanuts"], remove: [] } },
+            person,
+          })
+        )
+      ).pipe(Effect.provideService(CurrentPerson, { personId: person }));
+      yield* sam.press("planning.kitchen.diets.vegan");
+      yield* soon(
+        kitchen.pipe(Effect.filterOrFail(({ diet }) => diet === "vegan"))
+      );
+      const { allergies } = yield* kitchen;
+      expect(allergies).toStrictEqual(["peanuts"]);
+      expect(picked()).toMatchObject({ checked: false });
+
+      // Once it hears of anything, it shows both.
+      sam.home.late.clear();
+      yield* sam.press("account.kitchen.more");
+      yield* soon(
+        Effect.sync(() => expect(picked()).toMatchObject({ checked: true }))
+      );
+    })
+  );
+
   it.effect("saves each choice as it is made", () =>
     Effect.gen(function* () {
       const sam = yield* using;
@@ -383,6 +420,28 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
         .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
         .pipe(Effect.provideService(CurrentPerson, { personId: person }));
       yield* sam.finds(Locator.text(/, 72,0\skg$/u));
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+
+      const { profile, weighIns } = yield* bodies.get(Body.ref(person));
+      expect(profile).toMatchObject({ goal: "maintain", weightKg: 72 });
+      expect(Arr.map(weighIns, ({ kg }) => kg)).toStrictEqual([75, 72]);
+    })
+  );
+
+  it.effect("saves no weight of before when the newest has not come", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+
+      // Weighed on another phone, which this one does not hear of.
+      sam.home.late.add("BodySheet");
+      const bodies = yield* Body;
+      yield* bodies
+        .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
+        .pipe(Effect.provideService(CurrentPerson, { personId: person }));
       yield* sam.press("common.save");
       yield* soon(sam.play.expect(sheets).toHaveCount(0));
 

@@ -556,7 +556,11 @@ const TodayTabNoDeps = Native.component({
                 TodayTitle(h, { now: time === null ? null : time.now }),
                 TodaySkeleton(h)
               )
-          : TodayTrouble(h, { onRetry: Message.PressedRetry(), trouble });
+          : h.view.children(
+              // What waits on this phone is all there is to tell of the day.
+              WaitingBanners(h, { fallback: () => h.view }),
+              TodayTrouble(h, { onRetry: Message.PressedRetry(), trouble })
+            );
       }
 
       return Head(h, {

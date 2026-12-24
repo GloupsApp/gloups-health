@@ -2,24 +2,35 @@ import { TestDevice } from "@effect/ui-native/testing";
 import { expect, layer } from "@effect/vitest";
 import { GloupsUI } from "@gloups/client/GloupsUI";
 import { Outbox } from "@gloups/client/Outbox";
+import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { AskEstimate } from "@gloups/domain/Day/AskEstimate.command";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
+import { DAY_MS } from "@gloups/domain/rules/calendar";
 import { planOf } from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { TestHost } from "effect/ui/testing";
+import { afterEach, vi } from "vitest";
 
-import { logged, monday, now, sam } from "../sync/journal.ts";
+import {
+  agree,
+  eventually,
+  logged,
+  monday,
+  now,
+  sam,
+} from "../sync/journal.ts";
 import { breaks } from "../weights/session.ts";
 import { eachOf, tabOn, today } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
 import {
   elsewhere,
   launch,
+  launchOn,
   profiled,
   remembered,
   tell,
@@ -43,6 +54,10 @@ const seconds = (count: number) =>
 
 const nothing = Effect.void;
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 layer(world, { buildPerTest: true })("today", (it) => {
   it.effect("says where the day starts when there is nothing in it", () =>
     Effect.gen(function* () {
@@ -51,6 +66,27 @@ layer(world, { buildPerTest: true })("today", (it) => {
       yield* shows(written("cal to eat"));
       yield* play.expect(written("Monday, December 21")).toExist();
       yield* play.expect(called("Offline")).toBeAbsent();
+    })
+  );
+
+  it.effect("goes by the phone's clock, wherever the profile was made", () =>
+    Effect.gen(function* () {
+      vi.stubEnv("TZ", "America/New_York");
+      const phone = yield* launch;
+      yield* agree;
+      yield* profiled({ timeZone: "Europe/Paris" });
+      yield* elsewhere({ mealId: "m-1" });
+      // Half past nine in the evening here, and tomorrow in Paris.
+      yield* TestClock.setTime(Date.UTC(2026, 11, 22, 2, 30));
+      const { shows } = yield* phone.open(tabOn(phone));
+      yield* shows(written("Monday, December 21"));
+      yield* shows(called(/^Rice, 130 calories/u));
+      yield* shows(written("How hungry were you today?"));
+      const zone = Effect.map(
+        Body.use((bodies) => bodies.get(sam)),
+        ({ profile }) => profile?.timeZone
+      );
+      yield* eventually(zone, "America/New_York");
     })
   );
 
@@ -120,6 +156,25 @@ layer(world, { buildPerTest: true })("today", (it) => {
     })
   );
 
+  it.effect("says that breakfast waits when it is logged with no network", () =>
+    Effect.gen(function* () {
+      const before = yield* today(
+        eachOf({ days: [1, 2, 3], mealType: "breakfast", title: "Oats" })
+      );
+      yield* before.shows(called(/^Add your usual breakfast/u));
+      // Long enough for what was read to be kept.
+      yield* seconds(3);
+
+      before.network.up = false;
+      const phone = yield* launchOn(before.phone);
+      const { press, shows } = yield* phone.open(tabOn(phone));
+      yield* press("Add your usual breakfast, Oats, 130 calories");
+      yield* shows(
+        written("Saved: it will go out as soon as you’re back online.")
+      );
+    })
+  );
+
   it.effect("says when that breakfast could not be taken back", () =>
     Effect.gen(function* () {
       const { press, shows, store } = yield* today(
@@ -168,6 +223,51 @@ layer(world, { buildPerTest: true })("today", (it) => {
       yield* shows(written("Breakfast skipped"));
       yield* press("Undo, breakfast skipped");
       yield* shows(written("No breakfast logged"));
+    })
+  );
+
+  it.effect("shows a meal of a day this phone never read", () =>
+    Effect.gen(function* () {
+      const before = yield* today(nothing);
+      yield* before.shows(written("Your day starts here"));
+      yield* seconds(3);
+
+      before.network.up = false;
+      yield* TestClock.setTime(now + DAY_MS);
+      const phone = yield* launchOn(before.phone);
+      yield* Context.get(phone.app, Outbox).add({
+        write: logged({
+          day: dayOf(sam, "2026-12-22"),
+          eatenAt: now + DAY_MS,
+          mealId: "m-1",
+        }),
+      });
+      const { shows } = yield* phone.open(tabOn(phone));
+      yield* shows(called(/^Rice, 130 calories, lunch at/u));
+      yield* shows(written("Offline"));
+    })
+  );
+
+  it.effect("tells of the meals that wait when nothing can be drawn", () =>
+    Effect.gen(function* () {
+      const before = yield* today(nothing);
+      yield* before.shows(written("Your day starts here"));
+      yield* seconds(3);
+
+      // What was read is let go of after a week.
+      before.network.up = false;
+      yield* TestClock.setTime(now + 8 * DAY_MS);
+      const phone = yield* launchOn(before.phone);
+      yield* Context.get(phone.app, Outbox).add({
+        write: logged({
+          day: dayOf(sam, "2026-12-29"),
+          eatenAt: now + 8 * DAY_MS,
+          mealId: "m-1",
+        }),
+      });
+      const { shows } = yield* phone.open(tabOn(phone));
+      yield* shows(written("Your day didn't load"));
+      yield* shows(written("1 meal waiting"));
     })
   );
 

@@ -12,13 +12,15 @@ export const bringsMeal = (entry: Written): boolean =>
 
 /**
  * Whether the person did it, and not the app beside them: Health is read
- * again, and the use of a favorite only says which come first.
+ * again, the phone says which clock it shows, and the use of a favorite only
+ * says which come first.
  */
 export const isTheirs = ({
   draft: {
     write: { _tag },
   },
-}: Written): boolean => _tag !== "SyncHealth" && _tag !== "UseFavorite";
+}: Written): boolean =>
+  !Arr.contains(["SyncHealth", "SetTimeZone", "UseFavorite"], _tag);
 
 /**
  * Without what was done to something another of them brings: a dinner that was

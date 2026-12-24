@@ -25,6 +25,7 @@ import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Rec from "effect/Record";
 import * as RpcClientError from "effect/rpc/RpcClientError";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -95,6 +96,8 @@ export interface Home {
   readonly network: Network;
   /** What no network carries. */
   readonly unasked: Set<"DaySheet" | "SaveProfile" | "ChangeKitchen">;
+  /** The sheets that say nothing new: what is shown of them is from before. */
+  readonly late: Set<"BodySheet" | "Me">;
   /** The photos the server was asked to remove. */
   readonly takenBack: string[];
   /** What the store and Google were told, in order. */
@@ -109,6 +112,7 @@ export const newHome = (): Home => ({
   files: new Map(),
   healthMeals: new Map(),
   keychain: new Map(),
+  late: new Set(),
   lock: { isClosed: false },
   network: makeNetwork(),
   refused: new Set(),
@@ -129,7 +133,14 @@ const away = RpcClientError.RpcClientError.make({
 });
 
 /** The journal of everyone, which each session opens as its own person. */
-const connection = ({ erasing, network, refused, takenBack, unasked }: Home) =>
+const connection = ({
+  erasing,
+  late,
+  network,
+  refused,
+  takenBack,
+  unasked,
+}: Home) =>
   Layer.effect(
     Connection,
     Effect.gen(function* () {
@@ -152,6 +163,14 @@ const connection = ({ erasing, network, refused, takenBack, unasked }: Home) =>
 
                 return erasing.ends === "unheard" ? yield* away : receipt;
               }),
+              BodySheet: {
+                ...api.BodySheet,
+                watch: (...asked: Parameters<typeof api.BodySheet.watch>) =>
+                  Stream.filter(
+                    api.BodySheet.watch(...asked),
+                    () => !late.has("BodySheet")
+                  ),
+              },
               DaySheet: {
                 ...api.DaySheet,
                 snapshot: (
@@ -160,6 +179,11 @@ const connection = ({ erasing, network, refused, takenBack, unasked }: Home) =>
                   unasked.has("DaySheet")
                     ? away
                     : api.DaySheet.snapshot(...asked),
+              },
+              Me: {
+                ...api.Me,
+                watch: (...asked: Parameters<typeof api.Me.watch>) =>
+                  Stream.filter(api.Me.watch(...asked), () => !late.has("Me")),
               },
               SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
                 unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),

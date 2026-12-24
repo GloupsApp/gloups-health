@@ -3,6 +3,7 @@ import { TestDevice } from "@effect/ui-native/testing";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 import * as Component from "effect/ui/Component";
 import { Locator, Play, TestHost } from "effect/ui/testing";
@@ -100,5 +101,6 @@ export const labelled = withProp("accessibilityLabel");
 /** A phone for the bench, which keeps no time of its own. */
 export const phone = Layer.mergeAll(
   TestDevice.layer("ios"),
-  SystemBackground.layerTest()
+  SystemBackground.layerTest(),
+  AtomRegistry.layer
 ).pipe(Layer.provideMerge(TestHost.layer()));

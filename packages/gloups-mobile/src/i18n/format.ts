@@ -15,6 +15,15 @@ export interface Written<A, Reader = Language, Out = string> {
 
 /** Formatters are costly to build: one per locale and options, kept. */
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
+let zoneOfFormats = "";
+
+/** Lets go of the formatters made in another time zone: they keep the one they were made in. */
+export const formatIn = (zone: string): void => {
+  if (zone !== zoneOfFormats) {
+    zoneOfFormats = zone;
+    dateFormats.clear();
+  }
+};
 
 /** The date formatter of a locale such as "fr-FR". */
 export const dateFormat: Written<

@@ -6,6 +6,7 @@ import { PersonId } from "@gloups/domain/Person.id";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as Predicate from "effect/Predicate";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 import { type Home, newHome, phone, sam } from "./app-on-phone.ts";
 import { framesByHand } from "./drawings/phone-frames.ts";
-import { labelled } from "./kit/bench.ts";
+import { labelled, withProp } from "./kit/bench.ts";
 import { said, saidWith, using } from "./session/person.ts";
 import { accepted } from "./session/server.ts";
 import { answers, date, eventually, logged, setClock } from "./sync/journal.ts";
@@ -37,6 +38,21 @@ const titlesOf = (person: PersonId) =>
       Arr.map(meals, ({ title }) => title)
     )
   );
+
+/** What is being read of the day, in the words it was asked with. */
+const readingOf = (person: PersonId) =>
+  Effect.flatMap(Day, (days) =>
+    Effect.map(days.get(dayOf(person, date)), ({ reading }) =>
+      Arr.map(reading, ({ aim }) =>
+        Predicate.isTagged(aim, "NewMeal") &&
+        Predicate.isTagged(aim.evidence, "Words")
+          ? aim.evidence.text
+          : null
+      )
+    )
+  );
+
+const allowed = () => Promise.resolve({ canAskAgain: true, granted: true });
 
 /** Someone new signs up, agrees, and says who they are. */
 const signUp = Effect.fnUntraced(function* ({
@@ -107,6 +123,26 @@ for (const os of ["ios", "android"] as const) {
   );
 
   layer(phone({ os }), { buildPerTest: true })(`sam, on ${os}`, (it) => {
+    it.effect("has the words they sent read, and never those of a link", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        vi.stubGlobal("expo", {
+          modules: { ExpoCamera: { getCameraPermissionsAsync: allowed } },
+        });
+        const { finds, open, press, types } = yield* using;
+        yield* open("camera");
+        yield* press("logging.camera.describeLabel");
+        yield* types("logging.log.inputLabel", "a bowl of rice");
+        yield* press("logging.camera.analyseMeal");
+        yield* eventually(readingOf(sam), ["a bowl of rice"]);
+
+        yield* open("log?q=soup");
+        yield* finds(withProp("value")("soup"));
+        yield* TestClock.adjust("1 minute");
+        yield* readingOf(sam).pipe(answers(["a bowl of rice"]));
+      })
+    );
+
     it.effect("logs with no network, starts again, and it lands once", () =>
       Effect.gen(function* () {
         yield* setClock;

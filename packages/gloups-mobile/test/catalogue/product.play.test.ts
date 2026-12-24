@@ -223,6 +223,38 @@ layer(aislePhone, { buildPerTest: true })("a product eaten", (it) => {
     })
   );
 
+  it.effect("is one meal, even pressed again before the button is busy", () =>
+    Effect.gen(function* () {
+      const { eaten, play } = yield* opened();
+      const add = play.root.get(labelled("Add"));
+      add.fire("press", { x: 0, y: 0 });
+      add.fire("press", { x: 0, y: 0 });
+      yield* soon(play.expect(screen).toBeAbsent());
+      yield* eaten.pipe(resembles({ meals: [{ title: "Plain skyr" }] }));
+    })
+  );
+
+  it.effect("says so when it cannot be undone", () =>
+    Effect.gen(function* () {
+      const { device, eaten, phone, play } = yield* opened();
+      yield* press(play)("Add");
+      yield* soon(play.expect(words("Undo")).toExist());
+      Object.assign(phone.store, { set: () => Effect.fail("full") });
+      yield* press(play)("Undo");
+      yield* soon(
+        Effect.sync(() =>
+          expect(device.log()).toContainEqual(
+            expect.objectContaining({
+              _tag: "Alert",
+              title: "The meal is still there, the undo didn’t go through.",
+            })
+          )
+        )
+      );
+      yield* eaten.pipe(resembles({ meals: [{ title: "Plain skyr" }] }));
+    })
+  );
+
   it.effect("does without a picture that does not come", () =>
     Effect.gen(function* () {
       const { eaten, pictures, play } = yield* opened();

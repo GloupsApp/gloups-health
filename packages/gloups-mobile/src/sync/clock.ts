@@ -6,6 +6,7 @@ import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 import * as Subscription from "effect/ui/Subscription";
 
+import { formatIn } from "#i18n/format";
 import { phoneZone } from "#native/phone-zone";
 
 import { inFront } from "./moments.ts";
@@ -23,6 +24,8 @@ export type PhoneTime = typeof PhoneTime.Type;
 export const phoneTime: Effect.Effect<PhoneTime> = Effect.gen(function* () {
   const now = yield* Clock.currentTimeMillis;
   const zone = yield* phoneZone;
+  // Before anything is drawn with it: the phone may have travelled.
+  yield* Effect.sync(() => formatIn(zone));
 
   return { date: dayKey(now, zone), now, zone };
 });

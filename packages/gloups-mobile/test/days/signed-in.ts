@@ -105,14 +105,10 @@ export const profiled = (said: Partial<SaveProfile["profile"]> = {}) =>
     })
   );
 
-/**
- * One launch of the app, with all that goes on behind its pages. It sets the
- * clock: what the server knows before it is told after this.
- */
-export const launch = Effect.gen(function* () {
-  yield* setClock;
-  visited.length = 0;
-  const phone = yield* makePhone;
+/** One launch of the app, on a phone it may have run on before, with all that goes on behind its pages. */
+export const launchOn = Effect.fnUntraced(function* (
+  phone: Effect.Success<typeof makePhone>
+) {
   const app = yield* Layer.build(
     behindTheScreens({ person: sam, shopping: Stream.never }).pipe(
       Layer.merge(Layer.merge(SearchNamesLive, logging)),
@@ -174,5 +170,16 @@ export const launch = Effect.gen(function* () {
    * All that is kept for them. Provide it to the page, as the app does: what is
    * given to the test around it has queries of its own.
    */
-  return { ...phone, app, kept: Layer.succeedContext(app), open };
+  return { ...phone, app, kept: Layer.succeedContext(app), open, phone };
+});
+
+/**
+ * The first one. It sets the clock: what the server knows before it is told
+ * after this.
+ */
+export const launch = Effect.gen(function* () {
+  yield* setClock;
+  visited.length = 0;
+
+  return yield* Effect.flatMap(makePhone, launchOn);
 });

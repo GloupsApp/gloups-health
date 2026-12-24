@@ -32,9 +32,9 @@ const page = (search: Parameters<typeof LogPage>[1]["props"] = {}) =>
   open((h) => LogPage(h, { props: search }));
 
 /** A sentence written and sent. */
-const described = (words: string) =>
+const described = (words: string, search?: Parameters<typeof page>[0]) =>
   Effect.gen(function* () {
-    const drawn = yield* page();
+    const drawn = yield* page(search);
     yield* drawn.play.fire(field, "input", { value: words });
     yield* drawn.press("Analyze");
 
@@ -128,14 +128,20 @@ it.effect("a sentence is read, and becomes a meal that can be put right", () =>
   )
 );
 
-it.effect("a sentence that came with the route is asked about once", () =>
+it.effect("a sentence that came with a link waits to be sent", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, shows } = yield* page({ q: " soup " });
+      const { play, press, props, shows } = yield* page({ q: "soup" });
+      yield* TestClock.adjust("1 minute");
+      expect(props(field)).toMatchObject({ value: "soup" });
+      yield* play.expect(busy).toBeAbsent();
+      yield* waits.pipe(Effect.map((count) => expect(count).toBe(0)));
+      expect(model.asked).toStrictEqual([]);
+
+      yield* press("Analyze");
       yield* shows(text("“soup”"));
       yield* model.ends({ foods: [rice], title: "Soup" });
       yield* shows(text("Soup"));
-      yield* play.expect(field).toBeAbsent();
       expect(model.asked).toStrictEqual(["soup"]);
     })
   )
@@ -144,7 +150,7 @@ it.effect("a sentence that came with the route is asked about once", () =>
 it.effect("makes room for the keyboard once, under the meal it read", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, shows } = yield* page({ q: "soup" });
+      const { play, shows } = yield* described("soup");
       yield* shows(text("“soup”"));
       yield* model.ends({ foods: [rice], title: "Soup" });
       yield* shows(text("Soup"));
@@ -159,7 +165,9 @@ it.effect("makes room for the keyboard once, under the meal it read", () =>
 it.effect("a past day is written to, and says nothing of today", () =>
   onPhone(({ model }) =>
     Effect.gen(function* () {
-      const { play, shows } = yield* page({ date: "2026-12-19", q: "soup" });
+      const { play, shows } = yield* described("soup", {
+        date: "2026-12-19",
+      });
       yield* shows(text("“soup”"));
       yield* model.ends({ foods: [rice], title: "Soup" });
       yield* shows(text("Soup"));

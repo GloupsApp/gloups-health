@@ -33,7 +33,10 @@ export const AppRoute = Router.navigable(
     Health: Route.make("/settings/health"),
     History: Route.make("/history"),
     Kitchen: Route.make("/settings/kitchen"),
-    /** `q` is a sentence to read, `meal` a reading already under way. */
+    /**
+     * `q` is written in the field, for the person to send: a link can say
+     * anything. `meal` is a reading already under way.
+     */
     Log: Route.make("/log", { search: { date, meal: text, q: text } }),
     Macro: Route.make("/macro/:key", { params: { key: Schema.String } }),
     Manual: Route.make("/manual", { search: { date, q: text } }),

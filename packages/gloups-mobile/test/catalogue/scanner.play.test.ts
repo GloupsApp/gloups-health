@@ -181,7 +181,10 @@ layer(aislePhone, { buildPerTest: true })("the scanner in a shop", (it) => {
       yield* see(skyr.barcode);
       yield* soon(play.expect(words("Not on your list")).toExist());
 
-      yield* press(play)("Add to the list");
+      // The second press comes before the line is on the list.
+      const add = play.root.get(labelled("Add to the list"));
+      add.fire("press", { x: 0, y: 0 });
+      add.fire("press", { x: 0, y: 0 });
       yield* soon(play.expect(words("Added to your list")).toExist());
       yield* soon(play.expect(words("On your list: Plain skyr")).toExist());
       yield* play.expect(words("1 of 1 left to get")).toExist();

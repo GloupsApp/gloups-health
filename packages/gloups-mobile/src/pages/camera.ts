@@ -36,6 +36,7 @@ import { Writing } from "#meals/components/Writing";
 import { Told } from "#meals/log-known";
 import { quotaLabel } from "#meals/quota";
 import { analysesOf } from "#meals/saved";
+import { SentSentence } from "#meals/SentSentence";
 import * as Camera from "#native/PlateCamera";
 import { Photos } from "#native/services/Photos";
 import { SignedIn } from "#session/components/SignedIn";
@@ -522,9 +523,10 @@ const Page = Native.component({
     TookShot: ($, { shot }) => $.evolve({ busy: false, shot: () => shot }),
     Wrote: ($, { text }) =>
       $.run(
-        AppRoute.Log.replace({
-          search: { date: $.props.date, q: text },
-        }).pipe(Command.asNoop)
+        SentSentence.set(text),
+        AppRoute.Log.replace({ search: { date: $.props.date } }).pipe(
+          Command.asNoop
+        )
       ),
     WroteByHand: ($, { text }) =>
       $.run(
