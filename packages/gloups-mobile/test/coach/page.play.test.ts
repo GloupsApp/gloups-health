@@ -675,10 +675,10 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* page.shows(labelled("Your coach: You are."));
 
         const thread = withProp("keyboardDismissMode")("on-drag");
-        const moves = () =>
+        const moves = (name = "scrollToEnd") =>
           Arr.flatMap(device.log(), (entry) =>
-            Predicate.isTagged(entry, "Command") && entry.name === "scrollToEnd"
-              ? [entry.args[0]]
+            Predicate.isTagged(entry, "Command") && entry.name === name
+              ? [name === "scrollToEnd" ? entry.args[0] : entry.args]
               : []
           );
         const says = (event: string, payload: object) =>
@@ -703,7 +703,11 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* says("layout", {
           layout: { height: 100, width: 390, x: 0, y: 0 },
         });
-        expect(moves().slice(before)).toStrictEqual([true, false]);
+        // The height is on its way to 100, so native does not know the end yet.
+        expect(moves("scrollTo")).toStrictEqual([[0, 940, true]]);
+        yield* TestClock.adjust("300 millis");
+        yield* TestHost.settle;
+        expect(moves().slice(before)).toStrictEqual([true, true]);
       }).pipe(Effect.provide(phone.app()));
     })
   );
