@@ -1,0 +1,106 @@
+# Device checklist for the mobile app
+
+What no test and no simulator shows. Go through it on a real iPhone and a real
+Android phone before a release that changes `src/native`, a plugin, a native
+library or its version, and before the first release of the rebuilt app.
+
+Use an internal build (`eas build --profile internal`) signed in to a synthetic
+account. An internal build talks to production, so it writes there: never use the
+account of a real person.
+
+## On an iPhone
+
+### Camera
+
+- [ ] The camera shows a picture at once, in the orientation the phone is held.
+- [ ] On an iPhone with a depth sensor, the distance band follows the phone, and
+      a photo taken in the band is read with its distance.
+- [ ] The shot closes into the log sheet, and foods appear as they are read.
+- [ ] A barcode shows its card in the camera and in the scanner, with the haptic.
+- [ ] A photo picked from a library with limited access.
+- [ ] Leaving for another app and coming back leaves a live picture, not a black one.
+
+### Accounts and the store
+
+- [ ] Sign in with Apple, with the email hidden and then shown.
+- [ ] Sign in with Google.
+- [ ] The password is offered by the keychain, and saved for a new account.
+- [ ] A purchase, a restore and "Manage my subscription", with a sandbox account.
+      The paywall shows the price of the phone's own store.
+- [ ] A session made by the build before this one opens this one signed in.
+
+### Health, the widget and reminders
+
+- [ ] The Health sheet appears once. Allowed: moved calories, steps and weight
+      arrive, and a meal and a weigh-in written here show in Health.
+- [ ] Deleting a meal removes it from Health. So does erasing the account, for
+      all of them.
+- [ ] A weigh-in from a scale arrives after the app comes to the front.
+- [ ] The widget, small and on the lock screen: the figures of the day, then the
+      empty day after midnight, in the language chosen in the app.
+- [ ] A reminder arrives at its time, and opens the camera or the groceries,
+      whether the app was closed or behind another.
+
+### Feel
+
+- [ ] The ring, the weight curve and the cooking drawing move without a skipped
+      frame (Xcode, Instruments, Animation Hitches), on the oldest phone at hand.
+- [ ] The haptic of a logged meal, of the shutter and of a barcode.
+- [ ] A fling through a hundred past days shows no blank row.
+- [ ] Swiping back, swiping a sheet away and dragging a row stay under the finger
+      while an answer is being written.
+- [ ] A start with no network, and one in airplane mode turned off afterwards:
+      what waited is sent once.
+- [ ] A session in the kitchen keeps the screen lit, and its timers are right
+      after ten minutes locked.
+
+### VoiceOver
+
+A simulator gives the names and the order, which the last pass compared. Only a
+phone speaks.
+
+- [ ] The coach's answer is read once it is whole, and each toast when it comes.
+- [ ] Swiping up and down on the weight curve goes from one weigh-in to the next.
+- [ ] The actions of a row (edit, delete) are offered, and work.
+- [ ] A sheet takes the focus as it opens, and gives it back as it closes.
+- [ ] The tab bar and "Add a meal" are reached from the end of a page.
+
+### An iPhone before iOS 26
+
+- [ ] "Add a meal" floats over the tab bar, and covers nothing at the end of a page.
+- [ ] Buttons that are glass on iOS 26 are plain and readable.
+
+## On an Android phone
+
+- [ ] Everything above that Android has: the camera, Google, a purchase, a
+      reminder, the speed of a fling.
+- [ ] The field of the groceries and the drawer of the camera over the keyboard,
+      with buttons and with gestures.
+- [ ] Back closes a sheet, then goes to Today, then leaves the app.
+- [ ] Rows leave and close the gap without a jump.
+- [ ] TalkBack: a closed row hides its Edit and Delete, and offers them as actions.
+- [ ] `adb logcat -s Gloups` says nothing at the start about React Native flags
+      read before their override.
+- [ ] The release bundle holds
+      `BUNDLE-METADATA/com.android.tools.build.debugsymbols/`, with
+      `libreactnative.so.dbg`.
+
+## Crash reports
+
+- [ ] With the app of `packages/gloups-mobile/test/crash/device`, each of its four
+      buttons sends a report that its `ingest.ts` accepts. Again after an upgrade
+      of `@sentry/react-native` or a change in `plugins/crash`.
+- [ ] After `bun run symbols:upload`, a synthetic crash of the store build is
+      readable in Sentry: function names, and the file of a JavaScript error.
+
+## Upgrades
+
+After an upgrade of Effect UI, React Native, Expo or react-native-screens, look
+at each of these on a simulator and an emulator, in light and dark, with the text
+at its normal size and at `accessibility-large`:
+
+- the four tabs, scrolled until the bar shrinks and back;
+- a pushed screen swiped back, a sheet swiped away, a sheet over a sheet;
+- the profile left with a change unsaved, by its button and by a swipe;
+- the coach with a long conversation, as the keyboard comes and goes;
+- a change of language, then the names of the tabs with a screen reader.
