@@ -144,6 +144,7 @@ export const TabsPage = Native.component({
       today: TodayTab(h, {
         fallback,
         onEmit: { OpenedKitchen: () => Message.OpenedKitchen() },
+        props: { onScreen: !h.props.covered && selected === "today" },
       }),
     };
     // The view gathers what each page requires, so that the four are one type.

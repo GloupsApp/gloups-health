@@ -12,7 +12,7 @@ import * as Storage from "../../src/native/services/Storage.ts";
 import * as ReminderCommands from "../../src/reminders/commands.ts";
 import { RemindersOffer } from "../../src/reminders/components/RemindersOffer.ts";
 import { Reminders, RemindersLive } from "../../src/reminders/Reminders.ts";
-import { bench, labelled, phone as benchPhone } from "../kit/bench.ts";
+import { bench, labelled, phone as benchPhone, say } from "../kit/bench.ts";
 import { answers, date } from "../sync/journal.ts";
 
 const phone = (options: Notifications.TestNotifications) =>
@@ -32,8 +32,12 @@ const stored = (key: string) =>
   KeyValueStore.KeyValueStore.use((store) => store.get(key));
 const offered = stored("gloups.reminders.offered");
 
+/** On a tab one leaves and comes back to by turns. */
 const card = Effect.gen(function* () {
-  const drawn = yield* bench((h) => RemindersOffer(h, {}));
+  const drawn = yield* bench((h, said) => [
+    h.view.prop("accessibilityLabel", "Tab").on("press", () => say("tab")),
+    RemindersOffer(h, { props: { onScreen: said.length % 2 === 0 } }),
+  ]);
   yield* TestHost.settle;
 
   return drawn;
@@ -81,6 +85,18 @@ layer(phone({ permission: "askable", answer: "granted", scheduled }), {
     Effect.gen(function* () {
       yield* Reminders.use(({ turnOff }) => turnOff);
       const { play } = yield* card;
+      yield* play.expect(labelled("Yes")).toHaveCount(0);
+    })
+  );
+
+  it.effect("is taken back from someone who went to choose there", () =>
+    Effect.gen(function* () {
+      const { play, press } = yield* card;
+      yield* play.expect(labelled("Yes")).toExist();
+      yield* press("Tab");
+      yield* Reminders.use(({ turnOn }) => turnOn);
+      yield* press("Tab");
+      yield* TestHost.settle;
       yield* play.expect(labelled("Yes")).toHaveCount(0);
     })
   );
