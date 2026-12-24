@@ -85,7 +85,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const AddFoodEvents = UiSchema.TaggedEnum({
+const AddFoodEvents = UiSchema.TaggedEnum({
   Closed: {},
   Picked: { food: Serving },
   /** For the model to read, which costs an analysis. */

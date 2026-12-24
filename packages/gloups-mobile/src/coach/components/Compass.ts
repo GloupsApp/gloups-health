@@ -49,7 +49,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const CompassEvents = UiSchema.TaggedEnum({
+const CompassEvents = UiSchema.TaggedEnum({
   Asked: { text: Schema.String },
 });
 

@@ -24,7 +24,7 @@ export interface Row {
   readonly nutrient: NutrientKey | null;
 }
 
-export const NUTRIENT_ICON: Record<NutrientKey, string> = {
+const NUTRIENT_ICON: Record<NutrientKey, string> = {
   energy: "M13 3 5 14h6l-1 7 8-11h-6z",
   fat: "M12 3c3.5 4 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 2.5-6 6-10z",
   fiber: "M12 21c0-6 3-9 8-10-1 6-4 9-8 10zM12 21c0-6-3-9-8-10 1 6 4 9 8 10z",

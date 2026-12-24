@@ -8,7 +8,7 @@ import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { PhotosBucket } from '../../src/Photos/PhotosBucket.ts';
 import { PhotosEdge } from '../../src/Photos/PhotosEdge.ts';
-import { Photos } from '../../src/Photos/Photos.ts';
+import { PhotosLive } from '../../src/Photos/Photos.ts';
 import { PhotoStoreLive } from '../../src/Photos/PhotoStore.ts';
 
 /** `EdgeApi` with nothing but its photos: the same group, under the same name. */
@@ -85,7 +85,7 @@ export default class PhotosProbe extends Cloudflare.Worker<PhotosProbe>()(
   }).pipe(
     Effect.provide(
       PhotoStoreLive.pipe(
-        Layer.provideMerge(Photos.layer),
+        Layer.provideMerge(PhotosLive),
         Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
         Layer.provide(Cloudflare.Images.ImagesBinding),
       ),

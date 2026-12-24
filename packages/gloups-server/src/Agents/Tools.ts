@@ -1,14 +1,6 @@
 import * as Model from '@alchemy.run/domain/Model';
-import {
-  type AgentScope,
-  daySummarySchema,
-  favoriteLineSchema,
-  isoDateSchema,
-  list,
-  mealSchema,
-  mealTypeSchema,
-  text,
-} from '@gloups/contracts';
+import type { AgentScope } from '@gloups/contracts';
+import { list, text } from '@gloups/domain/Ai/limits';
 import { unknownBody } from '@gloups/domain/Body/Body.state';
 import { Kg } from '@gloups/domain/Body/WeighIn.command';
 import { CurrentPerson } from '@gloups/domain/CurrentPerson.context';
@@ -18,9 +10,9 @@ import { Foods } from '@gloups/domain/Day/limits';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import type { PersonId } from '@gloups/domain/Person.id';
 import { timeZoneOf } from '@gloups/domain/rules/body';
-import { dayKey, GivenInstant } from '@gloups/domain/rules/calendar';
+import { dayKey, GivenInstant, IsoDate } from '@gloups/domain/rules/calendar';
 import { daySummary } from '@gloups/domain/rules/day';
-import { declared, MAX_FIGURE, mealView } from '@gloups/domain/rules/meal';
+import { declared, MAX_FIGURE, MealType, mealView } from '@gloups/domain/rules/meal';
 import { mealTypeAt } from '@gloups/domain/rules/slot';
 import { Session } from '@gloups/domain/Session.middleware';
 import { Throttle } from '@gloups/domain/Throttle.middleware';
@@ -29,6 +21,7 @@ import { Tool, Toolkit } from 'effect/ai';
 import { Digest, SecureRandom } from 'effect/crypto';
 import type { AgentGrant } from '../Identity/AgentGrants.ts';
 import { dayAnswer, mealAnswer } from './Answers.ts';
+import { AgentDay, AgentFood, AgentMeal } from './Shapes.ts';
 
 /** The agent calling, for whom, and how far its grant reaches. Set once per request. */
 export class CurrentAgent extends Context.Service<CurrentAgent, AgentGrant>()('@gloups/server/Agents/Tools/CurrentAgent') {}
@@ -60,8 +53,8 @@ const given = (value: string | undefined) =>
 const GetDay = Tool.make('get_day', {
   description:
     "One day of the person's food log: every meal with its calories and macros, the day's totals against their targets, and how much is left. Dates are the person's own calendar days, YYYY-MM-DD.",
-  parameters: Schema.Struct({ date: isoDateSchema }),
-  success: daySummarySchema,
+  parameters: Schema.Struct({ date: IsoDate }),
+  success: AgentDay,
   failure: ToolRefusal,
   failureMode: 'return',
   dependencies: [CurrentAgent],
@@ -90,11 +83,11 @@ const LogMeal = Tool.make('log_meal', {
   parameters: Schema.Struct({
     title: Schema.optionalKey(text(1, 80)),
     eatenAt: Schema.optionalKey(moment),
-    mealType: Schema.optionalKey(mealTypeSchema),
-    items: list(favoriteLineSchema, { min: 1, max: 20 }),
+    mealType: Schema.optionalKey(MealType),
+    items: list(AgentFood, { min: 1, max: 20 }),
     requestId: Schema.optionalKey(text(8, 64)),
   }),
-  success: Schema.Struct({ meal: mealSchema }),
+  success: Schema.Struct({ meal: AgentMeal }),
   failure: ToolRefusal,
   failureMode: 'return',
   dependencies: [CurrentAgent],
@@ -113,7 +106,7 @@ type Journal = Effect.Success<typeof GloupsApi.clientInProcess>;
 const trusting = (personId: PersonId): Session['Service'] => (effect) =>
   Effect.provideService(effect, CurrentPerson, { personId });
 
-const food = ({ name, hidden, ...portion }: typeof favoriteLineSchema.Type) => declared({ name, hidden, portion });
+const food = ({ name, hidden, ...portion }: AgentFood) => declared({ name, hidden, portion });
 
 /**
  * What the journal takes of a food is checked here and not in the parameters:

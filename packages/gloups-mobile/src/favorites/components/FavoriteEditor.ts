@@ -37,7 +37,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const FavoriteEditorEvents = UiSchema.TaggedEnum({
+const FavoriteEditorEvents = UiSchema.TaggedEnum({
   Saved: { title: Schema.String, items: Schema.Array(Serving) },
   Closed: {},
 });

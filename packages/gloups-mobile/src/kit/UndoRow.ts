@@ -18,7 +18,7 @@ const Message = UiSchema.TaggedEnum({
   PressedUndo: {},
 });
 
-export const UndoRowEvents = UiSchema.TaggedEnum({ Expired: {}, Undone: {} });
+const UndoRowEvents = UiSchema.TaggedEnum({ Expired: {}, Undone: {} });
 
 // `init` cannot read the language, and the announcement needs it.
 const Appear = Command.make("UndoRow.appear", {}, () =>

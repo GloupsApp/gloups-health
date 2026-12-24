@@ -8,12 +8,11 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                  |
 | `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                   |
 | `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                           |
-| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts               |
+| `gloups-contracts` | `@gloups/contracts` | What crosses a wire beside the model: `EdgeApi`, app events  |
 | `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model            |
 | `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too |
 | `gloups-ai`        | `@gloups/ai`        | Model calls                                                  |
 | `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                      |
-| `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests     |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
@@ -98,7 +97,7 @@ These run everything:
 
 - a change outside a workspace package, such as `bun.lock`, the root
   `package.json`, `nx.json`, a `tsconfig*.json`, `vite.config.ts`,
-  `alchemy.run.ts`, `.github/`, `scripts/` or `packages/gloups-docker/`;
+  `alchemy.run.ts`, `.github/` or `scripts/`;
 - every run on `main` and in the merge queue.
 
 Selection stays off until a merge queue guards `main`, so that every check
@@ -124,14 +123,6 @@ prints its seed; pass `--seed=<n>` to rerun it in the same order (Vitest takes
 `--sequence.seed=<n>`). The Bun suites isolate files with `--parallel`, because
 Bun 1.4.4 and 1.4.5 drop `--isolate` without a word when `--randomize` is also
 set.
-
-The server job runs as three shards, each with its own Postgres. Bun splits
-the end-to-end files between them by the times in
-[`test/timings.json`](packages/gloups-server/test/timings.json), and
-[`scripts/shard-proof.ts`](scripts/shard-proof.ts) fails a shard unless it ran
-exactly its part and the parts cover every file. Each run on `main` records
-the files' times as artifacts; to rebalance, run `bun scripts/e2e-timings.ts`
-and commit the result.
 
 The worker job runs the tests that start Workers on a local workerd:
 `bun run nx run @gloups/server:test:worker`, and the same target of

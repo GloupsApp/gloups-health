@@ -47,21 +47,21 @@ export const Offer = Schema.Struct({
 export class ReadOffer extends Command.Service<ReadOffer>()(
   "billing/ReadOffer",
   { success: Offer }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.flatMap(Purchases, ({ managementUrl, monthlyPrice }) =>
-        Effect.all(
-          {
-            managementUrl: Effect.orElseSucceed(managementUrl, () => null),
-            price: Effect.orElseSucceed(monthlyPrice, () => null),
-          },
-          { concurrency: "unbounded" }
-        )
+) {}
+
+const ReadOfferLive = ReadOffer.toLayer(
+  overServices(() =>
+    Effect.flatMap(Purchases, ({ managementUrl, monthlyPrice }) =>
+      Effect.all(
+        {
+          managementUrl: Effect.orElseSucceed(managementUrl, () => null),
+          price: Effect.orElseSucceed(monthlyPrice, () => null),
+        },
+        { concurrency: "unbounded" }
       )
     )
-  );
-}
+  )
+);
 
 export const Bought = Schema.Literals([
   "paid",
@@ -75,22 +75,22 @@ export const Bought = Schema.Literals([
 export class BuyMonthly extends Command.Service<BuyMonthly>()(
   "billing/BuyMonthly",
   { success: Bought }
-) {
-  static readonly layer = (person: PersonId) =>
-    this.toLayer(
-      overServices(() =>
-        Purchases.use(({ buyMonthly }) => buyMonthly).pipe(
-          Effect.andThen(isPaidSoon(person)),
-          Effect.map((paid) => (paid ? "paid" : "pending")),
-          Effect.catchTags({
-            NativeError: () => Effect.succeed("failed" as const),
-            PurchaseCancelled: () => Effect.succeed("cancelled" as const),
-            PurchasesUnavailable: () => Effect.succeed("unavailable" as const),
-          })
-        )
+) {}
+
+const buyMonthlyLive = (person: PersonId) =>
+  BuyMonthly.toLayer(
+    overServices(() =>
+      Purchases.use(({ buyMonthly }) => buyMonthly).pipe(
+        Effect.andThen(isPaidSoon(person)),
+        Effect.map((paid) => (paid ? "paid" : "pending")),
+        Effect.catchTags({
+          NativeError: () => Effect.succeed("failed" as const),
+          PurchaseCancelled: () => Effect.succeed("cancelled" as const),
+          PurchasesUnavailable: () => Effect.succeed("unavailable" as const),
+        })
       )
-    );
-}
+    )
+  );
 
 export const Restored = Schema.Literals([
   "paid",
@@ -102,18 +102,18 @@ export const Restored = Schema.Literals([
 export class RestorePurchases extends Command.Service<RestorePurchases>()(
   "billing/RestorePurchases",
   { success: Restored }
-) {
-  static readonly layer = (person: PersonId) =>
-    this.toLayer(
-      overServices(() =>
-        Purchases.use(({ restore }) => restore).pipe(
-          Effect.andThen(isPaidSoon(person)),
-          Effect.map((paid) => (paid ? "paid" : "none")),
-          Effect.orElseSucceed(() => "unreachable" as const)
-        )
+) {}
+
+const restorePurchasesLive = (person: PersonId) =>
+  RestorePurchases.toLayer(
+    overServices(() =>
+      Purchases.use(({ restore }) => restore).pipe(
+        Effect.andThen(isPaidSoon(person)),
+        Effect.map((paid) => (paid ? "paid" : "none")),
+        Effect.orElseSucceed(() => "unreachable" as const)
       )
-    );
-}
+    )
+  );
 
 /**
  * The store, under this person's id: the server reads it in the store's events
@@ -121,9 +121,9 @@ export class RestorePurchases extends Command.Service<RestorePurchases>()(
  */
 export const layer = (person: PersonId) =>
   Layer.mergeAll(
-    ReadOffer.layer,
-    BuyMonthly.layer(person),
-    RestorePurchases.layer(person),
+    ReadOfferLive,
+    buyMonthlyLive(person),
+    restorePurchasesLive(person),
     Purchases.use(({ signIn }) => signIn(person)).pipe(
       Effect.ignore,
       Effect.forkScoped,

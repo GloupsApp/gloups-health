@@ -42,7 +42,11 @@ layer(phone, { buildPerTest: true })("the weight in full", (it) => {
       on.network.up = false;
       yield* onPage(page, { on, seed: weighed(28) }, ({ shows, tap }) =>
         Effect.gen(function* () {
-          yield* shows(Locator.text("Couldn't load your progress."));
+          yield* shows(
+            Locator.text(
+              "No network. Your progress comes back with the connection."
+            )
+          );
           on.network.up = true;
           yield* tap("Try again");
           yield* shows(withProp("role")("slider"));

@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Router from "effect/ui/Router";
 
-import { FindPhoto } from "../../src/cards/FindPhoto.ts";
+import { findPhotoLive } from "../../src/cards/FindPhoto.ts";
 import * as Bench from "../kit/bench.ts";
 
 /**
@@ -19,7 +19,7 @@ export const phone = ({
 } = {}) =>
   Layer.mergeAll(
     Bench.phone,
-    FindPhoto.layer({
+    findPhotoLive({
       baseUrl: "https://api.example.test",
       token: Effect.succeed(session === null ? null : Redacted.make(session)),
     }),

@@ -21,7 +21,7 @@ const Message = UiSchema.TaggedEnum({
   PressedAnalyse: {},
 });
 
-export const WritingEvents = UiSchema.TaggedEnum({
+const WritingEvents = UiSchema.TaggedEnum({
   Cancelled: {},
   /** What was eaten, for the model to read. */
   Described: { text: Schema.String },

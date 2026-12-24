@@ -9,7 +9,7 @@ import * as Redacted from 'effect/Redacted';
 import * as RpcMiddleware from 'effect/rpc/RpcMiddleware';
 import * as Socket from 'effect/socket/Socket';
 
-import { PhotoServer } from './photos.ts';
+import { photoServerLive } from './photos.ts';
 
 type OpenSocket = (url: string, headers: Readonly<Record<string, string>>) => WebSocket;
 
@@ -44,6 +44,6 @@ export const nativeConnection = ({ openSocket = reactNativeSocket, origin, token
   );
   return Layer.merge(
     GloupsApi.layerClient.pipe(Layer.provide([protocol, session])),
-    PhotoServer.layer({ origin, token }),
+    photoServerLive({ origin, token }),
   );
 };

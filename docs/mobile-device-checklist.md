@@ -39,12 +39,17 @@ account of a real person.
 - [ ] The widget, small and on the lock screen: the figures of the day, then the
       empty day after midnight, in the language chosen in the app.
 - [ ] A reminder arrives at its time, and opens the camera or the groceries,
-      whether the app was closed or behind another.
+      whether the app was closed or behind another. Again with the coach open:
+      no "This screen couldn't be shown", for a `gloups://` link too.
 
 ### Feel
 
 - [ ] The ring, the weight curve and the cooking drawing move without a skipped
       frame (Xcode, Instruments, Animation Hitches), on the oldest phone at hand.
+- [ ] The coach, closed and opened again within five minutes, starts at the end
+      of its conversation.
+- [ ] On an iPhone, a food to correct in the log sheet stays above the keyboard,
+      with no empty band under the meal.
 - [ ] The haptic of a logged meal, of the shutter and of a barcode.
 - [ ] A fling through a hundred past days shows no blank row.
 - [ ] Swiping back, swiping a sheet away and dragging a row stay under the finger

@@ -10,7 +10,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
-  PaintWindow,
+  PaintWindowLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import type { Look } from "../../src/kit/theme.ts";
@@ -65,7 +65,7 @@ export const benchIn =
             view: (h, said) => h.view.children(view(h, said)),
           }),
           [
-            PaintWindow.layer,
+            PaintWindowLive,
             {
               provider: Ambient,
               props: () => ({ initial: { ...phoneOf, scheme } }),
@@ -90,7 +90,7 @@ export const bench = benchIn({});
 /** Finds what was given the native prop `name`: `Locator.attr` is for HTML. */
 export const withProp =
   (name: string) =>
-  (value: string | number): Locator.Locator =>
+  (value: string | number | boolean): Locator.Locator =>
     Locator.make(`${name}=${value}`, (root) =>
       Arr.filter(Locator.elements(root), ({ props }) => props?.[name] === value)
     );

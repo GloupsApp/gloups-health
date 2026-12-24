@@ -55,7 +55,6 @@ it costs nothing.
 | `src/meals`, `src/days`, `src/plans`, …                   | What the screens of one subject share                                                      |
 | `src/i18n/locales`                                        | The words, in English and French. A missing French one is a type error                     |
 | `modules`, `targets`                                      | The camera that measures a distance, and the iOS widget                                    |
-| `legacy`                                                  | The app before this one, on React. Nothing builds it. It goes once the comparison is over  |
 
 The journal is read and written through [`@gloups/client`](../gloups-client/README.md),
 which also keeps it for a start with no network. The rules are in
@@ -87,10 +86,12 @@ each say how to run it.
 
 ## Release it
 
-`bun run release:ios` and `release:android` build on EAS, submit to TestFlight or
-to Play's internal track, then send the symbols. `EXPO_PUBLIC_CRASH_DSN` comes
-from the EAS environment `production`, and the token that sends the symbols from
-`SENTRY_AUTH_TOKEN`. Crash reports go to Sentry, in the European Union, with the
+`bun run release:ios` and `release:android` build on EAS, send the symbols, and
+submit to the testers' group of TestFlight or as a draft to Play's internal track.
+`bun run upload:ios` does the same but gives the build to nobody, until
+`fastlane ios hand_out` gives the latest one to the group.
+`EXPO_PUBLIC_CRASH_DSN` comes from the EAS environment `production`, and the token
+that sends the symbols from `SENTRY_AUTH_TOKEN`. Crash reports go to Sentry, in the European Union, with the
 types and the frames of an error and never its message:
 [`src/crash`](src/crash) and [`plugins/crash`](plugins/crash) hold that filter.
 

@@ -34,7 +34,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const PlannedSheetEvents = UiSchema.TaggedEnum({
+const PlannedSheetEvents = UiSchema.TaggedEnum({
   Closed: {},
   /** It was eaten: log the figures it was planned on. */
   Ate: {},

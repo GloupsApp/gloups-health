@@ -62,21 +62,21 @@ export class DisconnectAgent extends UiHttpApi.CommandService<DisconnectAgent>()
 export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
   invalidates: () => [GetConnectedAgents],
   success: AgentsMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* makeSignOut() {
-      const auth = yield* WebAuth;
+}) {}
 
-      return () =>
-        auth.signOut.pipe(
-          Effect.match({
-            onFailure: ({ code }) => AgentsMessage.FailedSignOut({ code }),
-            onSuccess: () => AgentsMessage.SucceededSignOut(),
-          })
-        );
-    })
-  );
-}
+const SignOutLive = SignOut.toLayer(
+  Effect.gen(function* makeSignOut() {
+    const auth = yield* WebAuth;
+
+    return () =>
+      auth.signOut.pipe(
+        Effect.match({
+          onFailure: ({ code }) => AgentsMessage.FailedSignOut({ code }),
+          onSuccess: () => AgentsMessage.SucceededSignOut(),
+        })
+      );
+  })
+);
 
 const ConfirmButton = Html.ref("AgentsPage.confirm", "button");
 const AskedButton = Html.ref("AgentsPage.asked", "button");
@@ -347,6 +347,6 @@ export const AgentsPage = AgentsPageNoDeps.pipe(
   Component.provide([
     GetConnectedAgents.layer,
     DisconnectAgent.layer,
-    SignOut.layer,
+    SignOutLive,
   ])
 );

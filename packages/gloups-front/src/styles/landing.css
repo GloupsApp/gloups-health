@@ -463,13 +463,8 @@ summary {
     clip-path: inset(var(--hero-inset) round var(--hero-radius));
   }
 
-  .hero-invitation,
   .hero-motion {
     transition: transform 700ms var(--ease);
-  }
-
-  .hero-track.is-inset .hero-invitation {
-    transform: translateY(-50px);
   }
 
   .hero-track.is-inset .hero-motion {
@@ -552,12 +547,6 @@ summary {
 .glass-invitation input::placeholder {
   color: var(--muted);
   opacity: 1;
-}
-
-.hero-invitation {
-  position: absolute;
-  inset: auto 0 16px;
-  margin-inline: auto;
 }
 
 .hero-motion {
@@ -1885,8 +1874,7 @@ summary {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-copy > :not(h1),
-  .hero-invitation {
+  .hero-copy > :not(h1) {
     animation: hero-rise 1100ms var(--ease) both;
   }
 
@@ -1896,10 +1884,6 @@ summary {
 
   .hero-activity {
     animation-delay: 200ms;
-  }
-
-  .hero-invitation {
-    animation-delay: 320ms;
   }
 
   @keyframes hero-rise {

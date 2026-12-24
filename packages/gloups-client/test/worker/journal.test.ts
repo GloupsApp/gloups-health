@@ -26,9 +26,10 @@ import * as Redacted from 'effect/Redacted';
 import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 
+import { nativeConnection } from '../../src/connection.ts';
 import { Outbox } from '../../src/Outbox.ts';
 import { shownShopping } from '../../src/overlay.ts';
-import { signedIn } from '../../src/phone.ts';
+import { keptFor } from '../../src/phone.ts';
 import { PhotoFiles, PhotoUnreadable } from '../../src/photos.ts';
 import { SavedDay, SavedShopping } from '../../src/saved.ts';
 import { logged, rice } from '../fixtures.ts';
@@ -57,13 +58,16 @@ const NoPhotos = Layer.succeed(
 const phoneOf = ({ person, token = person }: { readonly person: PersonId; readonly token?: string }) =>
   deployed.pipe(
     Effect.map(({ url }) =>
-      signedIn({
-        person,
-        origin: new URL(url).origin,
-        token: Redacted.make(token),
-        // Bun takes headers where React Native takes protocols.
-        openSocket: (address, headers) => Reflect.construct(WebSocket, [address, { headers }]),
-      }),
+      keptFor(person).pipe(
+        Layer.provideMerge(
+          nativeConnection({
+            origin: new URL(url).origin,
+            token: Redacted.make(token),
+            // Bun takes headers where React Native takes protocols.
+            openSocket: (address, headers) => Reflect.construct(WebSocket, [address, { headers }]),
+          }),
+        ),
+      ),
     ),
     Layer.unwrap,
     Layer.provide([NoPhotos, KeyValueStore.layerMemory, FetchHttpClient.layer]),

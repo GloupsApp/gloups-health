@@ -566,7 +566,7 @@ const ToBuy = (
  * its time, the boxes come last. What is ticked and the timers are the phone's:
  * leaving the page, or the app, changes none of them.
  */
-export const BatchSessionPageNoDeps = Native.component({
+const BatchSessionPageNoDeps = Native.component({
   name: "BatchSessionPage",
   model: Schema.Struct({
     /** Null until the clock is read. */

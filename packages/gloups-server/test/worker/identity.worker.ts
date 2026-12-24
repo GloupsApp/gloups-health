@@ -8,10 +8,10 @@ import { HttpRouter, HttpServerRequest } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
 import { AccountsDb } from '../../src/Identity/AccountsDb.ts';
-import { AgentGrants } from '../../src/Identity/AgentGrants.ts';
-import { Auth, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
+import { AgentGrants, AgentGrantsLive } from '../../src/Identity/AgentGrants.ts';
+import { Auth, AuthLive, SIGN_IN_PATH } from '../../src/Identity/Auth.ts';
 import { sessionLive, SignedInLive } from '../../src/Identity/Session.ts';
-import { Settings } from '../../src/Settings.ts';
+import { SettingsLive } from '../../src/Settings.ts';
 import { Journal, JournalApi, NotesLive, ProbeApi } from './identity.model.ts';
 
 const exchanged: string[] = [];
@@ -88,9 +88,9 @@ const Probe = HttpApiBuilder.group(
 );
 
 // Judged again every other second, so that a test sees an open read end.
-const Hosted = Layer.mergeAll(sessionLive('2 seconds'), SignedInLive, AgentGrants.layer).pipe(
-  Layer.provideMerge(Auth.layer),
-  Layer.provideMerge(Layer.mergeAll(Settings.layer, AccountDirectoryLive)),
+const Hosted = Layer.mergeAll(sessionLive('2 seconds'), SignedInLive, AgentGrantsLive).pipe(
+  Layer.provideMerge(AuthLive),
+  Layer.provideMerge(Layer.mergeAll(SettingsLive, AccountDirectoryLive)),
   Layer.provideMerge(Journal.layer(NotesLive)),
   Layer.provideMerge(DomainCloudflare.layerDurableObjects({ jurisdiction: 'eu' })),
   Layer.provideMerge(Cloudflare.D1.QueryDatabaseBinding),

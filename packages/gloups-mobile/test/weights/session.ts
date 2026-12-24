@@ -27,8 +27,8 @@ import { Toasts } from "../../src/kit/Toasts.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
-import { HealthMeals } from "../../src/sync/HealthMeals.ts";
-import { HealthSync } from "../../src/sync/HealthSync.ts";
+import { healthMealsLive } from "../../src/sync/HealthMeals.ts";
+import { healthSyncLive } from "../../src/sync/HealthSync.ts";
 import { benchIn, labelled, phone as benchPhone } from "../kit/bench.ts";
 import {
   agree,
@@ -188,7 +188,7 @@ export const onPage = Effect.fnUntraced(function* <
 
   // Built once, for the page and for what the test itself asks of it.
   const session = yield* Layer.build(
-    Layer.mergeAll(HealthMeals.layer(sam), HealthSync.layer(sam)).pipe(
+    Layer.mergeAll(healthMealsLive(sam), healthSyncLive(sam)).pipe(
       Layer.provideMerge(held.app(HealthStore.layerTest({ weights })))
     )
   );

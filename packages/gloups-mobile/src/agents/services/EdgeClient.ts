@@ -10,21 +10,21 @@ import type * as Redacted from "effect/Redacted";
 export class EdgeClient extends Context.Service<
   EdgeClient,
   HttpApiClient.ForApi<typeof EdgeApi>
->()("@gloups/mobile/agents/services/EdgeClient") {
-  static readonly layer = ({
-    origin,
-    token,
-  }: {
-    readonly origin: string;
-    readonly token: Redacted.Redacted;
-  }) =>
-    Layer.effect(
-      this,
-      HttpApiClient.make(EdgeApi, {
-        baseUrl: origin,
-        transformClient: HttpClient.mapRequest(
-          HttpClientRequest.bearerToken(token)
-        ),
-      })
-    );
-}
+>()("@gloups/mobile/agents/services/EdgeClient") {}
+
+export const edgeClientLive = ({
+  origin,
+  token,
+}: {
+  readonly origin: string;
+  readonly token: Redacted.Redacted;
+}) =>
+  Layer.effect(
+    EdgeClient,
+    HttpApiClient.make(EdgeApi, {
+      baseUrl: origin,
+      transformClient: HttpClient.mapRequest(
+        HttpClientRequest.bearerToken(token)
+      ),
+    })
+  );

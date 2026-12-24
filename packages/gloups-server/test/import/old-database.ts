@@ -6,7 +6,7 @@ import type { RawRow } from '../../scripts/import-neon/source.ts';
 
 /** The major version of production. */
 const IMAGE = 'postgres:18.7-alpine';
-const MIGRATIONS = `${import.meta.dirname}/../../drizzle`;
+const MIGRATIONS = `${import.meta.dirname}/fixtures`;
 
 export interface Ran {
   readonly code: number;

@@ -16,8 +16,8 @@ import { CatalogueLive } from '../../src/Library/Catalogue.ts';
 import { CatalogueEdge } from '../../src/Library/CatalogueEdge.ts';
 import { EstimateCacheLive } from '../../src/Library/EstimateCache.ts';
 import { LibraryDb } from '../../src/Library/LibraryDb.ts';
-import { OfflineCatalogue } from '../../src/Library/OfflineCatalogue.ts';
-import { ProductImages } from '../../src/Library/ProductImages.ts';
+import { OfflineCatalogueLive } from '../../src/Library/OfflineCatalogue.ts';
+import { ProductImagesLive } from '../../src/Library/ProductImages.ts';
 import { SpendLedgerLive } from '../../src/Spend/SpendLedger.ts';
 
 /** `EdgeApi` with nothing but its catalogue: the same group, under the same name. */
@@ -166,8 +166,8 @@ export default class LibraryProbe extends Cloudflare.Worker<LibraryProbe>()(
     };
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(CatalogueLive, ProductImages.layer, EstimateCacheLive, SpendLedgerLive).pipe(
-        Layer.provideMerge(OfflineCatalogue.layer),
+      Layer.mergeAll(CatalogueLive, ProductImagesLive, EstimateCacheLive, SpendLedgerLive).pipe(
+        Layer.provideMerge(OfflineCatalogueLive),
         Layer.provideMerge(Layer.mergeAll(Cloudflare.D1.QueryDatabaseBinding, Cloudflare.R2.ReadWriteBucketBinding)),
         Layer.provide(OpenFoodFacts),
       ),

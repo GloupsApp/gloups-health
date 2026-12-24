@@ -15,7 +15,7 @@ import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
 
 import type { Surroundings } from "../../src/ambient/components/Ambient.ts";
-import { SearchNames } from "../../src/catalogue/queries/SearchNames.ts";
+import { SearchNamesLive } from "../../src/catalogue/queries/SearchNames.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
@@ -114,7 +114,7 @@ export const launch = Effect.gen(function* () {
   const phone = yield* makePhone;
   const app = yield* Layer.build(
     behindTheScreens({ person: sam, shopping: Stream.never }).pipe(
-      Layer.merge(SearchNames.layer),
+      Layer.merge(SearchNamesLive),
       Layer.provideMerge(phone.app(HealthStore.layerTest())),
       Layer.provideMerge(
         ReminderCommands.layer.pipe(Layer.provideMerge(phone.launched))

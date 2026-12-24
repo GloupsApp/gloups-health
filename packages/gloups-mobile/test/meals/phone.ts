@@ -28,8 +28,8 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { FindPhoto } from "../../src/cards/FindPhoto.ts";
-import { ReadProduct } from "../../src/catalogue/queries/ReadProduct.ts";
+import { findPhotoLive } from "../../src/cards/FindPhoto.ts";
+import { ReadProductLive } from "../../src/catalogue/queries/ReadProduct.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
@@ -194,12 +194,12 @@ const making = Effect.gen(function* () {
   const played: Haptics.Haptic[] = [];
 
   /** The app, signed in, over the journal. */
-  const app = ReadProduct.layer.pipe(
+  const app = ReadProductLive.pipe(
     Layer.provideMerge(phone.app()),
     Layer.provideMerge(journal(model)),
     Layer.provideMerge(
       Layer.mergeAll(
-        FindPhoto.layer({
+        findPhotoLive({
           baseUrl: "https://api.example.test",
           token: Effect.succeed(null),
         }),

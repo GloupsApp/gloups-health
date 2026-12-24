@@ -155,14 +155,14 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
  */
 export class Settings extends Context.Service<Settings, Effect.Success<ReturnType<typeof readSettings>>>()(
   '@gloups/server/Settings',
-) {
-  static readonly layer = Layer.effect(
-    Settings,
-    Effect.gen(function* () {
-      const stage = yield* Stage;
-      // Unknown while planning: the Worker has no address yet.
-      const ownUrl: string | undefined = yield* Effect.flatten(Cloudflare.Worker.URL);
-      return yield* readSettings(stage, ownUrl);
-    }),
-  ).pipe(Layer.provide(RuntimeContext.phantom));
-}
+) {}
+
+export const SettingsLive = Layer.effect(
+  Settings,
+  Effect.gen(function* () {
+    const stage = yield* Stage;
+    // Unknown while planning: the Worker has no address yet.
+    const ownUrl: string | undefined = yield* Effect.flatten(Cloudflare.Worker.URL);
+    return yield* readSettings(stage, ownUrl);
+  }),
+).pipe(Layer.provide(RuntimeContext.phantom));

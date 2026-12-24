@@ -63,19 +63,19 @@ export const initial = Effect.gen(function* () {
 });
 
 /** The window shows behind every transition: in the dark it must not flash. */
-export class PaintWindow extends Command.Service<PaintWindow>()(
+class PaintWindow extends Command.Service<PaintWindow>()(
   "ambient/PaintWindow",
   { args: { scheme: Scheme } }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      SystemBackground,
-      (background) =>
-        ({ scheme }) =>
-          background.set(colors[scheme].background)
-    )
-  );
-}
+) {}
+
+export const PaintWindowLive = PaintWindow.toLayer(
+  Effect.map(
+    SystemBackground,
+    (background) =>
+      ({ scheme }) =>
+        background.set(colors[scheme].background)
+  )
+);
 
 /** The window, and the clock that is drawn over it. */
 const paint = (scheme: Scheme) =>

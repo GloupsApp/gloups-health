@@ -1,5 +1,6 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 
+import type { Trouble } from "#days/day";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Text } from "#kit/Text";
@@ -9,11 +10,12 @@ import { type Look, theme } from "#kit/theme";
 export const Unread = <Msg>(
   h: Look<Msg>,
   {
-    failed,
     onRetry,
     retrying,
+    trouble,
   }: {
-    readonly failed: boolean;
+    /** Why it cannot be read. Null while nobody knows yet. */
+    readonly trouble: Trouble | null;
     readonly retrying: boolean;
     readonly onRetry: Msg;
   }
@@ -32,11 +34,19 @@ export const Unread = <Msg>(
       paddingHorizontal: 30,
     })
     .children(
-      failed
-        ? [
+      trouble === null
+        ? ActivityIndicator(h, { props: { color: color.accent } })
+        : [
             Text(h, "body", "inkSecondary")
               .style({ textAlign: "center" })
-              .children(t(language, "home.progress.screen.error")),
+              .children(
+                t(
+                  language,
+                  trouble === "network"
+                    ? "home.progress.screen.offline"
+                    : "home.progress.screen.error"
+                )
+              ),
             Button(h, {
               id: "retry",
               label: t(language, "common.retry"),
@@ -45,6 +55,5 @@ export const Unread = <Msg>(
               variant: "secondary",
             }),
           ]
-        : ActivityIndicator(h, { props: { color: color.accent } })
     );
 };

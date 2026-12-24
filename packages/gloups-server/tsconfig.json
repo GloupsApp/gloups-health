@@ -18,17 +18,13 @@
         "name": "@effect/language-service",
         "allowedUnstableApis": [
           "effect",
-          "@effect/ai-anthropic",
           "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "@effect/sql-pg"
         ],
         "allowedExperimentalApis": [
           "effect",
-          "@effect/ai-anthropic",
           "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "@effect/sql-pg"
         ]
       }
     ]
@@ -36,8 +32,6 @@
   "include": [
     "src/**/*.ts",
     "test/**/*.ts",
-    "scripts/**/*.ts",
-    "eval/**/*.ts",
-    "drizzle.config.ts"
+    "scripts/**/*.ts"
   ]
 }

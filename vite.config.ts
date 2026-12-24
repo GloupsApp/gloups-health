@@ -44,12 +44,7 @@ export default defineConfig({
       suspicious: "error",
     },
     env: { browser: false, node: true },
-    ignorePatterns: [
-      ...generatedIgnorePatterns,
-      ...effectServerPackages,
-      // The app before its rebuild, kept unchanged to port from.
-      "packages/gloups-mobile/legacy/**",
-    ],
+    ignorePatterns: [...generatedIgnorePatterns, ...effectServerPackages],
     // Keep compiler checks in `bun run typecheck`.
     options: {
       denyWarnings: true,
@@ -60,16 +55,11 @@ export default defineConfig({
     overrides: [
       {
         env: { browser: true, node: false },
-        files: ["packages/gloups-ui/**"],
-        plugins: ["react", "jsx-a11y"],
-        rules: {
-          "jsx-a11y/no-autofocus": "off",
-          "react/react-in-jsx-scope": "off",
-        },
-      },
-      {
-        env: { browser: true, node: false },
-        files: ["packages/gloups-web/**", "packages/gloups-front/**"],
+        files: [
+          "packages/gloups-ui/**",
+          "packages/gloups-web/**",
+          "packages/gloups-front/**",
+        ],
       },
     ],
     plugins: [

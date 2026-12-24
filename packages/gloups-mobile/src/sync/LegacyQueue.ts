@@ -5,7 +5,13 @@ import { Outbox } from "@gloups/client/Outbox";
 import { PhotoFiles, photoKey } from "@gloups/client/photos";
 import { personStore } from "@gloups/client/storage";
 import { Draft } from "@gloups/client/Write";
-import { favoriteLineSchema } from "@gloups/contracts";
+import {
+  nonNegative,
+  nonNegativeInt,
+  positive,
+  text,
+  withDefault,
+} from "@gloups/domain/Ai/limits";
 import { type DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import type { DayMeal } from "@gloups/domain/Day/Meal";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
@@ -75,13 +81,28 @@ const encode = Schema.encodeEffect(Entry);
 /** All rows of a list are asked of at once, so one that was says it of all. */
 const isAsked = Schema.is(Schema.Struct({ asked: Schema.Literal(true) }));
 
+/** A food as that build wrote it, which left out what it had nothing to say of. */
+const Food = Schema.Struct({
+  name: text(1, 80),
+  hidden: withDefault(Schema.Boolean, false),
+  quantity: positive,
+  unit: text(1, 24),
+  grams: nonNegative.pipe(Schema.NullOr, withDefault(null)),
+  kcal: nonNegativeInt,
+  proteinG: nonNegative,
+  carbG: nonNegative,
+  fatG: nonNegative,
+  fiberG: withDefault(nonNegative, 0),
+  alcoholG: withDefault(nonNegative, 0),
+});
+
 /** A meal typed in, or put back after it was removed. */
 const Typed = Schema.fromJsonString(
   Schema.Struct({
     title: Schema.optionalKey(Schema.String),
     eatenAt: Schema.optionalKey(Schema.DateTimeUtcFromString),
     mealType: Schema.optionalKey(MealType),
-    items: Schema.NonEmptyArray(favoriteLineSchema),
+    items: Schema.NonEmptyArray(Food),
   })
 );
 
@@ -225,207 +246,204 @@ export class LegacyQueue extends Context.Service<
     readonly lost: SubscriptionRef.SubscriptionRef<number>;
     readonly acknowledge: Effect.Effect<void>;
   }
->()("@gloups/mobile/sync/LegacyQueue") {
-  static readonly layer = (person: PersonId) =>
-    Layer.effect(
-      this,
-      Effect.gen(function* () {
-        const api = yield* GloupsApi.Client;
-        const files = yield* PhotoFiles;
-        const outbox = yield* Outbox;
-        const context = yield* Effect.context<
-          Files | KeyValueStore.KeyValueStore | Locales
-        >();
-        const store = Context.get(context, KeyValueStore.KeyValueStore);
-        const own = yield* Layer.build(personStore(person)).pipe(
-          Effect.map(Context.get(KeyValueStore.KeyValueStore))
-        );
-        const before = yield* own.get(LOST_KEY).pipe(
-          Effect.map((stored) =>
-            Option.getOrElse(Num.parse(stored ?? "0"), () => 0)
-          ),
-          Effect.orElseSucceed(() => 0)
-        );
-        const lost = yield* SubscriptionRef.make(before);
-        const waiting = yield* store.get(QUEUE_KEY).pipe(
-          Effect.map((stored) =>
-            Option.match(Schema.decodeUnknownOption(Rows)(stored), {
-              onNone: () => 0,
-              onSome: Arr.length,
-            })
-          ),
-          Effect.orElseSucceed(() => 0),
-          Effect.flatMap(SubscriptionRef.make)
-        );
+>()("@gloups/mobile/sync/LegacyQueue") {}
 
-        const lose = SubscriptionRef.updateEffect(lost, (count) =>
-          Effect.as(own.set(LOST_KEY, String(count + 1)), count + 1)
-        );
+export const legacyQueueLive = (person: PersonId) =>
+  Layer.effect(
+    LegacyQueue,
+    Effect.gen(function* () {
+      const api = yield* GloupsApi.Client;
+      const files = yield* PhotoFiles;
+      const outbox = yield* Outbox;
+      const context = yield* Effect.context<
+        Files | KeyValueStore.KeyValueStore | Locales
+      >();
+      const store = Context.get(context, KeyValueStore.KeyValueStore);
+      const own = yield* Layer.build(personStore(person)).pipe(
+        Effect.map(Context.get(KeyValueStore.KeyValueStore))
+      );
+      const before = yield* own.get(LOST_KEY).pipe(
+        Effect.map((stored) =>
+          Option.getOrElse(Num.parse(stored ?? "0"), () => 0)
+        ),
+        Effect.orElseSucceed(() => 0)
+      );
+      const lost = yield* SubscriptionRef.make(before);
+      const waiting = yield* store.get(QUEUE_KEY).pipe(
+        Effect.map((stored) =>
+          Option.match(Schema.decodeUnknownOption(Rows)(stored), {
+            onNone: () => 0,
+            onSome: Arr.length,
+          })
+        ),
+        Effect.orElseSucceed(() => 0),
+        Effect.flatMap(SubscriptionRef.make)
+      );
 
-        /** A row, and what becomes of it: nothing for one nobody can read, or a week old. */
-        const read = Effect.fnUntraced(function* (row: unknown) {
-          const now = yield* Clock.currentTimeMillis;
-          const timeZone = yield* phoneZone;
-          const language = yield* spokenLanguage;
-          const entry = Schema.decodeUnknownOption(Entry)(row);
+      const lose = SubscriptionRef.updateEffect(lost, (count) =>
+        Effect.as(own.set(LOST_KEY, String(count + 1)), count + 1)
+      );
 
-          return {
-            entry,
-            handed: entry.pipe(
-              Option.filter(
-                ({ createdAt }) =>
-                  now - DateTime.toEpochMillis(createdAt) <= EXPIRY_MS
-              ),
-              Option.flatMap((one) =>
-                handed({ entry: one, person, language, timeZone })
-              )
+      /** A row, and what becomes of it: nothing for one nobody can read, or a week old. */
+      const read = Effect.fnUntraced(function* (row: unknown) {
+        const now = yield* Clock.currentTimeMillis;
+        const timeZone = yield* phoneZone;
+        const language = yield* spokenLanguage;
+        const entry = Schema.decodeUnknownOption(Entry)(row);
+
+        return {
+          entry,
+          handed: entry.pipe(
+            Option.filter(
+              ({ createdAt }) =>
+                now - DateTime.toEpochMillis(createdAt) <= EXPIRY_MS
             ),
-          };
-        });
+            Option.flatMap((one) =>
+              handed({ entry: one, person, language, timeZone })
+            )
+          ),
+        };
+      });
 
-        const mealsOn = (day: DayId) =>
-          api.DaySheet.snapshot(day).pipe(
-            Effect.timeout("30 seconds"),
-            Effect.map(({ state }) => state?.meals ?? [])
+      const mealsOn = (day: DayId) =>
+        api.DaySheet.snapshot(day).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.map(({ state }) => state?.meals ?? [])
+        );
+
+      const keep = Effect.fnUntraced(function* (rows: readonly unknown[]) {
+        const json = yield* Schema.encodeEffect(Rows)(rows);
+        yield* store.set(QUEUE_KEY, json);
+        yield* SubscriptionRef.set(waiting, rows.length);
+      });
+
+      /**
+       * Leaves out what the server made of a send whose answer was lost. All
+       * at once, before any is handed over: a meal this build sends would pass
+       * for the answer to the next one.
+       */
+      const leaveOutMade = Effect.fnUntraced(function* (
+        rows: readonly unknown[]
+      ) {
+        const claimed = new Set<string>();
+        const left: unknown[] = [];
+        const photos: string[] = [];
+
+        for (const row of rows) {
+          const one = yield* read(row);
+
+          if (Option.isNone(one.entry) || Option.isNone(one.handed)) {
+            left.push(row);
+            continue;
+          }
+
+          const { days, isMadeOf } = one.handed.value;
+          const meals = yield* Effect.forEach(days, mealsOn, {
+            concurrency: 1,
+          });
+          // Each is the answer to one send only.
+          const made = Arr.findFirst(
+            Arr.flatten(meals),
+            (meal) => !claimed.has(meal.id) && isMadeOf(meal)
           );
 
-        const keep = Effect.fnUntraced(function* (rows: readonly unknown[]) {
-          const json = yield* Schema.encodeEffect(Rows)(rows);
-          yield* store.set(QUEUE_KEY, json);
-          yield* SubscriptionRef.set(waiting, rows.length);
-        });
-
-        /**
-         * Leaves out what the server made of a send whose answer was lost. All
-         * at once, before any is handed over: a meal this build sends would pass
-         * for the answer to the next one.
-         */
-        const leaveOutMade = Effect.fnUntraced(function* (
-          rows: readonly unknown[]
-        ) {
-          const claimed = new Set<string>();
-          const left: unknown[] = [];
-          const photos: string[] = [];
-
-          for (const row of rows) {
-            const one = yield* read(row);
-
-            if (Option.isNone(one.entry) || Option.isNone(one.handed)) {
-              left.push(row);
-              continue;
-            }
-
-            const { days, isMadeOf } = one.handed.value;
-            const meals = yield* Effect.forEach(days, mealsOn, {
-              concurrency: 1,
-            });
-            // Each is the answer to one send only.
-            const made = Arr.findFirst(
-              Arr.flatten(meals),
-              (meal) => !claimed.has(meal.id) && isMadeOf(meal)
-            );
-
-            if (Option.isSome(made)) {
-              claimed.add(made.value.id);
-              photos.push(photoOf(one.entry.value));
-            } else {
-              const asked = yield* encode({ ...one.entry.value, asked: true });
-              left.push(asked);
-            }
+          if (Option.isSome(made)) {
+            claimed.add(made.value.id);
+            photos.push(photoOf(one.entry.value));
+          } else {
+            const asked = yield* encode({ ...one.entry.value, asked: true });
+            left.push(asked);
           }
+        }
 
-          yield* keep(left);
-          yield* Effect.forEach(photos, files.remove, {
-            concurrency: 1,
-            discard: true,
-          });
-
-          return left;
+        yield* keep(left);
+        yield* Effect.forEach(photos, files.remove, {
+          concurrency: 1,
+          discard: true,
         });
 
-        const handOver = Effect.fnUntraced(function* (row: unknown) {
-          const { entry: found, handed: draft } = yield* read(row);
+        return left;
+      });
 
-          if (Option.isNone(found)) {
+      const handOver = Effect.fnUntraced(function* (row: unknown) {
+        const { entry: found, handed: draft } = yield* read(row);
+
+        if (Option.isNone(found)) {
+          return yield* lose;
+        }
+
+        const entry = found.value;
+
+        if (Option.isNone(draft)) {
+          yield* files.remove(photoOf(entry));
+
+          return yield* lose;
+        }
+
+        if (entry.kind === "photo" && !Str.startsWith(entry.payload, "file:")) {
+          // The oldest builds kept the photo itself in the list.
+          const photo = Base64.decode(entry.payload);
+
+          if (Result.isFailure(photo)) {
             return yield* lose;
           }
 
-          const entry = found.value;
+          yield* keepPhoto(photoOf(entry), { bytes: photo.success });
+        }
 
-          if (Option.isNone(draft)) {
-            yield* files.remove(photoOf(entry));
+        return yield* outbox.add(draft.value.draft, `legacy.${entry.id}`);
+      });
 
-            return yield* lose;
-          }
+      const turn = yield* Semaphore.make(1);
+      const convert = Effect.gen(function* () {
+        yield* store.remove(DAY_KEY);
+        const stored = yield* store.get(QUEUE_KEY);
 
-          if (
-            entry.kind === "photo" &&
-            !Str.startsWith(entry.payload, "file:")
-          ) {
-            // The oldest builds kept the photo itself in the list.
-            const photo = Base64.decode(entry.payload);
+        if (stored === undefined) {
+          return;
+        }
 
-            if (Result.isFailure(photo)) {
-              return yield* lose;
-            }
+        const rows = Schema.decodeOption(Rows)(stored);
 
-            yield* keepPhoto(photoOf(entry), { bytes: photo.success });
-          }
-
-          return yield* outbox.add(draft.value.draft, `legacy.${entry.id}`);
-        });
-
-        const turn = yield* Semaphore.make(1);
-        const convert = Effect.gen(function* () {
-          yield* store.remove(DAY_KEY);
-          const stored = yield* store.get(QUEUE_KEY);
-
-          if (stored === undefined) {
-            return;
-          }
-
-          const rows = Schema.decodeOption(Rows)(stored);
-
-          if (Option.isNone(rows)) {
-            yield* lose;
-
-            return yield* store.remove(QUEUE_KEY);
-          }
-
-          let left = rows.value;
-
-          if (!Arr.some(left, isAsked)) {
-            left = yield* leaveOutMade(left);
-          }
-
-          while (Arr.isReadonlyArrayNonEmpty(left)) {
-            yield* handOver(left[0]);
-            // One by one: an app killed here must not send the same meal twice.
-            left = Arr.drop(left, 1);
-            yield* keep(left);
-          }
+        if (Option.isNone(rows)) {
+          yield* lose;
 
           return yield* store.remove(QUEUE_KEY);
-        }).pipe(
-          Effect.withSpan("LegacyQueue.convert"),
-          // What is left waits for the next time, whatever went wrong: a server
-          // that breaks on the question must not end what asks it again.
-          Effect.ignoreCause,
-          Effect.provideContext(context),
-          (work) => turn.withPermit(work)
-        );
+        }
 
-        return LegacyQueue.of({
-          acknowledge: Effect.ignore(own.remove(LOST_KEY)).pipe(
-            Effect.andThen(SubscriptionRef.set(lost, 0))
-          ),
-          convert,
-          lost,
-          waiting,
-        });
-      })
-    );
-}
+        let left = rows.value;
+
+        if (!Arr.some(left, isAsked)) {
+          left = yield* leaveOutMade(left);
+        }
+
+        while (Arr.isReadonlyArrayNonEmpty(left)) {
+          yield* handOver(left[0]);
+          // One by one: an app killed here must not send the same meal twice.
+          left = Arr.drop(left, 1);
+          yield* keep(left);
+        }
+
+        return yield* store.remove(QUEUE_KEY);
+      }).pipe(
+        Effect.withSpan("LegacyQueue.convert"),
+        // What is left waits for the next time, whatever went wrong: a server
+        // that breaks on the question must not end what asks it again.
+        Effect.ignoreCause,
+        Effect.provideContext(context),
+        (work) => turn.withPermit(work)
+      );
+
+      return LegacyQueue.of({
+        acknowledge: Effect.ignore(own.remove(LOST_KEY)).pipe(
+          Effect.andThen(SubscriptionRef.set(lost, 0))
+        ),
+        convert,
+        lost,
+        waiting,
+      });
+    })
+  );
 
 /**
  * How many meals of an earlier build no server has heard of yet. They show on
@@ -434,43 +452,43 @@ export class LegacyQueue extends Context.Service<
 export class LegacyMeals extends Query.StreamService<LegacyMeals>()(
   "sync/LegacyMeals",
   { success: Schema.Int }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      LegacyQueue,
-      ({ waiting }) =>
-        () =>
-          SubscriptionRef.changes(waiting)
-    )
-  );
-}
+) {}
+
+export const LegacyMealsLive = LegacyMeals.toLayer(
+  Effect.map(
+    LegacyQueue,
+    ({ waiting }) =>
+      () =>
+        SubscriptionRef.changes(waiting)
+  )
+);
 
 /** How many meals of an earlier build could not be sent, for the banner of what was dropped. */
 export class LostMeals extends Query.StreamService<LostMeals>()(
   "sync/LostMeals",
   { success: Schema.Int }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      LegacyQueue,
-      ({ lost }) =>
-        () =>
-          SubscriptionRef.changes(lost)
-    )
-  );
-}
+) {}
+
+export const LostMealsLive = LostMeals.toLayer(
+  Effect.map(
+    LegacyQueue,
+    ({ lost }) =>
+      () =>
+        SubscriptionRef.changes(lost)
+  )
+);
 
 /** The person has read of them. */
-export class ForgetLostMeals extends Command.Service<ForgetLostMeals>()(
+class ForgetLostMeals extends Command.Service<ForgetLostMeals>()(
   "sync/ForgetLostMeals",
   { success: Schema.Void }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      LegacyQueue,
-      ({ acknowledge }) =>
-        () =>
-          acknowledge
-    )
-  );
-}
+) {}
+
+export const ForgetLostMealsLive = ForgetLostMeals.toLayer(
+  Effect.map(
+    LegacyQueue,
+    ({ acknowledge }) =>
+      () =>
+        acknowledge
+  )
+);

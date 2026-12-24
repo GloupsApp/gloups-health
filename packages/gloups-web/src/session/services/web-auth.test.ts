@@ -9,7 +9,7 @@ import {
   Stream,
 } from "effect";
 
-import { returnAddress, WebAuth } from "./web-auth.ts";
+import { returnAddress, WebAuth, WebAuthAt } from "./web-auth.ts";
 
 /** What the API answers, by path. */
 const ANSWERS: Record<string, () => Response> = {
@@ -49,7 +49,7 @@ const ask = <A, E>(
 ) =>
   WebAuth.pipe(
     Effect.flatMap(question),
-    Effect.provide(WebAuth.layerAt(server.url.origin)),
+    Effect.provide(WebAuthAt(server.url.origin)),
     Effect.runPromise
   );
 
@@ -106,7 +106,7 @@ const heard = (...shows: readonly boolean[]) =>
     return yield* Ref.get(told);
   }).pipe(
     Effect.scoped,
-    Effect.provide(WebAuth.layerAt(server.url.origin)),
+    Effect.provide(WebAuthAt(server.url.origin)),
     Effect.runPromise
   );
 

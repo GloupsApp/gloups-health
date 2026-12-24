@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p test && effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings src test",
-    "test": "bun test ./src ./test --parallel --randomize"
+    "test": "bun test ./test --parallel --randomize"
   },
   "dependencies": {
     "effect": "4.2.2"

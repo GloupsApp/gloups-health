@@ -25,32 +25,32 @@ export class ReadProduct extends Query.Service<ReadProduct>()(
     error: Schema.Union([ProductUnknown, ProductAway]),
     staleTime: 0,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(OfflineCatalogue, (offline) =>
-      Effect.fnUntraced(function* ({ barcode, language }) {
-        const local = yield* offline.lookup(barcode);
+) {}
 
-        if (local !== null) {
-          return local;
-        }
+export const ReadProductLive = ReadProduct.toLayer(
+  Effect.map(OfflineCatalogue, (offline) =>
+    Effect.fnUntraced(function* ({ barcode, language }) {
+      const local = yield* offline.lookup(barcode);
 
-        // The server would refuse it as a mistake of ours.
-        if (!isValidBarcode(barcode)) {
-          return yield* Effect.fail(ProductUnknown.make({}));
-        }
+      if (local !== null) {
+        return local;
+      }
 
-        return yield* GloupsUI.FindProduct.get({
-          input: { barcode, language },
-        }).pipe(
-          Effect.mapError((failure) =>
-            Predicate.isTagged(failure, "Rejected") &&
-            Predicate.isTagged(failure.rejection, "ProductNotFound")
-              ? ProductUnknown.make({})
-              : ProductAway.make({})
-          )
-        );
-      })
-    )
-  );
-}
+      // The server would refuse it as a mistake of ours.
+      if (!isValidBarcode(barcode)) {
+        return yield* Effect.fail(ProductUnknown.make({}));
+      }
+
+      return yield* GloupsUI.FindProduct.get({
+        input: { barcode, language },
+      }).pipe(
+        Effect.mapError((failure) =>
+          Predicate.isTagged(failure, "Rejected") &&
+          Predicate.isTagged(failure.rejection, "ProductNotFound")
+            ? ProductUnknown.make({})
+            : ProductAway.make({})
+        )
+      );
+    })
+  )
+);

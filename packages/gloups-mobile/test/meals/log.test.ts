@@ -10,7 +10,7 @@ import { Locator } from "effect/ui/testing";
 import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { LogPage } from "../../src/pages/log.ts";
 import { AppRoute } from "../../src/routes.ts";
-import { labelled } from "../kit/bench.ts";
+import { labelled, withProp } from "../kit/bench.ts";
 import { date, eventually, sam } from "../sync/journal.ts";
 import { chicken, rice } from "./foods.ts";
 import {
@@ -137,6 +137,21 @@ it.effect("a sentence that came with the route is asked about once", () =>
       yield* shows(text("Soup"));
       yield* play.expect(field).toBeAbsent();
       expect(model.asked).toStrictEqual(["soup"]);
+    })
+  )
+);
+
+it.effect("makes room for the keyboard once, under the meal it read", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      const { play, shows } = yield* page({ q: "soup" });
+      yield* shows(text("“soup”"));
+      yield* model.ends({ foods: [rice], title: "Soup" });
+      yield* shows(text("Soup"));
+      // The sheet ends above the keyboard, so what scrolls in it must not make room too.
+      yield* play
+        .expect(withProp("automaticallyAdjustKeyboardInsets")(true))
+        .toBeAbsent();
     })
   )
 );

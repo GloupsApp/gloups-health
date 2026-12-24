@@ -32,7 +32,7 @@ import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Widget from "../../src/native/services/Widget.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { RemindersLive } from "../../src/reminders/Reminders.ts";
 import { CONSENT_VERSION } from "../../src/sync/consent.ts";
 import * as WaitingPhotos from "../../src/sync/WaitingPhotos.ts";
 
@@ -101,6 +101,13 @@ const away = RpcClientError.RpcClientError.make({
   }),
 });
 
+const late = Domain.ConsistencyTimeout.make({
+  key: sam,
+  stream: "Day",
+  version: 1,
+  view: "DaySheet",
+});
+
 interface Failure {
   readonly _tag: string;
 }
@@ -112,25 +119,23 @@ interface View {
   ) => Stream.Stream<unknown, Failure>;
 }
 
-/** What the phone holds, and what a test reads of it. */
-export const makePhone = Effect.gen(function* () {
-  const storage = yield* Layer.build(KeyValueStore.layerMemory);
-  const store = Context.get(storage, KeyValueStore.KeyValueStore);
-  const files = new Map<string, Uint8Array>();
-  const scheduled = new Map<string, Notifications.Reminder>();
-  const widget: Widget.TestWidget = {};
-  const network = {
-    breaks: false,
-    /** What the server does, and nobody hears it did. */
-    deaf: new Set<string>(),
-    /** What waits for a reply to come back, by name, one at a time. */
-    slow: new Map<string, Effect.Effect<void>>(),
-    sent: [] as string[],
-    up: true,
-  };
+/** A network that comes and goes. */
+export const makeNetwork = () => ({
+  /** The server answers, only not with what was written since. */
+  behind: false,
+  breaks: false,
+  /** What the server does, and nobody hears it did. */
+  deaf: new Set<string>(),
+  /** What waits for a reply to come back, by name, one at a time. */
+  slow: new Map<string, Effect.Effect<void>>(),
+  sent: [] as string[],
+  up: true,
+});
+export type Network = ReturnType<typeof makeNetwork>;
 
-  /** The journal's client, over a network that comes and goes. */
-  const client = Layer.effect(
+/** The journal's client, over that network. */
+export const overNetwork = (network: Network) =>
+  Layer.effect(
     GloupsApi.Client,
     GloupsApi.Client.useSync((api) => {
       const calls = api as unknown as Readonly<Record<string, Call | View>>;
@@ -148,6 +153,10 @@ export const makePhone = Effect.gen(function* () {
               return away;
             }
 
+            if (network.behind) {
+              return Effect.fail(late);
+            }
+
             const slow = network.slow.get(name) ?? Effect.void;
             network.slow.delete(name);
 
@@ -159,7 +168,8 @@ export const makePhone = Effect.gen(function* () {
 
       return Rec.map(calls, (call, name) =>
         Predicate.isFunction(call)
-          ? over(name, call)
+          ? // A query that answers page by page keeps its other ways to be read.
+            Object.assign(over(name, call), call)
           : {
               ...call,
               snapshot: over(`${name}.snapshot`, call.snapshot),
@@ -171,6 +181,15 @@ export const makePhone = Effect.gen(function* () {
       ) as unknown as typeof api;
     })
   );
+
+/** What the phone holds, and what a test reads of it. */
+export const makePhone = Effect.gen(function* () {
+  const storage = yield* Layer.build(KeyValueStore.layerMemory);
+  const store = Context.get(storage, KeyValueStore.KeyValueStore);
+  const files = new Map<string, Uint8Array>();
+  const scheduled = new Map<string, Notifications.Reminder>();
+  const widget: Widget.TestWidget = {};
+  const network = makeNetwork();
 
   /** The device, which outlives a launch. */
   const device = Layer.mergeAll(
@@ -186,7 +205,7 @@ export const makePhone = Effect.gen(function* () {
       PhotoServer.of({ remove: () => Effect.void, save: () => Effect.void })
     )
   );
-  const launched = Layer.merge(Reminders.layer, WaitingPhotos.layer).pipe(
+  const launched = Layer.merge(RemindersLive, WaitingPhotos.layer).pipe(
     Layer.provideMerge(device)
   );
 
@@ -196,7 +215,7 @@ export const makePhone = Effect.gen(function* () {
     person: PersonId = sam
   ) =>
     keptFor(person).pipe(
-      Layer.provideMerge(client),
+      Layer.provideMerge(overNetwork(network)),
       Layer.provideMerge(health),
       Layer.provideMerge(launched)
     );

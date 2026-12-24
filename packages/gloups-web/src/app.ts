@@ -2,7 +2,7 @@ import { Layer, Schema } from "effect";
 import { Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { AccountClient } from "#agents/services/account-client";
+import { AccountClientLive } from "#agents/services/account-client";
 import {
   buttonClass,
   Card,
@@ -12,7 +12,7 @@ import {
   CardTitle,
   Wordmark,
 } from "#components/ui";
-import { WebAuth } from "#session/services/web-auth";
+import { WebAuthLive } from "#session/services/web-auth";
 
 import { SOCIAL_PROVIDERS } from "./config.ts";
 import { AgentsPage } from "./pages/agents-page.ts";
@@ -92,5 +92,5 @@ export const AppNoDeps = Html.component({
 });
 
 export const App = AppNoDeps.pipe(
-  Component.provide(Layer.merge(WebAuth.layer, AccountClient.layer))
+  Component.provide(Layer.merge(WebAuthLive, AccountClientLive))
 );

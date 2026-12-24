@@ -47,40 +47,40 @@ export class KeptSession extends Context.Service<
     readonly write: (session: PhoneSession) => Effect.Effect<void, NativeError>;
     readonly forget: Effect.Effect<void, NativeError>;
   }
->()("@gloups/mobile/session/services/KeptSession") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.gen(function* () {
-      const store = yield* SecureStore;
+>()("@gloups/mobile/session/services/KeptSession") {}
 
-      return KeptSession.of({
-        read: Effect.gen(function* () {
-          const stored = yield* store.get(KEY);
+export const KeptSessionLive = Layer.effect(
+  KeptSession,
+  Effect.gen(function* () {
+    const store = yield* SecureStore;
 
-          return yield* Schema.decodeEffect(Stored)(stored ?? "").pipe(
-            Effect.map(({ email, token, userId }) => ({
-              email,
-              person: userId,
-              token: Redacted.make(token),
-            })),
-            // Damaged, it opens nothing: signing in again does.
-            Effect.orElseSucceed(() => null)
-          );
-        }),
-        write: ({ email, person, token }) =>
-          Schema.encodeEffect(Stored)({
+    return KeptSession.of({
+      read: Effect.gen(function* () {
+        const stored = yield* store.get(KEY);
+
+        return yield* Schema.decodeEffect(Stored)(stored ?? "").pipe(
+          Effect.map(({ email, token, userId }) => ({
             email,
-            token: Redacted.value(token),
-            userId: person,
-          }).pipe(
-            Effect.orDie,
-            Effect.flatMap((json) => store.set(KEY, json))
-          ),
-        forget: Effect.forEach([KEY, ...EARLIER_KEYS], store.remove, {
-          concurrency: "unbounded",
-          discard: true,
-        }),
-      });
-    })
-  );
-}
+            person: userId,
+            token: Redacted.make(token),
+          })),
+          // Damaged, it opens nothing: signing in again does.
+          Effect.orElseSucceed(() => null)
+        );
+      }),
+      write: ({ email, person, token }) =>
+        Schema.encodeEffect(Stored)({
+          email,
+          token: Redacted.value(token),
+          userId: person,
+        }).pipe(
+          Effect.orDie,
+          Effect.flatMap((json) => store.set(KEY, json))
+        ),
+      forget: Effect.forEach([KEY, ...EARLIER_KEYS], store.remove, {
+        concurrency: "unbounded",
+        discard: true,
+      }),
+    });
+  })
+);

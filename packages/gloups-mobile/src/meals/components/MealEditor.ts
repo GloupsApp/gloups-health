@@ -47,7 +47,7 @@ const Message = UiSchema.TaggedEnum({
   PressedPin: { itemId: Schema.String },
 });
 
-export const MealEditorEvents = UiSchema.TaggedEnum({
+const MealEditorEvents = UiSchema.TaggedEnum({
   /** The meal is going to another day. */
   Moving: { day: DayId },
   /** The proposal on this food was taken: it no longer holds. */
@@ -274,8 +274,9 @@ export const MealEditor = Native.component({
 
     return h.view.style({ flex: 1 }).children(
       Scroll(h, { sheet: true })
-        // What is being corrected stays above the keyboard.
-        .prop("automaticallyAdjustKeyboardInsets", true)
+        // What is being corrected stays above the keyboard. The log sheet makes
+        // room for it by itself, and twice would leave a band of nothing.
+        .prop("automaticallyAdjustKeyboardInsets", journal)
         .contentContainerStyle({ paddingBottom: 24, paddingHorizontal: 0 })
         .children(
           h.slots.above,

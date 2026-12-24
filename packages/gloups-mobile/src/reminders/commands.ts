@@ -19,82 +19,82 @@ const ReminderSetting = Schema.Struct({
 export class ReadReminders extends Command.Service<ReadReminders>()(
   "reminders/ReadReminders",
   { success: ReminderSetting }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Reminders,
-      ({ isBlocked, isOn }) =>
-        () =>
-          Effect.all(
-            { on: isOn, blocked: isBlocked },
-            { concurrency: "unbounded" }
-          )
-    )
-  );
-}
+) {}
+
+const ReadRemindersLive = ReadReminders.toLayer(
+  Effect.map(
+    Reminders,
+    ({ isBlocked, isOn }) =>
+      () =>
+        Effect.all(
+          { on: isOn, blocked: isBlocked },
+          { concurrency: "unbounded" }
+        )
+  )
+);
 
 /** Turns the reminders on or off. Answers whether they are on. */
 export class SetReminders extends Command.Service<SetReminders>()(
   "reminders/SetReminders",
   { args: { on: Schema.Boolean }, success: Schema.Boolean }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Reminders,
-      ({ turnOff, turnOn }) =>
-        ({ on }) =>
-          on ? turnOn : Effect.as(turnOff, false)
-    )
-  );
-}
+) {}
+
+const SetRemindersLive = SetReminders.toLayer(
+  Effect.map(
+    Reminders,
+    ({ turnOff, turnOn }) =>
+      ({ on }) =>
+        on ? turnOn : Effect.as(turnOff, false)
+  )
+);
 
 /** Whether to offer the reminders: once, to someone who never chose. */
 export class ReadOffer extends Command.Service<ReadOffer>()(
   "reminders/ReadOffer",
   { success: Schema.Boolean }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { wasSet } = yield* Reminders;
-      const store = yield* KeyValueStore.KeyValueStore;
+) {}
 
-      return () =>
-        Effect.zipWith(
-          store.get(OFFERED_KEY),
-          wasSet,
-          (answer, isSet) => answer === undefined && !isSet
-        ).pipe(Effect.orElseSucceed(() => false));
-    })
-  );
-}
+const ReadOfferLive = ReadOffer.toLayer(
+  Effect.gen(function* () {
+    const { wasSet } = yield* Reminders;
+    const store = yield* KeyValueStore.KeyValueStore;
+
+    return () =>
+      Effect.zipWith(
+        store.get(OFFERED_KEY),
+        wasSet,
+        (answer, isSet) => answer === undefined && !isSet
+      ).pipe(Effect.orElseSucceed(() => false));
+  })
+);
 
 /** Remembers the answer to the offer, and turns them on after a yes. */
 export class AnswerOffer extends Command.Service<AnswerOffer>()(
   "reminders/AnswerOffer",
   { args: { yes: Schema.Boolean }, success: Schema.Void }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const { isBlocked, turnOn } = yield* Reminders;
-      const store = yield* KeyValueStore.KeyValueStore;
+) {}
 
-      return Effect.fnUntraced(function* ({ yes }) {
-        yield* Effect.ignore(store.set(OFFERED_KEY, yes ? "yes" : "later"));
+const AnswerOfferLive = AnswerOffer.toLayer(
+  Effect.gen(function* () {
+    const { isBlocked, turnOn } = yield* Reminders;
+    const store = yield* KeyValueStore.KeyValueStore;
 
-        if (yes) {
-          yield* (yield* isBlocked)
-            ? Effect.ignore(Linking.openSettings)
-            : turnOn;
-        }
-      });
-    })
-  );
-}
+    return Effect.fnUntraced(function* ({ yes }) {
+      yield* Effect.ignore(store.set(OFFERED_KEY, yes ? "yes" : "later"));
+
+      if (yes) {
+        yield* (yield* isBlocked)
+          ? Effect.ignore(Linking.openSettings)
+          : turnOn;
+      }
+    });
+  })
+);
 
 /** Every command of the reminders. */
 export const layer = Layer.mergeAll(
-  ReadReminders.layer,
-  SetReminders.layer,
-  ReadOffer.layer,
-  AnswerOffer.layer
+  ReadRemindersLive,
+  SetRemindersLive,
+  ReadOfferLive,
+  AnswerOfferLive
 );

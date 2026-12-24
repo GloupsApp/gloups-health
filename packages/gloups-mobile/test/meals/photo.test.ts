@@ -5,14 +5,14 @@ import * as Redacted from "effect/Redacted";
 import * as Router from "effect/ui/Router";
 import { Locator } from "effect/ui/testing";
 
-import { FindPhoto } from "../../src/cards/FindPhoto.ts";
+import { findPhotoLive } from "../../src/cards/FindPhoto.ts";
 import { PhotoPage } from "../../src/pages/photo.ts";
 import { bench, phone } from "../kit/bench.ts";
 
 const visited: unknown[] = [];
 const signedIn = Layer.mergeAll(
   phone,
-  FindPhoto.layer({
+  findPhotoLive({
     baseUrl: "https://api.example.test",
     token: Effect.succeed(Redacted.make("synthetic")),
   }),

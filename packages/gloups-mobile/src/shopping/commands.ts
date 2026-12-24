@@ -22,51 +22,51 @@ export class KeepAll extends Command.Service<KeepAll>()("shopping/KeepAll", {
   args: { drafts: Schema.Array(Draft) },
   error: NotKept,
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Outbox,
-      ({ add }) =>
-        ({ drafts }) =>
-          Effect.forEach(
-            drafts,
-            (draft) => Effect.flatMap(newId, (id) => add(draft, id)),
-            { concurrency: 1, discard: true }
-          ).pipe(
-            Effect.mapError(() => notKept),
-            Effect.uninterruptible
-          )
-    )
-  );
-}
+}) {}
+
+export const KeepAllLive = KeepAll.toLayer(
+  Effect.map(
+    Outbox,
+    ({ add }) =>
+      ({ drafts }) =>
+        Effect.forEach(
+          drafts,
+          (draft) => Effect.flatMap(newId, (id) => add(draft, id)),
+          { concurrency: 1, discard: true }
+        ).pipe(
+          Effect.mapError(() => notKept),
+          Effect.uninterruptible
+        )
+  )
+);
 
 /** Adds what was typed to the list. */
 export class AddLine extends Command.Service<AddLine>()("shopping/AddLine", {
   args: { person: PersonId, name: AddShoppingItem.fields.name },
   error: NotKept,
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(Outbox, ({ add }) =>
-      Effect.fnUntraced(
-        function* ({ name, person }) {
-          const itemId = yield* newId;
-          const commandId = yield* newId;
-          const write = AddShoppingItem.make({
-            itemId,
-            name,
-            person,
-            quantity: null,
-          });
+}) {}
 
-          yield* add({ write }, commandId);
-        },
-        Effect.mapError(() => notKept),
-        Effect.uninterruptible
-      )
+const AddLineLive = AddLine.toLayer(
+  Effect.map(Outbox, ({ add }) =>
+    Effect.fnUntraced(
+      function* ({ name, person }) {
+        const itemId = yield* newId;
+        const commandId = yield* newId;
+        const write = AddShoppingItem.make({
+          itemId,
+          name,
+          person,
+          quantity: null,
+        });
+
+        yield* add({ write }, commandId);
+      },
+      Effect.mapError(() => notKept),
+      Effect.uninterruptible
     )
-  );
-}
+  )
+);
 
 /** What every page that writes on the list needs. */
-export const layer = Layer.merge(KeepAll.layer, AddLine.layer);
+export const layer = Layer.merge(KeepAllLive, AddLineLive);

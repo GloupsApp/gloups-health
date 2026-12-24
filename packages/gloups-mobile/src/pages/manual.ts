@@ -57,16 +57,16 @@ type Message = typeof Message.Type;
 class FeelFailure extends Command.Service<FeelFailure>()(
   "manual/FeelFailure",
   {}
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Haptics,
-      ({ play }) =>
-        () =>
-          play("error")
-    )
-  );
-}
+) {}
+
+const FeelFailureLive = FeelFailure.toLayer(
+  Effect.map(
+    Haptics,
+    ({ play }) =>
+      () =>
+        play("error")
+  )
+);
 
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
@@ -405,5 +405,5 @@ const Page = Native.component({
 });
 
 export const ManualPage = Page.pipe(
-  Component.provide([Meals.layer, FeelFailure.layer])
+  Component.provide([Meals.layer, FeelFailureLive])
 );

@@ -5,6 +5,7 @@ import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.comman
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
+import { Day } from "@gloups/domain/Day/Day.aggregate";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -24,7 +25,7 @@ import {
 } from "../app-on-phone.ts";
 import { labelled, withProp } from "../kit/bench.ts";
 import { said, saidWith, using } from "../session/person.ts";
-import { answers, now, setClock } from "../sync/journal.ts";
+import { answers, logged, now, rice, setClock } from "../sync/journal.ts";
 
 const alertsOf = ({
   device,
@@ -129,6 +130,40 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the export", (it) => {
     })
   );
 });
+
+layer(phone({ os: "android" }), { buildPerTest: true })(
+  "the export of a long journal, on Android",
+  (it) => {
+    it.effect("says whom to ask, since trying again changes nothing", () =>
+      Effect.gen(function* () {
+        const days = yield* Day;
+        const food = { ...rice, name: Str.repeat("a", 80) };
+        yield* Effect.forEach(
+          Arr.range(1, 50),
+          (index) =>
+            days.send(
+              logged({ items: Arr.replicate(food, 20), mealId: `m-${index}` })
+            ),
+          { concurrency: 1, discard: true }
+        ).pipe(Effect.provideService(CurrentPerson, { personId: person }));
+
+        const sam = yield* using;
+        sam.home.signIn.answer = () =>
+          Response.json({ user: { createdAt: "2026-06-01T08:00:00.000Z" } });
+        yield* sam.press("home.settings.export.label");
+        yield* sam.answers("common.ok");
+        expect(alertsOf(sam)).toMatchObject([
+          {
+            message: saidWith("home.settings.exportFailed.tooLong")({
+              email: "hello@gloups.app",
+            }),
+            title: said("home.settings.exportFailed.title"),
+          },
+        ]);
+      })
+    );
+  }
+);
 
 layer(phone({ os: "ios", purchases: { price: "4,99 €" } }), {
   buildPerTest: true,

@@ -83,7 +83,7 @@ import { HealthReadAt } from "#sync/HealthSync";
 import { PlannedSheet } from "../../cards/PlannedSheet.ts";
 import { AppRoute } from "../../routes.ts";
 
-export const TodayTabEvents = UiSchema.TaggedEnum({
+const TodayTabEvents = UiSchema.TaggedEnum({
   /** The day's plan is in the kitchen tab. */
   OpenedKitchen: {},
 });

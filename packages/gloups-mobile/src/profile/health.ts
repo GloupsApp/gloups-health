@@ -24,28 +24,30 @@ const HealthLink = Schema.Struct({
 export class ReadHealthLink extends Command.Service<ReadHealthLink>()(
   "profile/ReadHealthLink",
   { success: HealthLink }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.all(
-        {
-          available: HealthStore.use(({ isAvailable }) => isAvailable),
-          connected: isHealthConnected,
-          preferences: healthPreferences,
-        },
-        { concurrency: "unbounded" }
-      )
+) {}
+
+const ReadHealthLinkLive = ReadHealthLink.toLayer(
+  overServices(() =>
+    Effect.all(
+      {
+        available: HealthStore.use(({ isAvailable }) => isAvailable),
+        connected: isHealthConnected,
+        preferences: healthPreferences,
+      },
+      { concurrency: "unbounded" }
     )
-  );
-}
+  )
+);
 
 /** Shows Health's sheet, which only a press may do. Answers whether it was a yes. */
 export class ConnectHealth extends Command.Service<ConnectHealth>()(
   "profile/ConnectHealth",
   { success: Schema.Boolean }
-) {
-  static readonly layer = this.toLayer(overServices(() => connectHealth));
-}
+) {}
+
+const ConnectHealthLive = ConnectHealth.toLayer(
+  overServices(() => connectHealth)
+);
 
 /** Keeps what goes from Health to Gloups, each choice after the one before. */
 export class KeepHealthChoices extends Command.Service<KeepHealthChoices>()(
@@ -55,17 +57,16 @@ export class KeepHealthChoices extends Command.Service<KeepHealthChoices>()(
     mode: "queue",
     success: Schema.Void,
   }
-) {
-  static readonly layer = this.toLayer(
-    overServices(
-      ({ preferences }: { readonly preferences: HealthPreferences }) =>
-        Effect.ignore(keepHealthPreferences(preferences))
-    )
-  );
-}
+) {}
+
+const KeepHealthChoicesLive = KeepHealthChoices.toLayer(
+  overServices(({ preferences }: { readonly preferences: HealthPreferences }) =>
+    Effect.ignore(keepHealthPreferences(preferences))
+  )
+);
 
 export const layer = Layer.mergeAll(
-  ReadHealthLink.layer,
-  ConnectHealth.layer,
-  KeepHealthChoices.layer
+  ReadHealthLinkLive,
+  ConnectHealthLive,
+  KeepHealthChoicesLive
 );

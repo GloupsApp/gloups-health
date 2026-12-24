@@ -67,7 +67,6 @@ layer(TestHost.layer())("each shape", (it) => {
         "android",
         "RNSVGPath",
         Svg.Path.props({
-          clipPath: "url(#plot)",
           d,
           fill: "url(#day)",
           fillOpacity: 0.22,
@@ -81,7 +80,6 @@ layer(TestHost.layer())("each shape", (it) => {
         told(vendor(Vendor.Path, { d })),
         told(
           vendor(Vendor.Path, {
-            clipPath: "url(#plot)",
             d,
             fill: "url(#day)",
             fillOpacity: 0.22,
@@ -139,29 +137,23 @@ layer(TestHost.layer())("each shape", (it) => {
 });
 
 layer(TestHost.layer())("what a shape refers to", (it) => {
-  it.effect("a clip and a mask", () =>
+  it.effect("a mask", () =>
     Effect.gen(function* () {
-      const clip = yield* ours(
-        "ios",
-        "RNSVGClipPath",
-        Svg.ClipPath.props({ id: "plot" })
-      );
       const mask = yield* ours(
         "ios",
         "RNSVGMask",
         Svg.Mask.props({ id: "cut", ...window })
       );
 
-      expect([clip, mask]).toStrictEqual([
-        told(vendor(Vendor.ClipPath, { id: "plot" })),
+      expect(mask).toStrictEqual(
         told(
           vendor(Vendor.Mask, {
             id: "cut",
             maskUnits: "userSpaceOnUse",
             ...window,
           })
-        ),
-      ]);
+        )
+      );
     })
   );
 

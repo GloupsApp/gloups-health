@@ -14,7 +14,7 @@ import { type Calls, expo, type NativeError } from "./Module.ts";
 export type Value = string | number | null;
 
 /** A row by column name. The reader decodes it: nothing checks its shape. */
-export type Row = Readonly<Record<string, Value>>;
+type Row = Readonly<Record<string, Value>>;
 
 export interface Connection {
   readonly all: (
