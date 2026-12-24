@@ -155,6 +155,19 @@ describe('reviewBudget', () => {
     expect(review(weeks(1700, -1.4))?.verdict?.deltaKcal).toBeGreaterThan(0);
   });
 
+  it('gives no verdict to someone expecting, whose weight has reasons of its own', () => {
+    const who: Profile = { ...profile, goal: 'maintain', rateKgPerWeek: 0, expecting: true };
+
+    for (const window of [weeks(2400, 0.75), weeks(1700, -1.4)]) {
+      expect(review(window, who, -200)).toEqual({
+        reviewAfter: now + 14 * DAY_MS,
+        verdict: null,
+        adjustKcal: -200,
+      });
+      expect(review(window, { ...who, expecting: false })?.verdict).not.toBeNull();
+    }
+  });
+
   it('leaves the budget alone when the weight obeys', () => {
     expect(review(weeks(1725, -0.25))).toEqual({ reviewAfter: now + 14 * DAY_MS, verdict: null, adjustKcal: 0 });
   });

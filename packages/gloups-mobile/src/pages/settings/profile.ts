@@ -254,16 +254,16 @@ const Form = (
 ) => {
   const { language, scheme } = h.reads.app;
   const { space } = theme(scheme);
-  const { adjustKcal } = body;
   const usualMovingKcal = usualActivity(
     body.activity,
     dayKey(now, zone)
   ).usualKcal;
-  const measured = { adjustKcal, now, usualMovingKcal };
+  const measured = { adjustKcal: body.adjustKcal, now, usualMovingKcal };
   // The server's own arithmetic. Half typed, the figures of before stay.
   const budget =
     budgetOf({ ...measured, draft }) ?? budgetOf({ ...measured, draft: saved });
   const {
+    adjustKcal = 0,
     baseKcal = 0,
     maintenanceKcal = 0,
     safeRateKgPerWeek = 0.25,

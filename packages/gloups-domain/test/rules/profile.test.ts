@@ -69,4 +69,14 @@ describe('profileBudget', () => {
     expect(plain).toMatchObject({ maintenanceKcal: 2006, baseKcal: 1731, proteinG: 109, safeRateKgPerWeek: 0.25 });
     expect(moved).toMatchObject({ maintenanceKcal: 1759, baseKcal: 1584 });
   });
+
+  it('takes no correction off the day of someone expecting, and keeps one that adds', () => {
+    const who: Profile = { ...profile, goal: 'maintain', rateKgPerWeek: 0, targetWeightKg: null };
+    const budget = (expecting: boolean, adjustKcal: number) =>
+      profileBudget({ profile: { ...who, expecting }, usualMovingKcal: null, adjustKcal, now });
+
+    expect(budget(false, -200)).toMatchObject({ baseKcal: 1806, adjustKcal: -200 });
+    expect(budget(true, -200)).toMatchObject({ baseKcal: 2006, adjustKcal: 0 });
+    expect(budget(true, 150)).toMatchObject({ baseKcal: 2156, adjustKcal: 150 });
+  });
 });

@@ -12,7 +12,7 @@ import {
   type DayObjective,
   usualActivity,
 } from './nutrition.ts';
-import type { Profile } from './profile.ts';
+import { correctionFor, type Profile } from './profile.ts';
 
 /** A reading of the scale, named by its instant: two at the same one are one reading. */
 export const WeighIn = Schema.Struct({
@@ -174,7 +174,7 @@ export function objectiveOn(input: {
     activityLevel: profile.activityLevel,
     goal: profile.goal,
     rateKgPerWeek: profile.rateKgPerWeek,
-    adjustKcal: input.adjustKcal,
+    adjustKcal: correctionFor(profile, input.adjustKcal),
     measuredKcal: recorded?.activeKcal ?? null,
     usualMovingKcal: usualActivity(body.activity, date).usualKcal,
   });

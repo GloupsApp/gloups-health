@@ -162,7 +162,9 @@ export function daySummary(input: {
 
   const activity = activityOn(body.activity, date);
   const { objective, targets } = askedOf(date, body, now, activity?.activeKcal ?? 0);
-  const review = today ? pendingReview(body.reviews) : null;
+  const pending = today ? pendingReview(body.reviews) : null;
+  // The day of someone expecting only counts a correction that adds: no news of another.
+  const review = body.profile?.expecting === true && (pending?.deltaKcal ?? 0) <= 0 ? null : pending;
 
   const meals = Arr.map(
     [...day.meals].sort((left, right) => left.eatenAt - right.eatenAt),

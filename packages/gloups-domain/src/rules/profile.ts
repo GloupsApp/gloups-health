@@ -1,3 +1,4 @@
+import { dual } from 'effect/Function';
 import * as Schema from 'effect/Schema';
 
 import { MealType } from './meal.ts';
@@ -67,7 +68,21 @@ export function goalRefusal(profile: Profile): 'underweight' | 'expecting' | nul
   return profile.expecting ? 'expecting' : null;
 }
 
+/**
+ * What the reviews' correction does to this person's day. It never takes from a
+ * pregnancy or from breastfeeding, whatever was measured before: they need more,
+ * never less.
+ */
+export const correctionFor: {
+  (adjustKcal: number): (profile: Pick<Profile, 'expecting'>) => number;
+  (profile: Pick<Profile, 'expecting'>, adjustKcal: number): number;
+} = dual(2, (profile: Pick<Profile, 'expecting'>, adjustKcal: number): number =>
+  profile.expecting ? Math.max(0, adjustKcal) : adjustKcal,
+);
+
 interface ProfileBudget extends DailyBudget {
+  /** The correction it counts. */
+  readonly adjustKcal: number;
   /** The quickest weekly loss that keeps the deficit reasonable. */
   readonly safeRateKgPerWeek: number;
 }
@@ -85,6 +100,7 @@ export function profileBudget(input: {
   readonly now: number;
 }): ProfileBudget {
   const { profile } = input;
+  const adjustKcal = correctionFor(profile, input.adjustKcal);
   const budget = computeDailyBudget({
     body: {
       sex: profile.sex,
@@ -97,7 +113,7 @@ export function profileBudget(input: {
     rateKgPerWeek: profile.rateKgPerWeek,
     targetWeightKg: profile.targetWeightKg,
     usualMovingKcal: input.usualMovingKcal,
-    adjustKcal: input.adjustKcal,
+    adjustKcal,
   });
-  return { ...budget, safeRateKgPerWeek: safeRateKgPerWeek(budget.maintenanceKcal) };
+  return { ...budget, adjustKcal, safeRateKgPerWeek: safeRateKgPerWeek(budget.maintenanceKcal) };
 }

@@ -201,6 +201,16 @@ describe('daySummary of a past day', () => {
     expect(summary({}, { of: lighter, date: '2026-09-10' }).adjustment).toBeNull();
   });
 
+  it('drops a cut, and the news of it, for someone who is expecting since', () => {
+    const maintains: Profile = { ...profile, goal: 'maintain', rateKgPerWeek: 0, targetWeightKg: null };
+    const today = (expecting: boolean) =>
+      summary({}, { of: { ...lighter, profile: { ...maintains, expecting } } });
+
+    expect(today(true).budgetKcal - today(false).budgetKcal).toBe(150);
+    expect(today(true)).toMatchObject({ adjustKcal: 0, adjustment: null });
+    expect(today(false)).toMatchObject({ adjustKcal: -150, adjustment: { deltaKcal: -150 } });
+  });
+
   it('reads a day to come with today’s body', () => {
     expect(summary({}, { of: lighter, date: '2026-09-20' }).restingKcal).toBe(summary({}, { of: lighter }).restingKcal);
   });

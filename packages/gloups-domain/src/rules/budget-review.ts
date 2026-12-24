@@ -95,6 +95,8 @@ export function reviewBudget(input: {
   // says nothing either: look again tomorrow.
   const tomorrow = { reviewAfter: now + DAY_MS, verdict: null, adjustKcal: body.adjustKcal };
   if (profile === null) return tomorrow;
+  // Pregnant or breastfeeding, a weight moves for reasons an energy balance does not know.
+  if (profile.expecting) return { ...tomorrow, reviewAfter: now + REVIEW_DAYS * DAY_MS };
 
   // The same arithmetic as the day screen, floor included, so a notice never
   // announces a figure the day does not show.
