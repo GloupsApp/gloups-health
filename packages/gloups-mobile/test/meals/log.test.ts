@@ -11,7 +11,7 @@ import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { LogPage } from "../../src/pages/log.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled, withProp } from "../kit/bench.ts";
-import { date, eventually, sam } from "../sync/journal.ts";
+import { date, eventually, profiled, sam } from "../sync/journal.ts";
 import { chicken, rice } from "./foods.ts";
 import {
   elsewhere,
@@ -82,6 +82,7 @@ const mealIds = Effect.map(today, ({ meals }) =>
 it.effect("a sentence is read, and becomes a meal that can be put right", () =>
   onPhone(({ model, visited }) =>
     Effect.gen(function* () {
+      yield* profiled();
       model.tips = [
         {
           kind: "resize",
@@ -99,7 +100,7 @@ it.effect("a sentence is read, and becomes a meal that can be put right", () =>
       yield* model.ends({ foods: [rice, chicken], title: "Chicken curry" });
       yield* shows(text("Chicken curry"));
       yield* play.expect(text("438")).toExist();
-      yield* play.expect(text("You have 1,562\u00A0cal left today")).toExist();
+      yield* play.expect(text("You have 1,968\u00A0cal left today")).toExist();
 
       // The tip is a choice: taken, the others on that food go with it.
       yield* shows(labelled("Half the rice"));

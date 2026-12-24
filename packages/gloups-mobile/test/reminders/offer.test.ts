@@ -11,8 +11,15 @@ import * as Storage from "../../src/native/services/Storage.ts";
 import * as ReminderCommands from "../../src/reminders/commands.ts";
 import { RemindersOffer } from "../../src/reminders/components/RemindersOffer.ts";
 import { Reminders, RemindersLive } from "../../src/reminders/Reminders.ts";
-import { bench, labelled, phone as benchPhone, say } from "../kit/bench.ts";
-import { answers, date } from "../sync/journal.ts";
+import { written } from "../days/locate.ts";
+import {
+  bench,
+  benchIn,
+  labelled,
+  phone as benchPhone,
+  say,
+} from "../kit/bench.ts";
+import { answers, date, now } from "../sync/journal.ts";
 
 const phone = (options: Notifications.TestNotifications) =>
   ReminderCommands.layer.pipe(
@@ -35,7 +42,7 @@ const offered = stored("gloups.reminders.offered");
 const card = Effect.gen(function* () {
   const drawn = yield* bench((h, said) => [
     h.view.prop("accessibilityLabel", "Tab").on("press", () => say("tab")),
-    RemindersOffer(h, { props: { onScreen: said.length % 2 === 0 } }),
+    RemindersOffer(h, { props: { now, onScreen: said.length % 2 === 0 } }),
   ]);
   yield* TestHost.settle;
 
@@ -66,6 +73,28 @@ layer(phone({ permission: "askable", answer: "granted", scheduled }), {
       const again = yield* card;
       yield* again.play.expect(labelled("Continue")).toHaveCount(0);
     })
+  );
+
+  it.effect.each([
+    ["en-US", "5:40 PM", "8:30 PM"],
+    // An English phone that shows 24 hours.
+    ["en-GB", "17:40", "20:30"],
+  ] as const)(
+    "says when they ring as a phone in %s does",
+    ([locale, shopping, nothing]) =>
+      Effect.gen(function* () {
+        const { play } = yield* benchIn({ locale })((h) =>
+          RemindersOffer(h, { props: { now, onScreen: true } })
+        );
+        yield* TestHost.settle;
+        yield* play
+          .expect(
+            written(
+              `${shopping}: groceries for dinner. ${nothing}: if nothing is logged.`
+            )
+          )
+          .toExist();
+      })
   );
 
   it.effect("goes away with the tab, and the phone is asked nothing", () =>

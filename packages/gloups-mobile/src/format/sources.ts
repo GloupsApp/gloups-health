@@ -439,7 +439,12 @@ export const SECTIONS = [
         sources: ["mifflin"],
         values: () => ({ age: String(ADULT_AGE) }),
       }),
-      figure("pregnancy", { sources: ["additionalEnergy", "nhsPregnancy"] }),
+      figure("pregnancy", {
+        sources: ["additionalEnergy", "nhsPregnancy"],
+        values: (language) => ({
+          goal: t(language, "details.activity.expecting"),
+        }),
+      }),
     ],
     key: "people",
   },

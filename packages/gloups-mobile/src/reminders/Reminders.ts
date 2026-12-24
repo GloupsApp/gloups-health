@@ -20,6 +20,8 @@ import {
 } from "#native/services/Notifications";
 import { spokenLanguage } from "#sync/language";
 
+import { REMINDER_HOURS } from "./hours.ts";
+
 const SETTING_KEY = "gloups.reminders";
 
 /** What the reminders are made of: today, as far as the phone knows. */
@@ -44,10 +46,7 @@ const missingLine = (
       });
 };
 
-/**
- * At 17:40, what tonight's dinner still needs: late enough to be home from
- * work, early enough to pass a shop.
- */
+/** What tonight's dinner still needs. */
 const shoppingReminder = (
   { date, day, shopping }: Today,
   language: Language
@@ -68,13 +67,12 @@ const shoppingReminder = (
         }),
         body: missingLine(missing, language),
         href: "/courses",
-        hour: 17,
-        minute: 40,
+        ...REMINDER_HOURS.shopping,
       }
     : null;
 };
 
-/** At 20:30, once a day with nothing on it is worth a word. */
+/** That nothing was written down today. */
 const journalReminder = (
   { day }: Today,
   language: Language
@@ -86,8 +84,7 @@ const journalReminder = (
         title: t(language, "planning.reminders.journal.title"),
         body: t(language, "planning.reminders.journal.body"),
         href: "/camera",
-        hour: 20,
-        minute: 30,
+        ...REMINDER_HOURS.journal,
       }
     : null;
 

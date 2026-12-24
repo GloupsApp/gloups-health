@@ -233,9 +233,13 @@ const telling = Effect.fnUntraced(function* <R>({
         const body = shownBody({ entries, person, sheet: bodySheet });
         const now = yield* Clock.currentTimeMillis;
 
-        yield* widget.showDay(
-          widgetDay({ date, day: daySummary({ body, date, day, now }) })
-        );
+        // Without a profile, the goal would not be theirs.
+        if (body.profile !== null) {
+          yield* widget.showDay(
+            widgetDay({ date, day: daySummary({ body, date, day, now }) })
+          );
+        }
+
         yield* reminders.sync({ date, day, shopping: items });
       })
     )

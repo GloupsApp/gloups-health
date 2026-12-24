@@ -18,7 +18,7 @@ import { PersonId } from "@gloups/domain/Person.id";
 import { timeZoneOf, WeighIn } from "@gloups/domain/rules/body";
 import { addDays, DAY_MS, dayKey, utcDay } from "@gloups/domain/rules/calendar";
 import { usualActivity } from "@gloups/domain/rules/nutrition";
-import { profileBudget } from "@gloups/domain/rules/profile";
+import { type Profile, profileBudget } from "@gloups/domain/rules/profile";
 import {
   progressReport,
   REPORT_LOOKBACK_DAYS,
@@ -101,13 +101,8 @@ const staleOf = (
     () => (Arr.some(sheets, ({ waiting }) => waiting) ? "network" : null)
   );
 
-const targetsOf = (body: BodyState, now: number): Targets => {
-  const { activity, adjustKcal, profile } = body;
-
-  if (profile === null) {
-    return { carbG: 0, fatG: 0, fiberG: 0, proteinG: 0 };
-  }
-
+const targetsOf = (body: BodyState, profile: Profile, now: number): Targets => {
+  const { activity, adjustKcal } = body;
   const date = dayKey(now, timeZoneOf(body));
   const { carbG, fatG, fiberG, proteinG } = profileBudget({
     adjustKcal,
@@ -142,7 +137,7 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
   {
     args: { person: PersonId },
     success: Schema.Struct({
-      /** Null while the journal cannot be read and nothing of it is known. */
+      /** Null until the phone knows who they are, and what they weigh. */
       told: Schema.NullOr(Told),
       /** Why it is as of an earlier visit. Null when it is as of now. */
       trouble: Schema.NullOr(Trouble),
@@ -171,15 +166,17 @@ export const ReadProgressLive = ReadProgress.toLayer(({ person }) =>
           // network, is empty until it can be: the weights are all here.
           const months = Arr.getSomes(Arr.map(monthSheets, AsyncResult.value));
 
-          if (Option.isNone(sheet)) {
-            return { told: null, trouble };
-          }
-
           const body = shownBody({
             entries: entriesOf(outbox),
             person,
             sheet,
           });
+
+          // Without a profile, the goal of each day would not be theirs.
+          if (body.profile === null) {
+            return { told: null, trouble };
+          }
+
           // Only the line on corrections reads them: without them it stays out.
           const { fixes } = habitSheet.pipe(
             stateOf,
@@ -201,7 +198,7 @@ export const ReadProgressLive = ReadProgress.toLayer(({ person }) =>
                 now,
                 portionFixes: fixes,
               }),
-              targets: targetsOf(body, now),
+              targets: targetsOf(body, body.profile, now),
               weighIns: Arr.sort(
                 Arr.filter(body.weighIns, ({ at }) => at >= now - LISTED_MS),
                 newestFirst

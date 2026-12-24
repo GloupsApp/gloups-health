@@ -14,6 +14,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { ExpectingNote } from "#cards/ExpectingNote";
 import { SourcesLink } from "#cards/SourcesLink";
 import { type Parts, partsOf, readText, walkText } from "#days/activity";
 import { ArrowRow, lineStyle } from "#days/components/Disclosure";
@@ -581,6 +582,7 @@ export const ActivityPage = Native.component({
             })
           ),
         Addition(h, { known, undoFailed, undoing }),
+        ExpectingNote(h, body.profile),
         known.parts.isWatched && Watched(h, { known, summary }),
         !known.parts.isWatched &&
           isOffered &&

@@ -25,13 +25,12 @@ import { MacroPage } from "../../src/pages/macro.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { biscuits } from "../catalogue/held.ts";
 import { say } from "../kit/bench.ts";
-import { date, logged, sam } from "../sync/journal.ts";
+import { date, logged, profiled, sam } from "../sync/journal.ts";
 import { eachOf, earlier, tabOn } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
 import {
   elsewhere,
   launch,
-  profiled,
   remembered,
   tell,
   tellBody,
@@ -100,6 +99,28 @@ layer(world, { buildPerTest: true })("a past day", (it) => {
           search: { date: "2026-12-20" },
         },
       ]);
+    })
+  );
+
+  it.effect("says so when the goal it counts against does not come", () =>
+    Effect.gen(function* () {
+      const phone = yield* launch;
+      yield* eachOf({ days: [1] });
+      const Page = Component.provide(DayPage, phone.kept);
+      const { shows } = yield* phone.open((h) =>
+        Page(h, {
+          onEmit: { LeftForToday: () => say("left for today") },
+          props: { date: "2026-12-20" },
+        })
+      );
+      yield* shows(called("The day is loading"));
+      yield* TestClock.adjust("3 seconds");
+      yield* shows(
+        written("This day didn't come through. Try again in a moment.")
+      );
+      yield* shows(called("Try again"));
+      yield* profiled();
+      yield* shows(rice);
     })
   );
 
@@ -234,6 +255,19 @@ layer(world, { buildPerTest: true })("where the goal comes from", (it) => {
       );
       yield* press("Change my goal");
       expect(visited).toMatchObject([{ _tag: "Profile" }]);
+    })
+  );
+
+  it.effect("says what it leaves out for someone expecting", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* activity(
+        profiled({ expecting: true, sex: "female" })
+      );
+      yield* shows(
+        written(
+          "Your daily goal does not count the extra energy you may need: follow your doctor or midwife."
+        )
+      );
     })
   );
 

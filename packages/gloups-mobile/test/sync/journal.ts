@@ -6,6 +6,8 @@ import { keptFor } from "@gloups/client/phone";
 import { PhotoServer } from "@gloups/client/photos";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
 import { GiveHealthConsent } from "@gloups/domain/Account/GiveHealthConsent.command";
+import { Body } from "@gloups/domain/Body/Body.aggregate";
+import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
@@ -88,6 +90,30 @@ export const journal = (person: PersonId = sam) =>
     Layer.provideMerge(Gloups.layer(GloupsHandlers)),
     Layer.provide([Domain.InMemory, Silence])
   );
+
+/** Someone of 80 kilos who holds their weight. */
+export const profiled = (said: Partial<SaveProfile["profile"]> = {}) =>
+  Body.use((bodies) =>
+    bodies.send(
+      SaveProfile.make({
+        person: sam,
+        profile: {
+          activityLevel: "light",
+          birthYear: 1990,
+          expecting: false,
+          goal: "maintain",
+          heightCm: 180,
+          rateKgPerWeek: 0,
+          sex: "male",
+          skippedMoments: [],
+          targetWeightKg: null,
+          timeZone: "UTC",
+          weightKg: 80,
+          ...said,
+        },
+      })
+    )
+  ).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
 
 /** The person agreed to have their health data kept. */
 export const agree = Effect.gen(function* () {

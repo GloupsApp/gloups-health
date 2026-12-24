@@ -1,4 +1,5 @@
 import * as Native from "@effect/ui-native/Native";
+import { Instant } from "@gloups/domain/rules/calendar";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -11,6 +12,7 @@ import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 
 import { AnswerOffer, ReadOffer } from "../commands.ts";
+import { reminderTimes } from "../hours.ts";
 
 const Message = UiSchema.TaggedEnum({
   Read: { offers: Schema.Boolean },
@@ -32,6 +34,7 @@ const look = ReadOffer.make({}).pipe(
 export const RemindersOffer = Native.component({
   name: "RemindersOffer",
   props: Schema.Struct({
+    now: Instant,
     /** Someone may choose in the settings, and come back. */
     onScreen: Schema.Boolean,
   }),
@@ -85,7 +88,11 @@ export const RemindersOffer = Native.component({
               .children(t(language, "planning.reminders.offer.title"))
           ),
         Text(h, "caption", "inkSecondary").children(
-          t(language, "planning.reminders.offer.detail")
+          t(
+            language,
+            "planning.reminders.offer.detail",
+            reminderTimes({ now: h.props.now, speech: h.reads.app })
+          )
         ),
         h.view
           .style({ flexDirection: "row", gap: space.sm, marginTop: space.sm })

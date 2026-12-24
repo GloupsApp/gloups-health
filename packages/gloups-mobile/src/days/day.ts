@@ -91,12 +91,18 @@ export interface ShownDay {
 }
 
 interface ReadDay {
-  /** Null until all of it was read once, on this phone or from the server. */
+  /**
+   * Null until all of it was read once, on this phone or from the server, and
+   * says who they are: a day without a profile has a goal that is not theirs.
+   */
   readonly shown: ShownDay | null;
   /** Why reading ended. With something shown, that may be out of date. */
   readonly trouble: Trouble | null;
-  /** What is shown was saved, and nobody has answered since. */
-  readonly waiting: boolean;
+  /**
+   * What to say once this has lasted: what is shown was saved, and nobody has
+   * answered since, or who they are has not come. Null when nothing is awaited.
+   */
+  readonly awaited: Trouble | null;
 }
 
 /** The sheet of a day, none for one nobody could read that something waits on, null otherwise. */
@@ -128,33 +134,52 @@ export const readDay = ({
   queries: { body, day, outbox },
 }: Asked): ReadDay => {
   const id = dayOf(person, date);
+  const trouble = troubleOf(day) ?? troubleOf(body);
+  const waiting = day.waiting || body.waiting;
+  const read = Option.all({
+    body: AsyncResult.value(body),
+    outbox: AsyncResult.value(outbox),
+  }).pipe(
+    Option.map(({ body: bodySheet, outbox: { entries } }) => {
+      const sheet = daySheetOf(id, day, entries);
 
-  return {
-    shown: Option.all({
-      body: AsyncResult.value(body),
-      outbox: AsyncResult.value(outbox),
-    }).pipe(
-      Option.map(({ body: bodySheet, outbox: { entries } }) => {
-        const sheet = daySheetOf(id, day, entries);
+      if (sheet === null) {
+        return null;
+      }
 
-        if (sheet === null) {
-          return null;
-        }
+      const known = shownBody({
+        entries,
+        person,
+        sheet: Option.some(bodySheet),
+      });
 
-        const state = {
-          body: shownBody({ entries, person, sheet: Option.some(bodySheet) }),
-          day: shownDay({ day: id, entries, sheet }),
-        };
+      if (known.profile === null) {
+        return { shown: null };
+      }
 
-        return {
-          ...state,
-          entries,
-          summary: daySummary({ ...state, date, now }),
-        };
-      }),
-      Option.getOrNull
-    ),
-    trouble: troubleOf(day) ?? troubleOf(body),
-    waiting: day.waiting || body.waiting,
+      const state = {
+        body: known,
+        day: shownDay({ day: id, entries, sheet }),
+      };
+
+      const summary = daySummary({ ...state, date, now });
+
+      return { shown: { ...state, entries, summary } };
+    }),
+    Option.getOrNull
+  );
+  const shown = read?.shown ?? null;
+  const lasting = () => {
+    if (trouble !== null || read === null) {
+      return null;
+    }
+
+    if (waiting) {
+      return "network";
+    }
+
+    return shown === null ? "server" : null;
   };
+
+  return { awaited: lasting(), shown, trouble };
 };

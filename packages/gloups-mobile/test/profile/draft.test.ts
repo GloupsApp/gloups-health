@@ -10,6 +10,7 @@ import {
   isTooFast,
   limitsOf,
   type ProfileDraft,
+  startingPace,
   suggestedTarget,
 } from "../../src/profile/draft.ts";
 import { ratesOf } from "../../src/profile/rates.ts";
@@ -41,6 +42,11 @@ const gains = (keepsTarget: boolean) =>
 const loses = (safeRateKgPerWeek: number) =>
   after(Change.Goal({ goal: "lose", keepsTarget: true, safeRateKgPerWeek }))
     .rateKgPerWeek;
+
+const paces = (change: Partial<ProfileDraft>) =>
+  Arr.map(["lose", "maintain", "gain"] as const, (goal) =>
+    startingPace({ draft: { ...draft, ...change, goal }, now })
+  );
 
 const skip = (moment: "breakfast" | "dinner" | "lunch") =>
   Change.Meal({ isEaten: false, moment });
@@ -161,6 +167,12 @@ describe("the figures", () => {
     expect(
       gentlePace({ draft: { ...draft, goal: "gain" }, maintenanceKcal: 0 })
     ).toBe(0.25);
+  });
+
+  it("start each goal on its own pace, or a slower one that does not warn", () => {
+    // Half a kilo a week is past a quarter of what she burns, not of his.
+    expect(paces({ birthYear: 1996 })).toStrictEqual([0.25, 0, 0.25]);
+    expect(paces({ sex: "male" })).toStrictEqual([0.5, 0, 0.25]);
   });
 
   it("say what each pace costs, and when it arrives", () => {

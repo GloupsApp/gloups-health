@@ -24,6 +24,7 @@ import {
   makePhone,
   monday,
   now,
+  profiled,
   sam,
   setClock,
 } from "../sync/journal.ts";
@@ -34,7 +35,6 @@ import {
   elsewhere,
   launch,
   launchOn,
-  profiled,
   remembered,
   tell,
   visited,
@@ -57,6 +57,9 @@ const seconds = (count: number) =>
 
 const nothing = Effect.void;
 
+const EXPECTING =
+  "Your daily goal does not count the extra energy you may need: follow your doctor or midwife.";
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -69,6 +72,17 @@ layer(world, { buildPerTest: true })("today", (it) => {
       yield* shows(written("cal to eat"));
       yield* play.expect(written("Monday, December 21")).toExist();
       yield* play.expect(called("Offline")).toBeAbsent();
+    })
+  );
+
+  it.effect("says what the goal leaves out for someone expecting", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* today(
+        profiled({ expecting: true, sex: "female" })
+      );
+      yield* shows(written(EXPECTING));
+      yield* profiled();
+      yield* shows(written(EXPECTING), 0);
     })
   );
 
@@ -396,6 +410,34 @@ layer(world, { buildPerTest: true })("today", (it) => {
       phone.network.up = true;
       yield* press("Try again");
       yield* shows(written("Your day starts here"));
+    })
+  );
+
+  it.effect("tells what waits when it was closed before it had a goal", () =>
+    Effect.gen(function* () {
+      const before = yield* launch;
+      const first = yield* before.open(tabOn(before));
+      yield* first.shows(called("Loading your day"));
+      yield* seconds(2);
+
+      before.network.up = false;
+      const phone = yield* launchOn(before.phone);
+      yield* Context.get(phone.app, Outbox).add({
+        write: logged({ mealId: "m-1" }),
+      });
+      const { press, shows } = yield* phone.open(tabOn(phone));
+      yield* shows(called("Loading your day"));
+      yield* shows(written("1 meal waiting"));
+      yield* seconds(4);
+      yield* shows(
+        written("No connection. Your meals will go out as soon as it's back.")
+      );
+      yield* shows(written("1 meal waiting"));
+
+      yield* profiled();
+      before.network.up = true;
+      yield* press("Try again");
+      yield* shows(called(/^Rice, 130 calories/u));
     })
   );
 

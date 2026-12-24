@@ -368,7 +368,8 @@ export const planning: Messages<typeof en> = {
       title: "Ta journée est vide",
     },
     offer: {
-      detail: "17 h 40 : courses du dîner. 20 h 30 : si rien n'est noté.",
+      detail:
+        "{{shopping}} : courses du dîner. {{nothing}} : si rien n'est noté.",
       title: "Deux rappels, seulement s'ils servent ?",
     },
     shopping: {

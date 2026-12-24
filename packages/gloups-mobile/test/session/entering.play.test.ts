@@ -1,6 +1,9 @@
 import { expect, layer } from "@effect/vitest";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
+import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
+import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { PersonId } from "@gloups/domain/Person.id";
+import { DAY_MS } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -18,8 +21,9 @@ import {
   sheets,
   soon,
 } from "../app-on-phone.ts";
+import { called } from "../days/locate.ts";
 import { labelled } from "../kit/bench.ts";
-import { answers, setClock } from "../sync/journal.ts";
+import { answers, now, setClock } from "../sync/journal.ts";
 import { said, saidWith, using } from "./person.ts";
 import { accepted } from "./server.ts";
 
@@ -33,6 +37,9 @@ const answeredBy =
 
 const ada = { email: "ada@example.test", id: "ada" };
 
+const rate = (kg: string) =>
+  saidWith("account.onboarding.goal.rate")({ rate: kg });
+
 const signUp = Effect.fnUntraced(function* ({
   press,
   types,
@@ -41,6 +48,29 @@ const signUp = Effect.fnUntraced(function* ({
   yield* types("account.signIn.email", ada.email);
   yield* types("account.signIn.password", "synthetic-password-1");
   yield* press("account.signIn.submit.signUp");
+});
+
+const adasProfile = Body.use((bodies) =>
+  Effect.map(
+    bodies.get(Body.ref(PersonId.make("ada"))),
+    ({ profile }) => profile
+  )
+);
+
+/** Presses Finish on a phone that hears of nothing the server then holds. */
+const finishUnheard = Effect.fnUntraced(function* (
+  phoneOf: Effect.Success<typeof using>
+) {
+  const { home, press, sees } = phoneOf;
+  yield* signUp(phoneOf);
+  yield* press("account.consent.accept");
+  yield* press("common.continue");
+  yield* press("common.continue");
+  yield* sees("account.onboarding.goal.title");
+  home.late.add("BodySheet");
+  yield* press("account.onboarding.finish");
+  yield* soon(adasProfile.pipe(Effect.filterOrFail(Predicate.isNotNull)));
+  yield* TestClock.adjust("2 seconds");
 });
 
 layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
@@ -55,8 +85,6 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* sees("account.consent.title");
         yield* press("account.consent.accept");
         yield* sees("account.onboarding.who.title");
-        const store = yield* KeyValueStore.KeyValueStore;
-        yield* store.get("gloups.policy").pipe(answers(POLICY));
         yield* press("common.continue");
         yield* press("common.continue");
         yield* sees("account.onboarding.goal.title");
@@ -71,6 +99,127 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         expect(profile).toMatchObject({ goal: "lose", heightCm: 175 });
         // The store has to know whom a purchase unlocks.
         expect(home.told).toContain("in ada");
+      })
+    );
+
+    it.effect("is shown no goal but their own, however late it comes", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, home, play, sees } = phoneOf;
+        const person = PersonId.make("ada");
+        const bodies = yield* Body;
+        // The server takes the profile, and the phone does not hear of it yet.
+        yield* finishUnheard(phoneOf);
+        yield* sees("account.onboarding.goal.title");
+
+        // It is not held there for ever, but no other goal stands in.
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.today.loading")));
+        yield* play.expect(called(/2\s000/u)).toBeAbsent();
+        expect(home.widget.day).toBeUndefined();
+
+        home.late.clear();
+        yield* bodies
+          .send(WeighIn.make({ at: now + 60_000, kg: 74, person }))
+          .pipe(Effect.provideService(CurrentPerson, { personId: person }));
+        yield* finds(
+          called(saidWith("home.ring.goalLabel")({ kcal: "1 772" }))
+        );
+      })
+    );
+
+    it.effect("is not sent on with an answer changed after Finish", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, home, press, presses, sees } = phoneOf;
+        yield* finishUnheard(phoneOf);
+        yield* presses(rate("0,25"));
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* sees("account.onboarding.goal.title");
+
+        home.late.clear();
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+        // Nor by one changed over the figure it ends on.
+        yield* presses(rate("0,5"));
+        yield* TestClock.adjust("1 second");
+        yield* sees("account.onboarding.goal.title");
+
+        yield* presses(rate("0,25"));
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.tabs.addMeal")));
+        const profile = yield* adasProfile;
+        expect(profile?.rateKgPerWeek).toBe(0.25);
+      })
+    );
+
+    it.effect("cannot step back from a profile that is being saved", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        yield* finishUnheard(phoneOf);
+        expect(
+          phoneOf.play.root.get(labelled(said("common.back"))).props
+        ).toMatchObject({ accessibilityState: { disabled: true } });
+      })
+    );
+
+    it.effect("is told when their day does not come, and asks again", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { finds, play, press, sees } = phoneOf;
+        yield* finishUnheard(phoneOf);
+        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("1 second");
+        yield* finds(labelled(said("home.today.loading")));
+        yield* play
+          .expect(Locator.text(said("home.today.trouble.title")))
+          .toBeAbsent();
+        yield* TestClock.adjust("3 seconds");
+        yield* sees("home.today.trouble.server");
+        yield* press("common.retry");
+        yield* finds(called(/^Objectif du jour, /u));
+      })
+    );
+
+    it.effect("starts on a pace that does not warn, until they pick one", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { play, press, presses, sees } = phoneOf;
+        const tooFast = Locator.text(/^C'est plus d'un quart/u);
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("account.sex.female");
+        yield* press("common.continue");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+        const isPicked = (kg: string) =>
+          play.root.get(labelled(rate(kg))).props?.["accessibilityState"];
+        expect(isPicked("0,25")).toMatchObject({ selected: true });
+        yield* play.expect(tooFast).toBeAbsent();
+
+        yield* presses(rate("0,5"));
+        yield* play.expect(tooFast).toExist();
+        yield* press("common.back");
+        yield* play.fire(
+          labelled(
+            saidWith("account.onboarding.inCentimeters")({
+              label: said("account.measure.height"),
+            })
+          ),
+          "input",
+          { value: "174" }
+        );
+        yield* press("common.continue");
+        expect(isPicked("0,5")).toMatchObject({ selected: true });
       })
     );
 
@@ -210,11 +359,15 @@ const told = ({ device }: Effect.Success<typeof using>) =>
 
 const untold = (): Home => ({ ...samsHome(), stored: {} });
 
+/** The day after the policy changed. */
+const changed = TestClock.setTime(Date.parse(POLICY) + DAY_MS);
+
 layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
   "someone who agreed to the policy of before",
   (it) => {
     it.effect("is told once that it changed, and can read it", () =>
       Effect.gen(function* () {
+        yield* changed;
         // One launch, which closes with its scope, then another.
         yield* Effect.gen(function* () {
           const phoneOf = yield* using;
@@ -238,6 +391,7 @@ layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
 
     it.effect("is not told again once they left and came back", () =>
       Effect.gen(function* () {
+        yield* changed;
         const phoneOf = yield* using;
         const { answers: answer, home, press, presses, sees, types } = phoneOf;
         yield* soon(
@@ -262,6 +416,16 @@ layer(phone({ home: untold, os: "ios" }), { buildPerTest: true })(
         expect(told(phoneOf)).toBe(2);
       })
     );
+
+    it.effect("is told nothing before the day it changes", () =>
+      Effect.gen(function* () {
+        // The app was installed again, minutes after they agreed.
+        yield* setClock;
+        const phoneOf = yield* using;
+        yield* phoneOf.press("home.tabs.addMeal");
+        expect(told(phoneOf)).toBe(0);
+      })
+    );
   }
 );
 
@@ -270,6 +434,7 @@ layer(phone({ agreed: { at: Date.parse(POLICY) }, home: untold, os: "ios" }), {
 })("someone who agreed to the policy of today, on another phone", (it) => {
   it.effect("is not told that it changed", () =>
     Effect.gen(function* () {
+      yield* changed;
       const phoneOf = yield* using;
       yield* phoneOf.press("home.tabs.addMeal");
       expect(told(phoneOf)).toBe(0);

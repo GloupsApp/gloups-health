@@ -40,7 +40,10 @@ export const present = {
   outbox: { query: Waiting, args: () => ({}) },
 } as const;
 
-/** The day and the body as the person left them. None before the server ever answered. */
+/**
+ * The day and the body as the person left them. None before the server ever
+ * answered, or said who they are: the goal would not be theirs.
+ */
 export const presentOf = ({
   person,
   queries,
@@ -65,7 +68,8 @@ export const presentOf = ({
         entries,
         sheet: Option.some(day),
       }),
-    }))
+    })),
+    Option.filter(({ body }) => body.profile !== null)
   );
 };
 

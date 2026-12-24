@@ -19,6 +19,8 @@ export const details = {
     burnWatch:
       "Your burn: your body at rest ({{resting}} cal, from your sex, age, height and weight), plus what you usually move ({{usual}} cal, your {{store}} average over the last 14 days).",
     changeGoal: "Change my goal",
+    expecting:
+      "Your daily goal does not count the extra energy you may need: follow your doctor or midwife.",
     floor: "Safety floor",
     floorExplained:
       "Safety floor: Gloups never sets less than {{kcal}} cal a day, whatever pace you aim for.",
@@ -329,8 +331,7 @@ export const details = {
       },
       pregnancy: {
         title: "Pregnancy and breastfeeding",
-        words:
-          "We plan no weight loss then. Your daily goal does not count the extra energy you may need: follow your doctor or midwife.",
+        words: "We plan no weight loss then. {{goal}}",
       },
       processing: {
         title: "Processing",

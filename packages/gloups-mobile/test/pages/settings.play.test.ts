@@ -8,6 +8,7 @@ import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
@@ -26,7 +27,14 @@ import {
 } from "../app-on-phone.ts";
 import { labelled, withProp } from "../kit/bench.ts";
 import { said, saidWith, using } from "../session/person.ts";
-import { answers, logged, now, rice, setClock } from "../sync/journal.ts";
+import {
+  aMoment,
+  answers,
+  logged,
+  now,
+  rice,
+  setClock,
+} from "../sync/journal.ts";
 
 const alertsOf = ({
   device,
@@ -393,6 +401,11 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the kitchen", (it) => {
 });
 
 const goal = (key: string) => said(`account.profile.goals.${key}`);
+const savedGoal = Body.use((bodies) =>
+  Effect.map(bodies.get(Body.ref(person)), ({ profile }) => profile?.goal)
+);
+const isGoal = (expected: string) => (saved: string | undefined) =>
+  saved === expected;
 
 layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
   it.effect("saves what was changed, and closes", () =>
@@ -451,11 +464,94 @@ layer(phone({ os: "ios" }), { buildPerTest: true })("the profile", (it) => {
         .send(WeighIn.make({ at: now + 60_000, kg: 72, person }))
         .pipe(Effect.provideService(CurrentPerson, { personId: person }));
       yield* sam.press("common.save");
+      const saved = Effect.map(
+        bodies.get(Body.ref(person)),
+        ({ profile }) => profile
+      );
+      yield* soon(
+        saved.pipe(
+          Effect.filterOrFail((profile) => profile?.goal === "maintain")
+        )
+      );
+      // The page stays while Today would still show the goal of before.
+      yield* TestClock.adjust("5 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      yield* TestClock.adjust("5 seconds");
       yield* soon(sam.play.expect(sheets).toHaveCount(0));
 
       const { profile, weighIns } = yield* bodies.get(Body.ref(person));
       expect(profile).toMatchObject({ goal: "maintain", weightKg: 72 });
       expect(Arr.map(weighIns, ({ kg }) => kg)).toStrictEqual([75, 72]);
+    })
+  );
+
+  it.effect("stays open over what they changed while it was saved", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      sam.home.late.add("BodySheet");
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* TestClock.adjust("2 seconds");
+      yield* sam.presses(goal("gain"));
+      yield* TestClock.adjust("10 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+
+      // It is still theirs to lose, or to save.
+      yield* sam.press("common.cancel");
+      yield* sam.answers("common.continue");
+      expect(alertsOf(sam)).toHaveLength(1);
+      sam.home.late.clear();
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+      yield* savedGoal.pipe(answers("gain"));
+    })
+  );
+
+  it.effect("keeps a change undone before the server's answer came", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      const replied = yield* Deferred.make<void>();
+      sam.home.network.slow.set("SaveProfile", Deferred.await(replied));
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* sam.presses(goal("lose"));
+      // The sheet tells of the goal before the save is answered.
+      yield* aMoment;
+      yield* TestHost.settle;
+      yield* Deferred.succeed(replied, undefined);
+      yield* aMoment;
+      yield* TestHost.settle;
+
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      expect(
+        sam.play.root.get(labelled(goal("lose"))).props?.["accessibilityState"]
+      ).toMatchObject({ selected: true });
+      yield* sam.press("common.save");
+      yield* soon(sam.play.expect(sheets).toHaveCount(0));
+      yield* savedGoal.pipe(answers("lose"));
+    })
+  );
+
+  it.effect("closes without a question once the server took the changes", () =>
+    Effect.gen(function* () {
+      yield* setClock;
+      const sam = yield* using;
+      yield* sam.open("settings/profile");
+      yield* sam.presses(goal("maintain"));
+      sam.home.late.add("BodySheet");
+      yield* sam.press("common.save");
+      yield* soon(savedGoal.pipe(Effect.filterOrFail(isGoal("maintain"))));
+      yield* TestClock.adjust("2 seconds");
+      yield* sam.play.expect(sheets).toHaveCount(1);
+      yield* sam.press("common.cancel");
+      yield* sam.play.expect(sheets).toHaveCount(0);
+      expect(alertsOf(sam)).toStrictEqual([]);
     })
   );
 

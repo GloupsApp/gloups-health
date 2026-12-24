@@ -7,6 +7,7 @@ import {
 } from "@gloups/domain/rules/nutrition";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Num from "effect/Number";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
@@ -28,12 +29,7 @@ import { Segmented } from "#kit/Segmented";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-import {
-  ConnectBody,
-  KnownBody,
-  ReadBody,
-  saveProfile,
-} from "#profile/commands";
+import { ConnectBody, KnownBody, ReadBody } from "#profile/commands";
 import { MeasureRow } from "#profile/components/MeasureRow";
 import {
   budgetOf,
@@ -48,10 +44,11 @@ import {
   OLDEST_YEAR,
   ProfileDraft,
   RATES,
+  startingPace,
   youngestYear,
 } from "#profile/draft";
+import { HoldProfile, SaveProfile } from "#profile/save";
 import { StartFrom } from "#session/commands";
-import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ReadTime } from "#sync/clock";
 import { ReadHealth } from "#sync/HealthSync";
 
@@ -68,7 +65,10 @@ const Message = UiSchema.TaggedEnum({
   PressedConnect: {},
   PressedBack: {},
   PressedNext: {},
-  Saved: {},
+  /** The server has it, as this version. */
+  Taken: { version: Schema.Int },
+  /** This phone holds it too, or is no longer waited for. */
+  Held: {},
   NotSaved: {},
   /** They have had time to read their goal. */
   Ended: {},
@@ -108,6 +108,17 @@ const filled = (draft: ProfileDraft, known: KnownBody): ProfileDraft => ({
   heightCm: Math.round(known.heightCm ?? draft.heightCm),
   sex: known.sex ?? draft.sex,
   weightKg: known.weightKg ?? draft.weightKg,
+});
+
+/**
+ * What they say, as it is asked. The pace follows their body until they pick
+ * one, and starts again with each goal.
+ */
+const asking = (draft: ProfileDraft, now: number, picksPace: boolean) => ({
+  draft: picksPace
+    ? draft
+    : { ...draft, rateKgPerWeek: startingPace({ draft, now }) },
+  picksPace,
 });
 
 type Measure = "birthYear" | "heightCm" | "targetWeightKg" | "weightKg";
@@ -614,7 +625,7 @@ const GoalStep = (
 
 const TopRow = (
   h: Look<Message>,
-  { isOver, step }: { readonly step: number; readonly isOver: boolean }
+  { isLeaving, step }: { readonly step: number; readonly isLeaving: boolean }
 ) => {
   const { language, scheme } = h.reads.app;
   const { color, radius, space } = theme(scheme);
@@ -629,8 +640,12 @@ const TopRow = (
       paddingHorizontal: space.sm,
     })
     .children(
-      // Saved, the app is on its way: there is nothing to go back to.
-      Tap(h, { disabled: isOver, id: "back", onPress: Message.PressedBack() })
+      // Once saved, or about to be, there is nothing to go back to.
+      Tap(h, {
+        disabled: isLeaving,
+        id: "back",
+        onPress: Message.PressedBack(),
+      })
         .prop("accessibilityLabel", back)
         .style({
           alignItems: "center",
@@ -702,24 +717,46 @@ const BudgetPreview = (
     );
 };
 
+const Model = Schema.Struct({
+  step: Schema.Int,
+  /** Null until the phone has said what year it is. */
+  asked: Schema.NullOr(
+    Schema.Struct({
+      draft: ProfileDraft,
+      moment: PhoneTime,
+      /** Whether the pace is one they picked. */
+      picksPace: Schema.Boolean,
+    })
+  ),
+  /** Health's sheet only opens from its own card, never over a question. */
+  health: Schema.Literals(["hidden", "offered", "asking"]),
+  saving: Schema.Literals(["no", "now", "failed", "done"]),
+  /** What was sent by the last Finish. */
+  sent: Schema.NullOr(ProfileDraft),
+});
+
+/**
+ * Whether what the page shows is what was sent: it is left on nothing else, or
+ * they would find another goal than the one they saw last.
+ */
+const isStillSaid = ({ asked, sent }: typeof Model.Type): boolean =>
+  Equal.equals(asked?.draft, sent);
+
 /** Three questions, for the figure every screen is about. */
 export const OnboardingPage = Native.component({
   name: "OnboardingPage",
-  model: Schema.Struct({
-    step: Schema.Int,
-    /** Null until the phone has said what year it is. */
-    asked: Schema.NullOr(
-      Schema.Struct({ draft: ProfileDraft, moment: PhoneTime })
-    ),
-    /** Health's sheet only opens from its own card, never over a question. */
-    health: Schema.Literals(["hidden", "offered", "asking"]),
-    saving: Schema.Literals(["no", "now", "failed", "done"]),
-  }),
+  model: Model,
   message: Message,
-  reads: { app: Ambient, person: SignedIn },
+  reads: { app: Ambient },
 }).make({
   init: ($) =>
-    $.set({ asked: null, health: "hidden", saving: "no", step: 0 }).run(
+    $.set({
+      asked: null,
+      health: "hidden",
+      saving: "no",
+      sent: null,
+      step: 0,
+    }).run(
       ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
   update: {
@@ -728,10 +765,24 @@ export const OnboardingPage = Native.component({
         asked: (asked) =>
           asked === null
             ? null
-            : { ...asked, draft: changed({ change, draft: asked.draft }) },
+            : {
+                ...asked,
+                ...asking(
+                  changed({ change, draft: asked.draft }),
+                  asked.moment.now,
+                  Predicate.isTagged(change, "Rate") ||
+                    (asked.picksPace && !Predicate.isTagged(change, "Goal"))
+                ),
+              },
       }),
     Ended: ($) =>
-      $.run(StartFrom.make({ route: AppRoute.Tabs() }).pipe(Command.asNoop)),
+      isStillSaid($.model)
+        ? $.run(StartFrom.make({ route: AppRoute.Tabs() }).pipe(Command.asNoop))
+        : $.evolve({ saving: "no" }),
+    Held: ($) =>
+      isStillSaid($.model)
+        ? $.evolve({ saving: "done" }).run(LetRead.make())
+        : $.evolve({ saving: "no" }),
     NotSaved: ($) => $.evolve({ saving: "failed" }),
     PressedBack: ($) =>
       $.model.step === 0
@@ -751,15 +802,14 @@ export const OnboardingPage = Native.component({
 
       return asked === null || saving === "now"
         ? $.model
-        : $.evolve({ saving: "now" }).run(
-            saveProfile({
+        : $.evolve({ saving: "now", sent: () => asked.draft }).run(
+            SaveProfile.make({
               said: asked.draft,
-              person: $.reads.person,
               timeZone: asked.moment.zone,
             }).pipe(
               Command.match({
                 onFailure: () => Message.NotSaved(),
-                onSuccess: () => Message.Saved(),
+                onSuccess: (version) => Message.Taken({ version }),
               })
             )
           );
@@ -769,7 +819,14 @@ export const OnboardingPage = Native.component({
         asked: (asked) =>
           asked === null || body === null
             ? asked
-            : { ...asked, draft: filled(asked.draft, body) },
+            : {
+                ...asked,
+                ...asking(
+                  filled(asked.draft, body),
+                  asked.moment.now,
+                  asked.picksPace
+                ),
+              },
         health: offered ? "offered" : "hidden",
       });
 
@@ -778,10 +835,16 @@ export const OnboardingPage = Native.component({
         ? read.run(ReadHealth.make().pipe(Command.asNoop))
         : read;
     },
-    Saved: ($) => $.evolve({ saving: "done" }).run(LetRead.make()),
     Started: ($, { moment }) =>
-      $.evolve({ asked: () => ({ draft: start(moment.now), moment }) }).run(
-        ReadBody.make().pipe(Command.map(Message.ReadBody))
+      $.evolve({
+        asked: () => ({
+          ...asking(start(moment.now), moment.now, false),
+          moment,
+        }),
+      }).run(ReadBody.make().pipe(Command.map(Message.ReadBody))),
+    Taken: ($, { version }) =>
+      $.run(
+        HoldProfile.make({ version }).pipe(Command.map(() => Message.Held()))
       ),
   },
   view: (h, { asked, health, saving, step }) => {
@@ -807,7 +870,10 @@ export const OnboardingPage = Native.component({
         paddingTop: insets.top + space.xs,
       })
       .children(
-        TopRow(h, { isOver: saving === "done", step }),
+        TopRow(h, {
+          isLeaving: saving === "now" || saving === "done",
+          step,
+        }),
         h.scroll
           .key(String(step))
           .props({

@@ -3,9 +3,10 @@ import * as Effect from "effect/Effect";
 import { vi } from "vitest";
 
 import { makeRoom } from "../../src/kit/motion.ts";
+import { profiled } from "../sync/journal.ts";
 import { tabOn } from "./journal-page.ts";
 import { called } from "./locate.ts";
-import { elsewhere, launch, profiled, world } from "./signed-in.ts";
+import { elsewhere, launch, world } from "./signed-in.ts";
 
 vi.mock(import("../../src/kit/motion.ts"), { spy: true });
 

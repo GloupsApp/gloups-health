@@ -380,8 +380,8 @@ To stop here: destroy the copy. Production never noticed.
 ## 5. Get the phones ready
 
 - **Choose the day of step 8 first, and write it down everywhere.** The new
-  privacy policy is published that day, and the app tells whoever agreed to an
-  earlier one. The day is compiled into the app, so it comes before the build:
+  privacy policy is published that day, and from that day the app tells whoever
+  agreed to an earlier one. The day is compiled into the app, so it comes before the build:
 
   - on `main`, `POLICY` in
     `packages/gloups-mobile/src/session/services/policy-notice.ts`;

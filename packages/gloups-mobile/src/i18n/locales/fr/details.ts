@@ -21,6 +21,8 @@ export const details: Messages<typeof en> = {
     burnWatch:
       "Ta dépense : ton corps au repos ({{resting}} cal, d'après ton sexe, ton âge, ta taille et ton poids), plus ce que tu bouges d'habitude ({{usual}} cal, ta moyenne {{store}} des 14 derniers jours).",
     changeGoal: "Changer mon objectif",
+    expecting:
+      "Ton objectif du jour ne compte pas l'énergie en plus dont tu peux avoir besoin : suis ton médecin ou ta sage-femme.",
     floor: "Plancher de sécurité",
     floorExplained:
       "Plancher de sécurité : Gloups ne prescrit jamais moins de {{kcal}} cal par jour, quel que soit le rythme visé.",
@@ -334,8 +336,7 @@ export const details: Messages<typeof en> = {
       },
       pregnancy: {
         title: "Grossesse et allaitement",
-        words:
-          "On ne prévoit alors aucune perte de poids. Ton objectif du jour ne compte pas l'énergie en plus dont tu peux avoir besoin : suis ton médecin ou ta sage-femme.",
+        words: "On ne prévoit alors aucune perte de poids. {{goal}}",
       },
       processing: {
         title: "Transformation",

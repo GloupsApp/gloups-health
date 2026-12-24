@@ -12,7 +12,8 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { SourcesLink } from "#cards/SourcesLink";
 import { TabTitle } from "#cards/TabTitle";
-import { failureOf } from "#days/day";
+import { Late } from "#days/components/Late";
+import { failureOf, type Trouble } from "#days/day";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Group } from "#kit/Group";
@@ -224,11 +225,17 @@ export const ProgressTab = Native.component({
       const trouble = progress?.trouble ?? failureOf(h.queries.progress);
 
       if (told === null) {
-        return Unread(h, {
-          onRetry: Message.Pulled(),
-          retrying: refreshing,
-          trouble,
-        });
+        const unread = (why: Trouble | null) =>
+          Unread(h, {
+            onRetry: Message.Pulled(),
+            retrying: refreshing,
+            trouble: why,
+          });
+
+        // All of it was read, and does not say who they are.
+        return progress !== null && trouble === null
+          ? Late(h, { view: ({ late }) => unread(late ? "server" : null) })
+          : unread(trouble);
       }
 
       const { now, report, targets, weighIns } = told;

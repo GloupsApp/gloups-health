@@ -370,7 +370,8 @@ export const planning = {
       title: "Your day is empty",
     },
     offer: {
-      detail: "5:40 PM: groceries for dinner. 8:30 PM: if nothing is logged.",
+      detail:
+        "{{shopping}}: groceries for dinner. {{nothing}}: if nothing is logged.",
       title: "Two reminders, only when they help?",
     },
     shopping: {
