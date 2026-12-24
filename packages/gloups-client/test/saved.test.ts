@@ -7,6 +7,7 @@ import { BatchConfirmed } from '@gloups/domain/Kitchen/ConfirmBatch.command';
 import { Cooking } from '@gloups/domain/Kitchen/Cooking.aggregate';
 import type { CookingSession } from '@gloups/domain/Kitchen/CookingSession';
 import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
+import { settled } from '@gloups/domain/testing/turns';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
@@ -171,13 +172,16 @@ describe('a sheet being followed', () => {
         yield* resembles(outbox.current, { entries: [{ commandId: 'c-1' }] });
         const following = yield* SavedDay.changes(day).pipe(Stream.runDrain, Effect.forkChild);
         yield* eventually(seen, { meals: ['m-1'], waiting: false });
-        yield* TestClock.withLive(Effect.sleep('50 millis'));
+        yield* settled;
         for (const key of yield* phone.store.keys) {
           yield* killed.store.set(key, (yield* phone.store.get(key)) ?? '');
         }
 
         yield* TestClock.adjust('2 seconds');
-        yield* eventually(Effect.map(outbox.current, ({ entries }) => entries.length), 0);
+        yield* outbox.current.pipe(
+          Effect.map(({ entries }) => entries.length),
+          eventually(0),
+        );
         yield* answers(seen, { meals: ['m-1'], waiting: false });
         yield* Fiber.interrupt(following);
       }).pipe(Effect.provide(phone.app(sam)));
@@ -215,7 +219,7 @@ describe('a sheet being followed', () => {
           Effect.forkChild,
         );
         yield* eventually(cursors, [1, 1]);
-        yield* TestClock.withLive(Effect.sleep('50 millis'));
+        yield* settled;
         yield* TestClock.adjust('2 seconds');
         yield* eventually(waits, []);
       }).pipe(Effect.provide(phone.app(sam)));
