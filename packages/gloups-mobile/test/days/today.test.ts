@@ -141,7 +141,9 @@ layer(world, { buildPerTest: true })("today", (it) => {
 
   it.effect("opens a meal on its own day", () =>
     Effect.gen(function* () {
-      const { press } = yield* today(eachOf({ days: [1] }));
+      const { press } = yield* today(
+        eachOf({ days: [1] }).pipe(Effect.andThen(remembered(["2026-12-20"])))
+      );
       yield* press(/^Rice, 130 calories, lunch at/u);
       expect(visited).toMatchObject([
         {

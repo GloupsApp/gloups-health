@@ -2,6 +2,7 @@ import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Num from "effect/Number";
 import * as Predicate from "effect/Predicate";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -135,6 +136,8 @@ export const props = Effect.gen(function* () {
 /** The app, with the state every screen shares. */
 export const App = Component.provide(AppView, [
   AmbientLive,
+  // A session has its own, which a page drawn as the app starts cannot wait for.
+  AtomRegistry.layer,
   {
     provider: Ambient,
     props: ({ surroundings }) => ({ initial: surroundings }),

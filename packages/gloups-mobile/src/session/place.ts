@@ -5,7 +5,7 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Query from "effect/ui/Query";
 
-import { CONSENT_VERSION } from "#sync/consent";
+import { hasAgreed } from "#sync/consent";
 
 interface Sheets {
   readonly body: Query.Result<typeof SavedBody>;
@@ -44,12 +44,7 @@ export const placeOf = ({
     return "refused";
   }
 
-  const hasAgreed = me.pipe(
-    consentOf,
-    Option.exists(({ version }) => version === CONSENT_VERSION)
-  );
-
-  if (hasAgreed && hasProfile(body)) {
+  if (hasAgreed(me) && hasProfile(body)) {
     return "home";
   }
 
@@ -58,5 +53,5 @@ export const placeOf = ({
     return null;
   }
 
-  return hasAgreed ? "onboarding" : "consent";
+  return hasAgreed(me) ? "onboarding" : "consent";
 };

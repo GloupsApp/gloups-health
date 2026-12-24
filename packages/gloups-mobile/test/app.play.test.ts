@@ -7,11 +7,12 @@ import { app as colors } from "@gloups/ui/tokens";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, vi } from "vitest";
 
 import { CHOICE_KEY } from "../src/i18n/choice.ts";
-import { app, phone, sam, sheets, topSheet } from "./app-on-phone.ts";
+import { app, phone, sam, samsHome, sheets, topSheet } from "./app-on-phone.ts";
 import { labelled, withProp } from "./kit/bench.ts";
 import { said, using } from "./session/person.ts";
 import { date, logged } from "./sync/journal.ts";
@@ -153,6 +154,23 @@ for (const os of ["ios", "android"] as const) {
     }
   );
 }
+
+/** The page is drawn before the journal is open, as on a phone. */
+const slowToOpen = () => ({
+  ...samsHome(),
+  opens: Effect.sleep("20 millis").pipe(TestClock.withLive),
+});
+
+layer(phone({ home: slowToOpen, link: "gloups://log?q=soup", os: "ios" }), {
+  buildPerTest: true,
+})("a link to a meal to describe, that started the app", (it) => {
+  it.effect("opens it with its words, which nobody sent", () =>
+    Effect.gen(function* () {
+      const { finds } = yield* using;
+      yield* finds(Locator.inside(topSheet, withProp("value")("soup")));
+    })
+  );
+});
 
 layer(phone({ os: "android" }), { buildPerTest: true })(
   "Android's Back",

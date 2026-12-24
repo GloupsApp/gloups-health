@@ -244,10 +244,13 @@ export const makePhone = Effect.gen(function* () {
   /** One launch of the app, signed in. */
   const app = (
     health: Layer.Layer<HealthStore.HealthStore> = HealthStore.layerTest(),
-    person: PersonId = sam
+    person: PersonId = sam,
+    /** By default everything may leave, whatever they agreed to. */
+    gate: Layer.Layer<never> = Layer.empty
   ) =>
     keptFor(person).pipe(
       Layer.provideMerge(overNetwork(network)),
+      Layer.provideMerge(gate),
       Layer.provideMerge(health),
       Layer.provideMerge(launched)
     );

@@ -105,6 +105,8 @@ export interface Home {
   readonly told: string[];
   /** What the app wrote on this phone before it starts. */
   readonly stored: Record<string, string>;
+  /** What the journal waits for as it opens. */
+  readonly opens: Effect.Effect<void>;
 }
 
 /** The phone of someone who has just installed the app. */
@@ -116,6 +118,7 @@ export const newHome = (): Home => ({
   late: new Set(),
   lock: { isClosed: false },
   network: makeNetwork(),
+  opens: Effect.void,
   refused: new Set(),
   scheduled: new Map(),
   signIn: answering(),
@@ -138,6 +141,7 @@ const connection = ({
   erasing,
   late,
   network,
+  opens,
   refused,
   takenBack,
   unasked,
@@ -151,50 +155,54 @@ const connection = ({
       return Connection.of({
         open: ({ person }) =>
           Layer.merge(
-            GloupsApi.Client.useSync((api) => ({
-              ...api,
-              EraseAccount: Effect.fnUntraced(function* (
-                ...asked: Parameters<typeof api.EraseAccount>
-              ) {
-                if (erasing.ends === "unasked") {
-                  return yield* away;
-                }
+            Effect.andThen(opens, GloupsApi.Client).pipe(
+              Effect.map((api) => ({
+                ...api,
+                EraseAccount: Effect.fnUntraced(function* (
+                  ...asked: Parameters<typeof api.EraseAccount>
+                ) {
+                  if (erasing.ends === "unasked") {
+                    return yield* away;
+                  }
 
-                const receipt = yield* api.EraseAccount(...asked);
+                  const receipt = yield* api.EraseAccount(...asked);
 
-                return erasing.ends === "unheard" ? yield* away : receipt;
-              }),
-              BodySheet: {
-                ...api.BodySheet,
-                watch: (...asked: Parameters<typeof api.BodySheet.watch>) =>
-                  Stream.filter(
-                    api.BodySheet.watch(...asked),
-                    () => !late.has("BodySheet")
-                  ),
-              },
-              DaySheet: {
-                ...api.DaySheet,
-                snapshot: (
-                  ...asked: Parameters<typeof api.DaySheet.snapshot>
+                  return erasing.ends === "unheard" ? yield* away : receipt;
+                }),
+                BodySheet: {
+                  ...api.BodySheet,
+                  watch: (...asked: Parameters<typeof api.BodySheet.watch>) =>
+                    Stream.filter(
+                      api.BodySheet.watch(...asked),
+                      () => !late.has("BodySheet")
+                    ),
+                },
+                DaySheet: {
+                  ...api.DaySheet,
+                  snapshot: (
+                    ...asked: Parameters<typeof api.DaySheet.snapshot>
+                  ) =>
+                    unasked.has("DaySheet")
+                      ? away
+                      : api.DaySheet.snapshot(...asked),
+                },
+                Me: {
+                  ...api.Me,
+                  watch: (...asked: Parameters<typeof api.Me.watch>) =>
+                    Stream.filter(
+                      api.Me.watch(...asked),
+                      () => !late.has("Me")
+                    ),
+                },
+                SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
+                  unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
+                ChangeKitchen: (
+                  ...asked: Parameters<typeof api.ChangeKitchen>
                 ) =>
-                  unasked.has("DaySheet")
+                  unasked.has("ChangeKitchen")
                     ? away
-                    : api.DaySheet.snapshot(...asked),
-              },
-              Me: {
-                ...api.Me,
-                watch: (...asked: Parameters<typeof api.Me.watch>) =>
-                  Stream.filter(api.Me.watch(...asked), () => !late.has("Me")),
-              },
-              SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
-                unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
-              ChangeKitchen: (
-                ...asked: Parameters<typeof api.ChangeKitchen>
-              ) =>
-                unasked.has("ChangeKitchen")
-                  ? away
-                  : api.ChangeKitchen(...asked),
-            })).pipe(
+                    : api.ChangeKitchen(...asked),
+              })),
               Layer.effect(GloupsApi.Client),
               (server) => Layer.provide(overNetwork(network), server),
               Layer.provide(GloupsApi.layerClientInProcess),

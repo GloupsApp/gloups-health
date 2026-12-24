@@ -27,6 +27,7 @@ import { phone as cardsPhone } from "../cards/phone.ts";
 import { biscuits, holding } from "../catalogue/held.ts";
 import { benchIn, type Said } from "../kit/bench.ts";
 import {
+  agree,
   eventually,
   journal,
   logged,
@@ -150,6 +151,8 @@ export const launchOn = Effect.fnUntraced(function* (
  */
 export const launch = Effect.gen(function* () {
   yield* setClock;
+  // Whoever has not agreed sends nothing.
+  yield* agree;
   visited.length = 0;
 
   return yield* Effect.flatMap(makePhone, launchOn);
