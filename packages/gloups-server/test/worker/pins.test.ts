@@ -181,6 +181,12 @@ describe('production', () => {
 });
 
 describe('a preview', () => {
+  run('goes without the secrets a pull request is not given', () =>
+    declared('pr-7', { ANTHROPIC_API_KEY: '', GLOUPS_IMPORT_SECRET: '', GLOUPS_OWNER_SECRET: '' }).pipe(
+      Effect.map(({ resources }) => expect(resources).toHaveProperty('Gloups')),
+    ),
+  );
+
   run('takes no address of production, and leaves nothing behind', () =>
     Effect.gen(function* () {
       const found = yield* declared('pr-7', { GLOUPS_CUTOVER: 'importing', GLOUPS_IMPORT_SECRET: 'synthetic' });

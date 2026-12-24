@@ -106,7 +106,7 @@ const Message = UiSchema.TaggedEnum({
   KeyboardMoved: { height: Schema.NullOr(Schema.Finite) },
   /** What is said takes more room, or less. */
   Grew: { height: Schema.Finite },
-  /** The keyboard takes room from the conversation, or gives it back. */
+  /** The conversation is drawn, or the keyboard takes room from it or gives it back. */
   Resized: { height: Schema.Finite },
   Followed: {},
   Dragged: { toEnd: Schema.Boolean },
@@ -120,6 +120,8 @@ const Model = Schema.Struct({
   following: Schema.Boolean,
   /** A move to the end is about to be made. */
   moving: Schema.Boolean,
+  /** The keyboard moved, and the conversation has not its new height yet. */
+  resizing: Schema.Boolean,
   /** How high all that is said is, in points. */
   contentHeight: Schema.Finite,
 });
@@ -143,6 +145,13 @@ const MoveToEnd = Command.make("CoachPage.moveToEnd", {}, () =>
   inConversation((host, node) => {
     host.scrollToEnd(node, true);
   }).pipe(Effect.delay("250 millis"), Effect.as(Message.Followed()))
+);
+
+/** Shows the end at once, as the page opens. */
+const JumpToEnd = Command.make("CoachPage.jumpToEnd", {}, () =>
+  inConversation((host, node) => {
+    host.scrollToEnd(node, false);
+  }).pipe(Effect.as(Component.noop))
 );
 
 /**
@@ -298,6 +307,7 @@ const CoachPageNoDeps = Native.component({
       contentHeight: 0,
       keyboard: null,
       moving: false,
+      resizing: false,
     });
 
     return ask === "" ? page : page.run(Focus.make({}));
@@ -396,7 +406,11 @@ const CoachPageNoDeps = Native.component({
       return unread ? told.run(plateFailed(language, "error")) : told;
     },
     KeyboardMoved: ($, { height }) => {
-      const moved = $.evolve({ keyboard: () => height });
+      // The page is also told of a keyboard that is not there, as it opens.
+      const moved = $.evolve({
+        keyboard: () => height,
+        resizing: (resizing) => resizing || height !== $.model.keyboard,
+      });
 
       return $.reads.app.reduceMotion
         ? moved
@@ -564,15 +578,23 @@ const CoachPageNoDeps = Native.component({
           turns: turnsOf($.queries.thread),
         })
       ),
-    Resized: ($, { height }) =>
-      $.model.following
-        ? $.run(
-            MoveWithKeyboard.make({
+    Resized: ($, { height }) => {
+      const { contentHeight, following, resizing } = $.model;
+      const resized = $.evolve({ resizing: false });
+
+      if (!following) {
+        return resized;
+      }
+
+      return resized.run(
+        resizing
+          ? MoveWithKeyboard.make({
               animated: !$.reads.app.reduceMotion,
-              end: Math.max(0, $.model.contentHeight - height),
+              end: Math.max(0, contentHeight - height),
             })
-          )
-        : $.model,
+          : JumpToEnd.make({})
+      );
+    },
     Sent: ($, { errand }) => {
       const { commands, errands } = errandsOn({
         books: $.queries.books,
