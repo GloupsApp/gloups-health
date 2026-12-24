@@ -52,7 +52,6 @@ import {
   Unreached,
 } from "#plans/components/parts";
 import {
-  alertsOf,
   AskToRing,
   AskToRingLive,
   AskToRingOnTime,
@@ -62,6 +61,7 @@ import {
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
 import { isUnreached, shoppingOf } from "#plans/sheets";
+import { alertsOf, timersOf } from "#plans/timer-alerts";
 import { SignedIn } from "#session/components/SignedIn";
 import { aboutLine, nameAndQuantity, openFirst, usesOf } from "#shopping/lines";
 import { PhoneTime, ticking } from "#sync/clock";
@@ -776,23 +776,9 @@ const BatchSessionPageNoDeps = Native.component({
       )
     );
 
-    const timers = Arr.flatMap(progress.timers, ({ endsAt, step: place }) => {
-      const step = session.steps[place];
-
-      if (step === undefined || Arr.contains(progress.checked, place)) {
-        return [];
-      }
-
-      const { minutes, recipe, text } = step;
-      const dish = recipe === null ? undefined : session.recipes[recipe];
-
-      return [
-        { endsAt, minutes, name: dish?.title ?? text, step: place, text },
-      ];
-    });
-
+    const timers = timersOf({ progress, session });
     const alerts = TimerAlerts(h, {
-      props: { alerts: alertsOf(timers, language), answers },
+      props: { alerts: alertsOf({ language, timers }), answers },
     });
 
     if (!progress.shopped && items.length > 0) {

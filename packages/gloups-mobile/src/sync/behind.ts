@@ -5,6 +5,7 @@ import {
   SavedCooking,
   SavedDay,
   SavedMe,
+  stateOf,
 } from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
 import { SetTimeZone } from "@gloups/domain/Body/SetTimeZone.command";
@@ -242,19 +243,20 @@ const telling = Effect.fnUntraced(function* <R>({
 });
 
 /**
- * Lets no timer ring for a session that is gone, whichever screen or phone
- * called it off or began another, and even while this app was closed.
+ * Has the phone ring for the timers of the session that cooks, whatever became
+ * of its alarms, and for none that is gone, whichever screen or phone called it
+ * off or began another, and even while this app was closed.
  */
-const hushing = (person: PersonId) =>
+const ringing = (person: PersonId) =>
   SavedCooking.changes({ person }).pipe(
-    // What was saved may be older than the timers.
-    Stream.filter(AsyncResult.isSuccess),
-    Stream.filter(({ waiting }) => !waiting),
-    Stream.map(
-      ({ value: { state } }) => Option.getOrNull(state)?.current?.id ?? null
-    ),
+    Stream.map((cooking) => ({
+      isFresh: AsyncResult.isSuccess(cooking) && !cooking.waiting,
+      session: stateOf(cooking).pipe(Option.getOrNull)?.current ?? null,
+    })),
     Stream.changes,
-    Stream.runForEach((batchId) => keepAlertsOf({ batchId, person }))
+    Stream.runForEach(({ isFresh, session }) =>
+      keepAlertsOf({ isFresh, person, session })
+    )
   );
 
 /**
@@ -271,7 +273,7 @@ export const behindTheScreens = <R>(options: Options<R>) => {
     mirroring(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     travelling(person).pipe(Effect.forkScoped, Layer.effectDiscard),
     telling(options).pipe(Effect.forkScoped, Layer.effectDiscard),
-    hushing(person).pipe(Effect.forkScoped, Layer.effectDiscard)
+    ringing(person).pipe(Effect.forkScoped, Layer.effectDiscard)
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(

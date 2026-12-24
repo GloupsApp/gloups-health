@@ -1,7 +1,6 @@
 import * as Dialog from "@effect/ui-native/kit/Alert";
 import * as Native from "@effect/ui-native/Native";
 import { Language } from "@gloups/domain/rules/language";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -11,10 +10,9 @@ import * as Component from "effect/ui/Component";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { t } from "#i18n/index";
-import { Notifications, timerId } from "#native/services/Notifications";
+import { Notifications } from "#native/services/Notifications";
 
 import { Alert, setAlerts } from "../timer-alerts.ts";
-import type { Timer } from "./TimerCapsule.ts";
 
 const Message = UiSchema.TaggedEnum({ Changed: {} });
 
@@ -105,18 +103,6 @@ export const AskToRingOnTimeLive = AskToRingOnTime.toLayer(
     );
   })
 );
-
-/** What the phone says as each timer ends. */
-export const alertsOf = (
-  timers: readonly (typeof Timer.Type)[],
-  language: Language
-): readonly (typeof Alert.Type)[] =>
-  Arr.map(timers, ({ endsAt, name, step, text }) => ({
-    at: endsAt,
-    body: text,
-    id: timerId(step),
-    title: t(language, "planning.session.alert", { what: name }),
-  }));
 
 /**
  * Has the phone ring for the timers that run, for whoever put it down or left

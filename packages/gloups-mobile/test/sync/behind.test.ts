@@ -22,12 +22,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Order from "effect/Order";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
-import { timerId } from "../../src/native/services/Notifications.ts";
+import { isTimer, timerId } from "../../src/native/services/Notifications.ts";
+import { Progress } from "../../src/plans/kept.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
 import { clearPhone } from "../../src/sync/leaving.ts";
 import { dishes, request } from "../plans/kitchen.ts";
@@ -323,7 +325,10 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
     );
 
     /** Sam cooks `batch-1`, with an alert left by the timers of `timed`. */
-    const cooking = Effect.fnUntraced(function* (timed: string) {
+    const cooking = Effect.fnUntraced(function* (
+      timed: string,
+      kept: Partial<Pick<Progress, "checked" | "timers">> = {}
+    ) {
       const phone = yield* signedIn;
       yield* kitchen(({ send }) =>
         send(
@@ -341,10 +346,10 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           ConfirmBatch.make({ batchId: "batch-1", language: "en", person: sam })
         )
       );
-      yield* phone.store.set(
-        `gloups.p.${sam}.cookingProgress`,
-        `{"batchId":"${timed}","checked":[],"shopped":true,"timers":[]}`
-      );
+      const progress = yield* Schema.encodeEffect(
+        Schema.fromJsonString(Progress)
+      )({ batchId: timed, checked: [], shopped: true, timers: [], ...kept });
+      yield* phone.store.set(`gloups.p.${sam}.cookingProgress`, progress);
       const id = timerId(0);
       phone.scheduled.set(id, {
         at: now + DAY_MS,
@@ -387,6 +392,55 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         const { launch, rings } = yield* cooking("batch-0");
 
         yield* eventually(rings, false).pipe(Effect.provide(launch()));
+      })
+    );
+
+    /** Turning exact alarms off drops them all, and closes the app. */
+    it.effect("a timer whose alarm Android dropped rings again", () =>
+      Effect.gen(function* () {
+        const endsAt = now + 40 * 60_000;
+        const { launch, network, rings, scheduled } = yield* cooking(
+          "batch-1",
+          { timers: [{ endsAt, step: 0 }] }
+        );
+        const id = timerId(0);
+
+        for (const up of [true, false]) {
+          // A kitchen may have no network: what was saved is enough.
+          network.up = up;
+          scheduled.delete(id);
+          yield* eventually(rings, true).pipe(Effect.provide(launch()));
+          expect(scheduled.get(id)).toStrictEqual({
+            at: endsAt,
+            body: "Roast the chicken",
+            href: "/batch/session",
+            id,
+            title: "Time's up: Roast chicken",
+          });
+        }
+      })
+    );
+
+    it.effect("a launch leaves the alert that is late, and adds no other", () =>
+      Effect.gen(function* () {
+        const { launch, scheduled } = yield* cooking("batch-1", {
+          checked: [1],
+          timers: [
+            { endsAt: now - 60_000, step: 0 },
+            { endsAt: now + 60_000, step: 1 },
+          ],
+        });
+        yield* Effect.gen(function* () {
+          yield* SavedCooking.changes({ person: sam }).pipe(
+            Stream.filter(AsyncResult.isSuccess),
+            Stream.filter(({ waiting }) => !waiting),
+            Stream.runHead
+          );
+          yield* aMoment;
+          expect(Arr.filter([...scheduled.keys()], isTimer)).toStrictEqual([
+            timerId(0),
+          ]);
+        }).pipe(Effect.provide(launch()));
       })
     );
 
