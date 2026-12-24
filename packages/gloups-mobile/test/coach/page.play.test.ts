@@ -597,6 +597,31 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect("takes no question of the card while it answers another", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const page = yield* open();
+        const card = "Weekly challenge: No challenge this week yet";
+        yield* page.shows(labelled(card));
+        yield* page.ask("What is left today?");
+        yield* coach.plays(wrote("You have"));
+        yield* page.shows(Locator.text("You have"));
+
+        yield* page.press(card);
+        const question = labelled("Am I on track?");
+        yield* page.play.expect(question).toExist();
+        expect(page.props(question)).toMatchObject({
+          accessibilityState: { disabled: true },
+        });
+        yield* coach.plays(answered({ text: "You have plenty." }));
+        yield* page.shows(labelled("Your coach: You have plenty."));
+        yield* page.press("Am I on track?");
+        yield* page.shows(labelled("You: Am I on track for my goal?"));
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
   it.effect("pins the challenge of the week, and asks about it", () =>
     Effect.gen(function* () {
       const phone = yield* elevenOClock;

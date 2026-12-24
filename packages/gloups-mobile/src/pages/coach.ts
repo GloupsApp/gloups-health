@@ -702,6 +702,7 @@ const CoachPageNoDeps = Native.component({
                 fallback: () => h.view,
                 onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
                 props: {
+                  blocked: isBusy(model),
                   lever: leverOf(thread),
                   now: current.now,
                   person,
