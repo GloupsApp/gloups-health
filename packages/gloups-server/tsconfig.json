@@ -37,7 +37,6 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
-    "eval/**/*.ts",
     "drizzle.config.ts"
   ]
 }
