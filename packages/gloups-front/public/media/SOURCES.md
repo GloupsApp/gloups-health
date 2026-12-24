@@ -10,7 +10,6 @@ Paths in the table are relative to that repository.
 | [app-icon.svg](app-icon.svg)       | `design/brand/icons/sunrise.svg`                                             |                     |
 | [social-card.png](social-card.png) | `design/brand/icons/sunrise.png`                                             |                     |
 | [app-home.png](app-home.png)       | `docs/verification/assets/2026-10-26-ios-feedback/iphone-home-top-light.png` | 26 October 2026     |
-| [app-water.png](app-water.png)     | `docs/verification/assets/ios-sunrise-pages/regular-water.png`               | 24 October 2026     |
 | [app-coach.png](app-coach.png)     | `docs/verification/assets/ios-sunrise-pages/regular-chat.png`                | 24 October 2026     |
 
 The brand files last changed at `510316fe1e1b59466c4b814b5433ea63d5c114b7`.
@@ -18,8 +17,8 @@ They use the R08 Gloup mark and Sunrise icon. The source guide is
 `design/brand/README.md`.
 
 The Home capture last changed at `32f8390876572291f374c4771a2a697f9b52b777`.
-Water and coach last changed at `656e1c3db48abd224e24fa7b5ec17b5cbc241e05`.
-All three are 402 × 874 iPhone development captures with synthetic data.
+The coach capture last changed at `656e1c3db48abd224e24fa7b5ec17b5cbc241e05`.
+Both are 402 × 874 iPhone development captures with synthetic data.
 The source verification records are
 `docs/verification/2026-10-26-ios-feedback.md` and
 `docs/verification/2026-10-24-sunrise-page-backgrounds.md`.
@@ -33,7 +32,6 @@ poster, the Gloup mark, and the tagline set in Source Serif 4.
 
 | Asset                      | Photographer    | Source                                              |
 | -------------------------- | --------------- | --------------------------------------------------- |
-| [water.jpg](water.jpg)     | Lee Jeffs       | [Unsplash](https://unsplash.com/photos/60wCqYf7Fg8) |
 | [meadow.jpg](meadow.jpg)   | MAK             | [Unsplash](https://unsplash.com/photos/1dcIERAjqkU) |
 | [sunrise.jpg](sunrise.jpg) | Clint Patterson | [Unsplash](https://unsplash.com/photos/tPRFj3A1rxo) |
 | [salad.jpg](salad.jpg)     | Anna Pelzer     | [Unsplash](https://unsplash.com/photos/IGfIGP5ONV0) |

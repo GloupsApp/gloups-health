@@ -37,11 +37,7 @@ export const privacy = {
             "Text or photo of a meal, foods recognised, quantities, nutritional values, barcodes scanned",
             "When you log a meal",
           ],
-          [
-            "Water and weight",
-            "Amounts, weigh-ins, dates",
-            "When you log them",
-          ],
+          ["Weight", "Weigh-ins and their dates", "When you log them"],
           [
             "Apple Health data",
             "Read: active calories, steps, weight, height, sex, date of birth. Written: meal calories, protein, carbohydrates, fat, and weigh-ins",
@@ -94,7 +90,7 @@ export const privacy = {
           ],
           [
             "Providing your diary, targets, and progress",
-            "Profile, food preferences, meals, water, weight",
+            "Profile, food preferences, meals, weight",
             "Contract, Art. 6(1)(b)",
           ],
           [
@@ -157,7 +153,7 @@ export const privacy = {
           [
             "Neon",
             "Hosts the PostgreSQL database behind Gloups",
-            "Your account, profile, food preferences, meals, water, weight, plans, connected assistant records, and coach conversations",
+            "Your account, profile, food preferences, meals, weight, plans, connected assistant records, and coach conversations",
             "European Union (Frankfurt, Germany)",
           ],
           [
@@ -384,5 +380,5 @@ export const privacy = {
     "If you connect an AI assistant, it reaches only what you allow, never your email, and you can disconnect it at any time.",
     "You can erase everything yourself from Settings, at any time.",
   ],
-  updated: "10 December 2026",
+  updated: "24 December 2026",
 } as const;
