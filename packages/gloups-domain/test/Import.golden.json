@@ -515,7 +515,7 @@
         "quotaDate": null,
         "quotaUsed": 0,
         "createdAt": "2026-12-01T08:00:00.000Z",
-        "updatedAt": "2026-12-24T01:43:02.015Z",
+        "updatedAt": "2026-12-24T02:37:53.489Z",
         "coachUsed": 0,
         "coachWeek": null,
         "budgetAdjustKcal": 0,
@@ -719,6 +719,29 @@
         "requestId": "send-1"
       },
       {
+        "id": "beer",
+        "userId": "ada",
+        "eatenAt": "2026-12-09T18:00:00.000Z",
+        "mealType": "snack",
+        "source": "barcode",
+        "status": "analyzed",
+        "title": "beer",
+        "totalKcal": 142,
+        "kcalLow": 142,
+        "kcalHigh": 142,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "createdAt": "2026-12-09T18:00:00.000Z",
+        "fiberG": 2.4,
+        "alcoholG": 0,
+        "model": null,
+        "scale": null,
+        "scaleFactor": 1,
+        "eatenShare": 1,
+        "requestId": null
+      },
+      {
         "id": "evening",
         "userId": "ada",
         "eatenAt": "2026-12-09T19:10:00.000Z",
@@ -911,6 +934,25 @@
         "alcoholG": 0,
         "grams": 150,
         "hidden": true,
+        "photoId": null
+      },
+      {
+        "id": "beer-1",
+        "mealId": "beer",
+        "name": "beer-1",
+        "quantity": 330,
+        "unit": "g",
+        "kcal": 142,
+        "proteinG": 10.2,
+        "carbG": 20.1,
+        "fatG": 5.3,
+        "confidence": 0.9,
+        "position": 0,
+        "fiberG": 2.4,
+        "alternatives": null,
+        "alcoholG": 12.5,
+        "grams": 330,
+        "hidden": false,
         "photoId": null
       },
       {
@@ -1308,6 +1350,26 @@
         "steps": []
       },
       {
+        "id": "pl-0",
+        "userId": "ada",
+        "date": "2026-12-08T00:00:00.000Z",
+        "mealType": "lunch",
+        "title": "Soupe",
+        "totalKcal": 320,
+        "proteinG": 20,
+        "carbG": 40,
+        "fatG": 10,
+        "fiberG": 5,
+        "minutes": null,
+        "ingredients": [],
+        "doneMealId": "removed",
+        "createdAt": "2026-12-08T18:00:00.000Z",
+        "batchId": null,
+        "note": null,
+        "description": null,
+        "steps": []
+      },
+      {
         "id": "pl-3",
         "userId": "ada",
         "date": "2026-12-11T00:00:00.000Z",
@@ -1535,7 +1597,7 @@
   "people": {
     "ada": {
       "export": {
-        "exportedAt": "2026-12-24T01:43:02.155Z",
+        "exportedAt": "2026-12-24T02:37:53.670Z",
         "account": {
           "createdAt": "2026-10-02T06:12:13.456Z",
           "email": "ada@example.test",
@@ -1663,6 +1725,34 @@
                 "fatG": 5.3,
                 "fiberG": 2.4,
                 "alcoholG": 0
+              }
+            ]
+          },
+          {
+            "eatenAt": "2026-12-09T18:00:00.000Z",
+            "mealType": "SNACK",
+            "source": "BARCODE",
+            "status": "ANALYZED",
+            "title": "beer",
+            "totalKcal": 142,
+            "proteinG": 10.2,
+            "carbG": 20.1,
+            "fatG": 5.3,
+            "fiberG": 2.4,
+            "alcoholG": 0,
+            "eatenShare": 1,
+            "items": [
+              {
+                "name": "beer-1",
+                "quantity": 330,
+                "unit": "g",
+                "grams": 330,
+                "kcal": 142,
+                "proteinG": 10.2,
+                "carbG": 20.1,
+                "fatG": 5.3,
+                "fiberG": 2.4,
+                "alcoholG": 12.5
               }
             ]
           },
@@ -1818,6 +1908,20 @@
           }
         ],
         "plannedMeals": [
+          {
+            "date": "2026-12-08",
+            "mealType": "LUNCH",
+            "title": "Soupe",
+            "totalKcal": 320,
+            "proteinG": 20,
+            "carbG": 40,
+            "fatG": 10,
+            "fiberG": 5,
+            "minutes": null,
+            "ingredients": [],
+            "description": null,
+            "steps": []
+          },
           {
             "date": "2026-12-10",
             "mealType": "LUNCH",
@@ -2287,27 +2391,68 @@
           "asksHunger": false,
           "steps": 12000,
           "objectiveSource": "measured",
-          "consumedKcal": 890,
-          "remainingKcal": 558,
+          "consumedKcal": 1032,
+          "remainingKcal": 416,
           "protein": {
-            "consumedG": 20.4,
+            "consumedG": 30.6,
             "targetG": 96
           },
           "carb": {
-            "consumedG": 40.2,
+            "consumedG": 60.3,
             "targetG": 158
           },
           "fat": {
-            "consumedG": 10.6,
+            "consumedG": 15.9,
             "targetG": 48
           },
           "fiber": {
-            "consumedG": 4.8,
+            "consumedG": 7.2,
             "targetG": 30
           },
           "alcoholG": 0,
           "pendingCount": 0,
           "meals": [
+            {
+              "id": "beer",
+              "eatenAt": "2026-12-09T18:00:00.000Z",
+              "mealType": "snack",
+              "source": "barcode",
+              "status": "analyzed",
+              "title": "beer",
+              "hasPhoto": false,
+              "photos": [],
+              "totalKcal": 142,
+              "kcalLow": 142,
+              "kcalHigh": 142,
+              "proteinG": 10.2,
+              "carbG": 20.1,
+              "fatG": 5.3,
+              "fiberG": 2.4,
+              "alcoholG": 0,
+              "model": null,
+              "scale": null,
+              "scaleFactor": 1,
+              "eatenShare": 1,
+              "items": [
+                {
+                  "id": "beer-1",
+                  "name": "beer-1",
+                  "quantity": 330,
+                  "unit": "g",
+                  "grams": 330,
+                  "hidden": false,
+                  "kcal": 142,
+                  "proteinG": 10.2,
+                  "carbG": 20.1,
+                  "fatG": 5.3,
+                  "fiberG": 2.4,
+                  "alcoholG": 12.5,
+                  "alternatives": [],
+                  "confidence": 0.9,
+                  "photoId": null
+                }
+              ]
+            },
             {
               "id": "evening",
               "eatenAt": "2026-12-09T19:10:00.000Z",
@@ -3170,7 +3315,7 @@
     },
     "bob": {
       "export": {
-        "exportedAt": "2026-12-24T01:43:02.174Z",
+        "exportedAt": "2026-12-24T02:37:53.693Z",
         "account": {
           "createdAt": "2026-12-01T08:00:00.000Z",
           "email": null,

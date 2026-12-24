@@ -5,10 +5,12 @@ import * as Struct from 'effect/Struct';
 import {
   type Alternative,
   type Line,
+  MAX_FIGURE,
   type Meal,
   rescaled,
   resized,
   served,
+  sizeFactor,
   swapped,
 } from '../rules/meal.ts';
 import type { DayLine, Unscaled } from './Meal.ts';
@@ -49,7 +51,7 @@ function unscaled({ alternatives, portion }: Unscaled, { eatenShare, scaleFactor
     portion: {
       ...rescaled(portion, factor),
       quantity: portion.quantity / eatenShare,
-      grams: portion.grams === null ? null : portion.grams / eatenShare,
+      grams: portion.grams === null ? null : Math.min(portion.grams / eatenShare, MAX_FIGURE),
     },
     alternatives: alternativesTimes(alternatives, factor),
   };
@@ -85,8 +87,7 @@ export const resizedLine: {
     input: { readonly quantity: number; readonly unit: string | undefined; readonly scaling: Scaling },
   ): DayLine;
 } = dual(2, (line: DayLine, { quantity, scaling, unit }): DayLine => {
-  const sameUnit = unit === undefined || unit === line.portion.unit;
-  const factor = sameUnit && line.portion.quantity > 0 ? quantity / line.portion.quantity : 1;
+  const factor = sizeFactor({ portion: line.portion, quantity, unit });
   return lineOn(
     {
       ...line,

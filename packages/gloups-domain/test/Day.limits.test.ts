@@ -49,8 +49,13 @@ const names = { takes: ['x', chars(200)], refuses: ['', chars(201)] };
 
 const riceWith = (change: Fields) => ({ ...rice, ...change });
 const riceOf = (change: Fields) => riceWith({ portion: { ...rice.portion, ...change } });
+/** A food as big as one can be. */
+const most = { kcal: 100_000, proteinG: 100_000, carbG: 100_000, fatG: 100_000, fiberG: 100_000, alcoholG: 100_000 };
+const biggest = riceOf({ ...most, quantity: 100_000, grams: 100_000 });
+const tooMuch = Arr.map([...Rec.keys(most), 'quantity', 'grams'], (figure) => [riceOf({ [figure]: 100_001 })]);
 const servings = {
   takes: [
+    Arr.replicate(biggest, 100),
     [rice],
     Arr.replicate(rice, 100),
     [riceOf({ quantity: 0, grams: null, kcal: 0, proteinG: 0 })],
@@ -69,6 +74,8 @@ const servings = {
     [riceOf({ kcal: -1 })],
     [riceOf({ kcal: 1.5 })],
     [riceOf({ alcoholG: -0.1 })],
+    [riceOf({ fatG: 1e308 })],
+    ...tooMuch,
   ],
 };
 const pear = other({ name: 'Pear', kcal: 60 });
@@ -105,6 +112,7 @@ limits(
         [riceWith({ confidence: 1.1 })],
         [riceWith({ alternatives: Arr.replicate(pear, 11) })],
         [riceWith({ alternatives: [{ ...pear, kcal: -1 }] })],
+        [riceWith({ alternatives: [{ ...pear, kcal: 100_001 }] })],
       ],
     },
   },
@@ -197,6 +205,7 @@ limits(
       takes: [
         planWith({ title: chars(200), totalKcal: 0, proteinG: 0 }),
         planWith({ minutes: 1 }),
+        planWith({ totalKcal: 100_000, carbG: 100_000 }),
         planWith({ ingredients: Arr.replicate({ name: chars(200), quantity: chars(200), alternative: chars(200) }, 100) }),
         planWith({ description: long, note: long, batchId: chars(64) }),
         planWith({ steps: Arr.replicate(long, 100) }),
@@ -206,6 +215,8 @@ limits(
         planWith({ title: chars(201) }),
         planWith({ totalKcal: -1 }),
         planWith({ fiberG: -0.1 }),
+        planWith({ totalKcal: 100_001 }),
+        planWith({ carbG: 1e308 }),
         planWith({ minutes: 0 }),
         planWith({ minutes: -5 }),
         planWith({ minutes: 1.5 }),

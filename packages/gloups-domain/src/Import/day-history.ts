@@ -140,7 +140,8 @@ function goneTold(person: Person): OnDay[] {
 }
 
 /** Plans, hunger and fasts: they were kept by the day already. */
-function notesTold({ fastedMoment, hungerDay, plannedMeal, user }: Person): OnDay[] {
+function notesTold({ fastedMoment, hungerDay, meal, plannedMeal, user }: Person): OnDay[] {
+  const there = new Set(Arr.map(meal, ({ id }) => id));
   return [
     ...Arr.map(hungerDay, ({ createdAt: at, date, level }) => ({
       day: dayOf(user.id, date),
@@ -150,10 +151,11 @@ function notesTold({ fastedMoment, hungerDay, plannedMeal, user }: Person): OnDa
       day: dayOf(user.id, date),
       told: [{ event: FastNoted.make({ mealType, fasted: true }), at }],
     })),
-    ...Arr.map(plannedMeal, ({ createdAt: at, date, id: _id, userId: _user, ...plan }) => ({
-      day: dayOf(user.id, date),
-      told: [{ event: MealPlanned.make({ plan }), at }],
-    })),
+    ...Arr.map(plannedMeal, ({ createdAt: at, date, doneMealId: eaten, id: _id, userId: _user, ...plan }) => {
+      // Removing a meal left its name on the plan, which could be eaten again.
+      const doneMealId = eaten !== null && there.has(eaten) ? eaten : null;
+      return { day: dayOf(user.id, date), told: [{ event: MealPlanned.make({ plan: { ...plan, doneMealId } }), at }] };
+    }),
   ];
 }
 
