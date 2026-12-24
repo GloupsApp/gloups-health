@@ -3,12 +3,12 @@ import { expect, layer } from "@effect/vitest";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { Favorites } from "@gloups/domain/Kitchen/Favorites.aggregate";
-import { byUse } from "@gloups/domain/Kitchen/Favorites.state";
 import { PinFavorite } from "@gloups/domain/Kitchen/PinFavorite.command";
 import type { Favorite } from "@gloups/domain/rules/favorite";
 import { totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Order from "effect/Order";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import type { Look } from "../../src/kit/theme.ts";
@@ -60,10 +60,13 @@ const pinned = Effect.gen(function* () {
   );
 }).pipe(Effect.provideService(CurrentPerson, { personId: sam }));
 
-/** What the journal holds: each favourite, and how often it was used. */
+/** What the journal holds: each favourite by its name, and how often it was used. */
 const list = Effect.flatMap(Favorites, (favorites) =>
   Effect.map(favorites.get(sam), (state) =>
-    Arr.map(byUse(state.favorites), ({ title, uses }) => `${title} ${uses}`)
+    Arr.sort(
+      Arr.map(state.favorites, ({ title, uses }) => `${title} ${uses}`),
+      Order.String
+    )
   )
 );
 
@@ -128,7 +131,7 @@ layer(phone, { buildPerTest: true })("the favourites", (it) => {
         yield* shows(Locator.text(/^Added to lunch, 260/u));
         expect(visited()).toStrictEqual(["back"]);
         yield* eventually(eaten, ["Rice bowl lunch 260"]);
-        yield* eventually(list, ["Rice bowl 1", "Rice 0"]);
+        yield* eventually(list, ["Rice 0", "Rice bowl 1"]);
 
         yield* tap("Undo");
         yield* eventually(eaten, []);
@@ -192,7 +195,7 @@ layer(phone, { buildPerTest: true })("the favourites", (it) => {
         yield* tap("Save");
         yield* hides(title);
         yield* shows(labelled("Big bowl, 350 calories. Show details"));
-        yield* eventually(list, ["Rice 0", "Big bowl 0"]);
+        yield* eventually(list, ["Big bowl 0", "Rice 0"]);
       })
     )
   );
