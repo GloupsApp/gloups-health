@@ -58,7 +58,6 @@ const Message = UiSchema.TaggedEnum({
   /** What the phone says of the camera, asked or not. */
   Allowed: { allowed: Allowed },
   CameBack: {},
-  Moved: { at: AppRoute },
   PressedAllow: {},
   PressedClose: {},
   PressedCompare: {},
@@ -108,8 +107,6 @@ const Forget = Command.make(
 const Hush = Command.make("Scanner.hush", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("2500 millis"), Message.Hushed())
 );
-
-const isScanner = AppRoute.isAnyOf(["Scanner"]);
 
 /** Said once the system no longer asks, or before it does. */
 const Permission = <Msg>(
@@ -186,11 +183,14 @@ const Permission = <Msg>(
  */
 export const ScannerPage = Native.component({
   name: "ScannerPage",
-  props: Schema.Struct(AppRoute.routes.Scanner.search),
+  props: Schema.Struct({
+    ...AppRoute.routes.Scanner.search,
+    /** Whether another screen is over it: the camera then stops. */
+    covered: Schema.Boolean,
+  }),
   model: Schema.Struct({
     /** Null until the phone has said. */
     allowed: Schema.NullOr(Allowed),
-    at: AppRoute,
     looking: Schema.Array(Schema.String),
     note: Schema.NullOr(Schema.String),
     recent: Schema.Array(Schema.String),
@@ -211,7 +211,6 @@ export const ScannerPage = Native.component({
   init: ($) =>
     $.set({
       allowed: null,
-      at: AppRoute.Scanner({ search: $.props }),
       looking: [],
       note: null,
       recent: [],
@@ -243,7 +242,6 @@ export const ScannerPage = Native.component({
         )
           .evolve({ looking: Arr.filter((one) => one !== barcode) })
           .run(Feel.make({ how: "warning" }).pipe(Command.asNoop)),
-      Moved: ({ at }) => $.evolve({ at: () => at }),
       PressedAllow: () => $.run(AskPermission.make({})),
       PressedClose: () => $.run(Router.Back.make({}).pipe(Command.asNoop)),
       PressedCompare: () => $.run(AppRoute.Session.push().pipe(Command.asNoop)),
@@ -305,14 +303,13 @@ export const ScannerPage = Native.component({
     });
   },
   subscriptions: ({ model }) => [
-    Router.subscription(AppRoute, model.at, (at) => Message.Moved({ at })),
     // The one way out of a refusal is the settings, which say nothing.
     model.allowed?.granted === false &&
       AppState.onChange((state) =>
         state === "active" ? Message.CameBack() : undefined
       ),
   ],
-  view: (h, { allowed, at, looking, note, typing }) => {
+  view: (h, { allowed, looking, note, typing }) => {
     const { insets, language, scheme } = h.reads.app;
     const { overlay, radius, space } = theme(scheme);
     const { person, products } = h.reads;
@@ -360,7 +357,7 @@ export const ScannerPage = Native.component({
     return h.view.style({ backgroundColor: overlay.camera, flex: 1 }).children(
       // Not behind another screen, where it would go on reading.
       allowed !== null &&
-        isScanner(at) &&
+        !h.props.covered &&
         BarcodeCamera(h, {
           onBarcode: (barcode) => Message.Saw({ barcode }),
         }).style({ flex: 1 }),

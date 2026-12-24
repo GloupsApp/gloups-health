@@ -214,7 +214,13 @@ const Screens = Native.component({
                 Offline: () => OfflinePage(h, {}),
                 Product: ({ search }) => ProductPage(h, { props: search }),
                 Products: () => ProductsPage(h, {}),
-                Scanner: ({ search }) => ScannerPage(h, { props: search }),
+                Scanner: ({ search }) =>
+                  ScannerPage(h, {
+                    props: {
+                      ...search,
+                      covered: id !== Arr.lastNonEmpty(stack).id,
+                    },
+                  }),
                 Session: () => SessionPage(h, {}),
               }),
               Match.orElse(() => null)
