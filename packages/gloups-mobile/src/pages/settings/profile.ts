@@ -77,6 +77,8 @@ const Message = UiSchema.TaggedEnum({
   PressedLinkHealth: {},
   PressedSave: {},
   Saved: {},
+  /** What was over this page is gone. */
+  Uncovered: {},
   NotSaved: {},
   PressedClose: {},
   PressedRetry: {},
@@ -95,7 +97,8 @@ const Model = Schema.Struct({
     Schema.Struct({ draft: ProfileDraft, saved: ProfileDraft })
   ),
   open: Schema.NullOr(Panel),
-  saving: Schema.Literals(["no", "now", "failed"]),
+  /** Once "done", the page leaves as soon as nothing is over it. */
+  saving: Schema.Literals(["no", "now", "failed", "done"]),
   /** The sources are about to open over this page, which loses nothing by it. */
   passing: Schema.Boolean,
 });
@@ -116,6 +119,8 @@ const holds = (
   !Equal.equals(form.draft, form.saved);
 
 const SOURCES = AppRoute.Sources.href();
+
+const back = Router.Back.make({}).pipe(Command.asNoop);
 
 const bodyOf = (body: Query.Result<typeof SavedBody>): BodyState | null =>
   stateOf(body).pipe(Option.getOrNull);
@@ -438,6 +443,8 @@ export const ProfilePage = Native.component({
     }).run(
       ReadTime.make().pipe(Command.map((moment) => Message.Started({ moment })))
     ),
+  onPropsChange: ({ covered }, before) =>
+    before.covered && !covered ? Message.Uncovered() : undefined,
   subscriptions: ({ model, props }) => [
     holds(model, props) &&
       Router.blocked("profile", (attempt) => Message.Leaving({ attempt })),
@@ -521,7 +528,7 @@ export const ProfilePage = Native.component({
         }).pipe(Command.asNoop)
       ),
     Passed: ($) => $.evolve({ passing: false }),
-    PressedClose: ($) => $.run(Router.Back.make({}).pipe(Command.asNoop)),
+    PressedClose: ($) => $.run(back),
     PressedLinkHealth: ($) =>
       $.run(AppRoute.Health.push().pipe(Command.asNoop)),
     PressedRetry: ($) => $.run(AskAgain.make()),
@@ -545,16 +552,22 @@ export const ProfilePage = Native.component({
             )
           );
     },
-    // Nothing is unsaved any more, so nothing holds the sheet.
-    Saved: ($) =>
-      $.evolve({
+    // Nothing is unsaved any more, so nothing holds the sheet. Going back would
+    // close what opened over it meanwhile.
+    Saved: ($) => {
+      const saved = $.evolve({
         form: (form) => (form === null ? null : { ...form, saved: form.draft }),
-      }).run(Router.Back.make({}).pipe(Command.asNoop)),
+        saving: "done",
+      });
+
+      return $.props.covered ? saved : saved.run(back);
+    },
     Started: ($, { moment }) => $.evolve({ moment: () => moment }),
     Toggled: ($, { panel }) =>
       $.evolve({
         open: (open) => (open === panel ? null : panel),
       }).viewTransition(makeRoom($.reads.app)),
+    Uncovered: ($) => ($.model.saving === "done" ? $.run(back) : $.model),
   },
   view: (h, { form, moment, open, saving }) => {
     const { color } = theme(h.reads.app.scheme);

@@ -1,6 +1,7 @@
 // The page of the sources, in the whole app, from each page that leads there.
 import { expect, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -9,7 +10,7 @@ import { pageOf, SECTIONS } from "../../src/format/sources.ts";
 import { phone, sheets, soon, topSheet } from "../app-on-phone.ts";
 import { labelled } from "../kit/bench.ts";
 import { said, using } from "../session/person.ts";
-import { setClock } from "../sync/journal.ts";
+import { aMoment, setClock } from "../sync/journal.ts";
 
 const touch = { x: 0, y: 0 };
 
@@ -106,6 +107,32 @@ for (const os of ["ios", "android"] as const) {
           ).toMatchObject([
             { url: pageOf({ id: "whoSodium", language: "fr" }).url },
           ]);
+        })
+      );
+
+      it.effect("stay open when the profile under them is saved", () =>
+        Effect.gen(function* () {
+          yield* setClock;
+          const sam = yield* using;
+          const saved = yield* Deferred.make<void>();
+          sam.home.network.slow.set("SaveProfile", Deferred.await(saved));
+          yield* sam.open("settings/profile");
+          yield* sam.presses(said("account.profile.goals.gain"));
+          yield* sam.press("common.save");
+          yield* sam.play.fire(onTop(link), "press", touch);
+          yield* sam.finds(page);
+
+          yield* Deferred.succeed(saved, undefined);
+          yield* aMoment;
+          yield* sam.finds(page);
+          yield* sam.play.expect(sheets).toHaveCount(2);
+
+          // Nothing is left to save, so the profile goes once it is seen again.
+          yield* sam.play.fire(close, "press", touch);
+          yield* soon(sam.play.expect(sheets).toHaveCount(0));
+          expect(
+            Arr.filter(sam.device.log(), Predicate.isTagged("Alert"))
+          ).toStrictEqual([]);
         })
       );
 
