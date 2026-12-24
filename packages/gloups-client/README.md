@@ -56,8 +56,10 @@ would act on one the person never saw.
 
 What changes the plans of some days goes through `Outbox.inTurn`: `StartOver`,
 `ConfirmBatch` and `CallOffBatch`. It sends what waits on those plans and on the
-shopping list, then the command, and holds the other writes until the answer. It
-waits for no photo and no other day. When something before it cannot go, it fails
+shopping list when it is called, then the command, and holds the other writes
+until the answer. A planned meal eaten then taken off is among the first, since
+its plan is to be eaten again. What is written after the call goes after the
+command. It waits for no photo and no other day. When something before it cannot go, it fails
 with `StillWaiting` and the command is not sent.
 
 ## What the outbox does with an answer

@@ -184,14 +184,25 @@ function nextOf({ entries }: OutboxState, now: number): Entry | null {
   return null;
 }
 
-/** The first to send of the entries on one of these names, with those each has to wait behind. */
-function firstOn({ entries }: OutboxState, names: readonly string[]): Entry | null {
-  const wanted = new Set(names);
-  return Arr.reduceRight(entries, null as Entry | null, (first, entry) => {
-    const its = namesOf(entry.draft.write);
-    if (!waiting(entry) || !Arr.some(its, (name) => wanted.has(name))) return first;
-    for (const name of its) wanted.add(name);
-    return entry;
+/**
+ * What must reach the server before the plans of these days are changed, by id
+ * and in order: what waits on them or on the list, and what each has to wait
+ * behind. A meal taken off counts too, since the plan it came from is to be
+ * eaten again. But not one brought by another write that waits: no plan made it.
+ */
+function toSendBefore({ entries }: OutboxState, days: readonly DayId[]): string[] {
+  const wanted = new Set(plansOn(days));
+  const unplanned = Arr.flatMap(entries, (entry) =>
+    waiting(entry) && entry.draft.write._tag !== 'EatPlanned' ? madeBy(entry) : [],
+  );
+  return Arr.reduceRight(entries, [] as string[], (ids, entry) => {
+    const { write } = entry.draft;
+    const names = namesOf(write);
+    const freesPlan =
+      write._tag === 'RemoveMeal' && Arr.contains(days, write.day) && !Arr.some(names, (name) => unplanned.includes(name));
+    if (!waiting(entry) || !(freesPlan || Arr.some(names, (name) => wanted.has(name)))) return ids;
+    for (const name of names) wanted.add(name);
+    return [entry.commandId, ...ids];
   });
 }
 
@@ -292,8 +303,8 @@ export class Outbox extends Context.Service<
     readonly retry: Effect.Effect<void>;
     /**
      * Tells the server what does not wait here, after what waits on the plans of
-     * these days, and on the list. Nothing else is waited for, and no other write
-     * goes until it is over. It ends even if whoever asked is gone.
+     * these days, and on the list, when it is asked. Nothing else is waited for,
+     * and no other write goes until it is over. It ends even if whoever asked is gone.
      */
     readonly inTurn: <A, E, R>(
       days: readonly DayId[],
@@ -467,11 +478,16 @@ export const OutboxLive = Layer.effect(
     /** One command at a time leaves the phone. A photo, which can take minutes, holds none back. */
     const speaking = yield* Semaphore.make(1);
 
-    /** Sends an entry once nothing else is on its way, unless it went meanwhile. */
+    /** An entry as it is now, unless it went or was given up meanwhile. */
+    const stillThere = (commandId: string) =>
+      Effect.map(current, ({ entries }) =>
+        Arr.findFirst(entries, (one) => one.commandId === commandId && waiting(one)),
+      );
+
+    /** Sends an entry once nothing else is on its way. */
     const sendNext = ({ commandId }: Entry) =>
       Effect.gen(function* () {
-        const { entries } = yield* current;
-        const entry = Arr.findFirst(entries, (one) => one.commandId === commandId && waiting(one));
+        const entry = yield* stillThere(commandId);
         return Option.isNone(entry) ? null : yield* told(entry.value, deliver(entry.value));
       }).pipe(
         (one) => speaking.withPermit(one),
@@ -479,17 +495,16 @@ export const OutboxLive = Layer.effect(
         Effect.tap((verdict) => (verdict === null ? Effect.yieldNow : Effect.void)),
       );
 
-    /** Sends all that is on these names, and nothing else, whether or not it was held. */
-    const sendAllOn = Effect.fnUntraced(function* (names: readonly string[]) {
+    /** Sends an entry to its end, whether or not it was held. */
+    const sendNow = Effect.fnUntraced(function* (commandId: string) {
       for (;;) {
-        const left = yield* current;
-        const next = firstOn(left, names);
-        if (next === null) return;
-        const verdict = yield* deliver(next);
+        const entry = yield* stillThere(commandId);
+        if (Option.isNone(entry)) return;
+        const verdict = yield* deliver(entry.value);
         if (verdict === null) continue;
         // The person asked for this try: it is none of those the entry has before it is given up.
         if (verdict._tag !== 'Refused') return yield* Effect.fail(StillWaiting.make({}));
-        yield* settle(next, verdict);
+        yield* settle(entry.value, verdict);
       }
     });
 
@@ -599,11 +614,17 @@ export const OutboxLive = Layer.effect(
         Effect.andThen(flush),
       ),
       inTurn: (days, tell) =>
-        sendAllOn(plansOn(days)).pipe(
-          Effect.andThen(tell),
-          (all) => speaking.withPermit(all),
-          Effect.ensuring(flushSoon),
-          toTheEnd,
+        current.pipe(
+          // Chosen now, and not when its turn comes: what is written meanwhile goes after it.
+          Effect.map((asked) => toSendBefore(asked, days)),
+          Effect.flatMap((ids) =>
+            Effect.forEach(ids, sendNow, { concurrency: 1, discard: true }).pipe(
+              Effect.andThen(tell),
+              (all) => speaking.withPermit(all),
+              Effect.ensuring(flushSoon),
+              toTheEnd,
+            ),
+          ),
           Effect.withSpan('Outbox.inTurn'),
         ),
       forget: (commandId) =>

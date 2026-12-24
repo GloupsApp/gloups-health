@@ -2,9 +2,11 @@ import { assert, expect, layer as suite } from "@effect/vitest";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { EatPlanned } from "@gloups/domain/Day/EatPlanned.command";
+import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import { dishOf } from "@gloups/domain/rules/planned";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -475,6 +477,43 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
         ),
         ["m-1"]
       );
+    })
+  );
+
+  it.effect("takes off a box eaten by mistake when it is called off", () =>
+    Effect.gen(function* () {
+      const { did, network, press, went } = yield* page;
+      const day = dayOf(sam, "2026-12-22");
+      const plans = Day.use((days) => days.get(day)).pipe(
+        Effect.map((tuesday) => tuesday.plans)
+      );
+      const [box] = yield* plans;
+      assert(box !== undefined);
+      network.up = false;
+      yield* did(
+        {
+          plan: box,
+          write: EatPlanned.make({
+            dish: dishOf(box),
+            eatenAt: now,
+            from: day,
+            mealId: "m-1",
+            mealType: box.mealType,
+            to: day,
+          }),
+        },
+        { write: RemoveMeal.make({ day, mealId: "m-1" }) }
+      );
+
+      network.up = true;
+      yield* press("Cancel this batch");
+      yield* answer("Cancel the batch");
+      yield* holds(() => {
+        expect(went).toStrictEqual([["replaced", AppRoute.Week()]]);
+      });
+      yield* TestClock.adjust("2 minutes");
+      yield* settled;
+      yield* eventually(plans, []);
     })
   );
 

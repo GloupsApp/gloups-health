@@ -5,6 +5,7 @@ import { Day } from '@gloups/domain/Day/Day.aggregate';
 import { EatPlanned } from '@gloups/domain/Day/EatPlanned.command';
 import { NoteHunger } from '@gloups/domain/Day/NoteHunger.command';
 import { PlanMeal } from '@gloups/domain/Day/PlanMeal.command';
+import { RemoveMeal } from '@gloups/domain/Day/RemoveMeal.command';
 import { RemoveMealItem } from '@gloups/domain/Day/RemoveMealItem.command';
 import { RemovePlan } from '@gloups/domain/Day/RemovePlan.command';
 import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
@@ -754,6 +755,7 @@ describe('a write that landed', () => {
 
 describe('a command that cannot wait', () => {
   const days = [monday];
+  const removed = (mealId: string) => ({ write: RemoveMeal.make({ day: monday, mealId }) });
   /** The server clears the day, as when someone starts their week over. */
   const cleared = (outbox: Service) =>
     Effect.flatMap(GloupsApi.Client, (api) =>
@@ -834,6 +836,61 @@ describe('a command that cannot wait', () => {
         expect(phone.network.sent).not.toContain('over');
         yield* answers(summary(outbox), { waiting: ['c-2'], dropped: [] });
         yield* answers(plans, [['Soup', null]]);
+      }),
+    ),
+  );
+
+  for (const { before, name, offline } of [
+    { name: 'before the server heard of it', before: [], offline: ['c-2'] },
+    { name: 'after the server heard of it', before: ['c-2'], offline: [] },
+  ]) {
+    phoneTest(`goes after a planned meal eaten by mistake was taken off, ${name}`, (phone) =>
+      phone.run((outbox) =>
+        Effect.gen(function* () {
+          const eat = (ids: readonly string[]) => Rec.fromEntries(Arr.map(ids, (id) => [id, eaten('m-1', 'Soup')]));
+          yield* addAll(outbox, { 'c-1': planned('Soup'), ...eat(before) });
+          yield* outbox.flush;
+          yield* written(phone, outbox, { ...eat(offline), 'c-3': resized('m-1', 50), 'c-4': removed('m-1') });
+          yield* cleared(outbox);
+          expect(phone.network.sent).toEqual([...offline, 'c-3', 'c-4', 'over']);
+          yield* answers(plans, []);
+          yield* answers(mondayMeals, []);
+        }),
+      ),
+    );
+  }
+
+  phoneTest('does not wait for a meal taken off that was never planned', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        phone.photos.files.set('plate.jpg', new Uint8Array([1]));
+        phone.photos.uploading = Effect.never;
+        yield* outbox.add({ write: photographed('m-1'), photo: 'plate.jpg' }, 'c-1');
+        yield* outbox.add(removed('m-1'), 'c-2');
+        yield* settled;
+        yield* cleared(outbox);
+        expect(phone.network.sent).toEqual(['over']);
+        yield* answers(summary(outbox), { waiting: ['c-1', 'c-2'], dropped: [] });
+      }),
+    ),
+  );
+
+  phoneTest('goes before what is planned after it was asked for', (phone) =>
+    phone.run((outbox) =>
+      Effect.gen(function* () {
+        yield* written(phone, outbox, { 'c-1': planned('Soup') });
+        const replied = yield* Deferred.make<void>();
+        const slow = yield* outbox.inTurn([], Deferred.await(replied)).pipe(Effect.forkChild);
+        yield* settled;
+        const clearing = yield* cleared(outbox).pipe(Effect.forkChild);
+        yield* settled;
+        yield* outbox.add(planned('Pizza'), 'c-2');
+        yield* Deferred.succeed(replied, undefined);
+        yield* Fiber.join(slow);
+        yield* Fiber.join(clearing);
+        yield* outbox.retry;
+        expect(phone.network.sent).toEqual(['c-1', 'over', 'c-2']);
+        yield* answers(plans, [['Pizza', null]]);
       }),
     ),
   );
