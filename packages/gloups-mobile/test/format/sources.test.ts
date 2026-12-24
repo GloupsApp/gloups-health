@@ -18,22 +18,19 @@ const figures: readonly Figure[] = Arr.flatMap(SECTIONS, (section) => [
 ]);
 const ids = Arr.map(Rec.toEntries(SOURCES), ([id]) => id);
 
-/** Every page, in each language it was written in. */
-const pages = Arr.dedupe(
-  Arr.flatMap(ids, (id) =>
-    Arr.map(LANGUAGES, (language) => pageOf({ id, language }))
-  )
+it.each(LANGUAGES)(
+  "gives every address once, over https, in %s",
+  (language) => {
+    const pages = Arr.map(ids, (id) => pageOf({ id, language }));
+    const urls = Arr.map(pages, ({ url }) => url);
+
+    expect(Arr.filter(urls, (url) => !Str.startsWith("https://")(url))).toEqual(
+      []
+    );
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(new Set(Arr.map(pages, ({ name }) => name)).size).toBe(pages.length);
+  }
 );
-
-it("gives every address once, and only over https", () => {
-  const urls = Arr.map(pages, ({ url }) => url);
-
-  expect(Arr.filter(urls, (url) => !Str.startsWith("https://")(url))).toEqual(
-    []
-  );
-  expect(new Set(urls).size).toBe(urls.length);
-  expect(new Set(Arr.map(pages, ({ name }) => name)).size).toBe(pages.length);
-});
 
 it("uses every source, and none twice for one figure", () => {
   const used = Arr.flatMap(figures, ({ sources }) => [...sources]);
@@ -63,6 +60,17 @@ it("explains every figure once, in both languages, with nothing left to fill", (
   }
 });
 
+it("warns an English reader of a page in French", () => {
+  const { name, url } = pageOf({ id: "ansesThawing", language: "en" });
+  const french = pageOf({ id: "ansesThawing", language: "fr" });
+
+  expect(name).toBe("Anses, keeping food well (in French)");
+  expect(french).toStrictEqual({
+    name: "Anses, bien conserver ses aliments",
+    url,
+  });
+});
+
 it("says of a figure with no source that it is ours", () => {
   expect(
     Arr.filter(figures, ({ ours, sources }) => sources.length === 0 && !ours)
@@ -79,6 +87,7 @@ it("takes its figures from the rules", () => {
   expect(english).toContain("1,200 calories for a woman or 1,500 for a man");
   expect(french).toContain("1\u202F200 calories pour une femme");
   expect(saysOf("protein")[1]).toContain("1,6 g par kilo");
+  expect(saysOf("cooling")[0]).toContain("eat it within 2 days");
   expect(saysOf("losing")[0]).toContain("0.75 kg or less");
 });
 

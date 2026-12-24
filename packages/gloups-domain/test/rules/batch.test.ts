@@ -67,19 +67,22 @@ describe('dealBoxes', () => {
         expect(moment[index]?.recipe).not.toBe(moment[index - 1]?.recipe);
       }
     }
-    expect(Arr.every(boxes, (box) => box.storage === 'fridge')).toBe(true);
+    expect(Arr.map(boxes, ({ storage }) => storage)).toEqual([
+      ...Arr.replicate('fridge', 4),
+      ...Arr.replicate('freezer', 2),
+    ]);
   });
 
-  it('sends the boxes past the third day to the freezer, and never a dish that does not freeze', () => {
+  it('sends the boxes past the second day to the freezer, and never a dish that does not freeze', () => {
     const boxes = deal([recipe('Salade de lentilles', 2, false), recipe('Bolognaise', 3)],
       [
         { date: '2026-09-28', mealType: 'lunch' },
         { date: '2026-09-29', mealType: 'lunch' },
+        { date: '2026-09-30', mealType: 'lunch' },
         { date: '2026-10-01', mealType: 'lunch' },
-        { date: '2026-10-02', mealType: 'lunch' },
       ]);
 
-    const late = Arr.filter(boxes, (box) => box.date >= '2026-10-01');
+    const late = Arr.filter(boxes, (box) => box.date >= '2026-09-30');
     expect(late).toHaveLength(2);
     expect(Arr.every(late, (box) => box.storage === 'freezer' && box.recipe === 1)).toBe(true);
   });

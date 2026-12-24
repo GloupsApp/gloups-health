@@ -42,7 +42,7 @@ export const planning = {
     restart: "Start over",
     restartA11y: "Start over with other choices",
     span: "{{from}} to {{to}}",
-    storageNote: "In the fridge 3 days, the rest in the freezer.",
+    storageNote: "In the fridge {{days}} days, the rest in the freezer.",
     summary: "{{boxes}} boxes in {{duration}}, {{day}}",
     takeOut: "{{days}}, take out the day before",
     title: "Batch cooking",

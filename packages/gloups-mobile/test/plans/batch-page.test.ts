@@ -109,7 +109,7 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       for (const text of [
         "Tue to Wed",
         "Sun, take out the day before",
-        "In the fridge 3 days, the rest in the freezer. 1 meal stays open.",
+        "In the fridge 2 days, the rest in the freezer. 1 meal stays open.",
       ]) {
         yield* play.expect(Locator.text(text)).toExist();
       }

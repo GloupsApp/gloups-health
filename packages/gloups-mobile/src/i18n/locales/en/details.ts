@@ -245,7 +245,7 @@ export const details = {
       cooling: {
         title: "Cooling and thawing",
         words:
-          "Put a cooked dish in the fridge within two hours, and thaw a frozen box in the fridge.",
+          "Put a cooked dish in the fridge within two hours, and eat it within {{days}} days: less than three is what is often advised. We put the boxes for later in the freezer. Thaw them in the fridge.",
       },
       date: {
         title: "The date you reach your goal",

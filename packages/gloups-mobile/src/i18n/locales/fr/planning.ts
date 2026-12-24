@@ -44,7 +44,7 @@ export const planning: Messages<typeof en> = {
     restart: "Recommencer",
     restartA11y: "Recommencer avec d'autres choix",
     span: "{{from}} à {{to}}",
-    storageNote: "Au frigo 3 jours, le reste au congélateur.",
+    storageNote: "Au frigo {{days}} jours, le reste au congélateur.",
     summary: "{{boxes}} boîtes en {{duration}}, {{day}}",
     takeOut: "{{days}}, sortir la veille",
     title: "Batch cooking",

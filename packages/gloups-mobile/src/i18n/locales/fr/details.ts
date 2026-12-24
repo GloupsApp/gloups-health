@@ -250,7 +250,7 @@ export const details: Messages<typeof en> = {
       cooling: {
         title: "Refroidir et décongeler",
         words:
-          "Mets un plat cuit au frigo dans les deux heures, et décongèle une boîte au frigo.",
+          "Mets un plat cuit au frigo dans les deux heures, et mange-le dans les {{days}} jours : moins de trois, c'est ce qui est souvent conseillé. On met les boîtes d'après au congélateur. Décongèle-les au frigo.",
       },
       date: {
         title: "La date où tu atteins ton objectif",

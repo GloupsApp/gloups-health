@@ -9,8 +9,8 @@ import type { Language } from './language.ts';
 import type { MealType } from './meal.ts';
 import { type Ingredient, mealTargetKcal, type Plan, planOf } from './planned.ts';
 
-/** Food kept cold at 0-4°C holds three days (ANSES); past that, a box goes to the freezer. */
-const FRIDGE_DAYS = 3;
+/** Anses advises less than three days in the fridge for a cooked dish; past two, a box goes to the freezer. */
+export const FRIDGE_DAYS = 2;
 /** A proposal older than this is not waiting for anyone any more. */
 export const DRAFT_MS = 2 * 60 * 60 * 1000;
 /** A session stays current for the week after it is cooked. */

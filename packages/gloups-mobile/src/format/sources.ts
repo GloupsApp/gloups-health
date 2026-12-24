@@ -1,6 +1,7 @@
 // Where each figure of the app comes from, for the page that says it. An
 // address is written here once, and only after someone opened it and found the
 // figure there: the checklist of a release says how to look again.
+import { FRIDGE_DAYS } from "@gloups/domain/rules/batch";
 import { MAX_STEP_KCAL } from "@gloups/domain/rules/budget-review";
 import type { Language } from "@gloups/domain/rules/language";
 import { marksOf } from "@gloups/domain/rules/nutrient-levels";
@@ -40,6 +41,16 @@ interface Source extends Page {
   readonly fr?: Page;
 }
 
+/** A page with no English one: its name says so before it is opened. */
+const onlyInFrench = ({
+  english,
+  ...fr
+}: Page & { readonly english: string }): Source => ({
+  fr,
+  name: `${english} (in French)`,
+  url: fr.url,
+});
+
 export const SOURCES = {
   additionalEnergy: {
     fr: {
@@ -49,25 +60,32 @@ export const SOURCES = {
     name: "EFSA, average energy requirements",
     url: "https://www.efsa.europa.eu/en/press/news/130110",
   },
-  ansesFat: {
+  ansesFat: onlyInFrench({
+    english: "Anses, fats",
     name: "Anses, les lipides",
     url: "https://www.anses.fr/fr/content/les-lipides",
-  },
-  ansesHygiene: {
-    name: "Anses, conseils d'hygiène dans la cuisine",
-    url: "https://www.anses.fr/fr/article/conseils-dhygiene-cuisine-dix-gestes-simples-prevenir-risques-microbiologiques",
-  },
-  ansesProtein: {
+  }),
+  ansesProtein: onlyInFrench({
+    english: "Anses, protein",
     name: "Anses, les protéines",
     url: "https://www.anses.fr/fr/content/les-prot%C3%A9ines",
-  },
-  ansesThawing: {
+  }),
+  ansesThawing: onlyInFrench({
+    english: "Anses, keeping food well",
     name: "Anses, bien conserver ses aliments",
     url: "https://www.anses.fr/fr/article/comment-bien-conserver-ses-aliments-ne-pas-interrompre-chaine-du-froid",
-  },
+  }),
   bodyMassIndex: {
     name: "CDC, Adult BMI Categories",
     url: "https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html",
+  },
+  chilling: {
+    fr: {
+      name: "Anses, conseils d'hygiène dans la cuisine",
+      url: "https://www.anses.fr/fr/article/conseils-dhygiene-cuisine-dix-gestes-simples-prevenir-risques-microbiologiques",
+    },
+    name: "GOV.UK, How to chill, freeze and defrost food safely",
+    url: "https://www.gov.uk/government/publications/how-to-chill-freeze-and-defrost-food-safely/how-to-chill-freeze-and-defrost-food-safely",
   },
   ciqual: {
     name: "Anses, Ciqual",
@@ -130,8 +148,12 @@ export const SOURCES = {
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10260459/",
   },
   nutriScore: {
+    fr: {
+      name: "Santé publique France, Nutri-Score",
+      url: "https://www.santepubliquefrance.fr/nutrition-et-activite-physique/nutri-score",
+    },
     name: "Santé publique France, Nutri-Score",
-    url: "https://www.santepubliquefrance.fr/nutrition-et-activite-physique/nutri-score",
+    url: "https://inpes.santepubliquefrance.fr/index.php/en/nutrition-and-physical-activity/nutri-score",
   },
   nutritionClaims: {
     name: "European Commission, Nutrition claims",
@@ -366,7 +388,12 @@ export const SECTIONS = [
     key: "products",
   },
   {
-    figures: [figure("cooling", { sources: ["ansesHygiene", "ansesThawing"] })],
+    figures: [
+      figure("cooling", {
+        sources: ["chilling", "ansesThawing"],
+        values: () => ({ days: String(FRIDGE_DAYS) }),
+      }),
+    ],
     key: "keeping",
   },
   {

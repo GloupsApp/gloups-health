@@ -20,6 +20,7 @@ import {
   nothingToBuy,
   type ShoppingState,
 } from "@gloups/domain/Kitchen/Shopping.state";
+import { FRIDGE_DAYS } from "@gloups/domain/rules/batch";
 import { linesToBuy } from "@gloups/domain/rules/shopping";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -406,7 +407,7 @@ const Proposal = (
         Footnote(h).children(
           Arr.join(
             [
-              t(language, "planning.batch.storageNote"),
+              t(language, "planning.batch.storageNote", { days: FRIDGE_DAYS }),
               ...(free > 0
                 ? [t(language, "planning.batch.freeMeals", { count: free })]
                 : []),
