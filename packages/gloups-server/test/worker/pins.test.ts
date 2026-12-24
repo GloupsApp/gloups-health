@@ -44,7 +44,7 @@ describe('production', () => {
       const found = yield* declared('prod');
       expect(found.resources['Gloups']?.Type).toBe('Cloudflare.Worker');
       const classes = Arr.map(boundTo(found, 'Gloups', 'durable_object_namespace'), ({ className }) => className);
-      expect(new Set(classes)).toEqual(new Set(['Gloups.Domain']));
+      expect(new Set(classes)).toEqual(new Set(['Gloups.Domain', 'CallCounter']));
       // The framework names it after the jurisdiction the journal's objects are kept in.
       expect(propsOf(found, 'AlchemyDomainMigrationEu')).toMatchObject({ jurisdiction: 'eu' });
     }),

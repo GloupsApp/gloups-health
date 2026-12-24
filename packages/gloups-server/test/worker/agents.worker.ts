@@ -10,6 +10,7 @@ import { EdgeLive } from '../../src/Edge/EdgeLive.ts';
 import { HealthzUntraced } from '../../src/Edge/Healthz.ts';
 import { SubscriptionsLive } from '../../src/Billing/Subscriptions.ts';
 import { RateLimitsLive, ThrottleLive } from '../../src/Edge/RateLimits.ts';
+import { StrictCounterLive } from '../../src/Edge/StrictCounter.ts';
 import { AccountDirectoryLive } from '../../src/Identity/AccountDirectory.ts';
 import { AgentGrantsLive } from '../../src/Identity/AgentGrants.ts';
 import { AuthLive } from '../../src/Identity/Auth.ts';
@@ -36,7 +37,7 @@ const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
       PhotosLive,
       // No test here asks for a picture, nor of the store.
       Layer.merge(ProductImagesLive, SubscriptionsLive).pipe(Layer.provide(FetchHttpClient.layer)),
-      RateLimitsLive,
+      RateLimitsLive.pipe(Layer.provide(StrictCounterLive)),
     ),
   ),
   Layer.provideMerge(Cloudflare.D1.QueryDatabaseBinding),
