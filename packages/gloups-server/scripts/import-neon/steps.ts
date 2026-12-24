@@ -43,14 +43,16 @@ function sorted(source: Source): { readonly movable: readonly Movable[]; readonl
   const movable = Arr.flatMap(people, (person) =>
     Result.match(person.histories, { onFailure: () => [], onSuccess: (histories) => [{ person, histories }] }),
   );
-  const problems = Arr.flatMap(people, ({ email, histories, id }) => [
+  // Every preview has a database of its own, with the same name and nobody in it.
+  const nobody = people.length === 0 ? ['users is empty: this is not the database people use'] : [];
+  const wrong = Arr.flatMap(people, ({ email, histories, id }) => [
     ...(email === null ? [`users ${id} has no email address: nobody can sign in to it, and it cannot move`] : []),
     ...Result.match(histories, {
       onSuccess: () => [],
       onFailure: (rows) => Arr.map(rows, (row) => `${row.table} ${row.id} of ${id} does not fit the new journal`),
     }),
   ]);
-  return { movable, problems };
+  return { movable, problems: [...nobody, ...wrong] };
 }
 
 const eventsIn = (histories: readonly PersonHistory[]) =>

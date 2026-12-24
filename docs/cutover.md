@@ -208,9 +208,16 @@ of step 5 again.
 
 ## 3. Rehearse on this machine
 
-Copy the address of the old database from Neon: project `GloupsDb`, Connect,
-with **Connection pooling off**. This keeps it out of the shell's history. Paste
-it, then press Enter:
+Neon has one project `GloupsDb` for production and one for each preview, with the
+same name. This says which host is production's, on the line with `-prod-`:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=<account id> cf hyperdrive list | jq -r '.[] | [.name, .origin.host] | @tsv'
+```
+
+Open the project whose Connect shows that host, turn **Connection pooling off**,
+and copy the address. This keeps it out of the shell's history. Paste it, then
+press Enter:
 
 ```sh
 read -rs NEON_DATABASE_URL && export NEON_DATABASE_URL
@@ -235,6 +242,7 @@ one is settled in the old database, with Neon's SQL editor:
 
 | It says                                              | What to do                                                                                                                   |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `users is empty`                                     | This is the database of a preview. Take the address of production's, as above.                                               |
 | `users <id> has no email address`                    | Nobody can sign in to it, so it is an account from before sign-in existed. Delete it: `DELETE FROM users WHERE id = '<id>';` |
 | `<table> <row> of <id> does not fit the new journal` | Look at that row. Correct it or delete it. If many rows of one table are listed, stop: the import has to learn them.         |
 | `the export of <id> differs in <part>`               | Something of this person would change. Stop: the import has to be corrected.                                                 |

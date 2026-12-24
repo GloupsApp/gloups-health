@@ -142,6 +142,8 @@ describe('the move', () => {
       const password = yield* Effect.promise(() => hashPassword(PASSWORD));
       const agentToken = yield* digestToken(AGENT_TOKEN).pipe(Effect.provide(Digest.layerWebCrypto));
       const database = yield* old;
+      const nobody = yield* importing('--dry-run');
+      expect(nobody).toMatchObject({ code: 1, out: expect.stringContaining('users is empty') });
       yield* put(database, peopleRows({ bobEmail: null }));
       yield* put(database, manyDays);
       yield* put(database, otherRows({ password, agentToken, resource: `${API}/mcp` }));
