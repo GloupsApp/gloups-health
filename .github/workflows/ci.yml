@@ -31,12 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 70
+      BUDGET: 150
     steps:
       # Each job fails when it runs longer than its BUDGET in seconds, so a
       # slowdown shows on the PR that causes it. A budget sits above the job's
       # slowest real run, cold caches included, so it never fails at random,
-      # and comes down with each change that makes the job faster.
+      # and comes down with each change that makes the job faster. Those over
+      # 100 are guesses from a Mac held to two cores, until main has run them.
       #
       # Node goes into the tool cache, which on the runner's disk took 2.5 s
       # to 11.5 s per job. In RAM it's the same Node, installed the same way.
@@ -97,8 +98,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
-          restore-keys: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-
+          key: nx-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          restore-keys: nx-${{ github.job }}-${{ strategy.job-index }}-
       # Each check runs even after another fails, so the job lists every failure.
       - if: steps.affected.outputs.run != 'false'
         run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run check
@@ -111,7 +112,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nx-cache
-          key: nx-${{ github.job }}-${{ matrix.platform || 'all' }}-${{ github.sha }}
+          key: nx-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
       - &budget
         run: |
           elapsed=$(( $(date +%s) - JOB_STARTED ))
@@ -126,8 +127,8 @@ jobs:
     timeout-minutes: 15
     env:
       # Main and the merge queue start with no Nx results, so their typecheck
-      # runs every task: up to 91 s measured.
-      BUDGET: 120
+      # runs every task: 186 s on the Mac.
+      BUDGET: 400
     steps:
       - *start
       - *checkout
@@ -139,9 +140,11 @@ jobs:
       - *install
       - *nx-restore
       # Nx typechecks the packages the diff reaches, and always the root
-      # project (project.json), whose alchemy.run.ts imports the server.
+      # project (project.json), whose alchemy.run.ts imports the server. One at
+      # a time: TypeScript keeps both cores busy by itself, and the app and the
+      # server each take 3.7 GB, which the runner does not have twice.
       - if: steps.affected.outputs.run != 'false'
-        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
+        run: bun scripts/nx-cache.ts "$RUNNER_TEMP/nx-cache" bun run nx run-many -t typecheck --parallel=1 ${{ steps.affected.outputs.projects != 'all' && format('-p @gloups/root {0}', steps.affected.outputs.projects) || '' }}
       - *nx-save
       - *budget
 
@@ -151,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 70
+      BUDGET: 240
     steps:
       - *start
       - *checkout
@@ -178,10 +181,10 @@ jobs:
   # with the few longest proofs this job leaves out.
   domain-proofs:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
-      # Not measured on a runner yet: set it from the first run.
-      BUDGET: 600
+      # 420 s on the Mac.
+      BUDGET: 900
       SELECTION: true
     steps:
       - *start
@@ -258,13 +261,15 @@ jobs:
             timings=(--timings="$RUNNER_TEMP/e2e-timings.json" "${timings[@]}" --update-timings)
           fi
           bun run --filter @gloups/server test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${timings[@]}" \
+            --path-ignore-patterns='test/import/**' \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/e2e.xml"
         env:
           TEST_DATABASE_URL: postgresql://gloups:synthetic-test-password@127.0.0.1:5432/gloups_test
       # Fails unless this shard ran exactly its part of the plan, and the
-      # parts of all shards cover every file. The `worker` job runs test/worker.
+      # parts of all shards cover every file. The `worker` job runs test/worker,
+      # and `import` test/import.
       - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/${{ strategy.job-total }} "$RUNNER_TEMP/e2e.xml" 'test/worker/**'
+        run: bun scripts/shard-proof.ts packages/gloups-server test test/timings.json ${{ matrix.shard }}/${{ strategy.job-total }} "$RUNNER_TEMP/e2e.xml" 'test/worker/**' 'test/import/**'
       - if: github.event_name == 'push' && steps.affected.outputs.run != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -278,24 +283,59 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Not measured on a runner yet: set it from the first run.
-      BUDGET: 240
+      # On the Mac, the server's tests take up to 170 s, the domain's 114 s and
+      # the client's 7 s.
+      BUDGET: 400
+    strategy:
+      # Report both even when one fails.
+      fail-fast: false
+      matrix:
+        include:
+          # Its tests also deploy the web, which it does not depend on.
+          - project: server
+            packages: gloups-server gloups-web
+          - project: domain
+            packages: gloups-client gloups-domain
     steps:
       - *start
       - *checkout
       - *bun
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-client gloups-domain gloups-server
+        run: bun scripts/ci-affected.ts ${{ matrix.packages }}
       - *node-cache
       - *node
       - *install
-      # `nx run` fails on an unknown project or target.
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun run nx run @gloups/server:test:worker
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
-        run: bun run nx run @gloups/domain:test:worker
-      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' }}
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/${{ matrix.project }}:test:worker
+      - if: ${{ !cancelled() && steps.affected.outputs.run != 'false' && matrix.project == 'domain' }}
         run: bun run nx run @gloups/client:test:worker
+      - *budget
+
+  # The move of the old database's rows into the new stores, from a PostgreSQL
+  # container the tests start themselves. It goes with the import.
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Not measured anywhere yet.
+      BUDGET: 400
+    steps:
+      - *start
+      - *checkout
+      - *bun
+      - id: affected
+        run: bun scripts/ci-affected.ts gloups-server
+      - *node-cache
+      - *node
+      - *install
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run contracts:build
+      - if: steps.affected.outputs.run != 'false'
+        working-directory: packages/gloups-server
+        run: bun test ./test/import --randomize
+        env:
+          ALCHEMY_PROFILE: gloups-none
+          CLOUDFLARE_ACCOUNT_ID: "00000000000000000000000000000000"
       - *budget
 
   web:
@@ -312,28 +352,31 @@ jobs:
       - *node-cache
       - *node
       - *install
-      - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t build -p @gloups/contracts @gloups/ui
+      # The tests also build what the two sites import.
       - if: steps.affected.outputs.run != 'false'
         run: bun run ui:test:web
       - if: steps.affected.outputs.run != 'false'
         run: bun run nx run @gloups/web:test
       # The typecheck job covers every package, so these builds skip it.
       - if: steps.affected.outputs.run != 'false'
-        run: bun run nx run-many -t build -p @gloups/front @gloups/web --exclude-task-dependencies
+        run: bun run nx run @gloups/front:build --exclude-task-dependencies
+      - if: steps.affected.outputs.run != 'false'
+        run: bun run nx run @gloups/web:build --exclude-task-dependencies
       - *budget
 
   mobile-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BUDGET: 120
+      # 95 s on the Mac.
+      BUDGET: 240
     steps:
       - *start
       - *checkout
       - *bun
+      # A test builds the offline catalogue with the server's script.
       - id: affected
-        run: bun scripts/ci-affected.ts gloups-mobile
+        run: bun scripts/ci-affected.ts gloups-mobile gloups-server
       - *node-cache
       - *node
       - *install
@@ -347,9 +390,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The Expo and React upgrade (#343) made the bundles slower: 60-106 s on
-      # main since, with cold Metro caches on the first run.
-      BUDGET: 130
+      # Four bundles, where main's 60-106 s were for one, cold caches included.
+      BUDGET: 260
     strategy:
       # Report both platforms even when one fails.
       fail-fast: false
