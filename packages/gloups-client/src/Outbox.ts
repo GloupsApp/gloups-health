@@ -173,20 +173,20 @@ function nextOf({ entries }: OutboxState, now: number): Entry | null {
   return null;
 }
 
-/** An entry with the later ones that make no sense without the meal it was to bring. */
+/** An entry with the later ones that make no sense without the meal, the line or the favourite it was to bring. */
 function withFollowers({ entries }: OutboxState, commandId: string): Entry[] {
   const gone: Entry[] = [];
-  const meals = new Set<string>();
+  const missing = new Set<string>();
   for (const entry of entries) {
     if (!waiting(entry)) continue;
-    const { write } = entry.draft;
-    const made = madeBy(write);
-    if (entry.commandId === commandId || Arr.some(namesOf(write), (name) => meals.has(name) && name !== made)) {
+    const made = madeBy(entry);
+    const needed = Arr.difference(namesOf(entry.draft.write), made);
+    if (entry.commandId === commandId || Arr.some(needed, (name) => missing.has(name))) {
       gone.push(entry);
-      if (made !== null) meals.add(made);
-    } else if (made !== null) {
+      for (const name of made) missing.add(name);
+    } else {
       // Brought by another write after all, as when a photo gives way to a meal typed in.
-      meals.delete(made);
+      for (const name of made) missing.delete(name);
     }
   }
   return gone;

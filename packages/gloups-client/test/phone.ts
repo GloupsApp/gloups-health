@@ -6,6 +6,7 @@ import { Gloups, GloupsHandlers } from '@gloups/domain/Gloups.model';
 import { SignedOut } from '@gloups/contracts';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
 import { ReviewingBudget } from '@gloups/domain/Journal/ReviewingBudget.policy';
+import { DroppingLines } from '@gloups/domain/Kitchen/DroppingLines.policy';
 import type { PersonId } from '@gloups/domain/Person.id';
 import { ReadingPlate } from '@gloups/domain/Reading/ReadingPlate.policy';
 import { Session } from '@gloups/domain/Session.middleware';
@@ -39,12 +40,14 @@ const SignedIn = Layer.succeed(Session, (effect) =>
 const Unlimited = Layer.succeed(Throttle, (effect) => effect);
 
 /**
- * The server writes on a day and a body by itself too, when it reads a plate or
- * reviews a budget. Not here: a test tells what the phone's own writes did.
+ * The server writes by itself too, when it reads a plate, reviews a budget or
+ * takes the lines of a dish off the list. Not here: a test tells what the
+ * phone's own writes did.
  */
 const ByHandAlone = Layer.mergeAll(
   Layer.succeed(ReadingPlate, () => Effect.void),
   Layer.succeed(ReviewingBudget, () => Effect.void),
+  Layer.succeed(DroppingLines, () => Effect.void),
 );
 
 /** The whole server in this process, signed in as Sam, and its aggregates for a test to reach behind the Api. */

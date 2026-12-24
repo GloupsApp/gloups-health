@@ -1,3 +1,4 @@
+import type { Prediction } from '@alchemy.run/domain/Aggregate';
 import type * as Decision from '@alchemy.run/domain/Decision';
 import { type AccountState, newAccount } from '@gloups/domain/Account/Account.state';
 import { Body } from '@gloups/domain/Body/Body.aggregate';
@@ -11,6 +12,10 @@ import { type DayState, emptyDay, foldDay, holdsMeal } from '@gloups/domain/Day/
 import { EatingPlanned } from '@gloups/domain/Day/EatingPlanned.decision';
 import { type DayMeal, lineId } from '@gloups/domain/Day/Meal';
 import { MovingMeal } from '@gloups/domain/Day/MovingMeal.decision';
+import { Favorites } from '@gloups/domain/Kitchen/Favorites.aggregate';
+import { type FavoritesState, nothingPinned } from '@gloups/domain/Kitchen/Favorites.state';
+import { nothingToBuy, type ShoppingState } from '@gloups/domain/Kitchen/Shopping.state';
+import { ShoppingList } from '@gloups/domain/Kitchen/ShoppingList.aggregate';
 import { personOf } from '@gloups/domain/owned';
 import type { PersonId } from '@gloups/domain/Person.id';
 import * as Arr from 'effect/Array';
@@ -22,7 +27,17 @@ import * as Option from 'effect/Option';
 import * as Rec from 'effect/Record';
 
 import type { Entry } from './Outbox.ts';
-import { bodyStream, dayStream, streamsOf } from './Write.ts';
+import {
+  bodyStream,
+  dayStream,
+  type Draft,
+  favoritesStream,
+  isOnBody,
+  isOnFavorites,
+  isOnShopping,
+  shoppingStream,
+  streamsOf,
+} from './Write.ts';
 
 /** What a sheet last said, as its query answers it. */
 interface Sheet<State> {
@@ -53,11 +68,25 @@ function unseen<State>({ entries, sheet }: Asked<State>, stream: string): Entry[
   );
 }
 
-function stateOf<State>({ sheet }: Asked<State>, initial: State): State {
-  return sheet.pipe(
+/** What the server last said, then each write its sheet does not show yet, as `after` tells it. */
+function shown<State>(
+  asked: Asked<State>,
+  { after, initial, stream }: {
+    readonly stream: string;
+    readonly initial: State;
+    readonly after: (state: State, entry: Entry) => State;
+  },
+): State {
+  const said = asked.sheet.pipe(
     Option.flatMap(({ state }) => state),
     Option.getOrElse(() => initial),
   );
+  return Arr.reduce(unseen(asked, stream), said, after);
+}
+
+/** What the rules of an aggregate make of a write. One they refuse shows nothing: the server will say why. */
+function predicted<State>(state: State, outcome: Prediction<State, unknown, unknown>): State {
+  return outcome._tag === 'Accepted' ? outcome.state : state;
 }
 
 /** An event a decision records, on what it read under this name. */
@@ -151,8 +180,7 @@ function dayAfter(day: DayId, here: DayState, entry: Entry): DayState {
   }
   // A write on the body names no day.
   if (!('day' in draft.write)) return here;
-  const outcome = Day.predict(here, draft.write, contextOf(entry, personOf(day)));
-  return outcome._tag === 'Accepted' ? outcome.state : here;
+  return predicted(here, Day.predict(here, draft.write, contextOf(entry, personOf(day))));
 }
 
 /**
@@ -161,17 +189,55 @@ function dayAfter(day: DayId, here: DayState, entry: Entry): DayState {
  * took changes nothing, so nothing counts twice.
  */
 export function shownDay({ day, ...asked }: Asked<DayState> & { readonly day: DayId }): DayState {
-  return Arr.reduce(unseen(asked, dayStream(day)), stateOf(asked, emptyDay), (state, entry) =>
-    dayAfter(day, state, entry),
-  );
+  return shown(asked, {
+    stream: dayStream(day),
+    initial: emptyDay,
+    after: (state, entry) => dayAfter(day, state, entry),
+  });
 }
 
-/** The body the same way: a weight typed offline moves the budget at once. */
-export function shownBody({ person, ...asked }: Asked<BodyState> & { readonly person: PersonId }): BodyState {
-  return Arr.reduce(unseen(asked, bodyStream(person)), stateOf(asked, unknownBody), (state, entry) => {
-    const { write } = entry.draft;
-    if (!('person' in write)) return state;
-    const outcome = Body.predict(state, write, contextOf(entry, person));
-    return outcome._tag === 'Accepted' ? outcome.state : state;
+/** Whether the list counts this use already. */
+function isCounted({ favorites }: FavoritesState, { uses, write }: Extract<Draft, { readonly uses: number }>): boolean {
+  return Arr.some(favorites, (one) => one.id === write.favoriteId && one.uses > uses);
+}
+
+type Personal<State> = Asked<State> & { readonly person: PersonId };
+
+/** The body as the person left it: a weight typed offline moves the budget at once. */
+export function shownBody({ person, ...asked }: Personal<BodyState>): BodyState {
+  return shown(asked, {
+    stream: bodyStream(person),
+    initial: unknownBody,
+    after: (state, entry) => {
+      const { write } = entry.draft;
+      return isOnBody(write) ? predicted(state, Body.predict(state, write, contextOf(entry, person))) : state;
+    },
+  });
+}
+
+/** The shopping list as the person left it, and what is always at home. */
+export function shownShopping({ person, ...asked }: Personal<ShoppingState>): ShoppingState {
+  return shown(asked, {
+    stream: shoppingStream(person),
+    initial: nothingToBuy,
+    after: (state, entry) => {
+      const { write } = entry.draft;
+      return isOnShopping(write) ? predicted(state, ShoppingList.predict(state, write, contextOf(entry, person))) : state;
+    },
+  });
+}
+
+/** What the person pinned, as they left it. A screen lists it with `byUse`. */
+export function shownFavorites({ person, ...asked }: Personal<FavoritesState>): FavoritesState {
+  return shown(asked, {
+    stream: favoritesStream(person),
+    initial: nothingPinned,
+    after: (state, entry) => {
+      const { draft } = entry;
+      if (!isOnFavorites(draft.write)) return state;
+      // A use adds one each time it is told: taken by the server, its answer lost, it would count twice.
+      if ('uses' in draft && isCounted(state, draft)) return state;
+      return predicted(state, Favorites.predict(state, draft.write, contextOf(entry, person)));
+    },
   });
 }

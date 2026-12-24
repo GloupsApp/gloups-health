@@ -4,6 +4,7 @@ import { EatPlanned } from '@gloups/domain/Day/EatPlanned.command';
 import { newMeal } from '@gloups/domain/Day/Meal';
 import { MoveMeal } from '@gloups/domain/Day/MoveMeal.command';
 import { GloupsApi } from '@gloups/domain/GloupsApi.api';
+import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { planOf } from '@gloups/domain/rules/planned';
 import { describe, expect, it } from '@effect/vitest';
 import * as Arr from 'effect/Array';
@@ -11,11 +12,11 @@ import * as Effect from 'effect/Effect';
 import * as Option from 'effect/Option';
 
 import type { Entry } from '../src/Outbox.ts';
-import { shownBody, shownDay } from '../src/overlay.ts';
+import { shownDay, shownFavorites } from '../src/overlay.ts';
 import type { Draft } from '../src/Write.ts';
 import { draftOf, tags } from './drafts.ts';
-import { type Held, hold, lunch, onServer } from './held.ts';
-import { asked, logged, monday, noon, photographed, sam, tuesday } from './fixtures.ts';
+import { type Held, hold, lunch, onServer, shownOver, undated } from './held.ts';
+import { asked, copyOf, logged, monday, noon, photographed, sam, tuesday } from './fixtures.ts';
 import { Server } from './phone.ts';
 
 const entryOf = (draft: Draft, committed: Entry['committed'] = null): Entry => ({
@@ -29,15 +30,17 @@ const entryOf = (draft: Draft, committed: Entry['committed'] = null): Entry => (
   committed,
 });
 
-/** Both days and the body with this entry over them, from sheets that stand there. */
-const shownOver = (from: Held, entry: Entry, cursor = 0): Held => {
-  const sheet = <State>(state: State) => Option.some({ state: Option.some(state), cursor });
-  const entries = [entry];
-  return {
-    monday: shownDay({ day: monday, sheet: sheet(from.monday), entries }),
-    tuesday: shownDay({ day: tuesday, sheet: sheet(from.tuesday), entries }),
-    body: shownBody({ person: sam, sheet: sheet(from.body), entries }),
+/** All of it with this entry over it, from sheets that stand there. */
+const shownFrom = (from: Held, entry: Entry, cursor = 0) => {
+  const sheet = <State>(state: State) => ({ state: Option.some(state), cursor });
+  const sheets = {
+    monday: sheet(from.monday),
+    tuesday: sheet(from.tuesday),
+    body: sheet(from.body),
+    shopping: sheet(from.shopping),
+    favorites: sheet(from.favorites),
   };
+  return undated(shownOver({ sheets, entries: [entry] }));
 };
 
 /** Sends a draft for real. */
@@ -58,21 +61,22 @@ describe.each(tags)('%s, waiting', (tag) => {
     Effect.gen(function* () {
       yield* hold;
       const before = yield* onServer;
-      const draft = draftOf[tag]({ day: monday, state: before.monday, body: before.body, fresh: 'n-1', choice });
+      const draft = draftOf[tag]({ ...before, day: monday, state: before.monday, fresh: 'n-1', choice });
       // Nothing to do it to, for some choices of some writes.
       if (draft === null) return;
 
       const { commits } = yield* send(draft);
       const after = yield* onServer;
+      const held = undated(after);
       const committed = Arr.map(commits, ({ stream, version }) => ({ stream, version }));
 
       // Waiting, over what was there.
-      expect(shownOver(before, entryOf(draft))).toEqual(after);
+      expect(shownFrom(before, entryOf(draft))).toEqual(held);
       // Taken by the server, whose answer was lost: nothing counts twice.
-      expect(shownOver(after, entryOf(draft))).toEqual(after);
+      expect(shownFrom(after, entryOf(draft))).toEqual(held);
       // Landed, before the sheets have it, then once they do.
-      expect(shownOver(before, entryOf(draft, committed))).toEqual(after);
-      expect(shownOver(after, entryOf(draft, committed), 1_000)).toEqual(after);
+      expect(shownFrom(before, entryOf(draft, committed))).toEqual(held);
+      expect(shownFrom(after, entryOf(draft, committed), 1_000)).toEqual(held);
     }).pipe(Effect.provide(Server)),
   );
 });
@@ -80,9 +84,9 @@ describe.each(tags)('%s, waiting', (tag) => {
 it.effect('each write above was made at least once', () =>
   Effect.gen(function* () {
     yield* hold;
-    const { body, monday: state } = yield* onServer;
+    const held = yield* onServer;
     const never = Arr.filter(tags, (tag) =>
-      Arr.every(choices, (choice) => draftOf[tag]({ day: monday, state, body, fresh: 'n-1', choice }) === null),
+      Arr.every(choices, (choice) => draftOf[tag]({ ...held, day: monday, state: held.monday, fresh: 'n-1', choice }) === null),
     );
     expect(never).toEqual([]);
   }).pipe(Effect.provide(Server)),
@@ -93,26 +97,12 @@ it('every write of the Api can wait, but those that need an answer or name nothi
     Arr.map(GloupsApi.commands, ({ tag }): string => tag),
     tags,
   );
-  const toQueue = [
-    'AddShoppingItem',
-    'CheckShoppingItem',
-    'RemoveShoppingItem',
-    'ClearShopping',
-    'SetPantry',
-    'StockUp',
-    'PinFavorite',
-    'RetouchFavorite',
-    'UnpinFavorite',
-    'UseFavorite',
-  ];
   expect(online).toEqual([
     'GiveHealthConsent',
     'SetKitchen',
     'SaveProfile',
     'AcknowledgeReview',
     'UndoReview',
-    // The shopping and the favourites have no drafts yet: these ten leave this list with them.
-    ...toQueue,
     'AskKitchen',
     'CancelRun',
     'ConfirmBatch',
@@ -165,5 +155,24 @@ describe('the day shown', () => {
     });
     // The first is still being read: it is one meal, and one analysis.
     expect(day.reading).toMatchObject([{ id: 'r-p-1' }]);
+  });
+});
+
+describe('the favourites shown', () => {
+  it('count each use once, whichever the server has heard of', () => {
+    const favorite = { ...copyOf('Rice'), id: 'f-1', pinnedAt: noon };
+    const use = (commandId: string, uses: number) => ({
+      ...entryOf({ write: UseFavorite.make({ person: sam, favoriteId: 'f-1' }), uses }),
+      commandId,
+    });
+    // Used twice with no network, from a list that said five.
+    const entries = [use('c-1', 5), use('c-2', 6)];
+    const shown = (uses: number) =>
+      shownFavorites({
+        person: sam,
+        sheet: Option.some({ cursor: 0, state: Option.some({ favorites: [{ ...favorite, uses }] }) }),
+        entries,
+      }).favorites[0]?.uses;
+    expect([shown(5), shown(6), shown(7)]).toEqual([7, 7, 7]);
   });
 });

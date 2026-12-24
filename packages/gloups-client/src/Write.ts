@@ -25,11 +25,25 @@ import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
 import { SetEatenShare } from '@gloups/domain/Day/SetEatenShare.command';
 import { SplitMeal } from '@gloups/domain/Day/SplitMeal.command';
 import { SwapMealItem } from '@gloups/domain/Day/SwapMealItem.command';
+import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
+import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
+import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
+import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
+import { RemoveShoppingItem } from '@gloups/domain/Kitchen/RemoveShoppingItem.command';
+import { RetouchFavorite } from '@gloups/domain/Kitchen/RetouchFavorite.command';
+import { SetPantry } from '@gloups/domain/Kitchen/SetPantry.command';
+import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
+import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
+import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { MealType } from '@gloups/domain/rules/meal';
 import { PlannedMeal } from '@gloups/domain/rules/planned';
 import * as Arr from 'effect/Array';
 import * as Match from 'effect/Match';
 import * as Schema from 'effect/Schema';
+
+const onBody = [WeighIn, CorrectWeighIn, DeleteWeighIn, SyncHealth] as const;
+const onShopping = [AddShoppingItem, CheckShoppingItem, RemoveShoppingItem, ClearShopping, SetPantry, StockUp] as const;
+const onFavorites = [PinFavorite, RetouchFavorite, UnpinFavorite] as const;
 
 /**
  * What can wait for a network, with what the phone must remember to show it
@@ -56,10 +70,9 @@ export const Draft = Schema.Union([
       PlanMeal,
       RemovePlan,
       ClearPlans,
-      WeighIn,
-      CorrectWeighIn,
-      DeleteWeighIn,
-      SyncHealth,
+      ...onBody,
+      ...onShopping,
+      ...onFavorites,
     ]),
   }),
   Schema.Struct({
@@ -77,23 +90,45 @@ export const Draft = Schema.Union([
     /** The plan as it was on the screen: the day it is eaten may not hold it. */
     plan: PlannedMeal,
   }),
+  Schema.Struct({
+    write: UseFavorite,
+    /** How often it had been used, as the screen had it: a use says no more than "once more". */
+    uses: Schema.Int,
+  }),
 ]);
 export type Draft = typeof Draft.Type;
 export type Write = Draft['write'];
 
+/** Whether a write is one of these commands. */
+const among =
+  <C extends { readonly tag: string; readonly Type: unknown }>(commands: readonly C[]) =>
+  (write: Write): write is Extract<Write, C['Type']> =>
+    Arr.some(commands, ({ tag }) => tag === write._tag);
+export const isOnBody = among(onBody);
+export const isOnShopping = among(onShopping);
+export const isOnFavorites = among([...onFavorites, UseFavorite]);
+
 /** As the server names the stream of a day, in a receipt. */
 export const dayStream = (day: string) => `Day/${day}`;
 export const bodyStream = (person: string) => `Body/${person}`;
+export const shoppingStream = (person: string) => `ShoppingList/${person}`;
+export const favoritesStream = (person: string) => `Favorites/${person}`;
 
-/** The days and the body a write shows on, named as the server names their streams. */
+/** What a write shows on, named as the server names its streams. */
 export function streamsOf(write: Write): string[] {
-  if ('person' in write) return [bodyStream(write.person)];
+  if (isOnBody(write)) return [bodyStream(write.person)];
+  if (isOnShopping(write)) return [shoppingStream(write.person)];
+  if (isOnFavorites(write)) return [favoritesStream(write.person)];
   return 'day' in write ? [dayStream(write.day)] : Arr.dedupe([dayStream(write.from), dayStream(write.to)]);
 }
 
 const meal = ({ mealId }: { readonly mealId: string }) => [`meal/${mealId}`];
 const plan = (day: string, mealType: string) => `plan/${day}/${mealType}`;
 const weight = ({ at }: { readonly at: number }) => [`weight/${at}`];
+// What is on a list decides what a later write does to it, so all of them go in order.
+const SHOPPING = 'shopping';
+const line = ({ itemId }: { readonly itemId: string }) => [SHOPPING, `line/${itemId}`];
+const favorite = ({ favoriteId }: { readonly favoriteId: string }) => ['favorites', `favorite/${favoriteId}`];
 
 /** What a write is about. While one waits, a later one that shares a name waits behind it. */
 export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
@@ -125,16 +160,38 @@ export const namesOf: (write: Write) => string[] = Match.typeTags<Write>()({
     ...Arr.map(activity, ({ date }) => `activity/${date}`),
     ...Arr.flatMap(weights, weight),
   ],
+  AddShoppingItem: line,
+  CheckShoppingItem: line,
+  RemoveShoppingItem: line,
+  ClearShopping: () => [SHOPPING],
+  SetPantry: () => [SHOPPING],
+  StockUp: () => [SHOPPING],
+  PinFavorite: ({ favorite: { id } }) => favorite({ favoriteId: id }),
+  RetouchFavorite: favorite,
+  UnpinFavorite: favorite,
+  UseFavorite: favorite,
 });
 
-/** The name of the meal a write brings about, if it does. */
-export function madeBy(write: Write): string | null {
-  if (write._tag === 'SplitMeal') return `meal/${write.newMealId}`;
-  const makes =
-    write._tag === 'LogMeal' ||
-    write._tag === 'EatPlanned' ||
-    (write._tag === 'AskEstimate' && write.aim._tag === 'NewMeal');
-  return makes ? `meal/${write.mealId}` : null;
+/** The names of what a write brings about: a later one on these makes no sense without it. */
+export function madeBy({ commandId, draft: { write } }: { readonly commandId: string; readonly draft: Draft }): string[] {
+  switch (write._tag) {
+    case 'LogMeal':
+    case 'EatPlanned':
+      return meal(write);
+    case 'AskEstimate':
+      return write.aim._tag === 'NewMeal' ? meal(write) : [];
+    case 'SplitMeal':
+      return meal({ mealId: write.newMealId });
+    case 'AddShoppingItem':
+      return [`line/${write.itemId}`];
+    case 'StockUp':
+      // As the list names them: by the command, and their place in it.
+      return Arr.map(write.lines, (_, at) => `line/${commandId}.${at}`);
+    case 'PinFavorite':
+      return [`favorite/${write.favorite.id}`];
+    default:
+      return [];
+  }
 }
 
 /** Where the photos a write names are kept. */

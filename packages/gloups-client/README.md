@@ -17,10 +17,10 @@ with all of it. The app gives it a `KeyValueStore`, an `HttpClient` and
 | `phone` | The Layer above, and `keptFor` without the connection |
 | `connection` | The only place with the token: in the message of a call, in a header of a live read or a photo |
 | `GloupsUI` | Every command and view as Effect UI services, for what needs an answer |
-| `saved` | `SavedDay`, `SavedBody`, `SavedMe`: live, and kept for a start with no network |
+| `saved` | `SavedDay`, `SavedBody`, `SavedMe`, `SavedShopping`, `SavedFavorites`, `SavedCooking`, `SavedHabits`: live, and kept for a start with no network |
 | `Write`, `Outbox` | What can wait, and what waits |
 | `waiting` | `Waiting` and `Keep`: the outbox as a query and a command of a component |
-| `overlay` | `shownDay` and `shownBody`: a sheet, then the writes it does not show yet |
+| `overlay` | `shownDay`, `shownBody`, `shownShopping` and `shownFavorites`: a sheet, then the writes it does not show yet |
 | `photos` | `photoKey`, the files the app lends, and the photos on the server |
 | `storage` | The prefix of every key: `gloups.p.<person>.` |
 
@@ -30,9 +30,27 @@ with another input. A write that has begun is stored even if its screen closes,
 but one still queued goes with it. So a sheet or a composer that closes as it
 saves hands its draft to the component that opened it, which runs `Keep`.
 
-`SetKitchen`, `SaveProfile` and `GiveHealthConsent` need an answer, so they go
-through `GloupsUI`. So do `AcknowledgeReview` and `UndoReview`: they name no
-review, and days later they would act on one the person never saw.
+A week, or any run of days, is one `SavedDay` for each: `queryMany` in a
+component, then `shownDay(…).plans`. There is no saved `WeekPlan`. A write leaves
+the outbox once its day is stored, and a week stored apart could then miss it at
+the next start with no network. `test/WeekScreen.test.ts` is such a page.
+
+The other sheets are read with the domain's own functions: `byUse` for the
+favourites, `draftAt` and `currentAt` for the cooking sessions. A shopping line
+says what it is for in `usedFor`, or else in `plannedFor.title`. `SavedHabits`
+shows no write that waits.
+
+`UseFavorite` goes with `uses`, as the screen shows them, so that a use whose
+answer was lost is not counted twice. `StockUp` names its lines after its
+command id: they can be ticked before the server hears of them. Check
+`MAX_FAVORITES` before `PinFavorite`: past it nothing shows, and the write is
+dropped.
+
+What needs an answer goes through `GloupsUI`: `SetKitchen`, `SaveProfile`,
+`GiveHealthConsent`, and all that asks something of the kitchen or the coach
+(`AskKitchen`, `ConfirmBatch`, `CallOffBatch`, `StartOver`, `AskCoach`). So do
+`AcknowledgeReview` and `UndoReview`: they name no review, and days later they
+would act on one the person never saw.
 
 ## What the outbox does with an answer
 
@@ -41,7 +59,7 @@ review, and days later they would act on one the person never saw.
 | None, one that is not in our words (the page of a hotel's network), no session, or a status of 502 and up | waits | wait; it tries again in a minute |
 | `Throttled` or 429 | waits | wait a minute, whoever asks |
 | `QuotaExhausted` | waits until `resetsAt`, with later writes on the same meal | go on |
-| A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal |
+| A crash, or a status that says something of the server (403, 404, 410, 500) | waits 1 minute, 10 minutes, 1 hour, 12 hours, then is dropped as `Broken` | go on, but those on the same meal, or the same list |
 | Any other refusal, or 400, 413, 415, 422 | dropped | go on |
 
 A write is dropped after a week too, as `Expired`. What was dropped stays in the

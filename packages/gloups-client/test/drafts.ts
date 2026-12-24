@@ -24,13 +24,25 @@ import { ResizeMealItem } from '@gloups/domain/Day/ResizeMealItem.command';
 import { SetEatenShare } from '@gloups/domain/Day/SetEatenShare.command';
 import { SplitMeal } from '@gloups/domain/Day/SplitMeal.command';
 import { SwapMealItem } from '@gloups/domain/Day/SwapMealItem.command';
+import { AddShoppingItem } from '@gloups/domain/Kitchen/AddShoppingItem.command';
+import { CheckShoppingItem } from '@gloups/domain/Kitchen/CheckShoppingItem.command';
+import { ClearShopping } from '@gloups/domain/Kitchen/ClearShopping.command';
+import type { FavoritesState } from '@gloups/domain/Kitchen/Favorites.state';
+import { PinFavorite } from '@gloups/domain/Kitchen/PinFavorite.command';
+import { RemoveShoppingItem } from '@gloups/domain/Kitchen/RemoveShoppingItem.command';
+import { RetouchFavorite } from '@gloups/domain/Kitchen/RetouchFavorite.command';
+import { SetPantry } from '@gloups/domain/Kitchen/SetPantry.command';
+import type { ShoppingState } from '@gloups/domain/Kitchen/Shopping.state';
+import { StockUp } from '@gloups/domain/Kitchen/StockUp.command';
+import { UnpinFavorite } from '@gloups/domain/Kitchen/UnpinFavorite.command';
+import { UseFavorite } from '@gloups/domain/Kitchen/UseFavorite.command';
 import { MealType } from '@gloups/domain/rules/meal';
 import { planOf } from '@gloups/domain/rules/planned';
 import * as Arr from 'effect/Array';
 import * as Rec from 'effect/Record';
 
 import type { Draft, Write } from '../src/Write.ts';
-import { asked, food, logged, monday, noon, photographed, sam, tuesday } from './fixtures.ts';
+import { asked, copyOf, food, logged, monday, noon, photographed, sam, tuesday } from './fixtures.ts';
 
 /** What someone sees when they do something, and the choices they then make. */
 export interface Seen {
@@ -38,6 +50,8 @@ export interface Seen {
   readonly day: DayId;
   readonly state: DayState;
   readonly body: BodyState;
+  readonly shopping: ShoppingState;
+  readonly favorites: FavoritesState;
   /** A name nothing else has. */
   readonly fresh: string;
   /** Which of several, as any whole number. */
@@ -68,6 +82,21 @@ const onWeight =
     return reading === undefined ? null : draft(reading.at, { body, ...seen });
   };
 
+const onItem =
+  (draft: (item: ShoppingState['items'][number], seen: Seen) => Draft) =>
+  (seen: Seen): Draft | null => {
+    const item = pick(seen.shopping.items, seen.choice);
+    return item === undefined ? null : draft(item, seen);
+  };
+const onFavorite =
+  (draft: (favorite: FavoritesState['favorites'][number], seen: Seen) => Draft) =>
+  (seen: Seen): Draft | null => {
+    const favorite = pick(seen.favorites.favorites, seen.choice);
+    return favorite === undefined ? null : draft(favorite, seen);
+  };
+
+/** What each dish needs. Some of it is on the list already, or always at home. */
+const NEEDS = ['Lentils', 'Carrots', 'Parsley', 'Milk', 'Salt', 'Cod'];
 const mealType = ({ choice }: Seen) => pick(MealType.literals, choice) ?? 'snack';
 const otherDay = ({ choice, day }: Seen) => (choice % 3 === 0 ? day : day === monday ? tuesday : monday);
 const foods = ({ choice }: Seen) => [food({ name: `Food ${choice}`, kcal: 50 + choice })];
@@ -180,6 +209,41 @@ export const draftOf: Readonly<Record<Write['_tag'], (seen: Seen) => Draft | nul
       weights: [{ at: noon + (choice % 5), kg: 65 + choice / 10 }],
     }),
   }),
+  AddShoppingItem: ({ choice, fresh }) => ({
+    write: AddShoppingItem.make({ person: sam, itemId: fresh, name: pick(NEEDS, choice) ?? 'Cod', quantity: null }),
+  }),
+  CheckShoppingItem: onItem(({ checked, id }, { choice }) => ({
+    write: CheckShoppingItem.make({ person: sam, itemId: id, checked: choice % 4 === 3 ? checked : !checked }),
+  })),
+  RemoveShoppingItem: onItem(({ id }) => ({ write: RemoveShoppingItem.make({ person: sam, itemId: id }) })),
+  ClearShopping: ({ choice }) => ({ write: ClearShopping.make({ person: sam, onlyChecked: choice % 3 !== 0 }) }),
+  SetPantry: ({ choice }) => ({ write: SetPantry.make({ person: sam, pantry: Arr.take([' Salt', 'cod'], choice % 3) }) }),
+  // For a planned meal, another in its place, a week, then a cooking session.
+  StockUp: ({ choice }) => ({
+    write: StockUp.make({
+      person: sam,
+      lines: Arr.map(Arr.drop(NEEDS, choice % 4), (name) => ({
+        name,
+        quantity: `${choice}`,
+        alternative: null,
+        usedFor: choice % 4 === 3 ? 'Fish pie' : null,
+      })),
+      plannedFor:
+        choice % 4 === 3
+          ? null
+          : { date: '2026-12-21', mealType: 'dinner', title: choice % 4 === 0 ? 'Lentils' : `Plan ${choice}` },
+      batchId: choice % 4 === 3 ? 'b-1' : null,
+      weekId: choice % 4 === 2 ? 'w-1' : null,
+    }),
+  }),
+  PinFavorite: ({ choice, fresh }) => ({
+    write: PinFavorite.make({ person: sam, favorite: { ...copyOf(`Pinned ${choice}`), id: fresh } }),
+  }),
+  RetouchFavorite: onFavorite(({ id }, { choice }) => ({
+    write: RetouchFavorite.make({ person: sam, favoriteId: id, title: `Retouched ${choice}` }),
+  })),
+  UnpinFavorite: onFavorite(({ id }) => ({ write: UnpinFavorite.make({ person: sam, favoriteId: id }) })),
+  UseFavorite: onFavorite(({ id, uses }) => ({ write: UseFavorite.make({ person: sam, favoriteId: id }), uses })),
 };
 
 export const tags = Rec.keys(draftOf);
