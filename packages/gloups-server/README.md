@@ -48,6 +48,20 @@ declared with `jurisdiction: 'eu'`. [`pins.test.ts`](test/worker/pins.test.ts)
 fixes that, and the names of what holds people's data: under another name,
 production would start empty.
 
+## Start in under a second
+
+Cloudflare refuses a deploy whose Worker takes more than a second of CPU to load,
+and counts it on machines whose speed varies. Reading code is most of that, so
+[`start.test.ts`](test/worker/start.test.ts) fails, in the `worker` job of CI,
+when what loads at the start grows past 2.7 million characters. What few requests
+need comes with `import()` when one asks: the model's prompts and food table, and
+the agents' server. Better Auth stays at the start: nearly every request checks a
+session, and the free plan gives a request 10 ms.
+
+`FAST_START`, in [`GloupsWorker.ts`](src/GloupsWorker.ts), changes how the bundle
+is made, and `new_module_registry` keeps the files of an `import()` from being
+compiled at the start.
+
 ## Answer a request
 
 | Address | Answered by |

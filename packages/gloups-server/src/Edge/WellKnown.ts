@@ -1,3 +1,4 @@
+import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { AGENT_SCOPES } from '@gloups/contracts';
 import { Effect, Layer, Option } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
@@ -35,7 +36,6 @@ export const WellKnown = Effect.gen(function* () {
   const server = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const instance = yield* auth.instance;
-    const { oauthProviderAuthServerMetadata } = yield* Effect.promise(() => import('@better-auth/oauth-provider'));
     const describe = oauthProviderAuthServerMetadata(instance, { headers: OPEN_TO_ALL });
     const described = yield* Effect.promise(() => describe(new Request(new URL(request.url, apiUrl))));
     return HttpServerResponse.fromWeb(described);

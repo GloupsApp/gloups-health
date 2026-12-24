@@ -20,7 +20,8 @@ Both give the same five ports: `MealReader`, `PlanWriter`, `CoachVoice`,
 `EstimateCache`. Its argument gives the Workers AI binding, and is run only when
 Cloudflare answers. It reads these settings as it is built, so a Worker that
 builds it while it is declared has them bound by the deploy. An empty one counts
-as unset.
+as unset. The prompts, the food table and the provider's client are loaded by the
+first call (`src/on-demand.ts`): import none of them from `src/live.ts`.
 
 | Setting | When it is not set |
 | --- | --- |
@@ -61,6 +62,7 @@ reads the readings, and anything else looks back at the week.
 | Path | Holds |
 | --- | --- |
 | `src/live.ts`, `src/scripted.ts`, `src/provider.ts` | The two Layers, and who answers the first |
+| `src/on-demand.ts`, `src/ports.ts` | The ports of the first Layer, and what loads them when one is asked |
 | `src/engine/` | How a call is made: the rounds, the answer as it is written, the failures, the metrics and the price |
 | `src/engine/workers-ai.ts`, `src/engine/anthropic.ts` | All that is one provider's own, behind `Models` |
 | `src/meals/` | Text, photo and correction, and the food table their figures come from |
