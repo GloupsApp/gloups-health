@@ -119,7 +119,15 @@ export const makePhone = Effect.gen(function* () {
   const files = new Map<string, Uint8Array>();
   const scheduled = new Map<string, Notifications.Reminder>();
   const widget: Widget.TestWidget = {};
-  const network = { breaks: false, up: true, sent: [] as string[] };
+  const network = {
+    breaks: false,
+    /** What the server does, and nobody hears it did. */
+    deaf: new Set<string>(),
+    /** What waits for a reply to come back, by name, one at a time. */
+    slow: new Map<string, Effect.Effect<void>>(),
+    sent: [] as string[],
+    up: true,
+  };
 
   /** The journal's client, over a network that comes and goes. */
   const client = Layer.effect(
@@ -136,7 +144,17 @@ export const makePhone = Effect.gen(function* () {
               return Effect.die("Internal server error");
             }
 
-            return network.up ? call(...args) : away;
+            if (!network.up) {
+              return away;
+            }
+
+            const slow = network.slow.get(name) ?? Effect.void;
+            network.slow.delete(name);
+
+            return call(...args).pipe(
+              Effect.tap(() => slow),
+              Effect.tap(() => (network.deaf.has(name) ? away : Effect.void))
+            );
           });
 
       return Rec.map(calls, (call, name) =>

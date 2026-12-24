@@ -4,6 +4,9 @@ import { TestDevice } from "@effect/ui-native/testing";
 import { expect } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import type { Draft } from "@gloups/client/Write";
+import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
+import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
+import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -13,11 +16,17 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
 
+import type { Surroundings } from "../../src/ambient/components/Ambient.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as KeepAwake from "../../src/native/services/KeepAwake.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
-import { bench, phone as benchPhone, type Said } from "../kit/bench.ts";
+import {
+  type bench,
+  benchIn,
+  phone as benchPhone,
+  type Said,
+} from "../kit/bench.ts";
 import { makePhone, now, sam } from "../sync/journal.ts";
 import { kitchen } from "./kitchen.ts";
 
@@ -70,8 +79,11 @@ export const makeKitchen = Effect.gen(function* () {
   const services = yield* Layer.build(app);
 
   /** Draws a page, signed in. Its scope is the time it is on the screen. */
-  const open = <R>(page: (h: Look<Said>) => Native.NoTextInput<Said, R>) =>
-    bench((h) =>
+  const open = <R>(
+    page: (h: Look<Said>) => Native.NoTextInput<Said, R>,
+    around: Partial<Surroundings> = {}
+  ) =>
+    benchIn(around)((h) =>
       SignedIn(h, {
         props: { person: sam },
         view: () => h.view.children(page(h)),
@@ -129,6 +141,18 @@ export const holds = Effect.fnUntraced(function* (check: () => void) {
   }
 
   expect(check).not.toThrow();
+});
+
+/** What the kitchen was asked for, in order. */
+export const wishes = Effect.gen(function* () {
+  const { runs } = yield* Cooking.use((cookings) => cookings.get(sam));
+  const states = yield* Effect.forEach(
+    runs,
+    (run) => KitchenRun.use((all) => all.get(KitchenRunId.make(run))),
+    { concurrency: 1 }
+  );
+
+  return Arr.map(states, ({ wish }) => wish);
 });
 
 /** Answers the dialog that is open with one of its buttons. */

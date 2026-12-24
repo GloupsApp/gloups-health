@@ -6,22 +6,21 @@ import { SaveProfile } from "@gloups/domain/Body/SaveProfile.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
-import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
-import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
-import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { WeekPage } from "../../src/pages/week.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { sam } from "../sync/journal.ts";
+import { eventually, sam } from "../sync/journal.ts";
 import { Cook, dal, done, part, spend } from "./kitchen.ts";
-import { holds, layer, makeKitchen, shows } from "./phone.ts";
+import { holds, layer, makeKitchen, shows, wishes } from "./phone.ts";
 
 const asSam = Effect.provideService(CurrentPerson, { personId: sam });
 
@@ -34,18 +33,6 @@ const opened = (kitchen: Effect.Success<typeof makeKitchen>) =>
   });
 
 const page = Effect.flatMap(makeKitchen, opened);
-
-/** What the kitchen was asked for, in order. */
-const wishes = Effect.gen(function* () {
-  const { runs } = yield* Cooking.use((cookings) => cookings.get(sam));
-  const states = yield* Effect.forEach(
-    runs,
-    (run) => KitchenRun.use((all) => all.get(KitchenRunId.make(run))),
-    { concurrency: 1 }
-  );
-
-  return Arr.map(states, ({ wish }) => wish);
-});
 
 suite(layer, { buildPerTest: true })("the week page", (it) => {
   it.effect("asks for the meals ticked, and shows each as it is written", () =>
@@ -161,6 +148,38 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
         )
       ).toStrictEqual([7, 6]);
       expect(asked).toMatchObject([{ _tag: "Week" }, { _tag: "Batch" }]);
+    })
+  );
+
+  it.effect("asks for both, though the sheet closes before a reply", () =>
+    Effect.gen(function* () {
+      const kitchen = yield* makeKitchen;
+      const replied = yield* Deferred.make<void>();
+      kitchen.network.slow.set("AskKitchen", Deferred.await(replied));
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const { press } = yield* opened(kitchen);
+          yield* press("Mix, Boxes and fresh");
+          yield* press("tomorrow");
+          yield* press("6 boxes and 7 meals");
+          yield* eventually(
+            Effect.map(wishes, (all) => all.length),
+            1
+          );
+        })
+      ).pipe(
+        Effect.tap(() => Deferred.succeed(replied, undefined)),
+        Effect.raceFirst(
+          TestClock.withLive(Effect.sleep("1 second")).pipe(
+            Effect.andThen(Deferred.succeed(replied, undefined)),
+            Effect.andThen(Effect.never)
+          )
+        )
+      );
+      yield* eventually(
+        Effect.map(wishes, (all) => all.length),
+        2
+      );
     })
   );
 

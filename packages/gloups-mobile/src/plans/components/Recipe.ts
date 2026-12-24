@@ -100,11 +100,12 @@ const Details = <Msg>(
         )
       ),
       group(t(language, "planning.batch.recipe.ingredients")).children(
-        Arr.map(shopping, ({ name, quantity, recipes }) => {
+        // The model writes the names, and may write one twice.
+        Arr.map(shopping, ({ name, quantity, recipes }, at) => {
           const line = quantity === null ? name : `${name}, ${quantity}`;
 
           return Text(h, "body")
-            .key(name)
+            .key(`${at}-${name}`)
             .children(
               recipes.length > 1
                 ? `${line} (${t(language, "planning.batch.recipe.severalDishes")})`
@@ -236,7 +237,7 @@ export const Recipe = <Msg>(
           )
     );
 
-  return h.view.key(title).children(
+  return h.view.key(`${index}-${title}`).children(
     index > 0 && Hairline(h, INSET),
     row,
     whole !== undefined &&

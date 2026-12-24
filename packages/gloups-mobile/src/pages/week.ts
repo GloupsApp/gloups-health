@@ -19,7 +19,6 @@ import {
 import { DEFAULT_KITCHEN } from "@gloups/domain/rules/kitchen";
 import type { PlannedMeal } from "@gloups/domain/rules/planned";
 import * as Arr from "effect/Array";
-import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { isTagged } from "effect/Predicate";
@@ -59,7 +58,14 @@ import {
 } from "#plans/components/parts";
 import * as Kept from "#plans/kept";
 import { Now, onNow } from "#plans/now";
-import { AskFailure, AskForMeals, KitchenRuns, KitchenWish } from "#plans/runs";
+import {
+  AskedInTurn,
+  AskFailure,
+  AskInTurn,
+  KitchenRuns,
+  KitchenWish,
+  NamedQuestion,
+} from "#plans/runs";
 import { accountOf, daysOf, shoppingOf, stateOf, toBuy } from "#plans/sheets";
 import {
   type Asked,
@@ -103,8 +109,7 @@ const Message = UiSchema.TaggedEnum({
   PressedCell: { slot: Slot, on: Schema.Boolean },
   PressedKitchen: {},
   PressedAsk: { wishes: Schema.NonEmptyArray(KitchenWish) },
-  Began: { wish: KitchenWish, run: KitchenRunId },
-  Refused: { wish: KitchenWish, run: KitchenRunId, reason: AskFailure },
+  Asked: AskedInTurn.fields,
   /** The sessions as the server has them. */
   SawSessions: { runs: Schema.Array(Schema.String) },
   PressedList: {},
@@ -115,21 +120,15 @@ type Message = typeof Message.Type;
 const back = Router.Back.make({}).pipe(Command.asNoop);
 const toBatch = AppRoute.Batch.replace().pipe(Command.asNoop);
 
-const ask = ({
-  wish,
-  ...asker
-}: Omit<Parameters<typeof AskForMeals.make>[0], "wish"> & {
-  readonly wish: KitchenWish;
-}) =>
-  AskForMeals.make({ ...asker, wish }).pipe(
-    Command.match({
-      onFailure: ({ reason, run }) => Message.Refused({ reason, run, wish }),
-      onSuccess: (run) => Message.Began({ run, wish }),
-    })
-  );
-
 const runsIn = (cooking: Option.Option<CookingState>): readonly string[] =>
   Option.match(cooking, { onNone: () => [], onSome: ({ runs }) => runs });
+
+/** A week asked for, and the moments it fills. */
+const WeekAsked = Schema.Struct({
+  run: KitchenRunId,
+  slots: Schema.Array(Slot),
+});
+type WeekAsked = typeof WeekAsked.Type;
 
 /** One row of a grouped choice: its symbol, its words, the tick when it is chosen. */
 const ChoiceRow = (
@@ -674,19 +673,15 @@ export const WeekPageNoDeps = Native.component({
     /** The cooking day chosen, instead of Sunday. */
     cookDate: Schema.NullOr(Schema.String),
     ticked: Schema.Record(Schema.String, Schema.Boolean),
-    /** What is still to ask, the one on its way first. */
-    asking: Schema.Array(KitchenWish),
+    /** Whether the questions are on their way. */
+    asking: Schema.Boolean,
     /** The week being written. */
-    week: Schema.NullOr(
-      Schema.Struct({ run: KitchenRunId, slots: Schema.Array(Slot) })
-    ),
+    week: Schema.NullOr(WeekAsked),
     /** The session asked for, until the batch page can show it. */
     session: Schema.NullOr(KitchenRunId),
     failure: Schema.NullOr(AskFailure),
     /** A question whose answer was lost: asked again, it is the same one. */
-    lost: Schema.NullOr(
-      Schema.Struct({ run: KitchenRunId, wish: KitchenWish })
-    ),
+    lost: Schema.NullOr(NamedQuestion),
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -723,7 +718,7 @@ export const WeekPageNoDeps = Native.component({
 }).make({
   init: ($) =>
     $.set({
-      asking: [],
+      asking: false,
       choices: usualChoices,
       cookDate: null,
       failure: null,
@@ -739,56 +734,52 @@ export const WeekPageNoDeps = Native.component({
     ),
   subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
   update: {
-    Began: ($, { run, wish }) => {
-      const asking = Arr.drop($.model.asking, 1);
-      const [next] = asking;
-      const began = $.evolve({
-        asking: () => asking,
-        lost: () => null,
-        ...(isTagged(wish, "Week")
-          ? { week: () => ({ run, slots: wish.slots }) }
-          : { session: () => run }),
+    Asked: ($, { began, refused }) => {
+      const week = Arr.findFirst(
+        began,
+        ({ run, wish }): Option.Option<WeekAsked> =>
+          isTagged(wish, "Week")
+            ? Option.some({ run, slots: wish.slots })
+            : Option.none()
+      );
+      const session = Arr.findFirst(began, ({ wish }) =>
+        isTagged(wish, "Batch")
+      );
+      const next = $.evolve({
+        asking: false,
+        failure: () => refused?.reason ?? null,
+        lost: () =>
+          refused?.reason === "error"
+            ? { run: refused.run, wish: refused.wish }
+            : null,
+        session: () =>
+          session.pipe(
+            Option.map(({ run }) => run),
+            Option.getOrNull
+          ),
+        week: () => Option.getOrNull(week),
       });
-
-      if (next !== undefined) {
-        return began.run(
-          ask({
-            again: null,
-            language: $.reads.app.language,
-            person: $.reads.person,
-            wish: next,
-          })
-        );
-      }
-
       const known = stateOf($.queries.cooking).pipe(runsIn);
 
-      return isTagged(wish, "Batch") && Arr.contains(known, run)
-        ? began.run(toBatch)
-        : began;
+      return Option.exists(session, ({ run }) => Arr.contains(known, run))
+        ? next.run(toBatch)
+        : next;
     },
-    PressedAsk: ($, { wishes }) => {
-      const { asking, lost } = $.model;
-      const [wish] = wishes;
-
-      return asking.length > 0
+    PressedAsk: ($, { wishes }) =>
+      $.model.asking
         ? $.model
         : $.evolve({
-            asking: () => wishes,
+            asking: true,
             failure: () => null,
             week: () => null,
           }).run(
-            ask({
-              again:
-                lost !== null && Equal.equals(lost.wish, wish)
-                  ? lost.run
-                  : null,
+            AskInTurn.make({
               language: $.reads.app.language,
+              lost: $.model.lost,
               person: $.reads.person,
-              wish,
-            })
-          );
-    },
+              wishes,
+            }).pipe(Command.map(Message.Asked))
+          ),
     PressedBoxed: ($, { moment }) => {
       const { choices } = $.model;
       const mixed = Arr.contains(choices.mixed, moment)
@@ -814,12 +805,6 @@ export const WeekPageNoDeps = Native.component({
       );
     },
     ReadChoices: ($, { choices }) => $.evolve({ choices: () => choices }),
-    Refused: ($, { reason, run, wish }) =>
-      $.evolve({
-        asking: () => [],
-        failure: () => reason,
-        lost: () => (reason === "error" ? { run, wish } : null),
-      }),
     SawSessions: ($, { runs }) => {
       const { session } = $.model;
 
@@ -864,7 +849,7 @@ export const WeekPageNoDeps = Native.component({
               Option.getOrElse(() => unasked)
             )
           );
-    const isBusy = asking.length > 0 || session !== null;
+    const isBusy = asking || session !== null;
     const isWritten = week !== null && week.trouble === null && !isBusy;
     const trouble = failure ?? week?.trouble ?? null;
     const notice =

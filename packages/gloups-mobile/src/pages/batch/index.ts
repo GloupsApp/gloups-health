@@ -74,6 +74,7 @@ import {
   KitchenRuns,
   KitchenWish,
   latestBatchRun,
+  NamedQuestion,
 } from "#plans/runs";
 import { stateOf } from "#plans/sheets";
 import { BoxedMoment } from "#plans/week";
@@ -147,6 +148,13 @@ const isPlaced = ({
   current?.id === batchId &&
   (linesToBuy(current.shopping, [], pantry).length === 0 ||
     Arr.some(items, (item) => item.batchId === batchId));
+
+/** Opens the session just said yes to, once its boxes and its shopping show. */
+const towardsSession = (said: Parameters<typeof isPlaced>[0]) =>
+  isPlaced(said) ? toSession : WaitForBoxes.make({});
+
+const agreedOn = (batchId: string) =>
+  ({ confirmed: () => batchId, leaving: true }) as const;
 
 type Status =
   | { readonly _tag: "Composing"; readonly run: RunState }
@@ -492,7 +500,7 @@ const ask = ({ wish, ...asker }: Parameters<typeof AskForMeals.make>[0]) =>
     })
   );
 
-type Lost = { readonly run: KitchenRunId; readonly wish: KitchenWish } | null;
+type Lost = typeof NamedQuestion.Type | null;
 
 /** The run of this very question, if its answer was lost. */
 const sameLost = (lost: Lost, wish: KitchenWish): KitchenRunId | null =>
@@ -520,28 +528,63 @@ const sheetsIn = ({ cooking, shopping }: Queries): Sheets => ({
   shopping: stateOf(shopping).pipe(Option.getOrElse(() => nothingToBuy)),
 });
 
-/** What to ask for to get another session for the same boxes: null when nobody knows them. */
+/**
+ * What to ask for to get another session for the same boxes: those of the last
+ * question about one, and never of an older proposal nobody answered. Null when
+ * nobody knows them.
+ */
 const repeatOf = (
-  { lost }: { readonly lost: Lost },
-  { answer, cooking }: Queries
+  { lost, now, run }: Pick<typeof Model.Type, "lost" | "now" | "run">,
+  { answer, cooking }: Pick<Queries, "answer" | "cooking">
 ): KitchenWish | null => {
-  const { draft } = cookingIn(cooking);
+  if (lost !== null && isTagged(lost.wish, "Batch")) {
+    return lost.wish;
+  }
+
   const said = answer.pipe(
     AsyncResult.value,
     Option.map(({ wish }) => wish),
     Option.getOrNull
   );
 
-  if (draft !== null) {
-    return sameAgain(draft);
-  }
-
   if (isTagged(said, "Batch")) {
     return sameAgain(said);
   }
 
-  return lost !== null && isTagged(lost.wish, "Batch") ? lost.wish : null;
+  const held = cookingIn(cooking);
+  const draft = now === null ? null : draftAt({ cooking: held, now: now.at });
+  const latest = followed(run, held);
+  const isOfDraft =
+    draft !== null &&
+    (isTagged(said, "Dish")
+      ? said.batchId === draft.id
+      : latest === null || runName(latest) === draft.writtenBy);
+
+  return isOfDraft ? sameAgain(draft) : null;
 };
+
+const Model = Schema.Struct({
+  /** Null until the clock is read. */
+  now: Schema.NullOr(Now),
+  /** The dishes shown in full, by title. */
+  open: Schema.Array(Schema.String),
+  /** What was last asked here, and whether the question is still on its way. */
+  wish: Schema.NullOr(KitchenWish),
+  asking: Schema.Boolean,
+  /** The question asked here, for as long as the sheet does not know it. */
+  run: Schema.NullOr(KitchenRunId),
+  /** The question whose answer this page waits for. */
+  watched: Schema.NullOr(KitchenRunId),
+  failure: Schema.NullOr(AskFailure),
+  /** A question whose answer was lost: asked again, it is the same one. */
+  lost: Schema.NullOr(NamedQuestion),
+  /** The session was said yes to, or is being thrown away. */
+  leaving: Schema.Boolean,
+  /** The session said yes to here, even if nobody heard the reply. */
+  agreed: Schema.NullOr(Schema.String),
+  /** The same, once the server has it. */
+  confirmed: Schema.NullOr(Schema.String),
+});
 
 /**
  * A batch session read over before it is said yes to: its dishes, each one
@@ -550,27 +593,7 @@ const repeatOf = (
  */
 export const BatchPageNoDeps = Native.component({
   name: "BatchPage",
-  model: Schema.Struct({
-    /** Null until the clock is read. */
-    now: Schema.NullOr(Now),
-    /** The dishes shown in full, by title. */
-    open: Schema.Array(Schema.String),
-    /** What was last asked here, and whether the question is still on its way. */
-    wish: Schema.NullOr(KitchenWish),
-    asking: Schema.Boolean,
-    /** The question asked here, for as long as the sheet does not know it. */
-    run: Schema.NullOr(KitchenRunId),
-    /** The question whose answer this page waits for. */
-    watched: Schema.NullOr(KitchenRunId),
-    failure: Schema.NullOr(AskFailure),
-    /** A question whose answer was lost: asked again, it is the same one. */
-    lost: Schema.NullOr(
-      Schema.Struct({ run: KitchenRunId, wish: KitchenWish })
-    ),
-    /** The session was said yes to, or is being thrown away. */
-    leaving: Schema.Boolean,
-    confirmed: Schema.NullOr(Schema.String),
-  }),
+  model: Model,
   message: Message,
   reads: { app: Ambient, person: SignedIn },
   queries: {
@@ -600,6 +623,7 @@ export const BatchPageNoDeps = Native.component({
   },
 }).make({
   init: () => ({
+    agreed: null,
     asking: false,
     confirmed: null,
     failure: null,
@@ -621,11 +645,14 @@ export const BatchPageNoDeps = Native.component({
         watched: () => run,
       }),
     Confirmed: ($, { batchId }) => {
-      const confirmed = $.evolve({ confirmed: () => batchId });
+      // The sheet of the sessions said so before the reply did.
+      if ($.model.confirmed !== null) {
+        return $.model;
+      }
 
-      return isPlaced({ batchId, ...sheetsIn($.queries) })
-        ? confirmed.run(toSession)
-        : confirmed.run(WaitForBoxes.make({}));
+      return $.evolve(agreedOn(batchId)).run(
+        towardsSession({ batchId, ...sheetsIn($.queries) })
+      );
     },
     Failed: ($, { trouble }) =>
       $.evolve({ leaving: false }).run(
@@ -657,7 +684,7 @@ export const BatchPageNoDeps = Native.component({
 
       const batchId = draft.id;
 
-      return $.evolve({ leaving: true }).run(
+      return $.evolve({ agreed: () => batchId, leaving: true }).run(
         Kitchen.Tell.make({
           said: ConfirmBatch.make({ batchId, language, person }),
         }).pipe(
@@ -728,14 +755,20 @@ export const BatchPageNoDeps = Native.component({
       }),
     Restarted: ($) => $.run(toWeek),
     SawSheets: ($) => {
-      const { confirmed, watched } = $.model;
+      const { agreed, confirmed, watched } = $.model;
       const sheets = sheetsIn($.queries);
-      const { draft } = sheets.cooking;
+      const { current, draft } = sheets.cooking;
 
       if (confirmed !== null) {
         return isPlaced({ batchId: confirmed, ...sheets })
           ? $.run(toSession)
           : $.model;
+      }
+
+      if (agreed !== null && current?.id === agreed) {
+        return $.evolve(agreedOn(agreed)).run(
+          towardsSession({ batchId: agreed, ...sheets })
+        );
       }
 
       // The answer is here: from now on the page shows what becomes of it.

@@ -43,6 +43,10 @@ const asking = {
   turn: one,
 };
 
+/** The same talk once the call for the question has given up. */
+const late = (talkNow: Talk, turns: readonly ThreadTurn[]) =>
+  refused({ reason: "error", talk: talkNow, turns });
+
 describe("asking", () => {
   it("takes the words out of the field, once there are enough of them", () => {
     expect(asks(talk({ draft: " Hi " }))).toMatchObject({
@@ -55,14 +59,22 @@ describe("asking", () => {
   });
 
   it("sends a doubtful question again under its name, and another under its own", () => {
-    const given = refused({ reason: "error", talk: talk({ asking }) });
+    const given = refused({
+      reason: "error",
+      talk: talk({ asking }),
+      turns: [],
+    });
     expect(given).toMatchObject({ asking: null, draft: "What is left?" });
     expect(asks(given)?.asking?.turn).toBe(one);
     expect(asks({ ...given, draft: "And now?" })?.asking?.turn).toBeNull();
   });
 
   it("forgets the failure of a question that was there after all", () => {
-    const given = refused({ reason: "error", talk: talk({ asking }) });
+    const given = refused({
+      reason: "error",
+      talk: talk({ asking }),
+      turns: [],
+    });
     const heard = hears({
       talk: given,
       turns: [turn({ status: "open", text: "" })],
@@ -74,6 +86,26 @@ describe("asking", () => {
       turns: [turn()],
     });
     expect(rewritten.talk.draft).toBe("Something else");
+  });
+});
+
+describe("a question whose reply is lost", () => {
+  it("went through when the conversation has its answer", () => {
+    const heard = hears({ talk: talk({ asking }), turns: [turn()] }).talk;
+    expect(late(heard, [turn()])).toMatchObject({
+      asking: null,
+      draft: "",
+      failed: null,
+    });
+  });
+
+  it("is still given back when the answer had failed", () => {
+    const heard = hears({ talk: talk({ asking }), turns: [failed] }).talk;
+    expect(late(heard, [failed])).toMatchObject({
+      asking: null,
+      draft: "What is left?",
+      failed: { turn: null },
+    });
   });
 });
 
@@ -100,6 +132,28 @@ describe("hearing how a turn ended", () => {
     expect(
       hears({ talk: talk({ draft: "Hello", open: one }), turns: [failed] }).talk
     ).toMatchObject(back);
+  });
+
+  it("leaves an old failure to the past", () => {
+    const old = turn({
+      askedAt: now - 11 * 60_000,
+      status: "failed",
+      text: "",
+    });
+    expect(hears({ talk: talk(), turns: [old] }).talk).toMatchObject({
+      draft: "",
+      failed: null,
+    });
+    // One they were waiting for is news, however long it took.
+    expect(hears({ talk: talk({ open: one }), turns: [old] }).talk.draft).toBe(
+      "What is left?"
+    );
+    // Nobody can say how old it is before the clock is read.
+    const early = hears({ talk: talk({ moment: null }), turns: [failed] }).talk;
+    expect(early).toMatchObject({ draft: "", settled: null });
+    expect(
+      hears({ talk: { ...early, moment }, turns: [failed] }).talk.draft
+    ).toBe("What is left?");
   });
 
   it("leaves alone a failed question that changed the journal", () => {

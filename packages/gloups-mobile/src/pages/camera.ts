@@ -21,6 +21,7 @@ import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
 import { Icon, type IconName } from "#kit/Icon";
+import { coveredBelow } from "#kit/keyboard";
 import { arrive, makeRoom } from "#kit/motion";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
@@ -707,10 +708,7 @@ const Page = Native.component({
     const bottom = h.view
       .style({
         // The drawer rides on the keyboard rather than being covered by it.
-        bottom:
-          model.keyboard > 0
-            ? model.keyboard + space.sm
-            : insets.bottom + space.sm,
+        bottom: coveredBelow({ app, keyboard: model.keyboard }) + space.sm,
         gap: space.md,
         left: space.screen,
         position: "absolute",

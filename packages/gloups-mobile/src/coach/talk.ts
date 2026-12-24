@@ -4,6 +4,7 @@ import type { ThreadTurn } from "@gloups/domain/Coach/Conversation.view";
 import { TurnId } from "@gloups/domain/Coach/Turn.id";
 import { Instant, IsoDate } from "@gloups/domain/rules/calendar";
 import * as Arr from "effect/Array";
+import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -78,6 +79,15 @@ export const newTalk = (draft: string): Talk => ({
   settled: null,
 });
 
+const has = (turns: readonly ThreadTurn[], id: TurnId | null) =>
+  Arr.some(turns, (turn) => turn.id === id);
+
+/**
+ * How long a question that failed while nobody looked is given back to whoever
+ * opens the page. Later, it would be news each time of something long over.
+ */
+const RECENT_MS = Duration.toMillis("10 minutes");
+
 interface Heard {
   /** The conversation as the server tells it, latest first. */
   readonly turns: readonly ThreadTurn[];
@@ -130,17 +140,21 @@ export const asks = (talk: Talk): Talk | null => {
   };
 };
 
-/** The question was not taken: its words go back in the field. */
+/**
+ * The question was not taken: its words go back in the field. One that is in
+ * the conversation was taken all the same, and only the reply was lost.
+ */
 export const refused = ({
   reason,
   talk,
-}: {
+  turns,
+}: Heard & {
   readonly talk: Talk;
   readonly reason: (typeof Refused.Type)["reason"];
 }): Talk => {
   const { asking } = talk;
 
-  return asking === null || asking.cleared
+  return asking === null || asking.cleared || has(turns, asking.turn)
     ? { ...talk, asking: null }
     : {
         ...talk,
@@ -149,9 +163,6 @@ export const refused = ({
         failed: { reason, text: asking.text, turn: asking.turn },
       };
 };
-
-const has = (turns: readonly ThreadTurn[], id: TurnId | null) =>
-  Arr.some(turns, (turn) => turn.id === id);
 
 /** The question is in the conversation, or its failure was no failure. */
 const landed = (talk: Talk, turns: readonly ThreadTurn[]): Talk => {
@@ -170,17 +181,19 @@ const landed = (talk: Talk, turns: readonly ThreadTurn[]): Talk => {
 /** Hears how the latest turn ended, once. */
 const ended = (
   talk: Talk,
-  latest: ThreadTurn
+  { latest, now }: { readonly latest: ThreadTurn; readonly now: number }
 ): { readonly talk: Talk; readonly said: string | null } => {
   const isWatched = latest.id === talk.open || latest.id === talk.asking?.turn;
   const settled = { ...talk, settled: latest.id };
 
   if (latest.status === "failed" && isUnanswered(latest)) {
+    const isRecent = now - latest.askedAt < RECENT_MS;
+
     // Found on the way in, it does not take the place of other words.
     return {
       said: null,
       talk:
-        isWatched || Str.trim(talk.draft) === ""
+        isWatched || (isRecent && Str.trim(talk.draft) === "")
           ? {
               ...settled,
               draft: latest.question,
@@ -206,13 +219,18 @@ export const hears = ({
 }: Heard & { readonly talk: Talk }) => {
   const shown = shownTurns({ hidden: before.hidden, turns });
   const last = Arr.last(shown);
+  const { moment } = before;
   const { said, talk } = last.pipe(
     Option.filter(
       ({ id, status }) => status !== "open" && id !== before.settled
     ),
     Option.match({
       onNone: () => ({ said: null, talk: before }),
-      onSome: (latest) => ended(before, latest),
+      onSome: (latest) =>
+        // How long ago it was, only the clock can say: it is read at once.
+        moment === null
+          ? { said: null, talk: before }
+          : ended(before, { latest, now: moment.now }),
     })
   );
 

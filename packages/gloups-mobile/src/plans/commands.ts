@@ -18,7 +18,7 @@ import * as Command from "effect/ui/Command";
 import { KeepAll, newId, NotKept, notKept } from "#shopping/commands";
 import { phoneZone } from "#sync/moments";
 
-import { AskForMeals, KitchenRuns, REPLY_TIMEOUT } from "./runs.ts";
+import { AskForMeals, AskInTurn, KitchenRuns, REPLY_TIMEOUT } from "./runs.ts";
 
 /**
  * Tells the server what cannot wait for a network. Once it began it goes to its
@@ -90,6 +90,7 @@ export class EatPlan extends Command.Service<EatPlan>()("plans/EatPlan", {
 /** What the pages of the kitchen ask of the server and of the outbox. */
 export const layer = Layer.mergeAll(
   AskForMeals.layer,
+  AskInTurn.layer,
   EatPlan.layer,
   KeepAll.layer,
   KitchenRuns.layer,

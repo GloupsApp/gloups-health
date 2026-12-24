@@ -6,6 +6,7 @@ import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -99,6 +100,63 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* press("Change the moment");
       yield* press("Dinner");
       yield* play.expect(labelled("See three ideas")).toExist();
+    })
+  );
+
+  it.effect("keeps to the ideas asked for last, however late a reply is", () =>
+    Effect.gen(function* () {
+      const { drawn, network, play, press } = yield* tab;
+      const cook = yield* Cook;
+      const replied = yield* Deferred.make<void>();
+      network.slow.set("AskKitchen", Deferred.await(replied));
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* cook.says(part({ ...dal, title: "Lunch dish" }), done([dal]));
+
+      yield* press("Change the moment");
+      yield* press("Dinner");
+      yield* press("See three ideas");
+      yield* cook.says(part({ ...dal, title: "Dinner dish" }), done([dal]));
+      yield* shows(drawn, labelled("Plan Dinner dish"));
+
+      yield* Deferred.succeed(replied, undefined);
+      yield* TestClock.withLive(Effect.sleep("100 millis"));
+      yield* TestHost.settle;
+      yield* play.expect(labelled("Plan Dinner dish")).toExist();
+      yield* play.expect(labelled("Plan Lunch dish")).toBeAbsent();
+    })
+  );
+
+  it.effect("does not take a late failure for that of the last ideas", () =>
+    Effect.gen(function* () {
+      const { drawn, network, play, press } = yield* tab;
+      const cook = yield* Cook;
+      network.slow.set("AskKitchen", Effect.never);
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* cook.says(part({ ...dal, title: "Lunch dish" }), done([dal]));
+
+      yield* press("Change the moment");
+      yield* press("Dinner");
+      yield* press("See three ideas");
+      yield* cook.says(part({ ...dal, title: "Dinner dish" }), done([dal]));
+      yield* shows(drawn, labelled("Plan Dinner dish"));
+      yield* TestClock.adjust("31 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(labelled("Plan Dinner dish")).toExist();
+    })
+  );
+
+  it.effect("shows two ideas of the same name", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* tab;
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* Cook.use(({ says }) =>
+        says(part(dal), part(dal), done([dal, dal]))
+      );
+      yield* shows(drawn, labelled("More ideas, 1 request"));
+      yield* play.expect(labelled("Plan Lentil dal")).toHaveCount(2);
     })
   );
 

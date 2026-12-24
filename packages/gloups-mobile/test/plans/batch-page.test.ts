@@ -1,16 +1,23 @@
 import { expect, layer as suite } from "@effect/vitest";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
+import { GloupsApi } from "@gloups/domain/GloupsApi.api";
+import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
+import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
+import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
 import { BatchPage } from "../../src/pages/batch/index.ts";
+import * as Kitchen from "../../src/plans/commands.ts";
+import { AskForMeals } from "../../src/plans/runs.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { sam } from "../sync/journal.ts";
+import { first } from "../meals/phone.ts";
+import { eventually, sam } from "../sync/journal.ts";
 import {
   askForBatch,
   chicken,
@@ -20,8 +27,17 @@ import {
   dishes,
   done,
   part,
+  request,
 } from "./kitchen.ts";
-import { alerts, answer, holds, layer, makeKitchen, shows } from "./phone.ts";
+import {
+  alerts,
+  answer,
+  holds,
+  layer,
+  makeKitchen,
+  shows,
+  wishes,
+} from "./phone.ts";
 
 const opened = (kitchen: Effect.Success<typeof makeKitchen>) =>
   Effect.gen(function* () {
@@ -42,6 +58,24 @@ const read = Effect.gen(function* () {
 
   return shown;
 });
+
+/** A session of two days, where the other fills five. */
+const later24 = {
+  _tag: "Batch",
+  cookDate: "2026-12-24",
+  inBox: false,
+  people: 1,
+  slots: [
+    { date: "2026-12-24", mealType: "lunch" },
+    { date: "2026-12-25", mealType: "lunch" },
+  ],
+} as const;
+
+/** What became of a question. */
+const statusOf = (name: string) =>
+  KitchenRun.use((all) => all.get(KitchenRunId.make(name))).pipe(
+    Effect.map(({ status }) => status)
+  );
 
 const plansOn = (date: string) =>
   Effect.map(
@@ -212,6 +246,103 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
         )
       );
       yield* shows(drawn, labelled("Show details for Dal"));
+    })
+  );
+
+  for (const [age, later] of [
+    ["fresh", "1 minute"],
+    ["expired", "4 days"],
+  ] as const) {
+    it.effect(`asks again for the last session, not an older ${age} one`, () =>
+      Effect.gen(function* () {
+        const { says } = yield* Cook;
+        yield* askForBatch;
+        yield* says(done(dishes));
+        yield* eventually(
+          Cooking.use((all) => all.get(sam)).pipe(
+            Effect.map(({ draft }) => draft?.id ?? null)
+          ),
+          "batch-1"
+        );
+
+        const kitchen = yield* makeKitchen;
+        yield* TestClock.adjust(later);
+        yield* GloupsApi.Client.use((api) =>
+          api.AskKitchen(
+            AskKitchen.make({
+              language: "en",
+              run: KitchenRunId.make(`${sam}.batch-2`),
+              wish: later24,
+            }),
+            { commandId: "batch-2" }
+          )
+        );
+        yield* says({ _tag: "Broke" });
+        const { drawn, press } = yield* opened(kitchen);
+        const again = age === "fresh" ? "Another suggestion" : "Try again";
+        yield* shows(drawn, labelled(again));
+        yield* press(again);
+        yield* eventually(
+          Effect.map(wishes, (all) => all.length),
+          3
+        );
+        const all = yield* wishes;
+        expect(all[2]).toStrictEqual(later24);
+      })
+    );
+  }
+
+  it.effect("keeps the session asked for last, whichever ends first", () =>
+    Effect.gen(function* () {
+      yield* askForBatch;
+      const kitchen = yield* makeKitchen;
+      const wish = { _tag: "Batch", ...request } as const;
+      const run = yield* AskForMeals.make({
+        again: null,
+        language: "en",
+        person: sam,
+        wish,
+      }).effect.pipe(
+        Effect.provide(Kitchen.layer),
+        Effect.provideContext(kitchen.services)
+      );
+      yield* eventually(statusOf(`${sam}.batch-1`), "cancelled");
+      yield* statusOf(run).pipe(
+        Effect.map((status) => expect(status).toBe("writing"))
+      );
+    })
+  );
+
+  it.effect("opens a session planned by a yes nobody heard the reply to", () =>
+    Effect.gen(function* () {
+      const { network, press, went } = yield* read;
+      network.deaf.add("ConfirmBatch");
+      yield* press("Plan the boxes and groceries");
+      yield* holds(() => {
+        expect(went).toContainEqual(["replaced", AppRoute.BatchSession()]);
+      });
+    })
+  );
+
+  it.effect("shows two dishes of the same name", () =>
+    Effect.gen(function* () {
+      yield* askForBatch;
+      const [beans] = dishes.shopping;
+      yield* Cook.use(({ says }) =>
+        says(
+          done({
+            ...dishes,
+            recipes: [chili, { ...chicken, title: "Chili" }],
+            shopping: beans === undefined ? [] : [beans, beans],
+          })
+        )
+      );
+      const { drawn, play } = yield* page;
+      const row = labelled("Show details for Chili");
+      yield* shows(drawn, row);
+      yield* play.expect(row).toHaveCount(2);
+      yield* play.fire(first(row), "press", { x: 0, y: 0 });
+      yield* play.expect(Locator.text("Red beans, 2")).toHaveCount(2);
     })
   );
 

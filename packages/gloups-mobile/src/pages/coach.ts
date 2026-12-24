@@ -528,7 +528,14 @@ const CoachPageNoDeps = Native.component({
           );
     },
     PressedUndo: ($, meal) => $.run(NameUndo.make(meal)),
-    Refused: ($, { reason }) => $.evolve(refused({ reason, talk: $.model })),
+    Refused: ($, { reason }) =>
+      $.evolve(
+        refused({
+          reason,
+          talk: $.model,
+          turns: turnsOf($.queries.thread),
+        })
+      ),
     Resized: ($) =>
       $.model.following ? $.run(MoveToEnd.make({ gently: false })) : $.model,
     Sent: ($, { errand }) => {
@@ -565,7 +572,16 @@ const CoachPageNoDeps = Native.component({
 
       return $.evolve(talk);
     },
-    Ticked: ($, { moment: next }) => $.evolve({ moment: () => next }),
+    Ticked: ($, { moment: next }) =>
+      $.model.moment === null
+        ? // What was heard before the clock was read waited for it.
+          $.evolve(
+            hears({
+              talk: { ...$.model, moment: next },
+              turns: turnsOf($.queries.thread),
+            }).talk
+          )
+        : $.evolve({ moment: () => next }),
     Typed: ($, { text }) => $.evolve({ draft: () => text }),
   },
   view: (h, model) => {

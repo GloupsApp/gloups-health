@@ -85,8 +85,9 @@ const Message = UiSchema.TaggedEnum({
   PressedAdd: { slot: Slot },
   ClosedSlot: {},
   AskedIdeas: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
-  BeganIdeas: { run: KitchenRunId },
-  LostIdeas: { run: KitchenRunId, reason: AskFailure },
+  /** `ask` counts the questions: only the reply to the latest is listened to. */
+  BeganIdeas: { ask: Schema.Int, run: KitchenRunId },
+  LostIdeas: { ask: Schema.Int, run: KitchenRunId, reason: AskFailure },
   PickedIdea: { mealType: MealType, idea: Idea },
   PickedMeal: { mealType: MealType, mealId: Schema.String },
   PressedPlan: { slot: Slot },
@@ -507,6 +508,8 @@ export const KitchenTabNoDeps = Native.component({
     /** The planned meal looked at. */
     open: Schema.NullOr(Slot),
     ideas: Schema.NullOr(AskedIdeas),
+    /** How many times ideas were asked for. */
+    asks: Schema.Int,
   }),
   message: Message,
   reads: { app: Ambient, person: SignedIn },
@@ -535,7 +538,7 @@ export const KitchenTabNoDeps = Native.component({
     },
   },
 }).make({
-  init: () => ({ ideas: null, now: null, open: null, slot: null }),
+  init: () => ({ asks: 0, ideas: null, now: null, open: null, slot: null }),
   subscriptions: () => [onNow((now) => Message.ToldNow({ now }))],
   update: {
     AnsweredStartOver: ($, { sure }) => {
@@ -568,8 +571,10 @@ export const KitchenTabNoDeps = Native.component({
       }
 
       const asked = { ...slot, mealType };
+      const ask = $.model.asks + 1;
 
       return $.evolve({
+        asks: ask,
         ideas: () => ({ ...asked, failure: null, run: null }),
       }).run(
         AskForMeals.make({
@@ -579,8 +584,9 @@ export const KitchenTabNoDeps = Native.component({
           wish: { _tag: "Ideas", ...asked },
         }).pipe(
           Command.match({
-            onFailure: ({ reason, run }) => Message.LostIdeas({ reason, run }),
-            onSuccess: (run) => Message.BeganIdeas({ run }),
+            onFailure: ({ reason, run }) =>
+              Message.LostIdeas({ ask, reason, run }),
+            onSuccess: (run) => Message.BeganIdeas({ ask, run }),
           })
         )
       );
@@ -589,10 +595,12 @@ export const KitchenTabNoDeps = Native.component({
       $.evolve({ open: () => null }).run(
         EatPlan.make({ date, person: $.reads.person, plan }).pipe(kept)
       ),
-    BeganIdeas: ($, { run }) =>
-      $.evolve({
-        ideas: (ideas) => (ideas === null ? null : { ...ideas, run }),
-      }),
+    BeganIdeas: ($, { ask, run }) =>
+      ask === $.model.asks
+        ? $.evolve({
+            ideas: (ideas) => (ideas === null ? null : { ...ideas, run }),
+          })
+        : $.model,
     Changed: ($, { slot }) =>
       $.evolve({ open: () => null }).run(WaitForSheet.make({ slot })),
     ClosedPlan: ($) => $.evolve({ open: () => null }),
@@ -601,11 +609,13 @@ export const KitchenTabNoDeps = Native.component({
       trouble === null
         ? $.model
         : $.run(sayTrouble($.reads.app.language, trouble)),
-    LostIdeas: ($, { reason, run }) =>
-      $.evolve({
-        ideas: (ideas) =>
-          ideas === null ? null : { ...ideas, failure: reason, run },
-      }),
+    LostIdeas: ($, { ask, reason, run }) =>
+      ask === $.model.asks
+        ? $.evolve({
+            ideas: (ideas) =>
+              ideas === null ? null : { ...ideas, failure: reason, run },
+          })
+        : $.model,
     PickedIdea: ($, { idea, mealType }) => {
       const { slot } = $.model;
       const { person } = $.reads;

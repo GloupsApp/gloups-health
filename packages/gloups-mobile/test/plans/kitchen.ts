@@ -187,16 +187,21 @@ export const request = {
  * Asks for that session, as the week page does. The clock is set first: moved
  * later, it would tick through all the years since 1970.
  */
-export const askForBatch = Effect.gen(function* () {
-  yield* setClock;
+export const askForBatch = Effect.andThen(
+  setClock,
+  Effect.suspend(() => askAs("batch-1"))
+);
+
+/** The same, under a name of its own. */
+export const askAs = Effect.fnUntraced(function* (name: string) {
   yield* GloupsApi.Client.use((api) =>
     api.AskKitchen(
       AskKitchen.make({
         language: "en",
-        run: KitchenRunId.make(`${sam}.batch-1`),
+        run: KitchenRunId.make(`${sam}.${name}`),
         wish: { _tag: "Batch", ...request },
       }),
-      { commandId: "batch-1" }
+      { commandId: name }
     )
   );
 });

@@ -2,6 +2,7 @@ import * as LayoutAnimation from "@effect/ui-native/kit/LayoutAnimation";
 import * as Native from "@effect/ui-native/Native";
 
 import { t } from "#i18n/index";
+import { coveredBelow } from "#kit/keyboard";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
@@ -49,14 +50,10 @@ export const Composer = <Msg, R = never>(
     readonly onSend: Msg;
   }
 ) => {
-  const { hairline, insets, language, os, scheme } = h.reads.app;
+  const { hairline, language, scheme } = h.reads.app;
   const { color, space, text } = theme(scheme);
 
-  // The app goes under Android's bar, which its keyboard does not count.
-  const covered =
-    keyboard === null
-      ? insets.bottom - MARGIN
-      : keyboard + (os === "android" ? insets.bottom : 0);
+  const covered = coveredBelow({ app: h.reads.app, keyboard: keyboard ?? 0 });
 
   return h.view
     .style({
@@ -64,7 +61,8 @@ export const Composer = <Msg, R = never>(
       borderTopColor: color.line,
       borderTopWidth: hairline,
       gap: 4,
-      paddingBottom: Math.max(covered, 0) + MARGIN,
+      paddingBottom:
+        keyboard === null ? Math.max(covered, MARGIN) : covered + MARGIN,
       paddingHorizontal: 12,
       paddingTop: space.sm,
     })

@@ -13,6 +13,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon } from "#kit/Icon";
+import { coveredBelow } from "#kit/keyboard";
 import { Tap } from "#kit/Tap";
 import { theme } from "#kit/theme";
 
@@ -91,7 +92,7 @@ export const AddField = Native.component({
     Typed: ($, { text }) => $.evolve({ text }),
   },
   view: (h, { keyboard, text }) => {
-    const { hairline, insets, language, scheme } = h.reads.app;
+    const { hairline, language, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
 
     const field = h.input
@@ -128,8 +129,8 @@ export const AddField = Native.component({
         // The page is a sheet that ends where the screen does: what the
         // keyboard covers of one it covers of the other.
         paddingBottom: Math.max(
-          keyboard === 0 ? 0 : keyboard + space.sm,
-          insets.bottom,
+          coveredBelow({ app: h.reads.app, keyboard }) +
+            (keyboard === 0 ? 0 : space.sm),
           space.md
         ),
         paddingHorizontal: space.screen,

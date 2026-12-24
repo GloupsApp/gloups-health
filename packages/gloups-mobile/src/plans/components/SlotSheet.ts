@@ -287,7 +287,7 @@ const Ideas = (
       Card(h).children(
         Arr.map(ideas, (idea, index) =>
           h.view
-            .key(idea.title)
+            .key(`${index}-${idea.title}`)
             .children(
               index > 0 && Hairline(h, space.lg + PICTURE + space.md),
               IdeaRow(h, idea, mealType)

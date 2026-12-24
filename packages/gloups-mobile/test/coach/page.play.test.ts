@@ -361,6 +361,36 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
     })
   );
 
+  it.effect("tells of it to whoever is soon back, and not for ever", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const lost = Locator.text("Your question didn't go through");
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const page = yield* open();
+            yield* page.ask("What is left today?");
+            yield* coach.plays(wrote("You"), { fails: true });
+            yield* page.shows(lost);
+          })
+        );
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const page = yield* open();
+            yield* page.shows(lost);
+            expect(page.field()).toBe("What is left today?");
+          })
+        );
+
+        yield* TestClock.adjust("11 minutes");
+        const page = yield* open();
+        yield* page.shows(empty);
+        yield* page.play.expect(lost).toBeAbsent();
+        expect(page.field()).toBe("");
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
   it.effect("sends to the subscription once the week is used up", () =>
     Effect.gen(function* () {
       const accounts = yield* Account;
@@ -436,6 +466,30 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
         yield* TestClock.adjust("30 seconds");
         yield* page.shows(Locator.text("Your question didn't go through"));
         expect(page.field()).toBe("What is left today?");
+      }).pipe(Effect.provide(phone.app()));
+    })
+  );
+
+  it.effect("does not call lost a question that has its answer", () =>
+    Effect.gen(function* () {
+      const phone = yield* elevenOClock;
+      yield* Effect.gen(function* () {
+        const page = yield* open();
+        yield* page.shows(empty);
+        phone.network.slow.set("AskCoach", Effect.never);
+        yield* page.ask("What is left today?");
+        yield* coach.plays(answered({ text: "950." }));
+        yield* page.shows(labelled("Your coach: 950."));
+        yield* TestClock.adjust("30 seconds");
+        yield* TestHost.settle;
+        yield* page.play
+          .expect(Locator.text("Your question didn't go through"))
+          .toBeAbsent();
+        expect(page.field()).toBe("");
+        // The page listens again.
+        yield* page.ask("And tonight?");
+        yield* coach.plays(answered({ text: "Soup." }));
+        yield* page.shows(labelled("Your coach: Soup."));
       }).pipe(Effect.provide(phone.app()));
     })
   );

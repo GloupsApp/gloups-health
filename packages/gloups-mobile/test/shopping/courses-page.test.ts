@@ -249,19 +249,26 @@ suite(layer, { buildPerTest: true })("the groceries", (it) => {
     })
   );
 
-  it.effect("lift the field over the keyboard", () =>
-    Effect.gen(function* () {
-      const { play } = yield* page;
-      const device = yield* TestDevice.TestDevice;
-      const lifted = (padding: number) =>
-        play.expect(withProp("paddingBottom")(padding)).toExist();
-      yield* lifted(34);
-      device.showKeyboard(300);
-      yield* TestHost.settle;
-      yield* lifted(308);
-      device.hideKeyboard();
-      yield* TestHost.settle;
-      yield* lifted(34);
-    })
-  );
+  for (const [os, lift] of [
+    ["ios", 308],
+    // Its keyboard stands on the bar the app goes under.
+    ["android", 342],
+  ] as const) {
+    it.effect(`lift the field over the keyboard, on ${os}`, () =>
+      Effect.gen(function* () {
+        const kitchen = yield* makeKitchen;
+        const { play } = yield* kitchen.open((h) => CoursesPage(h, {}), { os });
+        const device = yield* TestDevice.TestDevice;
+        const lifted = (padding: number) =>
+          play.expect(withProp("paddingBottom")(padding)).toExist();
+        yield* lifted(34);
+        device.showKeyboard(300);
+        yield* TestHost.settle;
+        yield* lifted(lift);
+        device.hideKeyboard();
+        yield* TestHost.settle;
+        yield* lifted(34);
+      })
+    );
+  }
 });
