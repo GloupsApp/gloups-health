@@ -3,8 +3,10 @@ import * as Native from "@effect/ui-native/Native";
 import { assembleExport } from "@gloups/domain/Export/assemble-export";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { dayKey } from "@gloups/domain/rules/calendar";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -65,20 +67,22 @@ const exportJournal = Effect.fn("exportJournal")(function* (
   // Android's sheet takes words and no file.
   if (os === "android") {
     return Str.length(json) > MOST_TEXT
-      ? yield* Effect.fail("too long" as const)
+      ? yield* Effect.fail("tooLong" as const)
       : yield* Share.share({ message: json, title: "Gloups" });
   }
 
   return yield* shareFile(json);
 });
 
-/** The person's whole journal, in a file they keep where they like. */
+export const ExportFailure = Schema.Literals(["failed", "tooLong"]);
+
+/** The person's whole journal, which they keep where they like. */
 export class ExportJournal extends Command.Service<ExportJournal>()(
   "profile/ExportJournal",
   {
     success: Schema.Void,
-    /** It says no more: whatever went wrong, they can only try again. */
-    error: Schema.Literal("failed"),
+    /** They can try again, but for a journal Android will not carry. */
+    error: ExportFailure,
   }
 ) {
   static readonly layer = ({ token }: { readonly token: Redacted.Redacted }) =>
@@ -86,7 +90,16 @@ export class ExportJournal extends Command.Service<ExportJournal>()(
       overServices(() =>
         exportJournal(token).pipe(
           Effect.asVoid,
-          Effect.catchCause(() => Effect.fail("failed" as const))
+          Effect.catchCause((cause) =>
+            Effect.fail(
+              cause.pipe(
+                Cause.findErrorOption,
+                Option.exists((error) => error === "tooLong")
+              )
+                ? ("tooLong" as const)
+                : ("failed" as const)
+            )
+          )
         )
       )
     );

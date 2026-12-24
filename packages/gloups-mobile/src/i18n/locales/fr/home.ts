@@ -442,20 +442,22 @@ export const home: Messages<typeof en> = {
       },
     },
     export: {
-      hint: "Tout ton journal, dans un fichier à garder",
+      hint: "Ton journal, à garder ou à emporter ailleurs",
       label: "Exporter mes données",
     },
     exportFailed: {
       message:
         "Tes données n'ont pas pu être préparées. Réessaie dans un instant.",
       title: "Export impossible",
+      tooLong:
+        "Ton journal est trop long pour être partagé depuis ce téléphone. Écris à {{email}}, on te l'enverra.",
     },
     forget: {
       confirm: "Tout effacer",
       failed: "L'effacement s'est arrêté en route. Réessaie dans un instant.",
       failedTitle: "Effacement impossible",
       message:
-        "Ton profil, tes repas, tes photos et ton historique de poids. Rien ne peut être récupéré.",
+        "Ton profil, tes repas, tes photos et ton historique de poids. Tu ne pourras pas les retrouver.",
       title: "Tout effacer ?",
     },
     forgetAll: "Effacer toutes mes données",

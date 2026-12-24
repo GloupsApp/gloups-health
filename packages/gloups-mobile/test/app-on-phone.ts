@@ -62,7 +62,7 @@ import {
   ORIGIN,
   signInServer,
 } from "./session/server.ts";
-import { now } from "./sync/journal.ts";
+import { makeNetwork, type Network, now, overNetwork } from "./sync/journal.ts";
 
 export const sheets = Locator.tag("rnsModalScreen");
 
@@ -91,6 +91,8 @@ export interface Home {
   readonly refused: Set<string>;
   /** How erasing an account ends: `unheard` when only the answer is lost. */
   readonly erasing: { ends: "well" | "unasked" | "unheard" };
+  /** Between this phone and the journal. */
+  readonly network: Network;
   /** What no network carries. */
   readonly unasked: Set<"DaySheet" | "SaveProfile" | "SetKitchen">;
   /** The photos the server was asked to remove. */
@@ -108,6 +110,7 @@ export const newHome = (): Home => ({
   healthMeals: new Map(),
   keychain: new Map(),
   lock: { isClosed: false },
+  network: makeNetwork(),
   refused: new Set(),
   scheduled: new Map(),
   signIn: answering(),
@@ -126,7 +129,7 @@ const away = RpcClientError.RpcClientError.make({
 });
 
 /** The journal of everyone, which each session opens as its own person. */
-const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
+const connection = ({ erasing, network, refused, takenBack, unasked }: Home) =>
   Layer.effect(
     Connection,
     Effect.gen(function* () {
@@ -164,6 +167,7 @@ const connection = ({ erasing, refused, takenBack, unasked }: Home) =>
                 unasked.has("SetKitchen") ? away : api.SetKitchen(...asked),
             })).pipe(
               Layer.effect(GloupsApi.Client),
+              (server) => Layer.provide(overNetwork(network), server),
               Layer.provide(GloupsApi.layerClientInProcess),
               Layer.provide([
                 Layer.succeed(Session, (effect) =>

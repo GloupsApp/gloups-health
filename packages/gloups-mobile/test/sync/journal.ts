@@ -112,25 +112,21 @@ interface View {
   ) => Stream.Stream<unknown, Failure>;
 }
 
-/** What the phone holds, and what a test reads of it. */
-export const makePhone = Effect.gen(function* () {
-  const storage = yield* Layer.build(KeyValueStore.layerMemory);
-  const store = Context.get(storage, KeyValueStore.KeyValueStore);
-  const files = new Map<string, Uint8Array>();
-  const scheduled = new Map<string, Notifications.Reminder>();
-  const widget: Widget.TestWidget = {};
-  const network = {
-    breaks: false,
-    /** What the server does, and nobody hears it did. */
-    deaf: new Set<string>(),
-    /** What waits for a reply to come back, by name, one at a time. */
-    slow: new Map<string, Effect.Effect<void>>(),
-    sent: [] as string[],
-    up: true,
-  };
+/** A network that comes and goes. */
+export const makeNetwork = () => ({
+  breaks: false,
+  /** What the server does, and nobody hears it did. */
+  deaf: new Set<string>(),
+  /** What waits for a reply to come back, by name, one at a time. */
+  slow: new Map<string, Effect.Effect<void>>(),
+  sent: [] as string[],
+  up: true,
+});
+export type Network = ReturnType<typeof makeNetwork>;
 
-  /** The journal's client, over a network that comes and goes. */
-  const client = Layer.effect(
+/** The journal's client, over that network. */
+export const overNetwork = (network: Network) =>
+  Layer.effect(
     GloupsApi.Client,
     GloupsApi.Client.useSync((api) => {
       const calls = api as unknown as Readonly<Record<string, Call | View>>;
@@ -159,7 +155,8 @@ export const makePhone = Effect.gen(function* () {
 
       return Rec.map(calls, (call, name) =>
         Predicate.isFunction(call)
-          ? over(name, call)
+          ? // A query that answers page by page keeps its other ways to be read.
+            Object.assign(over(name, call), call)
           : {
               ...call,
               snapshot: over(`${name}.snapshot`, call.snapshot),
@@ -171,6 +168,15 @@ export const makePhone = Effect.gen(function* () {
       ) as unknown as typeof api;
     })
   );
+
+/** What the phone holds, and what a test reads of it. */
+export const makePhone = Effect.gen(function* () {
+  const storage = yield* Layer.build(KeyValueStore.layerMemory);
+  const store = Context.get(storage, KeyValueStore.KeyValueStore);
+  const files = new Map<string, Uint8Array>();
+  const scheduled = new Map<string, Notifications.Reminder>();
+  const widget: Widget.TestWidget = {};
+  const network = makeNetwork();
 
   /** The device, which outlives a launch. */
   const device = Layer.mergeAll(
@@ -196,7 +202,7 @@ export const makePhone = Effect.gen(function* () {
     person: PersonId = sam
   ) =>
     keptFor(person).pipe(
-      Layer.provideMerge(client),
+      Layer.provideMerge(overNetwork(network)),
       Layer.provideMerge(health),
       Layer.provideMerge(launched)
     );

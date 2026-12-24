@@ -37,7 +37,7 @@ import { type Look, theme } from "#kit/theme";
 import { installed } from "#native/view";
 import { PhoneMoment, ReadMoment } from "#profile/commands";
 import { SettingsRow } from "#profile/components/SettingsRow";
-import { ExportJournal } from "#profile/export";
+import { ExportFailure, ExportJournal } from "#profile/export";
 import { ChooseLanguage, ReadLanguages } from "#profile/language";
 import { ReadReminders, SetReminders } from "#reminders/commands";
 import { Session, SessionMessage } from "#session/components/Session";
@@ -86,7 +86,7 @@ const Message = UiSchema.TaggedEnum({
   /** The store's page of the subscription opened, or did not. */
   Managed: { opened: Schema.Boolean },
   PressedExport: {},
-  Exported: { failed: Schema.Boolean },
+  Exported: { failure: Schema.NullOr(ExportFailure) },
   PressedSignOut: {},
   CountedUnsent: { unsent: Unsent },
   AnsweredSignOut: { leaves: Schema.Boolean },
@@ -429,18 +429,23 @@ export const SettingsTab = Native.component({
       );
     },
     Erased: ($) => $.send(Session, SessionMessage.Left({ why: "erased" })),
-    Exported: ($, { failed }) => {
+    Exported: ($, { failure }) => {
       const { language } = $.reads.app;
       const done = $.evolve({ busy: null });
 
-      return failed
-        ? done.run(
+      return failure === null
+        ? done
+        : done.run(
             Alert.Alert.make({
-              message: t(language, "home.settings.exportFailed.message"),
+              message:
+                failure === "tooLong"
+                  ? t(language, "home.settings.exportFailed.tooLong", {
+                      email: CONTACT_EMAIL,
+                    })
+                  : t(language, "home.settings.exportFailed.message"),
               title: t(language, "home.settings.exportFailed.title"),
             }).pipe(Command.asNoop)
-          )
-        : done;
+          );
     },
     Managed: ($, { opened }) => (opened ? $.model : $.run(openPaywall)),
     NotErased: ($, { why }) => {
@@ -501,8 +506,8 @@ export const SettingsTab = Native.component({
       $.evolve({ busy: "export" }).run(
         ExportJournal.make().pipe(
           Command.match({
-            onFailure: () => Message.Exported({ failed: true }),
-            onSuccess: () => Message.Exported({ failed: false }),
+            onFailure: (failure) => Message.Exported({ failure }),
+            onSuccess: () => Message.Exported({ failure: null }),
           })
         )
       ),

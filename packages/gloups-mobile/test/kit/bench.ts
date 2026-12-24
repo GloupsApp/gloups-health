@@ -90,7 +90,7 @@ export const bench = benchIn({});
 /** Finds what was given the native prop `name`: `Locator.attr` is for HTML. */
 export const withProp =
   (name: string) =>
-  (value: string | number): Locator.Locator =>
+  (value: string | number | boolean): Locator.Locator =>
     Locator.make(`${name}=${value}`, (root) =>
       Arr.filter(Locator.elements(root), ({ props }) => props?.[name] === value)
     );
