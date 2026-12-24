@@ -34,17 +34,17 @@ export class OfflineCatalogue extends Context.Service<
     /** What changed since the build before, as JSON. */
     openChanges(country: OfflineCountry): Effect.Effect<Cloudflare.R2.ObjectBody | null>;
   }
->()('@gloups/server/Library/OfflineCatalogue') {
-  static readonly layer = Layer.effect(
-    OfflineCatalogue,
-    Effect.gen(function* () {
-      const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
-      return yield* offlineCatalogueIn(bucket);
-    }),
-  );
-}
+>()('@gloups/server/Library/OfflineCatalogue') {}
 
-export const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
+export const OfflineCatalogueLive = Layer.effect(
+  OfflineCatalogue,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(CatalogBucket);
+    return yield* offlineCatalogueIn(bucket);
+  }),
+);
+
+const offlineCatalogueIn = Effect.fnUntraced(function* (bucket: Pick<CatalogBucketClient, 'get'>) {
   // Bindings ask for the runtime in their types alone.
   const runtime = yield* Layer.build(RuntimeContext.phantom);
 

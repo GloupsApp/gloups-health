@@ -29,7 +29,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const FavoriteRowEvents = UiSchema.TaggedEnum({
+const FavoriteRowEvents = UiSchema.TaggedEnum({
   Logged: {},
   Edited: {},
   Removed: {},

@@ -26,7 +26,7 @@ const Message = UiSchema.TaggedEnum({
   PickedUnit: { unit: Schema.String },
 });
 
-export const QuantityEditorEvents = UiSchema.TaggedEnum({
+const QuantityEditorEvents = UiSchema.TaggedEnum({
   Changed: {
     quantity: Schema.Finite,
     /** Only when the same portion is said in other words. */

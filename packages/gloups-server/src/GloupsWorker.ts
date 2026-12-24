@@ -13,22 +13,22 @@ import { CutoverEdge } from './Cutover/CutoverEdge.ts';
 import { EdgeLive } from './Edge/EdgeLive.ts';
 import { unavailable } from './Edge/Fallback.ts';
 import { Healthz, HealthzUntraced } from './Edge/Healthz.ts';
-import { RateLimits, ThrottleLive } from './Edge/RateLimits.ts';
+import { RateLimitsLive, ThrottleLive } from './Edge/RateLimits.ts';
 import { AccountDirectoryLive } from './Identity/AccountDirectory.ts';
-import { AgentGrants } from './Identity/AgentGrants.ts';
-import { Auth } from './Identity/Auth.ts';
+import { AgentGrantsLive } from './Identity/AgentGrants.ts';
+import { AuthLive } from './Identity/Auth.ts';
 import { SessionLive } from './Identity/Session.ts';
 import { CatalogueLive } from './Library/Catalogue.ts';
 import { EstimateCacheLive } from './Library/EstimateCache.ts';
-import { OfflineCatalogue } from './Library/OfflineCatalogue.ts';
-import { ProductImages } from './Library/ProductImages.ts';
+import { OfflineCatalogueLive } from './Library/OfflineCatalogue.ts';
+import { ProductImagesLive } from './Library/ProductImages.ts';
 import { NamedPhotos } from './Photos/NamedPhotos.ts';
-import { Photos } from './Photos/Photos.ts';
+import { PhotosLive } from './Photos/Photos.ts';
 import { PhotoStoreLive } from './Photos/PhotoStore.ts';
-import { cutover, PROD_API_URL, Settings } from './Settings.ts';
+import { cutover, PROD_API_URL, Settings, SettingsLive } from './Settings.ts';
 import { SpendLedgerLive } from './Spend/SpendLedger.ts';
 import { observeRequests } from './Telemetry/Metrics.ts';
-import { MobileEvents } from './Telemetry/MobileEvents.ts';
+import { MobileEventsLive } from './Telemetry/MobileEvents.ts';
 import { PrivateTelemetry } from './Telemetry/PrivateTelemetry.ts';
 
 /** Frankfurt, near the databases. Where the code runs is a matter of speed: storage has its own rule. */
@@ -56,19 +56,19 @@ const Ports = Layer.mergeAll(Ai, CatalogueLive, PhotoStoreLive).pipe(
   Layer.provide([EstimateCacheLive, SpendLedgerLive]),
 );
 
-const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
-  Layer.provideMerge(Auth.layer),
+const Hosted = Layer.mergeAll(AgentGrantsLive, SessionLive).pipe(
+  Layer.provideMerge(AuthLive),
   Layer.provideMerge(ThrottleLive),
   Layer.provideMerge(Gloups.layer(GloupsHandlers).pipe(Layer.provide(Ports))),
   Layer.provideMerge(
     Layer.mergeAll(
       AccountDirectoryLive,
       HealthzUntraced,
-      MobileEvents.layer,
-      OfflineCatalogue.layer,
-      Photos.layer,
-      ProductImages.layer,
-      RateLimits.layer,
+      MobileEventsLive,
+      OfflineCatalogueLive,
+      PhotosLive,
+      ProductImagesLive,
+      RateLimitsLive,
     ),
   ),
   Layer.provide(FetchHttpClient.layer),
@@ -83,7 +83,7 @@ const Hosted = Layer.mergeAll(AgentGrants.layer, SessionLive).pipe(
   ]),
   // What production protects with this Worker is people's data, not the telemetry's.
   Layer.provideMerge(PrivateTelemetry.pipe(Layer.provide(Layer.succeed(RemovalPolicy, 'destroy')))),
-  Layer.provideMerge(Settings.layer),
+  Layer.provideMerge(SettingsLive),
 );
 
 /** The largest command is a meal of a hundred foods, under half of this. */

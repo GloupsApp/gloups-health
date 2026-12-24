@@ -11,13 +11,13 @@ import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Storage from "../../src/native/services/Storage.ts";
 import * as ReminderCommands from "../../src/reminders/commands.ts";
 import { RemindersOffer } from "../../src/reminders/components/RemindersOffer.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { Reminders, RemindersLive } from "../../src/reminders/Reminders.ts";
 import { bench, labelled, phone as benchPhone } from "../kit/bench.ts";
 import { answers, date } from "../sync/journal.ts";
 
 const phone = (options: Notifications.TestNotifications) =>
   ReminderCommands.layer.pipe(
-    Layer.provideMerge(Reminders.layer),
+    Layer.provideMerge(RemindersLive),
     Layer.provideMerge(
       Layer.mergeAll(
         Notifications.layerTest(options),

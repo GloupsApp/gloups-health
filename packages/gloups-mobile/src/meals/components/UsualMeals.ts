@@ -25,7 +25,7 @@ const Message = UiSchema.TaggedEnum({
   Failed: {},
 });
 
-export const UsualMealsEvents = UiSchema.TaggedEnum({
+const UsualMealsEvents = UiSchema.TaggedEnum({
   /** One is logged: `told` is for a toast, once the page is gone. */
   Logged: { told: Told },
 });

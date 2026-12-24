@@ -338,8 +338,8 @@ const makeAuth = Effect.gen(function* () {
  * Better Auth, on the accounts' own database. What it keeps of a person is an
  * address: never a name, a picture, a place or a provider's token.
  */
-export class Auth extends Context.Service<Auth, Effect.Success<typeof makeAuth>>()('@gloups/server/Identity/Auth') {
-  static readonly layer = Layer.effect(Auth, makeAuth).pipe(
-    Layer.provide([CloudflareD1(AccountsDb), RuntimeContext.phantom]),
-  );
-}
+export class Auth extends Context.Service<Auth, Effect.Success<typeof makeAuth>>()('@gloups/server/Identity/Auth') {}
+
+export const AuthLive = Layer.effect(Auth, makeAuth).pipe(
+  Layer.provide([CloudflareD1(AccountsDb), RuntimeContext.phantom]),
+);

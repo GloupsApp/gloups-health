@@ -28,7 +28,6 @@ export const SessionState = UiSchema.TaggedEnum({
   /** The phone is being emptied, for `next` or for nobody. */
   Changing: { next: Schema.NullOr(PhoneSession) },
 });
-export type SessionState = typeof SessionState.Type;
 
 export const SessionMessage = UiSchema.TaggedEnum({
   Read: { read: SessionRead },

@@ -63,30 +63,30 @@ export class PhotoServer extends Context.Service<
     /** For a photo whose meal never came to be. One that is gone is fine. */
     readonly remove: (key: string) => Effect.Effect<void, Trouble>;
   }
->()('@gloups/client/photos/PhotoServer') {
-  static readonly layer = ({ origin, token }: { readonly origin: string; readonly token: Redacted.Redacted }) =>
-    Layer.effect(
-      PhotoServer,
-      Effect.gen(function* () {
-        const { photos } = yield* HttpApiClient.make(EdgeApi, {
-          baseUrl: origin,
-          transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(Redacted.value(token))),
-        });
-        return PhotoServer.of({
-          save: Effect.fn('PhotoServer.save')(function* (key, payload) {
-            const params = addressOf(key);
-            // Looked at here, because the server may cut a connection that sends too much
-            // rather than answer it, which reads as a network that is away.
-            if (params === null || payload.length === 0 || payload.length > PHOTO_MAX_BYTES) {
-              return yield* PhotoRefused.make();
-            }
-            yield* photos.save({ params, payload });
-          }),
-          remove: Effect.fn('PhotoServer.remove')(function* (key) {
-            const params = addressOf(key);
-            if (params !== null) yield* photos.remove({ params });
-          }),
-        });
-      }),
-    );
-}
+>()('@gloups/client/photos/PhotoServer') {}
+
+export const photoServerLive = ({ origin, token }: { readonly origin: string; readonly token: Redacted.Redacted }) =>
+  Layer.effect(
+    PhotoServer,
+    Effect.gen(function* () {
+      const { photos } = yield* HttpApiClient.make(EdgeApi, {
+        baseUrl: origin,
+        transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(Redacted.value(token))),
+      });
+      return PhotoServer.of({
+        save: Effect.fn('PhotoServer.save')(function* (key, payload) {
+          const params = addressOf(key);
+          // Looked at here, because the server may cut a connection that sends too much
+          // rather than answer it, which reads as a network that is away.
+          if (params === null || payload.length === 0 || payload.length > PHOTO_MAX_BYTES) {
+            return yield* PhotoRefused.make();
+          }
+          yield* photos.save({ params, payload });
+        }),
+        remove: Effect.fn('PhotoServer.remove')(function* (key) {
+          const params = addressOf(key);
+          if (params !== null) yield* photos.remove({ params });
+        }),
+      });
+    }),
+  );

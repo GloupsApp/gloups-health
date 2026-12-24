@@ -65,11 +65,11 @@ const makeRateLimits = Effect.gen(function* () {
 /** Cloudflare's counters, shared by every isolate in one place on its network. */
 export class RateLimits extends Context.Service<RateLimits, Effect.Success<typeof makeRateLimits>>()(
   '@gloups/server/Edge/RateLimits',
-) {
-  static readonly layer = Layer.effect(RateLimits, makeRateLimits).pipe(
-    Layer.provide(RuntimeContext.phantom),
-  );
-}
+) {}
+
+export const RateLimitsLive = Layer.effect(RateLimits, makeRateLimits).pipe(
+  Layer.provide(RuntimeContext.phantom),
+);
 
 /**
  * Whom an address counts as. One host holds a whole /64 of IPv6 addresses,

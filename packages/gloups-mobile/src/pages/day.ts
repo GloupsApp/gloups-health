@@ -330,7 +330,7 @@ const Add = (h: Look<Message>, title: string) => {
     );
 };
 
-export const DayPageEvents = UiSchema.TaggedEnum({
+const DayPageEvents = UiSchema.TaggedEnum({
   /** To the tab of today, from wherever this day was opened. */
   LeftForToday: {},
 });

@@ -23,7 +23,7 @@ const Message = UiSchema.TaggedEnum({
   Pressed: { barcode: Schema.String },
 });
 
-export const AlternativesEvents = UiSchema.TaggedEnum({
+const AlternativesEvents = UiSchema.TaggedEnum({
   Picked: { barcode: Schema.String },
 });
 

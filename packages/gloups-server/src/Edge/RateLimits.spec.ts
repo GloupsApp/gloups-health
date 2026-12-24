@@ -5,14 +5,14 @@ import { Throttle, Throttled } from '@gloups/domain/Throttle.middleware';
 import { Stage } from 'alchemy';
 import { describe, expect, it } from 'bun:test';
 import { Effect, Layer, Logger } from 'effect';
-import { counted, type PerMinute, RateLimits, ThrottleLive } from './RateLimits.ts';
+import { counted, type PerMinute, RateLimits, RateLimitsLive, ThrottleLive } from './RateLimits.ts';
 
 type Asked = Parameters<Cloudflare.Workers.RateLimitClient['limit']>[0];
 
 /** Cloudflare's side: what each counter was asked, and what it answers. */
 function counting(answer: (asked: Asked) => ReturnType<Cloudflare.Workers.RateLimitClient['limit']>) {
   const asked: string[] = [];
-  const layer = RateLimits.layer.pipe(
+  const layer = RateLimitsLive.pipe(
     Layer.provide(
       Layer.succeed(Cloudflare.Workers.RateLimit, (binding) => {
         const { name, simple } = binding as Cloudflare.Workers.RateLimitBinding;

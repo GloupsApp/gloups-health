@@ -1,7 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import { Effect, Option, Redacted } from 'effect';
 import { HttpServerResponse } from 'effect/http';
-import { Settings } from '../../src/Settings.ts';
+import { Settings, SettingsLive } from '../../src/Settings.ts';
 
 /** The layer the API's Worker is built on, in a Worker that only says what it found. */
 export default class SettingsProbe extends Cloudflare.Worker<SettingsProbe>()(
@@ -19,5 +19,5 @@ export default class SettingsProbe extends Cloudflare.Worker<SettingsProbe>()(
         }),
       ),
     };
-  }).pipe(Effect.provide(Settings.layer)),
+  }).pipe(Effect.provide(SettingsLive)),
 ) {}

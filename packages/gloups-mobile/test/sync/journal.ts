@@ -32,7 +32,7 @@ import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import * as Locales from "../../src/native/services/Locales.ts";
 import * as Notifications from "../../src/native/services/Notifications.ts";
 import * as Widget from "../../src/native/services/Widget.ts";
-import { Reminders } from "../../src/reminders/Reminders.ts";
+import { RemindersLive } from "../../src/reminders/Reminders.ts";
 import { CONSENT_VERSION } from "../../src/sync/consent.ts";
 import * as WaitingPhotos from "../../src/sync/WaitingPhotos.ts";
 
@@ -205,7 +205,7 @@ export const makePhone = Effect.gen(function* () {
       PhotoServer.of({ remove: () => Effect.void, save: () => Effect.void })
     )
   );
-  const launched = Layer.merge(Reminders.layer, WaitingPhotos.layer).pipe(
+  const launched = Layer.merge(RemindersLive, WaitingPhotos.layer).pipe(
     Layer.provideMerge(device)
   );
 

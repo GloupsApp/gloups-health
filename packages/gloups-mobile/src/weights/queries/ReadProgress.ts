@@ -144,78 +144,76 @@ export class ReadProgress extends Query.StreamService<ReadProgress>()(
       trouble: Schema.NullOr(Trouble),
     }),
   }
-) {
-  static readonly layer = this.toLayer(({ person }) =>
-    today.pipe(
-      Stream.mapEffect(() => Clock.currentTimeMillis),
-      Stream.switchMap((now) =>
+) {}
+
+export const ReadProgressLive = ReadProgress.toLayer(({ person }) =>
+  today.pipe(
+    Stream.mapEffect(() => Clock.currentTimeMillis),
+    Stream.switchMap((now) =>
+      Stream.zipLatestAll(
+        known(SavedBody, { person }),
+        known(SavedHabits, { person }),
+        Waiting.changes({}),
         Stream.zipLatestAll(
-          known(SavedBody, { person }),
-          known(SavedHabits, { person }),
-          Waiting.changes({}),
-          Stream.zipLatestAll(
-            ...Arr.map(monthsOf(person, now), (month) =>
-              known(SavedMonth, { month })
-            )
+          ...Arr.map(monthsOf(person, now), (month) =>
+            known(SavedMonth, { month })
           )
-        ).pipe(
-          Stream.map(([bodySheet, habitSheet, outbox, monthSheets]) => {
-            const trouble = staleOf([bodySheet, habitSheet, ...monthSheets]);
-            const sheet = AsyncResult.value(bodySheet);
-            // A month this phone never read, as one that begins with no
-            // network, is empty until it can be: the weights are all here.
-            const months = Arr.getSomes(
-              Arr.map(monthSheets, AsyncResult.value)
-            );
-
-            if (Option.isNone(sheet)) {
-              return { told: null, trouble };
-            }
-
-            const body = shownBody({
-              entries: AsyncResult.value(outbox).pipe(
-                Option.match({
-                  onNone: () => [],
-                  onSome: ({ entries }) => entries,
-                })
-              ),
-              person,
-              sheet,
-            });
-            // Only the line on corrections reads them: without them it stays out.
-            const { fixes } = AsyncResult.value(habitSheet).pipe(
-              Option.flatMap(({ state }) => state),
-              Option.getOrElse(() => noHabits)
-            );
-
-            return {
-              trouble,
-              told: {
-                now,
-                report: progressReport({
-                  body,
-                  days: Arr.flatMap(months, ({ state }) =>
-                    Option.match(state, {
-                      onNone: () => [],
-                      onSome: ({ days }) => days,
-                    })
-                  ),
-                  now,
-                  portionFixes: fixes,
-                }),
-                targets: targetsOf(body, now),
-                weighIns: Arr.sort(
-                  Arr.filter(body.weighIns, ({ at }) => at >= now - LISTED_MS),
-                  newestFirst
-                ),
-              },
-            };
-          })
         )
+      ).pipe(
+        Stream.map(([bodySheet, habitSheet, outbox, monthSheets]) => {
+          const trouble = staleOf([bodySheet, habitSheet, ...monthSheets]);
+          const sheet = AsyncResult.value(bodySheet);
+          // A month this phone never read, as one that begins with no
+          // network, is empty until it can be: the weights are all here.
+          const months = Arr.getSomes(Arr.map(monthSheets, AsyncResult.value));
+
+          if (Option.isNone(sheet)) {
+            return { told: null, trouble };
+          }
+
+          const body = shownBody({
+            entries: AsyncResult.value(outbox).pipe(
+              Option.match({
+                onNone: () => [],
+                onSome: ({ entries }) => entries,
+              })
+            ),
+            person,
+            sheet,
+          });
+          // Only the line on corrections reads them: without them it stays out.
+          const { fixes } = AsyncResult.value(habitSheet).pipe(
+            Option.flatMap(({ state }) => state),
+            Option.getOrElse(() => noHabits)
+          );
+
+          return {
+            trouble,
+            told: {
+              now,
+              report: progressReport({
+                body,
+                days: Arr.flatMap(months, ({ state }) =>
+                  Option.match(state, {
+                    onNone: () => [],
+                    onSome: ({ days }) => days,
+                  })
+                ),
+                now,
+                portionFixes: fixes,
+              }),
+              targets: targetsOf(body, now),
+              weighIns: Arr.sort(
+                Arr.filter(body.weighIns, ({ at }) => at >= now - LISTED_MS),
+                newestFirst
+              ),
+            },
+          };
+        })
       )
     )
-  );
-}
+  )
+);
 
 /** Reads it all again, with what each sheet follows, for someone who asks. */
 export class Refresh extends Command.Service<Refresh>()("weights/Refresh", {
@@ -228,6 +226,6 @@ export class Refresh extends Command.Service<Refresh>()("weights/Refresh", {
     SavedHabits,
     SavedMonth,
   ],
-}) {
-  static readonly layer = this.toLayer(() => Effect.void);
-}
+}) {}
+
+export const RefreshLive = Refresh.toLayer(() => Effect.void);

@@ -7,9 +7,9 @@ import * as Predicate from "effect/Predicate";
 import * as Str from "effect/String";
 
 /** Something a `Defs` holds, by its `id`. */
-export type Reference = `url(#${string})`;
+type Reference = `url(#${string})`;
 /** A colour, `none`, or a {@link Reference}. */
-export type Paint = Native.Color;
+type Paint = Native.Color;
 
 export interface ShapeProps {
   readonly fill?: Paint | undefined;

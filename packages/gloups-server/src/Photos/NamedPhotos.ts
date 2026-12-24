@@ -21,7 +21,7 @@ import { Settings } from '../Settings.ts';
  */
 
 /** A month of the journal has not caught up with its days, so nobody can say what they name. */
-export class JournalBehind extends Schema.TaggedError<JournalBehind, { readonly brand: unique symbol }>()(
+class JournalBehind extends Schema.TaggedError<JournalBehind, { readonly brand: unique symbol }>()(
   'JournalBehind',
   {},
   { httpApiStatus: 503 },

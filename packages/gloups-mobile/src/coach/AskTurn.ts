@@ -23,34 +23,34 @@ export class AskTurn extends Command.Service<AskTurn>()("coach/AskTurn", {
   args: { language: Language, message: Schema.String, turn: TurnId },
   error: Refused,
   success: Schema.Void,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      GloupsApi.Client,
-      (api) => (question) =>
-        api.AskCoach(question).pipe(
-          // The answer before is over a moment before the next can begin.
-          Effect.retry({
-            schedule: Schedule.spaced("300 millis"),
-            times: 10,
-            while: Predicate.isTagged("TurnOpen"),
-          }),
-          // Only for the time out: whoever asked cannot cut it.
-          Effect.interruptible,
-          Effect.timeout("30 seconds"),
-          Effect.mapError((error) =>
-            Refused.make({
-              reason: Predicate.isTagged(error, "QuotaExhausted")
-                ? "quota"
-                : "error",
-            })
-          ),
-          Effect.catchDefect(() =>
-            Effect.fail(Refused.make({ reason: "error" }))
-          ),
-          Effect.asVoid,
-          Effect.uninterruptible
-        )
-    )
-  );
-}
+}) {}
+
+export const AskTurnLive = AskTurn.toLayer(
+  Effect.map(
+    GloupsApi.Client,
+    (api) => (question) =>
+      api.AskCoach(question).pipe(
+        // The answer before is over a moment before the next can begin.
+        Effect.retry({
+          schedule: Schedule.spaced("300 millis"),
+          times: 10,
+          while: Predicate.isTagged("TurnOpen"),
+        }),
+        // Only for the time out: whoever asked cannot cut it.
+        Effect.interruptible,
+        Effect.timeout("30 seconds"),
+        Effect.mapError((error) =>
+          Refused.make({
+            reason: Predicate.isTagged(error, "QuotaExhausted")
+              ? "quota"
+              : "error",
+          })
+        ),
+        Effect.catchDefect(() =>
+          Effect.fail(Refused.make({ reason: "error" }))
+        ),
+        Effect.asVoid,
+        Effect.uninterruptible
+      )
+  )
+);

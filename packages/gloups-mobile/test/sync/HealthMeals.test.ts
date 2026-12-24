@@ -12,7 +12,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { NativeError } from "../../src/native/services/Module.ts";
 import * as Storage from "../../src/native/services/Storage.ts";
-import { HealthMeals } from "../../src/sync/HealthMeals.ts";
+import { HealthMeals, healthMealsLive } from "../../src/sync/HealthMeals.ts";
 import { alex, monday, now, rice, sam } from "./journal.ts";
 
 const tuesday = dayOf(sam, "2026-12-22");
@@ -94,9 +94,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
         const { held, store } = slowHealth();
         yield* HealthMeals.use(({ mirror }) =>
           mirror(monday, day({ a: 400 }))
-        ).pipe(
-          Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
-        );
+        ).pipe(Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store))));
 
         expect(held.get("a")).toStrictEqual({
           id: "a",
@@ -115,7 +113,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
         const { done, store } = slowHealth();
         const launch = (state: DayState) =>
           HealthMeals.use(({ mirror }) => mirror(monday, state)).pipe(
-            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+            Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
           );
         yield* launch(day({ a: 400, b: 100 }));
         done();
@@ -142,7 +140,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
             { concurrency: "unbounded" }
           );
         }).pipe(
-          Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+          Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
         );
 
         expect(done()).toStrictEqual([
@@ -165,7 +163,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
           const { held, store } = slowHealth();
           const launch = (state: DayState) =>
             HealthMeals.use(({ mirror }) => mirror(monday, state)).pipe(
-              Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+              Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
             );
           yield* launch(day({ a: 400, b: 100 }));
           yield* launch(day({ b: 100 }));
@@ -187,7 +185,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
             yield* mirror(monday, day({}));
             yield* mirror(tuesday, day({ a: 400, b: 100 }));
           }).pipe(
-            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+            Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
           );
 
           expect([...held.keys()].toString()).toBe("a,b");
@@ -215,7 +213,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
           yield* mirror(monday, day({}));
           expect(done()).toStrictEqual([]);
         }).pipe(
-          Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+          Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
         );
       })
     );
@@ -243,11 +241,11 @@ layer(Storage.layerMemory, { buildPerTest: true })(
             yield* mirror(monday, day({}));
             expect(held.size).toBe(1);
           }).pipe(
-            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+            Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
           );
 
           yield* HealthMeals.use(({ mirror }) => mirror(monday, day({}))).pipe(
-            Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
+            Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store)))
           );
           expect(held.size).toBe(0);
         })
@@ -260,9 +258,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
           meals
             .mirror(monday, day({ a: 400 }))
             .pipe(Effect.andThen(meals.writeWeight({ at: now, kg: 71 })))
-        ).pipe(
-          Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
-        );
+        ).pipe(Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store))));
         yield* mirror;
         yield* connect;
         yield* KeyValueStore.KeyValueStore.use((kept) =>
@@ -280,14 +276,12 @@ layer(Storage.layerMemory, { buildPerTest: true })(
         const { done, store } = slowHealth();
         yield* HealthMeals.use(({ mirror }) =>
           mirror(monday, day({ a: 400 }))
-        ).pipe(
-          Effect.provide(HealthMeals.layer(sam).pipe(Layer.provide(store)))
-        );
+        ).pipe(Effect.provide(healthMealsLive(sam).pipe(Layer.provide(store))));
         done();
         yield* HealthMeals.use(({ mirror }) =>
           mirror(dayOf(alex, "2026-12-21"), day({}))
         ).pipe(
-          Effect.provide(HealthMeals.layer(alex).pipe(Layer.provide(store)))
+          Effect.provide(healthMealsLive(alex).pipe(Layer.provide(store)))
         );
 
         expect(done()).toStrictEqual([]);
@@ -302,7 +296,7 @@ layer(Storage.layerMemory, { buildPerTest: true })(
           writeWeight({ at: now, kg: 71.4 })
         ).pipe(
           Effect.provide(
-            HealthMeals.layer(sam).pipe(
+            healthMealsLive(sam).pipe(
               Layer.provide(HealthStore.layerTest({ weights }))
             )
           )

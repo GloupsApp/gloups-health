@@ -6,7 +6,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 
-import { SignInServer } from "../../src/session/services/SignInServer.ts";
+import { signInServerLive } from "../../src/session/services/SignInServer.ts";
 
 export const ORIGIN = "https://api.example.test";
 
@@ -69,4 +69,4 @@ export const client = (server: Answering) =>
   );
 
 export const signInServer = (server: Answering) =>
-  SignInServer.layer({ origin: ORIGIN }).pipe(Layer.provide(client(server)));
+  signInServerLive({ origin: ORIGIN }).pipe(Layer.provide(client(server)));

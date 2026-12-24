@@ -16,7 +16,7 @@ import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
-import { LegacyQueue } from "../../src/sync/LegacyQueue.ts";
+import { LegacyQueue, legacyQueueLive } from "../../src/sync/LegacyQueue.ts";
 import { phoneZone } from "../../src/sync/moments.ts";
 import {
   answers,
@@ -96,7 +96,7 @@ const phoneWith = Effect.fnUntraced(function* (
   return {
     ...phone,
     queue,
-    launch: LegacyQueue.layer(sam).pipe(Layer.provideMerge(phone.app())),
+    launch: legacyQueueLive(sam).pipe(Layer.provideMerge(phone.app())),
   };
 });
 
@@ -386,7 +386,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
         );
         yield* convertsTo(["t-1", "t-2"]).pipe(
           Effect.provide(
-            LegacyQueue.layer(sam).pipe(
+            legacyQueueLive(sam).pipe(
               Layer.provide(quick),
               Layer.provideMerge(app())
             )

@@ -28,7 +28,7 @@ import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as TestClock from 'effect/testing/TestClock';
 
-import { Outbox } from '../src/Outbox.ts';
+import { Outbox, OutboxLive } from '../src/Outbox.ts';
 import { PhotoFiles, PhotoServer, PhotoUnreadable } from '../src/photos.ts';
 import { keptFor } from '../src/phone.ts';
 import { personStore } from '../src/storage.ts';
@@ -65,7 +65,7 @@ export const subscribed = Effect.gen(function* () {
   );
 });
 
-export const away = RpcClientError.RpcClientError.make({
+const away = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({ message: 'away', cause: 'away' }),
 });
 
@@ -81,7 +81,7 @@ interface View {
 }
 
 /** The network between the phone and the server, as a test bends it. */
-export class Network {
+class Network {
   /** Every command that left the phone, by its id. */
   readonly sent: string[] = [];
   /** Asked before each command. A read, which has no name here, only goes when nothing is wrong. */
@@ -134,7 +134,7 @@ export class Network {
 }
 
 /** The files of the phone, and the photos the server has. */
-export class Photos {
+class Photos {
   readonly files = new Map<string, Uint8Array>();
   readonly kept = new Set<string>();
   /** How long an upload is on its way, before the server has the photo. */
@@ -208,7 +208,7 @@ export const makePhone = Effect.gen(function* () {
     <A, E, R>(use: (outbox: Outbox['Service']) => Effect.Effect<A, E, R>) =>
       Effect.flatMap(Outbox, use).pipe(
         Effect.provide(
-          Outbox.layer.pipe(
+          OutboxLive.pipe(
             Layer.provideMerge(network.layer),
             Layer.provide(photos.layer),
             Layer.provide(personStore(sam)),

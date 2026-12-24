@@ -47,7 +47,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const CalorieRingEvents = UiSchema.TaggedEnum({
+const CalorieRingEvents = UiSchema.TaggedEnum({
   /** The day's meals are asked for: they are lower on the page. */
   Meals: {},
   /** How hungry the day was. */

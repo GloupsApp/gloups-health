@@ -109,94 +109,94 @@ export class Reminders extends Context.Service<
     /** Drops them, and what the person chose of them: they sign out. */
     readonly clear: Effect.Effect<void>;
   }
->()("@gloups/mobile/reminders/Reminders") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.gen(function* () {
-      const context = yield* Effect.context<
-        KeyValueStore.KeyValueStore | Locales
-      >();
-      const notifications = yield* Notifications;
-      const store = Context.get(context, KeyValueStore.KeyValueStore);
+>()("@gloups/mobile/reminders/Reminders") {}
 
-      const setting = Effect.orElseSucceed(
-        store.get(SETTING_KEY),
-        () => undefined
+export const RemindersLive = Layer.effect(
+  Reminders,
+  Effect.gen(function* () {
+    const context = yield* Effect.context<
+      KeyValueStore.KeyValueStore | Locales
+    >();
+    const notifications = yield* Notifications;
+    const store = Context.get(context, KeyValueStore.KeyValueStore);
+
+    const setting = Effect.orElseSucceed(
+      store.get(SETTING_KEY),
+      () => undefined
+    );
+    const isOn = Effect.map(setting, (said) => said === "on");
+
+    let today: Today | null = null;
+    /** What the phone holds. Null until this launch has written them once. */
+    let scheduled: readonly Reminder[] | null = null;
+    const cancelAll = Effect.suspend(() => {
+      scheduled = null;
+
+      return notifications.cancelAll;
+    });
+
+    const write = Effect.gen(function* () {
+      if (today === null || !(yield* isOn)) {
+        return;
+      }
+
+      const spoken = yield* Effect.provideContext(spokenLanguage, context);
+      const wanted = Arr.filter(
+        [shoppingReminder(today, spoken), journalReminder(today, spoken)],
+        (reminder) => reminder !== null
       );
-      const isOn = Effect.map(setting, (said) => said === "on");
 
-      let today: Today | null = null;
-      /** What the phone holds. Null until this launch has written them once. */
-      let scheduled: readonly Reminder[] | null = null;
-      const cancelAll = Effect.suspend(() => {
-        scheduled = null;
+      if (Equal.equals(wanted, scheduled)) {
+        return;
+      }
 
-        return notifications.cancelAll;
+      // All of them: an earlier version gave them names nobody knows.
+      yield* cancelAll;
+      yield* Effect.forEach(wanted, notifications.schedule, {
+        concurrency: 1,
+        discard: true,
       });
+      scheduled = wanted;
+      // The next change of the day tries again.
+    }).pipe(Effect.ignore);
 
-      const write = Effect.gen(function* () {
-        if (today === null || !(yield* isOn)) {
-          return;
-        }
+    // A launch tells of the day several times in a row.
+    const turn = yield* Semaphore.make(1);
+    const inTurn = <A>(work: Effect.Effect<A>) => turn.withPermit(work);
 
-        const spoken = yield* Effect.provideContext(spokenLanguage, context);
-        const wanted = Arr.filter(
-          [shoppingReminder(today, spoken), journalReminder(today, spoken)],
-          (reminder) => reminder !== null
-        );
+    return Reminders.of({
+      isOn,
+      wasSet: Effect.map(setting, (said) => said !== undefined),
+      isBlocked: notifications.permission.pipe(
+        Effect.map((permission) => permission === "blocked"),
+        Effect.orElseSucceed(() => false)
+      ),
+      turnOn: Effect.gen(function* () {
+        const isGranted = (yield* notifications.request) === "granted";
+        yield* store.set(SETTING_KEY, isGranted ? "on" : "off");
+        yield* write;
 
-        if (Equal.equals(wanted, scheduled)) {
-          return;
-        }
+        return isGranted;
+      }).pipe(
+        Effect.orElseSucceed(() => false),
+        inTurn
+      ),
+      turnOff: Effect.ignore(store.set(SETTING_KEY, "off")).pipe(
+        Effect.andThen(Effect.ignore(cancelAll)),
+        inTurn
+      ),
+      sync: (now) =>
+        Effect.suspend(() => {
+          today = now;
 
-        // All of them: an earlier version gave them names nobody knows.
-        yield* cancelAll;
-        yield* Effect.forEach(wanted, notifications.schedule, {
-          concurrency: 1,
-          discard: true,
-        });
-        scheduled = wanted;
-        // The next change of the day tries again.
-      }).pipe(Effect.ignore);
+          return write;
+        }).pipe(inTurn),
+      speakAgain: inTurn(write),
+      clear: Effect.suspend(() => {
+        today = null;
 
-      // A launch tells of the day several times in a row.
-      const turn = yield* Semaphore.make(1);
-      const inTurn = <A>(work: Effect.Effect<A>) => turn.withPermit(work);
-
-      return Reminders.of({
-        isOn,
-        wasSet: Effect.map(setting, (said) => said !== undefined),
-        isBlocked: notifications.permission.pipe(
-          Effect.map((permission) => permission === "blocked"),
-          Effect.orElseSucceed(() => false)
-        ),
-        turnOn: Effect.gen(function* () {
-          const isGranted = (yield* notifications.request) === "granted";
-          yield* store.set(SETTING_KEY, isGranted ? "on" : "off");
-          yield* write;
-
-          return isGranted;
-        }).pipe(
-          Effect.orElseSucceed(() => false),
-          inTurn
-        ),
-        turnOff: Effect.ignore(store.set(SETTING_KEY, "off")).pipe(
-          Effect.andThen(Effect.ignore(cancelAll)),
-          inTurn
-        ),
-        sync: (now) =>
-          Effect.suspend(() => {
-            today = now;
-
-            return write;
-          }).pipe(inTurn),
-        speakAgain: inTurn(write),
-        clear: Effect.suspend(() => {
-          today = null;
-
-          return Effect.ignore(store.remove(SETTING_KEY));
-        }).pipe(Effect.andThen(Effect.ignore(cancelAll)), inTurn),
-      });
-    })
-  );
-}
+        return Effect.ignore(store.remove(SETTING_KEY));
+      }).pipe(Effect.andThen(Effect.ignore(cancelAll)), inTurn),
+    });
+  })
+);

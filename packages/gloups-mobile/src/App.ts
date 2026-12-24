@@ -13,7 +13,7 @@ import {
   Ambient,
   AmbientMessage,
   initial,
-  PaintWindow,
+  PaintWindowLive,
   Surroundings,
 } from "./ambient/components/Ambient.ts";
 import * as Insets from "./native/Insets.ts";
@@ -130,7 +130,7 @@ export const props = Effect.gen(function* () {
 
 /** The app, with the state every screen shares. */
 export const App = Component.provide(AppView, [
-  PaintWindow.layer,
+  PaintWindowLive,
   {
     provider: Ambient,
     props: ({ surroundings }) => ({ initial: surroundings }),

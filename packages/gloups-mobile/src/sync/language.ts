@@ -53,7 +53,7 @@ const earlierChoice = Effect.gen(function* () {
  * Carries the language over from an earlier build. The app's first screen reads
  * it, so this has to end before. Delete it two builds after the first with it.
  */
-export const carryOver = Effect.gen(function* () {
+const carryOver = Effect.gen(function* () {
   const store = yield* KeyValueStore.KeyValueStore;
 
   if ((yield* store.get(CHOICE_KEY)) === undefined) {

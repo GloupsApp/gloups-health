@@ -37,29 +37,29 @@ export class MobileEvents extends Context.Service<
     /** Best effort: a row that cannot be written is counted as lost, and the app never hears of it. */
     readonly record: (events: readonly MobileEvent[]) => Effect.Effect<void>;
   }
->()('@gloups/server/Telemetry/MobileEvents') {
-  static readonly layer = Layer.effect(
-    MobileEvents,
-    Effect.gen(function* () {
-      const runtime = yield* RuntimeContext;
-      const dataset = yield* MobileEventsDataset;
-      const rows = yield* Cloudflare.AnalyticsEngine.WriteDataset(dataset);
-      // The columns are named one by one, so a field added to the contract is not stored unseen.
-      const write = (event: MobileEvent) =>
-        rows
-          .writeDataPoint({
-            indexes: [event.platform],
-            blobs: [event.name, event.operation, event.outcome, event.platform, event.release],
-            doubles: [event.count ?? 1, event.durationMs ?? 0],
-          })
-          .pipe(Effect.catch(() => lost(event)));
-      return MobileEvents.of({
-        record: (events) =>
-          Effect.forEach(events, (event) => Effect.andThen(count(event), write(event)), {
-            concurrency: 1,
-            discard: true,
-          }).pipe(Effect.provideService(RuntimeContext, runtime)),
-      });
-    }),
-  ).pipe(Layer.provide(RuntimeContext.phantom));
-}
+>()('@gloups/server/Telemetry/MobileEvents') {}
+
+export const MobileEventsLive = Layer.effect(
+  MobileEvents,
+  Effect.gen(function* () {
+    const runtime = yield* RuntimeContext;
+    const dataset = yield* MobileEventsDataset;
+    const rows = yield* Cloudflare.AnalyticsEngine.WriteDataset(dataset);
+    // The columns are named one by one, so a field added to the contract is not stored unseen.
+    const write = (event: MobileEvent) =>
+      rows
+        .writeDataPoint({
+          indexes: [event.platform],
+          blobs: [event.name, event.operation, event.outcome, event.platform, event.release],
+          doubles: [event.count ?? 1, event.durationMs ?? 0],
+        })
+        .pipe(Effect.catch(() => lost(event)));
+    return MobileEvents.of({
+      record: (events) =>
+        Effect.forEach(events, (event) => Effect.andThen(count(event), write(event)), {
+          concurrency: 1,
+          discard: true,
+        }).pipe(Effect.provideService(RuntimeContext, runtime)),
+    });
+  }),
+).pipe(Layer.provide(RuntimeContext.phantom));

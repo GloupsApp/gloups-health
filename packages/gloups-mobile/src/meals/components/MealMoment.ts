@@ -38,7 +38,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-export const MealMomentEvents = UiSchema.TaggedEnum({
+const MealMomentEvents = UiSchema.TaggedEnum({
   Filed: { mealType: MealType },
   Eaten: { at: Instant },
 });

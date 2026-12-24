@@ -28,49 +28,49 @@ export class CountUnsent extends Command.Service<CountUnsent>()(
   {
     success: Unsent,
   }
-) {
-  static readonly layer = this.toLayer(
-    overServices(() =>
-      Effect.gen(function* () {
-        const outbox = yield* Outbox;
-        const legacy = yield* LegacyQueue;
-        const { entries, unread } = yield* outbox.current;
-        const meals = yield* SubscriptionRef.get(legacy.waiting);
-        const waiting = roots(
-          Arr.filter(
-            entries,
-            (entry) => entry.committed === null && isTheirs(entry)
-          )
-        );
+) {}
 
-        return {
-          // Nobody knows what a row was that cannot be read.
-          areMeals:
-            Arr.isReadonlyArrayEmpty(unread) && Arr.every(waiting, bringsMeal),
-          count: meals + waiting.length + unread.length,
-        };
-      })
-    )
-  );
-}
+const CountUnsentLive = CountUnsent.toLayer(
+  overServices(() =>
+    Effect.gen(function* () {
+      const outbox = yield* Outbox;
+      const legacy = yield* LegacyQueue;
+      const { entries, unread } = yield* outbox.current;
+      const meals = yield* SubscriptionRef.get(legacy.waiting);
+      const waiting = roots(
+        Arr.filter(
+          entries,
+          (entry) => entry.committed === null && isTheirs(entry)
+        )
+      );
+
+      return {
+        // Nobody knows what a row was that cannot be read.
+        areMeals:
+          Arr.isReadonlyArrayEmpty(unread) && Arr.every(waiting, bringsMeal),
+        count: meals + waiting.length + unread.length,
+      };
+    })
+  )
+);
 
 /** Signs out of the server. The account keeps everything. */
 export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
   success: Schema.Void,
-}) {
-  static readonly layer = ({ token }: Pick<PhoneSession, "token">) =>
-    this.toLayer(
-      overServices(() =>
-        Effect.gen(function* () {
-          const outbox = yield* Outbox;
-          const server = yield* SignInServer;
-          // It takes back the photos of meals never sent, under this session.
-          yield* outbox.clear;
-          yield* server.signOut(token);
-        })
-      )
-    );
-}
+}) {}
+
+const signOutLive = ({ token }: Pick<PhoneSession, "token">) =>
+  SignOut.toLayer(
+    overServices(() =>
+      Effect.gen(function* () {
+        const outbox = yield* Outbox;
+        const server = yield* SignInServer;
+        // It takes back the photos of meals never sent, under this session.
+        yield* outbox.clear;
+        yield* server.signOut(token);
+      })
+    )
+  );
 
 /** Why nothing was erased. */
 export const NotErased = Schema.Literals(["network", "server"]);
@@ -87,31 +87,31 @@ export class EraseEverything extends Command.Service<EraseEverything>()(
     error: NotErased,
     success: Schema.Void,
   }
-) {
-  static readonly layer = ({ person }: Pick<PhoneSession, "person">) =>
-    this.toLayer(
-      overServices(() =>
-        Effect.gen(function* () {
-          const api = yield* GloupsApi.Client;
-          yield* api.EraseAccount({ person }).pipe(
-            Effect.timeout("30 seconds"),
-            Effect.catchCause((cause) =>
-              Effect.fail<NotErased>(
-                cause.pipe(verdictOf, Predicate.isTagged("Away"))
-                  ? "network"
-                  : "server"
-              )
+) {}
+
+const eraseEverythingLive = ({ person }: Pick<PhoneSession, "person">) =>
+  EraseEverything.toLayer(
+    overServices(() =>
+      Effect.gen(function* () {
+        const api = yield* GloupsApi.Client;
+        yield* api.EraseAccount({ person }).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.catchCause((cause) =>
+            Effect.fail<NotErased>(
+              cause.pipe(verdictOf, Predicate.isTagged("Away"))
+                ? "network"
+                : "server"
             )
-          );
-        })
-      )
-    );
-}
+          )
+        );
+      })
+    )
+  );
 
 /** What ends a session, over what it keeps open. */
 export const layer = (session: PhoneSession) =>
   Layer.mergeAll(
-    CountUnsent.layer,
-    SignOut.layer(session),
-    EraseEverything.layer(session)
+    CountUnsentLive,
+    signOutLive(session),
+    eraseEverythingLive(session)
   );

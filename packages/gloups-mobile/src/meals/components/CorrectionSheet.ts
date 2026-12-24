@@ -20,7 +20,7 @@ const Message = UiSchema.TaggedEnum({
   PressedCancel: {},
 });
 
-export const CorrectionSheetEvents = UiSchema.TaggedEnum({
+const CorrectionSheetEvents = UiSchema.TaggedEnum({
   Corrected: { text: Schema.String },
   Cancelled: {},
 });

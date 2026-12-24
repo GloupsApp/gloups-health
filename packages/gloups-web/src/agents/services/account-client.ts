@@ -6,9 +6,9 @@ import { HttpApiClient } from "effect/http-api";
 export class AccountClient extends Context.Service<
   AccountClient,
   HttpApiClient.ForApi<typeof EdgeApi>
->()("@gloups/web/agents/services/account-client/AccountClient") {
-  static readonly layer = Layer.effect(
-    AccountClient,
-    EdgeApi.pipe(HttpApiClient.make)
-  );
-}
+>()("@gloups/web/agents/services/account-client/AccountClient") {}
+
+export const AccountClientLive = Layer.effect(
+  AccountClient,
+  EdgeApi.pipe(HttpApiClient.make)
+);

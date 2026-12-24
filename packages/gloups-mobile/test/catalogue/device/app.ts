@@ -20,7 +20,10 @@ import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { expo } from "../../../app.json";
-import { OfflineCatalogue } from "../../../src/catalogue/services/OfflineCatalogue.ts";
+import {
+  OfflineCatalogue,
+  offlineCatalogueLive,
+} from "../../../src/catalogue/services/OfflineCatalogue.ts";
 import * as Files from "../../../src/native/services/Files.ts";
 import * as Locales from "../../../src/native/services/Locales.ts";
 import * as Sqlite from "../../../src/native/services/Sqlite.ts";
@@ -53,7 +56,7 @@ const phone = Layer.mergeAll(
 );
 
 /** One launch of the app, as far as the catalogue goes. */
-const launch = OfflineCatalogue.layer({
+const launch = offlineCatalogueLive({
   baseUrl: BASE,
   token: Effect.succeed(Redacted.make("synthetic")),
 });
@@ -202,34 +205,34 @@ const Message = UiSchema.TaggedEnum({
 class Check extends Command.Service<Check>()("Check", {
   success: Message,
   stream: true,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Effect.context<Layer.Success<typeof phone>>(),
-      (context) => () =>
-        seed.pipe(
-          Effect.orDie,
-          Stream.fromEffectDrain,
-          Stream.concat(
-            Stream.fromIterable(Rec.toEntries(checks)).pipe(
-              Stream.mapEffect(([name, check]) =>
-                check.pipe(
-                  Effect.timeout("2 minutes"),
-                  Effect.matchCause({
-                    onFailure: (cause) => `WRONG ${name}: ${String(cause)}`,
-                    onSuccess: () => `RIGHT ${name}`,
-                  })
-                )
+}) {}
+
+const CheckLive = Check.toLayer(
+  Effect.map(
+    Effect.context<Layer.Success<typeof phone>>(),
+    (context) => () =>
+      seed.pipe(
+        Effect.orDie,
+        Stream.fromEffectDrain,
+        Stream.concat(
+          Stream.fromIterable(Rec.toEntries(checks)).pipe(
+            Stream.mapEffect(([name, check]) =>
+              check.pipe(
+                Effect.timeout("2 minutes"),
+                Effect.matchCause({
+                  onFailure: (cause) => `WRONG ${name}: ${String(cause)}`,
+                  onSuccess: () => `RIGHT ${name}`,
+                })
               )
             )
-          ),
-          Stream.concat(Stream.succeed("DONE")),
-          Stream.map((line) => Message.Ended({ line })),
-          Stream.provideContext(context)
-        )
-    )
-  );
-}
+          )
+        ),
+        Stream.concat(Stream.succeed("DONE")),
+        Stream.map((line) => Message.Ended({ line })),
+        Stream.provideContext(context)
+      )
+  )
+);
 
 const App = Native.component({
   name: "App",
@@ -249,8 +252,5 @@ const App = Native.component({
 });
 
 NativeApp.register(
-  NativeApp.mount(App, {}).pipe(
-    Layer.provide(Check.layer),
-    Layer.provide(phone)
-  )
+  NativeApp.mount(App, {}).pipe(Layer.provide(CheckLive), Layer.provide(phone))
 );

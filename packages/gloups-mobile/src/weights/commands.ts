@@ -23,23 +23,23 @@ export class LogWeight extends Command.Service<LogWeight>()(
     success: Schema.Void,
     error: NotKept,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const keep = yield* keeping;
-      const { writeWeight } = yield* HealthMeals;
+) {}
 
-      return Effect.fnUntraced(function* ({ kg, person }) {
-        // Health gives an instant back in whole seconds: the next sync then
-        // finds this very reading, and does not add another.
-        const now = yield* Clock.currentTimeMillis;
-        const at = Math.floor(now / 1000) * 1000;
-        yield* keep({ write: WeighIn.make({ at, kg, person }) });
-        yield* writeWeight({ at, kg });
-      }, Effect.uninterruptible);
-    })
-  );
-}
+const LogWeightLive = LogWeight.toLayer(
+  Effect.gen(function* () {
+    const keep = yield* keeping;
+    const { writeWeight } = yield* HealthMeals;
+
+    return Effect.fnUntraced(function* ({ kg, person }) {
+      // Health gives an instant back in whole seconds: the next sync then
+      // finds this very reading, and does not add another.
+      const now = yield* Clock.currentTimeMillis;
+      const at = Math.floor(now / 1000) * 1000;
+      yield* keep({ write: WeighIn.make({ at, kg, person }) });
+      yield* writeWeight({ at, kg });
+    }, Effect.uninterruptible);
+  })
+);
 
 /** Puts a reading right. */
 export class CorrectWeight extends Command.Service<CorrectWeight>()(
@@ -49,14 +49,14 @@ export class CorrectWeight extends Command.Service<CorrectWeight>()(
     success: Schema.Void,
     error: NotKept,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      keeping,
-      (keep) => (reading) => keep({ write: CorrectWeighIn.make(reading) })
-    )
-  );
-}
+) {}
+
+const CorrectWeightLive = CorrectWeight.toLayer(
+  Effect.map(
+    keeping,
+    (keep) => (reading) => keep({ write: CorrectWeighIn.make(reading) })
+  )
+);
 
 /**
  * Takes a reading off, and answers with the way back. The way back is the
@@ -75,26 +75,26 @@ export class RemoveWeight extends Command.Service<RemoveWeight>()(
     success: Schema.Struct({ undo: ToastEffect }),
     error: NotKept,
   }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const keep = yield* keeping;
-      const undo = yield* undoing;
+) {}
 
-      return Effect.fnUntraced(function* ({ at, kg, notRestored, person }) {
-        yield* keep({ write: DeleteWeighIn.make({ at, person }) });
+const RemoveWeightLive = RemoveWeight.toLayer(
+  Effect.gen(function* () {
+    const keep = yield* keeping;
+    const undo = yield* undoing;
 
-        // At its own instant, so it is the same reading that comes back.
-        return {
-          undo: undo({
-            failed: notRestored,
-            run: keep({ write: WeighIn.make({ at, kg, person }) }),
-          }),
-        };
-      });
-    })
-  );
-}
+    return Effect.fnUntraced(function* ({ at, kg, notRestored, person }) {
+      yield* keep({ write: DeleteWeighIn.make({ at, person }) });
+
+      // At its own instant, so it is the same reading that comes back.
+      return {
+        undo: undo({
+          failed: notRestored,
+          run: keep({ write: WeighIn.make({ at, kg, person }) }),
+        }),
+      };
+    });
+  })
+);
 
 /** Set once a finger has run along the curve: how to is not told again. */
 const SCRUBBED_KEY = "gloups.progress.scrubbed";
@@ -103,38 +103,35 @@ const SCRUBBED_KEY = "gloups.progress.scrubbed";
 export class ReadScrubHint extends Command.Service<ReadScrubHint>()(
   "weights/ReadScrubHint",
   { success: Schema.Boolean }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      KeyValueStore.KeyValueStore,
-      (store) => () =>
-        store.get(SCRUBBED_KEY).pipe(
-          Effect.map((value) => value === undefined),
-          Effect.orElseSucceed(() => false)
-        )
-    )
-  );
-}
+) {}
+
+const ReadScrubHintLive = ReadScrubHint.toLayer(
+  Effect.map(
+    KeyValueStore.KeyValueStore,
+    (store) => () =>
+      store.get(SCRUBBED_KEY).pipe(
+        Effect.map((value) => value === undefined),
+        Effect.orElseSucceed(() => false)
+      )
+  )
+);
 
 export class ForgetScrubHint extends Command.Service<ForgetScrubHint>()(
   "weights/ForgetScrubHint"
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      KeyValueStore.KeyValueStore,
-      (store) => () => Effect.ignore(store.set(SCRUBBED_KEY, "1"))
-    )
-  );
-}
+) {}
+
+const ForgetScrubHintLive = ForgetScrubHint.toLayer(
+  Effect.map(
+    KeyValueStore.KeyValueStore,
+    (store) => () => Effect.ignore(store.set(SCRUBBED_KEY, "1"))
+  )
+);
 
 /** What the readings of a page ask of the phone. */
 export const writes = Layer.mergeAll(
-  LogWeight.layer,
-  CorrectWeight.layer,
-  RemoveWeight.layer
+  LogWeightLive,
+  CorrectWeightLive,
+  RemoveWeightLive
 );
 
-export const scrubHint = Layer.merge(
-  ReadScrubHint.layer,
-  ForgetScrubHint.layer
-);
+export const scrubHint = Layer.merge(ReadScrubHintLive, ForgetScrubHintLive);

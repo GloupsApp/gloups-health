@@ -15,7 +15,7 @@ const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
 });
 
-export const SearchFieldEvents = UiSchema.TaggedEnum({
+const SearchFieldEvents = UiSchema.TaggedEnum({
   Searched: { query: Schema.String },
 });
 

@@ -22,13 +22,18 @@ import * as Str from "effect/String";
 import { Widget } from "#native/services/Widget";
 import { Reminders } from "#reminders/Reminders";
 
-import { HealthMeals } from "./HealthMeals.ts";
-import { HealthReadAt, HealthSync, ReadHealth } from "./HealthSync.ts";
+import { HealthMeals, healthMealsLive } from "./HealthMeals.ts";
 import {
-  ForgetLostMeals,
-  LegacyMeals,
+  HealthReadAtLive,
+  healthSyncLive,
+  ReadHealthLive,
+} from "./HealthSync.ts";
+import {
+  ForgetLostMealsLive,
+  LegacyMealsLive,
   LegacyQueue,
-  LostMeals,
+  legacyQueueLive,
+  LostMealsLive,
 } from "./LegacyQueue.ts";
 import { returns, today } from "./moments.ts";
 import { widgetDay } from "./widget-day.ts";
@@ -207,18 +212,18 @@ export const behindTheScreens = <R>(options: Options<R>) => {
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        HealthReadAt.layer,
-        ReadHealth.layer,
-        LegacyMeals.layer,
-        LostMeals.layer,
-        ForgetLostMeals.layer
+        HealthReadAtLive,
+        ReadHealthLive,
+        LegacyMealsLive,
+        LostMealsLive,
+        ForgetLostMealsLive
       )
     ),
     Layer.provideMerge(
       Layer.mergeAll(
-        HealthMeals.layer(person),
-        HealthSync.layer(person),
-        LegacyQueue.layer(person)
+        healthMealsLive(person),
+        healthSyncLive(person),
+        legacyQueueLive(person)
       )
     )
   );

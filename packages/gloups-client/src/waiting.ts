@@ -7,9 +7,9 @@ import { Outbox, OutboxState } from './Outbox.ts';
 import { Draft } from './Write.ts';
 
 /** What waits on this phone, for the `shown…` functions and the banner. */
-export class Waiting extends Query.StreamService<Waiting>()('gloups/Waiting', { success: OutboxState }) {
-  static readonly layer = Waiting.toLayer(Effect.map(Outbox, ({ changes }) => () => changes));
-}
+export class Waiting extends Query.StreamService<Waiting>()('gloups/Waiting', { success: OutboxState }) {}
+
+export const WaitingLive = Waiting.toLayer(Effect.map(Outbox, ({ changes }) => () => changes));
 
 /** The phone could not store the write, so nothing was kept. */
 const NotKept = Schema.TaggedStruct('NotKept', {});
@@ -24,10 +24,10 @@ export class Keep extends Command.Service<Keep>()('gloups/Keep', {
   args: { draft: Draft, commandId: Schema.String },
   success: Schema.Void,
   error: NotKept,
-}) {
-  static readonly layer = Keep.toLayer(
-    Effect.map(Outbox, ({ add }) => ({ commandId, draft }) =>
-      add(draft, commandId).pipe(Effect.mapError(() => NotKept.make({}))),
-    ),
-  );
-}
+}) {}
+
+export const KeepLive = Keep.toLayer(
+  Effect.map(Outbox, ({ add }) => ({ commandId, draft }) =>
+    add(draft, commandId).pipe(Effect.mapError(() => NotKept.make({}))),
+  ),
+);

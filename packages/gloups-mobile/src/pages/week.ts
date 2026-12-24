@@ -667,7 +667,7 @@ const Written = (
  * its day. Day by day, the meals are planned as they are written; a session is
  * read over first, on the batch page.
  */
-export const WeekPageNoDeps = Native.component({
+const WeekPageNoDeps = Native.component({
   name: "WeekPage",
   model: Schema.Struct({
     /** Null until the clock is read. */

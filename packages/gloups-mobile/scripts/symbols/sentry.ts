@@ -18,7 +18,7 @@ export interface SymbolFile {
   readonly bytes: Uint8Array;
 }
 
-export class UploadError extends Schema.TaggedError<
+class UploadError extends Schema.TaggedError<
   UploadError,
   { readonly brand: unique symbol }
 >()("UploadError", {

@@ -16,7 +16,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { NativeError } from "../../src/native/services/Module.ts";
 import { keepHealthPreferences } from "../../src/sync/health-settings.ts";
-import { HealthSync } from "../../src/sync/HealthSync.ts";
+import { HealthSync, healthSyncLive } from "../../src/sync/HealthSync.ts";
 import {
   agree,
   aMoment,
@@ -84,7 +84,7 @@ const signedIn = Effect.gen(function* () {
   yield* phone.store.set(connected, "true");
 
   const launch = (health: Layer.Layer<HealthStore.HealthStore>) =>
-    HealthSync.layer(sam).pipe(Layer.provideMerge(phone.app(health)));
+    healthSyncLive(sam).pipe(Layer.provideMerge(phone.app(health)));
   const syncs = Effect.sync(
     () => Arr.filter(phone.network.sent, (name) => name === "SyncHealth").length
   );
@@ -244,7 +244,7 @@ layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
           );
         }).pipe(
           Effect.provide(
-            HealthSync.layer(sam).pipe(Layer.provideMerge(phone.app(store)))
+            healthSyncLive(sam).pipe(Layer.provideMerge(phone.app(store)))
           )
         );
       })

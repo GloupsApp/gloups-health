@@ -27,7 +27,7 @@ const Message = UiSchema.TaggedEnum({
   LoggedUsual: { told: Told },
 });
 
-export const ComposerEvents = UiSchema.TaggedEnum({
+const ComposerEvents = UiSchema.TaggedEnum({
   /** What was eaten, for the model to read. */
   Described: { text: Schema.String },
   /** The person would rather log it by hand. */
