@@ -270,6 +270,25 @@ it.effect("a past day keeps to the photo and the words", () =>
   )
 );
 
+it.effect("the send key of the keyboard sends what was written", () =>
+  onPhone(({ visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      const { play, press } = yield* page();
+      const field = labelled("What you ate");
+      yield* press("Describe the meal");
+      yield* play.fire(field, "input", { value: "a" });
+      yield* play.fire(field, "submit", { text: "a" });
+      expect(visited).toStrictEqual([]);
+      yield* play.fire(field, "input", { value: "soup" });
+      yield* play.fire(field, "submit", { text: "soup" });
+      expect(visited).toStrictEqual([
+        { instead: AppRoute.Log({ search: { q: "soup" } }) },
+      ]);
+    })
+  )
+);
+
 it.effect("asks for the camera in our words, and shows it once allowed", () =>
   onPhone(() =>
     Effect.gen(function* () {

@@ -215,6 +215,7 @@ const Troubled = (
         .contentContainerStyle({
           flexGrow: 1,
           justifyContent: "center",
+          paddingBottom: 24,
           paddingHorizontal: 0,
         })
         .children(

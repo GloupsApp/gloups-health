@@ -29,6 +29,8 @@ export const WritingEvents = UiSchema.TaggedEnum({
   ByHand: { text: Schema.String },
 });
 
+const isEnough = (text: string) => Str.trim(text).length >= 2;
+
 /**
  * The sentence written over the camera. Bind it to the page, so that closing
  * the drawer loses none of the letters: typing draws this and not the camera.
@@ -42,8 +44,11 @@ export const Writing = Native.component({
 }).make({
   init: () => ({ text: "" }),
   update: {
+    // The key of the keyboard is there before anything is written.
     PressedAnalyse: ($) =>
-      $.emit(WritingEvents.Described({ text: Str.trim($.model.text) })),
+      isEnough($.model.text)
+        ? $.emit(WritingEvents.Described({ text: Str.trim($.model.text) }))
+        : $.model,
     PressedCancel: ($) => $.emit(WritingEvents.Cancelled()),
     PressedManual: ($) =>
       $.emit(WritingEvents.ByHand({ text: Str.trim($.model.text) })),
@@ -65,12 +70,14 @@ export const Writing = Native.component({
         placeholder: t(language, "logging.log.placeholder"),
         value: text,
       })
+        .props({ returnKeyType: "send", submitBehavior: "submit" })
         .style({
           backgroundColor: color.surface,
           borderRadius: 18,
           minHeight: 72,
         })
-        .on("input", ({ value }) => Message.Typed({ text: value })),
+        .on("input", ({ value }) => Message.Typed({ text: value }))
+        .on("submit", Message.PressedAnalyse()),
       h.view
         .style({ alignItems: "center", flexDirection: "row", gap: 10 })
         .children(
@@ -89,7 +96,7 @@ export const Writing = Native.component({
               )
             ),
           Button(h, {
-            disabled: Str.trim(text).length < 2,
+            disabled: !isEnough(text),
             id: "analyse",
             label: t(language, "logging.photoConfirmation.analyse"),
             onPress: Message.PressedAnalyse(),
