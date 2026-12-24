@@ -21,19 +21,11 @@ const anthropic = Config.all({
 
 /** Claude's client is loaded only where Claude answers. */
 const claude = Effect.map(anthropic, (settings) =>
-  onDemand(() =>
-    Promise.all([import('./ports.ts'), import('./engine/anthropic.ts')]).then(([{ ports }, { anthropicLayer }]) =>
-      Layer.provide(ports, anthropicLayer(settings)),
-    ),
-  ),
+  onDemand(() => import('./engine/anthropic.ts').then(({ anthropicLayer }) => anthropicLayer(settings))),
 );
 
 const gemma = (client: LanguageModelClient) =>
-  onDemand(() =>
-    Promise.all([import('./ports.ts'), import('./engine/workers-ai.ts')]).then(([{ ports }, { workersAiLayer }]) =>
-      Layer.provide(ports, workersAiLayer(client)),
-    ),
-  );
+  onDemand(() => import('./engine/workers-ai.ts').then(({ workersAiLayer }) => workersAiLayer(client)));
 
 /**
  * The model behind every port: Gemma, or Claude when `GLOUPS_AI_PROVIDER` says

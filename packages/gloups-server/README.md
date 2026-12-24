@@ -59,6 +59,13 @@ the agents' server. The OAuth provider comes with the first request. The rest of
 Better Auth stays at the start: nearly every request checks a session, and the
 free plan gives a request 10 ms.
 
+What is no longer loaded at the start is paid by the first request of an isolate
+that needs it. Measured in local workerd, on a fast Mac: 22 ms for an agent, 20
+for a meal to read, 4 for a tip or the macros of a product. A meal is read in a
+Durable Object, which has 30 seconds. Past the limit Cloudflare answers with error
+1102, so look for it in the Worker's metrics ("Exceeded CPU Time Limits") after a
+change here.
+
 `FAST_START`, in [`GloupsWorker.ts`](src/GloupsWorker.ts), changes how the bundle
 is made, and `new_module_registry` keeps the files of an `import()` from being
 compiled at the start.

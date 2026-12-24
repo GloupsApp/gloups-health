@@ -353,7 +353,7 @@ sleep 10
 gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
-Check two things.
+Check three things.
 
 1. Open `$STAGING_WEB` in a browser and sign in **with an email address and a
    password**. Apple and Google only know production's address, so they fail
@@ -370,6 +370,13 @@ Check two things.
    Expect your id, as before. If it says `null`, **stop**: this cutover does not go on.
    A session made after the copy always says `null`, and proves nothing: if you
    signed in again since, begin this step again.
+
+3. Connect an agent to `$STAGING_API/mcp` and ask it for your day, several times
+   over ten minutes. Then open the Worker of `staging` in the dashboard, and its
+   metrics. The first call of an agent takes about 20 ms of CPU more than the
+   others, where the free plan gives 10, and nobody has seen yet whether
+   Cloudflare lets it through. Expect no "Exceeded CPU Time Limits". If there are
+   some, agents will see errors now and then: Workers Paid ends it.
 
 Destroy the copy the same day, since it holds real data:
 

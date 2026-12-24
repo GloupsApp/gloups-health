@@ -70,15 +70,20 @@ const ENTRY = 'GloupsWorker.js';
 /** What a file loads with it: `import ... from "./x.js"`, and not `import("./x.js")`. */
 const STATIC = /(?:from|import)\s*["']\.\/([^"']+)["']/g;
 
-/** All that is read before the Worker answers anything. */
-function atStart(name: string, seen: ReadonlySet<string> = new Set()): ReadonlySet<string> {
+/** All that is read to run a file, itself included. */
+function readBy(name: string, seen: ReadonlySet<string> = new Set()): ReadonlySet<string> {
   if (seen.has(name)) return seen;
   return Arr.reduce(
     Arr.fromIterable(Str.matchAll(files[name] ?? '', STATIC)),
     new Set([...seen, name]) as ReadonlySet<string>,
-    (all, [, target = '']) => atStart(target, all),
+    (all, [, target = '']) => readBy(target, all),
   );
 }
+
+const codeOf = (names: Iterable<string>) => Arr.join(Arr.map([...names], (name) => files[name] ?? ''), '');
+
+const FOODS = 'Pastis (anise-flavoured spirit)';
+const PLANS = 'Tu prépares les repas de la semaine';
 
 /** What the runtime gives the bundle, as far as loading it goes. */
 const HOST = `class Host {}
@@ -87,7 +92,7 @@ export const env = {};`;
 
 describe('the start of the API', () => {
   it(`reads ${MOST} characters at most`, () => {
-    const read = Arr.map([...atStart(ENTRY)], (name) => [name, Str.length(files[name] ?? '')] as const);
+    const read = Arr.map([...readBy(ENTRY)], (name) => [name, Str.length(files[name] ?? '')] as const);
     expect(read.length).toBeGreaterThan(1);
     expect(Arr.reduce(read, 0, (sum, [, length]) => sum + length)).toBeLessThanOrEqual(MOST);
   });
@@ -95,17 +100,28 @@ describe('the start of the API', () => {
   // Neither shows in the size, yet the start would cost a third more without them.
   it('is spared the stack traces Effect takes, and the files nobody has asked for', () => {
     const spared = /^globalThis\.Object\.defineProperty\(globalThis\.Error,.stackTraceLimit.,\{get\(/;
-    const without = Arr.filter([...atStart(ENTRY)], (name) => !spared.test(files[name] ?? ''));
+    const without = Arr.filter([...readBy(ENTRY)], (name) => !spared.test(files[name] ?? ''));
     expect(without).toEqual([]);
     expect(flags).toContain('new_module_registry');
   });
 
   it('leaves the food table, the agents and the models to whoever asks for them', () => {
-    const code = Arr.join(Arr.map([...atStart(ENTRY)], (name) => files[name] ?? ''), '');
-    const all = Arr.join(Rec.values(files), '');
-    for (const mark of ['Pastis (anise-flavoured spirit)', 'record_weight', 'anthropic-version', '@cf/google/gemma-4']) {
+    const code = codeOf(readBy(ENTRY));
+    const all = codeOf(Rec.keys(files));
+    for (const mark of [FOODS, PLANS, 'record_weight', 'anthropic-version', '@cf/google/gemma-4']) {
       expect({ mark, shipped: Str.includes(all, mark) }).toEqual({ mark, shipped: true });
       expect({ mark, atStart: Str.includes(code, mark) }).toEqual({ mark, atStart: false });
+    }
+  });
+
+  // Both are asked for in a request of the Worker's own, which has 10 ms on the free plan.
+  it('reads neither the food table nor the plans for a tip, or for the macros of a product', () => {
+    for (const purpose of ['tips', 'macros']) {
+      const asking = Arr.filter(Rec.keys(files), (name) => new RegExp(`purpose:.${purpose}.`).test(files[name] ?? ''));
+      expect({ purpose, files: asking.length }).toEqual({ purpose, files: 1 });
+      const code = codeOf(Arr.flatMap(asking, (name) => [...readBy(name)]));
+      const read = { foods: Str.includes(code, FOODS), plans: Str.includes(code, PLANS) };
+      expect({ purpose, ...read }).toEqual({ purpose, foods: false, plans: false });
     }
   });
 
