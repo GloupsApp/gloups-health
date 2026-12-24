@@ -30,6 +30,7 @@ import { PhotoConfirmation } from "@/components/photo-confirmation";
 import { Tap } from "@/components/tap";
 import { openAppSettings } from "@/lib/links";
 import { productImage } from "@/lib/product";
+import { removeCameraPhotos } from "@/queue/store";
 import { useAnalysisStore } from "@/store/analysis";
 import { useHabitsStore } from "@/store/habits";
 import { quotaLabel, useMeStore } from "@/store/me";
@@ -404,6 +405,14 @@ const CameraScreen = () => {
     Keyboard.dismiss();
   }, []);
 
+  // Sent, closed or swiped away: the photo has served.
+  useEffect(
+    () => () => {
+      void removeCameraPhotos();
+    },
+    []
+  );
+
   const send = (
     base64: string,
     note?: string,
@@ -454,6 +463,7 @@ const CameraScreen = () => {
         onClose={() => router.back()}
         onRetake={() => {
           setShot(null);
+          void removeCameraPhotos();
           setBarcode(null);
           setBand("none");
         }}

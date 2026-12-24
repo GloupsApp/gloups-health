@@ -7,6 +7,7 @@ const KEY = "gloups.pendingQueue";
 
 /** The part of the phone's file system the queue keeps photos in. */
 export interface PhotoFiles {
+  cacheDirectory: string | null;
   documentDirectory: string | null;
   makeDirectoryAsync: typeof FileSystem.makeDirectoryAsync;
   writeAsStringAsync: typeof FileSystem.writeAsStringAsync;
@@ -53,6 +54,30 @@ export const readPhoto = (entry: PendingEntry): Promise<string> =>
 /** Every waiting photo, for an account being erased. */
 export const removePhotos = async (): Promise<void> => {
   await files.deleteAsync(directory(), { idempotent: true });
+};
+
+/** Where the camera, the picker and what makes a photo smaller leave their files. */
+const CAMERA_FOLDERS = [
+  "Camera",
+  "DepthCamera",
+  "ImagePicker",
+  "ImageManipulator",
+] as const;
+
+/**
+ * The originals of the plates. Nothing reads them once a photo is prepared, and
+ * the phone keeps a cache for as long as it has room.
+ */
+export const removeCameraPhotos = async (): Promise<void> => {
+  await Promise.all(
+    CAMERA_FOLDERS.map((folder) =>
+      files
+        .deleteAsync(`${files.cacheDirectory}${folder}/`, { idempotent: true })
+        .catch(() => {
+          // The next one who leaves the camera tries again.
+        })
+    )
+  );
 };
 
 export const asyncStorageQueue: QueueStore = {

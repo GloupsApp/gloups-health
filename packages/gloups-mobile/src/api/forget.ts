@@ -10,7 +10,11 @@ import { t } from "@/i18n";
 import { clearWidget } from "@/lib/widget";
 import { clearReminders } from "@/notify/reminders";
 import { clear as clearQueue, pending } from "@/queue/pending";
-import { asyncStorageQueue, removePhotos } from "@/queue/store";
+import {
+  asyncStorageQueue,
+  removeCameraPhotos,
+  removePhotos,
+} from "@/queue/store";
 import { useAnalysisStore } from "@/store/analysis";
 import { useBatchStore } from "@/store/batch";
 import { stopCoachAnswer, useCoachStore } from "@/store/coach";
@@ -127,6 +131,7 @@ const clearAccountKeys = async (): Promise<void> => {
 export const clearLocalAccountData = async (): Promise<void> => {
   await bestEffort(clearQueue(asyncStorageQueue));
   await bestEffort(removePhotos());
+  await removeCameraPhotos();
   await bestEffort(clearReminders());
   clearWidget();
   await bestEffort(clearAccountKeys());
