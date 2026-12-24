@@ -1,31 +1,66 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
-import { Clock, Context, Duration, Effect, Layer, Ref } from 'effect';
+import type { RuntimeContext } from 'alchemy';
+import { Clock, Context, Duration, Effect, Layer } from 'effect';
 import { Digest } from 'effect/crypto';
 import { bindingContext } from '../binding-context.ts';
 import { digestToken } from '../Identity/AgentToken.ts';
 
 const MINUTE = Duration.toMillis('1 minute');
+const KEY = 'minute';
 
-/** Lets so many calls through, then none until a minute has passed since the first. */
-export const makeMinute = Effect.map(Ref.make({ calls: 0, endsAt: 0 }), (kept) => (limit: number) =>
-  Effect.flatMap(Clock.currentTimeMillis, (now) =>
-    Ref.modify(kept, (before) => {
-      const { calls, endsAt } = now < before.endsAt ? before : { calls: 0, endsAt: now + MINUTE };
-      return calls < limit ? [true, { calls: calls + 1, endsAt }] : [false, { calls, endsAt }];
-    }),
-  ),
-);
+type Storage = Cloudflare.DurableObjectState['Service']['storage'];
 
-/** One object for each thing counted. It writes nothing down: a minute is shorter than Cloudflare keeps one idle. */
+interface Minute {
+  readonly calls: number;
+  readonly endsAt: number;
+}
+
+/** What the counter uses of its object's storage. */
+export interface CounterStorage extends Pick<Storage, 'setAlarm' | 'deleteAll'> {
+  readonly kv: {
+    readonly get: (key: string) => Minute | undefined;
+    readonly put: (key: string, value: Minute) => void;
+  };
+}
+
+/**
+ * Lets so many calls through, then none until a minute has passed since the first.
+ * The minute is written down, because Cloudflare forgets what an object holds in
+ * memory after 10 seconds without a call. Its alarm erases it.
+ */
+export const makeCounter = (storage: CounterStorage) => {
+  /** The minute under way, if there is one. */
+  const running = Effect.map(Clock.currentTimeMillis, (now) => {
+    const kept = storage.kv.get(KEY);
+    return { now, minute: kept !== undefined && now < kept.endsAt ? kept : undefined };
+  });
+  return {
+    take: (limit: number) =>
+      Effect.gen(function* () {
+        const { now, minute } = yield* running;
+        const { calls, endsAt } = minute ?? { calls: 0, endsAt: now + MINUTE };
+        if (calls >= limit) return false;
+        // Nothing waits between the read and this, so no other call comes in between.
+        storage.kv.put(KEY, { calls: calls + 1, endsAt });
+        if (minute === undefined) yield* storage.setAlarm(endsAt);
+        return true;
+      }),
+    /** Late, it can find the next minute under way: it comes back when that one ends. */
+    alarm: () =>
+      Effect.flatMap(running, ({ minute }) =>
+        minute === undefined ? storage.deleteAll() : storage.setAlarm(minute.endsAt),
+      ),
+  };
+};
+
+/** One object for each thing counted. */
 class CallCounter extends Cloudflare.DurableObject<
   CallCounter,
-  { readonly take: (limit: number) => Effect.Effect<boolean> }
+  { readonly take: (limit: number) => Effect.Effect<boolean, never, RuntimeContext> }
 >()('CallCounter') {}
 
-const CallCounterLive = makeMinute.pipe(
-  Effect.map((take) => ({ take })),
-  Effect.succeed,
-  (minute) => CallCounter.make(minute),
+const CallCounterLive = CallCounter.make(
+  Effect.map(Cloudflare.DurableObjectState, ({ storage }) => Effect.sync(() => makeCounter(storage))),
 );
 
 const makeStrictCounter = Effect.gen(function* () {

@@ -132,9 +132,11 @@ signed up with an address that isn't theirs.
 [`RateLimits.ts`](src/Edge/RateLimits.ts) counts calls per minute, by address, or
 by person once signed in. Passwords get five tries a minute, by address and by
 account. Limits of ten or fewer are counted strictly, by one Durable Object for
-each caller ([`StrictCounter.ts`](src/Edge/StrictCounter.ts)), which stores
-nothing. The others use Cloudflare's counters, which are only about right: on a
-preview, 90 calls in three seconds passed a limit of 60. Better Auth's own
+each caller ([`StrictCounter.ts`](src/Edge/StrictCounter.ts)), named after a
+digest. It stores the count and when its minute ends, because Cloudflare drops an
+object from memory after ten seconds without a call, and erases both when the
+minute is over. The others use Cloudflare's counters, which are only about right:
+on a preview, 90 calls in three seconds passed a limit of 60. Better Auth's own
 limiter stays off, because it would store IP addresses.
 
 ## Connect agents
