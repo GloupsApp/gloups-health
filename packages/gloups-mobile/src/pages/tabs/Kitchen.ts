@@ -251,7 +251,9 @@ const DayRows = (
   const add = Message.PressedAdd({ slot: { date, mealType: firstOpen(day) } });
   const planFor = t(language, "planning.cuisine.planFor", { day: label });
 
+  // The column keeps its width, so past this size "Wed" would break in two.
   const name = Text(h, "meta")
+    .props({ maxFontSizeMultiplier: 1.2, numberOfLines: 1 })
     .style({ width: 56 })
     .children(
       t(language, `planning.cuisine.shortDays.${weekday}`),
@@ -406,7 +408,9 @@ const Week = (h: Look<Message>, days: readonly Day[]) => {
       h.view
         .style({
           alignItems: "baseline",
+          columnGap: space.sm,
           flexDirection: "row",
+          flexWrap: "wrap",
           justifyContent: "space-between",
         })
         .children(
