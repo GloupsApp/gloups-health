@@ -51,7 +51,7 @@ const nothing = Story.then(account);
 const analysis = (runId: string, on = '2026-09-09') => AnalysisReserved.make({ runId, on });
 const reserve = (runId: string) => Story.when(ReserveAnalysis.make({ person: sam, runId }));
 const reserved = (runId: string, on?: string) => Story.then(account, analysis(runId, on));
-const giveBack = (runId: string) => Story.when(ReturnAllowance.make({ person: sam, runId }));
+const giveBack = (runId: string, wasted = false) => Story.when(ReturnAllowance.make({ person: sam, runId, wasted }));
 
 /** What the account shows its owner, at this instant. */
 const shows = (now: number, expected: { readonly tier: string; readonly analyses: number | null }) =>
@@ -232,7 +232,7 @@ describe('analyses', () => {
       Story.clock(wednesday),
       Story.given(account, analysis('a'), analysis('b'), analysis('c')),
       giveBack('b'),
-      Story.then(account, AnalysisReturned.make({ runId: 'b' })),
+      Story.then(account, AnalysisReturned.make({ runId: 'b', wasted: false })),
       giveBack('b'),
       nothing,
       giveBack('never asked'),
@@ -244,6 +244,30 @@ describe('analyses', () => {
       Story.rejected(QuotaExhausted.make({ resetsAt: Date.UTC(2026, 8, 10) })),
     ),
   );
+
+  it.effect('come back five times a day when the model was asked for nothing, and always when it was not', () => {
+    const wasted = (runId: string, on?: string) => [
+      reserve(runId),
+      reserved(runId, on),
+      giveBack(runId, true),
+      Story.then(account, AnalysisReturned.make({ runId, wasted: true })),
+    ];
+    return story(
+      Story.clock(wednesday),
+      ...Arr.flatMap(['1', '2', '3', '4', '5'], (runId) => wasted(runId)),
+      reserve('6'),
+      reserved('6'),
+      giveBack('6', true),
+      nothing,
+      shows(wednesday, { tier: 'free', analyses: 2 }),
+      reserve('7'),
+      reserved('7'),
+      giveBack('7'),
+      Story.then(account, AnalysisReturned.make({ runId: '7', wasted: false })),
+      Story.clock(Date.UTC(2026, 8, 10)),
+      ...wasted('8', '2026-09-10'),
+    );
+  });
 
   it.effect('are not counted for someone who pays, and are again once the paid period is over', () =>
     story(
@@ -263,7 +287,7 @@ describe('analyses', () => {
 describe('questions to the coach', () => {
   const asked = (runId: string, week = '2026-09-07') => QuestionReserved.make({ runId, week });
   const ten = Arr.makeBy(10, (index) => `q${index}`);
-  const withTen: AccountState = { ...newAccount, questions: { week: '2026-09-07', ids: ten } };
+  const withTen: AccountState = { ...newAccount, questions: { week: '2026-09-07', ids: ten, wasted: 0 } };
   const at = (day: number, hour = 0) => DateTime.makeUnsafe(Date.UTC(2026, 8, day, hour));
 
   it.effect('are ten a week, until Monday UTC', () =>
@@ -295,7 +319,7 @@ describe('questions to the coach', () => {
       Story.clock(wednesday),
       Story.given(account, analysis('a'), asked('q1'), asked('q2')),
       giveBack('q1'),
-      Story.then(account, QuestionReturned.make({ runId: 'q1' })),
+      Story.then(account, QuestionReturned.make({ runId: 'q1', wasted: false })),
       giveBack('q1'),
       nothing,
       Story.view(Me, account, (me) => {
@@ -305,10 +329,26 @@ describe('questions to the coach', () => {
     ),
   );
 
+  it.effect('come back five times a week when the model was asked for nothing', () => {
+    const wasted = (runId: string, week?: string) => [
+      Story.given(account, asked(runId, week)),
+      giveBack(runId, true),
+      Story.then(account, QuestionReturned.make({ runId, wasted: true })),
+    ];
+    return story(
+      ...Arr.flatMap(['1', '2', '3', '4', '5'], (runId) => wasted(runId)),
+      Story.given(account, asked('6')),
+      giveBack('6', true),
+      nothing,
+      Story.view(Me, account, (me) => expect(questionsState(me, wednesday).remaining).toBe(9)),
+      ...wasted('7', '2026-09-14'),
+    );
+  });
+
   it.effect('start a new count with a new week', () =>
     story(
       Story.given(account, asked('q1'), asked('q2', '2026-09-14')),
-      Story.state(account, { questions: { week: '2026-09-14', ids: ['q2'] } }),
+      Story.state(account, { questions: { week: '2026-09-14', ids: ['q2'], wasted: 0 } }),
     ),
   );
 });

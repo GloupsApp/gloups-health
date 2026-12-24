@@ -394,7 +394,7 @@ describe('another dish', () => {
         RunFailed.make({ reason: 'batch_not_found' }),
       ),
       Story.then(cooking, KitchenRunStarted.make({ run: swapId }), confirmed),
-      Story.then(account, asked('b-2'), QuestionReturned.make({ runId: 'kitchen/b-2' })),
+      Story.then(account, asked('b-2'), QuestionReturned.make({ runId: 'kitchen/b-2', wasted: true })),
       Story.then(Day.ref(tuesday), ...boxesOn(tuesday)),
       Story.then(Day.ref(wednesday), ...boxesOn(wednesday)),
       Story.then(

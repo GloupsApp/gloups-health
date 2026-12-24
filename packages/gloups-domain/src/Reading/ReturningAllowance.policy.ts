@@ -31,7 +31,14 @@ export const ReturningAllowanceLive = ReturningAllowance.toLayer(
       ({ event, source: { id: day } }) =>
         Effect.forEach(
           endedForNothing(event),
-          (readingId) => accounts.send(ReturnAllowance.make({ person: personOf(day), runId: runOf({ day, readingId }) })),
+          (readingId) =>
+            accounts.send(
+              ReturnAllowance.make({
+                person: personOf(day),
+                runId: runOf({ day, readingId }),
+                wasted: event._tag !== 'EstimateFailed' || event.reason !== 'unavailable',
+              }),
+            ),
           { concurrency: 1, discard: true },
         ),
   ),

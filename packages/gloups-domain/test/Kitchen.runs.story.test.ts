@@ -73,13 +73,15 @@ const weekOf = (...slots: readonly { readonly date: string; readonly mealType: M
   AskKitchen.make({ run: runId, wish: { _tag: 'Week', slots }, language: 'en' });
 
 const reserved = QuestionReserved.make({ runId: 'kitchen/r-1', week: '2026-12-21' });
-const returned = QuestionReturned.make({ runId: 'kitchen/r-1' });
+const returned = (wasted: boolean) => QuestionReturned.make({ runId: 'kitchen/r-1', wasted });
 /** What the asking itself records, and the first attempt. */
 const begun = ({ language, wish }: AskKitchen) =>
   [KitchenAsked.make({ wish, language }), RunRestarted.make({ attempt: 1 })] as const;
 const started = Story.then(cooking, KitchenRunStarted.make({ run: runId }));
 const paid = Story.then(account, reserved);
-const givenBack = Story.then(account, reserved, returned);
+const givenBack = Story.then(account, reserved, returned(false));
+/** Given back too, but counted: the model was paid for it. */
+const wasted = Story.then(account, reserved, returned(true));
 const written = (part: Part) => PartWritten.make({ part });
 const isDone = RunEnded.make({ outcome: 'done' });
 
@@ -291,7 +293,7 @@ describe('ideas', () => {
         Story.when(ask),
         Story.then(run, ...begun(ask), RunFailed.make({ reason: 'ai_unreadable' })),
         started,
-        givenBack,
+        wasted,
       ),
       storyWith({
         ideas: () =>
@@ -498,7 +500,7 @@ describe('a run', () => {
       ...toldBatch('part'),
       Story.then(run),
       started,
-      givenBack,
+      wasted,
       Story.when(CancelRun.make({ run: runId })),
       Story.then(run),
       Story.view(KitchenRunSheet, run, { status: 'cancelled' }),
@@ -535,7 +537,7 @@ describe('a run', () => {
         RunFailed.make({ reason: 'ai_unreadable' }),
       ),
       started,
-      givenBack,
+      wasted,
     ),
   );
 

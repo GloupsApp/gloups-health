@@ -142,7 +142,7 @@ describe('AskCoach', () => {
       ...start,
       ask(one),
       Story.then(turn, asked(), began(), TurnFailed.make({ code: 'ai_rate_limited', unspent: [one] })),
-      Story.then(account, reserved(one), QuestionReturned.make({ runId: one })),
+      Story.then(account, reserved(one), QuestionReturned.make({ runId: one, wasted: false })),
       Story.then(thread, ...wentBy(one)),
       Story.view(CoachTurnSheet, turn, { status: 'failed', code: 'ai_rate_limited' }),
       Story.view(Conversation, sam, ({ turns }) =>
@@ -507,7 +507,7 @@ describe('ClearThread', () => {
       Story.given(thread, TurnOpened.make({ turn: one })),
       Story.when(ClearThread.make({ person: sam })),
       Story.then(thread, ThreadCleared.make({ turns: [one] }), TurnsStruck.make({ turns: [one] })),
-      Story.then(account, QuestionReturned.make({ runId: one })),
+      Story.then(account, QuestionReturned.make({ runId: one, wasted: true })),
       Story.state(turn, { _tag: 'New' }),
     ),
   );

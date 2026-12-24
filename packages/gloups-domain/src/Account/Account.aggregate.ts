@@ -7,6 +7,7 @@ import { isPersonId, mustOwn } from '../owned.ts';
 import { PersonId } from '../Person.id.ts';
 import { billingAction } from '../rules/billing.ts';
 import { normalizeKitchen } from '../rules/kitchen.ts';
+import { MAX_WASTED } from '../rules/quota.ts';
 import { AccountState, foldAccount, newAccount } from './Account.state.ts';
 import { reserveAnalysis } from './allowance.ts';
 import { GiveHealthConsent, HealthConsentGiven } from './GiveHealthConsent.command.ts';
@@ -45,9 +46,12 @@ export class Account extends Domain.Aggregate('Account', {
         : [PlanEnded.make({ saidAt })];
     },
     ReserveAnalysis: (account, { runId }, { now }) => reserveAnalysis({ account, runId, now }),
-    ReturnAllowance: ({ analyses, questions }, { runId }) => {
-      if (Arr.contains(analyses.ids, runId)) return [AnalysisReturned.make({ runId })];
-      return Arr.contains(questions.ids, runId) ? [QuestionReturned.make({ runId })] : [];
+    ReturnAllowance: ({ analyses, questions }, { runId, wasted }) => {
+      const comesBack = (allowance: { readonly wasted: number }) => !wasted || allowance.wasted < MAX_WASTED;
+      if (Arr.contains(analyses.ids, runId)) return comesBack(analyses) ? [AnalysisReturned.make({ runId, wasted })] : [];
+      return Arr.contains(questions.ids, runId) && comesBack(questions)
+        ? [QuestionReturned.make({ runId, wasted })]
+        : [];
     },
   },
   evolve: foldAccount,

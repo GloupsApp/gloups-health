@@ -7,7 +7,7 @@ import { Account } from '../Account/Account.aggregate.ts';
 import { ReturnAllowance } from '../Account/ReturnAllowance.command.ts';
 import { ActionRefused, CoachActions, type CoachMeal } from '../Ai/CoachActions.ts';
 import type { Estimated } from '../Ai/Estimation.ts';
-import type { AiFailure } from '../Ai/Failure.ts';
+import { type AiFailure, wasAnswered } from '../Ai/Failure.ts';
 import { MealReader } from '../Ai/MealReader.ts';
 import { dayOf } from '../Day/Day.id.ts';
 import type { DayMeal } from '../Day/Meal.ts';
@@ -71,17 +71,18 @@ export const makeGestures = Effect.gen(function* () {
         stopped,
       );
       return yield* reading.pipe(
+        Effect.tapError(({ code }) => giveBack(callId, wasAnswered(code))),
         Effect.catchTag('AiFailure', () => ActionRefused.make({ reason: 'failed' })),
-        Effect.filterOrFail(
-          ({ estimation }) => !estimation.notFood,
-          () => ActionRefused.make({ reason: 'no_food' }),
+        Effect.tap(({ estimation }) =>
+          estimation.notFood
+            ? giveBack(callId, true).pipe(Effect.andThen(ActionRefused.make({ reason: 'no_food' })))
+            : Effect.void,
         ),
-        Effect.tapError(() => giveBack(callId)),
       );
     });
-    const giveBack = (callId: string) =>
+    const giveBack = (callId: string, wasted: boolean) =>
       accounts
-        .send(ReturnAllowance.make({ person, runId: gestureRunOf({ turn, callId }) }), named(callId, 'return'))
+        .send(ReturnAllowance.make({ person, runId: gestureRunOf({ turn, callId }), wasted }), named(callId, 'return'))
         .pipe(Effect.orDie);
 
     /** Makes the gesture, once, and answers what the turn holds of it. */
@@ -93,7 +94,7 @@ export const makeGestures = Effect.gen(function* () {
         )
         .pipe(
           Effect.catchTag('MealNotFound', () =>
-            giveBack(callId).pipe(Effect.andThen(ActionRefused.make({ reason: 'meal_not_found' }))),
+            giveBack(callId, true).pipe(Effect.andThen(ActionRefused.make({ reason: 'meal_not_found' }))),
           ),
           stopped,
         );

@@ -106,7 +106,7 @@ export const makeReadPlate = Effect.gen(function* () {
       const remembered = yield* reader.remembered(asking);
       if (Option.isSome(remembered)) {
         // Nothing is asked of the model. Given back first: a run that dies in between would keep it.
-        yield* accounts.send(ReturnAllowance.make({ person, runId: runOf({ day, readingId: event.readingId }) }));
+        yield* accounts.send(ReturnAllowance.make({ person, runId: runOf({ day, readingId: event.readingId }), wasted: false }));
         return yield* landed(remembered.value, plate, mine);
       }
       const estimated = yield* reader.text(asking);

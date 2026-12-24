@@ -69,7 +69,7 @@ const touched = (meal: Partial<CoachMeal> = {}, callId = 'call-1') =>
   MealTouched.make({ callId, meal: { ...coffee, ...meal } });
 const analysis = (callId = 'call-1') => AnalysisReserved.make({ runId: `${one}/${callId}`, on: '2026-12-21' });
 const setAside = (callId = 'call-1') => CoachAnalysisReserved.make({ callId });
-const returned = (callId = 'call-1') => AnalysisReturned.make({ runId: `${one}/${callId}` });
+const returned = (wasted: boolean) => AnalysisReturned.make({ runId: `${one}/call-1`, wasted });
 
 type Actions = CoachActions['Service'];
 /** A gesture, told as the title of the meal it touched, or as why it was refused. */
@@ -193,17 +193,17 @@ describe('logMeal', () => {
 
   it.effect('gives the analysis back when there was no food in it, or no answer', () =>
     Effect.gen(function* () {
-      const story = (reader: Partial<MealReader['Service']>, reason: string) =>
+      const story = (reader: Partial<MealReader['Service']>, reason: string, wasted: boolean) =>
         coach({ voice: logs, reader })(
           ...start,
           ask(one),
           // The turn gives it back once more when it ends, which changes nothing.
           Story.then(turn, asked(), began(), setAside(), said({ text: reason, unspent: [`${one}/call-1`] })),
           Story.then(thread, ...wentBy(one)),
-          Story.then(account, reserved(one), analysis(), returned()),
+          Story.then(account, reserved(one), analysis(), returned(wasted)),
         );
-      yield* story(reading({ ...cafe, estimation: { ...cafe.estimation, notFood: true } }), 'no_food');
-      yield* story({ text: () => AiFailure.make({ code: 'ai_overloaded' }) }, 'failed');
+      yield* story(reading({ ...cafe, estimation: { ...cafe.estimation, notFood: true } }), 'no_food', true);
+      yield* story({ text: () => AiFailure.make({ code: 'ai_overloaded' }) }, 'failed', false);
     }),
   );
 });

@@ -13,6 +13,11 @@ export const AiCode = Schema.Literals([
 ]);
 export type AiCode = typeof AiCode.Type;
 
+/** Whether the model answered, and was paid, though nobody could use it. */
+export function wasAnswered(code: AiCode): boolean {
+  return code === 'ai_unreadable';
+}
+
 /** No cause travels with it: a provider's own words can quote the prompt. */
 export class AiFailure extends Schema.TaggedError<AiFailure, { readonly brand: unique symbol }>()('AiFailure', {
   code: AiCode,

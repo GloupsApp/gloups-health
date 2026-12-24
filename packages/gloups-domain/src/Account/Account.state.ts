@@ -25,10 +25,10 @@ export const AccountState = Schema.Struct({
     /** When the store last spoke: what it said before that changes nothing. */
     saidAt: Instant,
   }),
-  /** The runs the analyses of one UTC day went to. */
-  analyses: Schema.Struct({ on: Schema.String, ids: Schema.Array(Schema.String) }),
-  /** The runs the questions of one UTC week went to, by its Monday. */
-  questions: Schema.Struct({ week: Schema.String, ids: Schema.Array(Schema.String) }),
+  /** The runs the analyses of one UTC day went to, and how many came back wasted. */
+  analyses: Schema.Struct({ on: Schema.String, ids: Schema.Array(Schema.String), wasted: Schema.Int }),
+  /** The same for the questions of one UTC week, by its Monday. */
+  questions: Schema.Struct({ week: Schema.String, ids: Schema.Array(Schema.String), wasted: Schema.Int }),
 });
 export type AccountState = typeof AccountState.Type;
 
@@ -36,9 +36,22 @@ export const newAccount: AccountState = {
   consent: null,
   kitchen: DEFAULT_KITCHEN,
   plan: { paid: false, paidUntil: null, saidAt: 0 },
-  analyses: { on: '', ids: [] },
-  questions: { week: '', ids: [] },
+  analyses: { on: '', ids: [], wasted: 0 },
+  questions: { week: '', ids: [], wasted: 0 },
 };
+
+interface Allowance {
+  readonly ids: readonly string[];
+  readonly wasted: number;
+}
+
+function withoutRun<A extends Allowance>(allowance: A, { runId, wasted }: AnalysisReturned | QuestionReturned): A {
+  return {
+    ...allowance,
+    ids: Arr.filter(allowance.ids, (id) => id !== runId),
+    wasted: allowance.wasted + (wasted ? 1 : 0),
+  };
+}
 
 /** One fold for the aggregate, its view, and the phone that predicts it. */
 export const foldAccount = {
@@ -57,18 +70,24 @@ export const foldAccount = {
   }),
   AnalysisReserved: (account: AccountState, { on, runId }: AnalysisReserved): AccountState => ({
     ...account,
-    analyses: { on, ids: account.analyses.on === on ? [...account.analyses.ids, runId] : [runId] },
+    analyses:
+      account.analyses.on === on
+        ? { ...account.analyses, ids: [...account.analyses.ids, runId] }
+        : { on, ids: [runId], wasted: 0 },
   }),
   AnalysisReturned: (account: AccountState, event: AnalysisReturned): AccountState => ({
     ...account,
-    analyses: { ...account.analyses, ids: Arr.filter(account.analyses.ids, (id) => id !== event.runId) },
+    analyses: withoutRun(account.analyses, event),
   }),
   QuestionReserved: (account: AccountState, { runId, week }: QuestionReserved): AccountState => ({
     ...account,
-    questions: { week, ids: account.questions.week === week ? [...account.questions.ids, runId] : [runId] },
+    questions:
+      account.questions.week === week
+        ? { ...account.questions, ids: [...account.questions.ids, runId] }
+        : { week, ids: [runId], wasted: 0 },
   }),
   QuestionReturned: (account: AccountState, event: QuestionReturned): AccountState => ({
     ...account,
-    questions: { ...account.questions, ids: Arr.filter(account.questions.ids, (id) => id !== event.runId) },
+    questions: withoutRun(account.questions, event),
   }),
 };

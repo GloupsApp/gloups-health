@@ -198,9 +198,9 @@ describe('AskEstimate', () => {
       Story.then(Day.ref(tuesday), asked('r-1', words)),
       Story.then(account, AnalysisReserved.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }), on: '2026-12-21' })),
       // And a cancel there gives back that one alone.
-      Story.when(ReturnAllowance.make({ person: sam, runId: runOf({ day: tuesday, readingId: 'r-1' }) })),
-      Story.then(account, AnalysisReturned.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }) })),
-      Story.state(account, { analyses: { on: '2026-12-21', ids: [runOf({ day: monday, readingId: 'r-1' })] } }),
+      Story.when(ReturnAllowance.make({ person: sam, runId: runOf({ day: tuesday, readingId: 'r-1' }), wasted: false })),
+      Story.then(account, AnalysisReturned.make({ runId: runOf({ day: tuesday, readingId: 'r-1' }), wasted: false })),
+      Story.state(account, { analyses: { on: '2026-12-21', ids: [runOf({ day: monday, readingId: 'r-1' })], wasted: 0 } }),
     ),
   );
 
