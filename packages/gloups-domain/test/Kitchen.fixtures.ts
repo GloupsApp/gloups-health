@@ -24,6 +24,7 @@ import { WeekPlan, WeekPlanLive } from '../src/Journal/WeekPlan.view.ts';
 import { AskingKitchen } from '../src/Kitchen/AskingKitchen.decision.ts';
 import { Cooking } from '../src/Kitchen/Cooking.aggregate.ts';
 import { CookingSheet, CookingSheetLive } from '../src/Kitchen/CookingSheet.view.ts';
+import type { CookingSession } from '../src/Kitchen/CookingSession.ts';
 import { DroppingLines, DroppingLinesLive } from '../src/Kitchen/DroppingLines.policy.ts';
 import { FavoriteList, FavoriteListLive } from '../src/Kitchen/FavoriteList.view.ts';
 import { Favorites } from '../src/Kitchen/Favorites.aggregate.ts';
@@ -35,7 +36,7 @@ import { ShoppingList } from '../src/Kitchen/ShoppingList.aggregate.ts';
 import { ShoppingSheet, ShoppingSheetLive } from '../src/Kitchen/ShoppingSheet.view.ts';
 import { StartingOver } from '../src/Kitchen/StartingOver.decision.ts';
 import { WritingKitchen, WritingKitchenLive } from '../src/Kitchen/WritingKitchen.policy.ts';
-import type { BatchPlan, BatchRecipe } from '../src/rules/batch.ts';
+import { type BatchPlan, type BatchRecipe, dealBoxes } from '../src/rules/batch.ts';
 import type { Profile } from '../src/rules/profile.ts';
 import { asSam, sam } from './Day.fixtures.ts';
 
@@ -206,6 +207,12 @@ export const request = {
     { date: '2026-12-23', mealType: 'dinner' },
   ],
 } as const;
+
+/** The session those dishes make, as it is proposed and then said yes to. */
+export const session = (id: string): CookingSession => {
+  const boxes = dealBoxes({ ...request, recipes: dishes.recipes });
+  return { id, writtenBy: id, ...request, minutes: 60, ...dishes, boxes };
+};
 
 /** The model of a story that says when each piece of the answer comes. */
 export const Teller = Domain.ExternalSystem('Teller', {

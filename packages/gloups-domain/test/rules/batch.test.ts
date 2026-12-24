@@ -15,7 +15,6 @@ import {
   momentTargets,
   replaceDish,
   sessionMinutes,
-  sessionShopping,
   usedFor,
   withoutStraySteps,
 } from '../../src/rules/batch.ts';
@@ -298,30 +297,5 @@ describe('boxPlan', () => {
     expect(Str.startsWith(note('freezer'), 'In the freezer. Move it to the fridge the night before. ')).toBe(true);
     expect(Str.startsWith(note('fridge'), 'In the fridge. ')).toBe(true);
     expect(note('freezer')).not.toContain('Au ');
-  });
-});
-
-describe('sessionShopping', () => {
-  it('splits what to buy from what is already waiting, and skips the pantry', () => {
-    const { fresh, joining } = sessionShopping({ plan, waiting: ['oignon'], pantry: ['riz'] });
-
-    expect(Arr.map(fresh, ({ name }) => name)).toEqual(['Pois chiches']);
-    expect(Arr.map(joining, ({ name }) => name)).toEqual(['Oignon']);
-    expect(joining[0]?.usedFor).toBe('Chili sin carne, Curry de pois chiches');
-  });
-});
-
-describe('sessionShopping in English', () => {
-  const english = {
-    recipes: [dish('Chili sin carne, rice'), dish('Chickpea curry')],
-    shopping: [line('Rice', [0], '500 g'), line('Onion', [0, 1]), line('Chickpeas', [1])],
-  };
-
-  it('splits what to buy from what is already waiting, and skips the pantry', () => {
-    const { fresh, joining } = sessionShopping({ plan: english, waiting: ['onion'], pantry: ['rice'] });
-
-    expect(Arr.map(fresh, ({ name }) => name)).toEqual(['Chickpeas']);
-    expect(Arr.map(joining, ({ name }) => name)).toEqual(['Onion']);
-    expect(joining[0]?.usedFor).toBe('Chili sin carne, Chickpea curry');
   });
 });

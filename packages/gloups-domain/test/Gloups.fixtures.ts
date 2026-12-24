@@ -15,10 +15,10 @@ import { writer } from './Kitchen.fixtures.ts';
 import { EmptyCatalogue } from './silence.ts';
 
 /** The model of the whole of Gloups, as scripted. What a test does not script must not be asked. */
-export const model = (script: Script = {}) =>
+export const model = ({ plans, ...script }: Script & { readonly plans?: Parameters<typeof writer>[0] } = {}) =>
   Layer.mergeAll(
     scripted(script),
-    writer(),
+    writer(plans),
     Layer.succeed(TipWriter, { write: () => Effect.die('nobody was to write a tip') }),
     Layer.succeed(MacroWriter, { complete: () => Effect.die('nobody was to read a label') }),
   );

@@ -7,7 +7,7 @@ import { BatchAnswer } from '../../src/Ai/BatchAnswer.ts';
 import { Estimated, Estimation } from '../../src/Ai/Estimation.ts';
 import { MealIdeas, WeekAnswer } from '../../src/Ai/MealIdea.ts';
 import { TipAnswer } from '../../src/Ai/TipAnswer.ts';
-import { type BatchPlan, dealBoxes, replaceDish, sessionShopping } from '../../src/rules/batch.ts';
+import { type BatchPlan, dealBoxes, replaceDish } from '../../src/rules/batch.ts';
 import { toEstimation } from '../../src/rules/meal.ts';
 import { planOf } from '../../src/rules/planned.ts';
 
@@ -112,14 +112,13 @@ const session = {
 };
 
 describe('a session', () => {
-  it('is what the rules deal, buy and rewrite', () => {
+  it('is what the rules deal and rewrite', () => {
     const plan: BatchPlan | null = read(BatchAnswer, session);
     if (plan === null) return expect.unreachable('a session with nothing but defaults left out');
     expect(plan.recipes[0]).toMatchObject({ why: '', mealType: null });
 
     const slots = [{ date: '2026-09-28', mealType: 'lunch' as const }];
     expect(dealBoxes({ recipes: plan.recipes, slots, cookDate: '2026-09-27' })).toHaveLength(1);
-    expect(sessionShopping({ plan, waiting: [], pantry: [] }).fresh).toHaveLength(1);
     expect(replaceDish({ plan, index: 0, dish: plan })?.recipes).toHaveLength(1);
   });
 

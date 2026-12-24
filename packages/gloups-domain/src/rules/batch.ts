@@ -3,7 +3,6 @@ import { dual, pipe } from 'effect/Function';
 import * as Option from 'effect/Option';
 import * as Str from 'effect/String';
 
-import { inPantry } from './aisle.ts';
 import { DAY_MS, daysBetween } from './calendar.ts';
 import type { Appliance } from './kitchen.ts';
 import type { Language } from './language.ts';
@@ -324,35 +323,4 @@ export function replaceDish(input: {
   }
 
   return { recipes, steps, shopping };
-}
-
-export interface BatchLine extends Ingredient {
-  readonly usedFor: string | null;
-}
-
-/**
- * What the session adds to the list, and what is already waiting there and
- * joins it rather than being bought twice. The pantry stays out of both.
- */
-export function sessionShopping(input: {
-  readonly plan: Pick<BatchPlan, 'recipes' | 'shopping'>;
-  /** The names already on the list. */
-  readonly waiting: readonly string[];
-  readonly pantry: readonly string[];
-}): { readonly fresh: BatchLine[]; readonly joining: BatchLine[] } {
-  const known = new Set(Arr.map(input.waiting, Str.toLowerCase));
-  const lines = pipe(
-    input.plan.shopping,
-    Arr.filter((line) => !inPantry(line.name, input.pantry)),
-    Arr.map((line) => ({
-      name: line.name,
-      quantity: line.quantity,
-      alternative: line.alternative,
-      usedFor: usedFor(input.plan.recipes, line.recipes),
-    })),
-  );
-  return {
-    fresh: Arr.filter(lines, (line) => !known.has(Str.toLowerCase(line.name))),
-    joining: Arr.filter(lines, (line) => known.has(Str.toLowerCase(line.name))),
-  };
 }
