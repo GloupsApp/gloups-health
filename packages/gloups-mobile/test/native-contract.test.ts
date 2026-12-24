@@ -413,6 +413,15 @@ for (const os of PLATFORMS) {
         has: {
           "ExpoNotificationPermissionsModule.getPermissionsAsync": notYet,
           "ExpoNotificationPermissionsModule.requestPermissionsAsync": notYet,
+          "ExpoNotificationScheduler.getAllScheduledNotificationsAsync": () =>
+            Promise.resolve([
+              {
+                content: {},
+                identifier: "gloups.reminder.journal",
+                trigger: null,
+              },
+              { content: {}, identifier: "gloups.timer.2", trigger: null },
+            ]),
           "ExpoNotificationsEmitter.getLastNotificationResponse": () => null,
           "ExpoNotificationsEmitter.clearLastNotificationResponse": () => {},
         },
@@ -421,6 +430,9 @@ for (const os of PLATFORMS) {
       const { cancelAllScheduledNotificationsAsync } = vendor<
         typeof NotificationsVendor
       >(`${BUILD}/cancelAllScheduledNotificationsAsync.js`);
+      const { getAllScheduledNotificationsAsync } = vendor<
+        typeof NotificationsVendor
+      >(`${BUILD}/getAllScheduledNotificationsAsync.js`);
       const { cancelScheduledNotificationAsync } = vendor<
         typeof NotificationsVendor
       >(`${BUILD}/cancelScheduledNotificationAsync.js`);
@@ -459,6 +471,21 @@ for (const os of PLATFORMS) {
                 type: SchedulableTriggerInputTypes.DAILY,
               },
             }),
+          () =>
+            scheduleNotificationAsync({
+              content: {
+                body: "Body",
+                data: { href: "/batch/session" },
+                sound: "default",
+                title: "Title",
+              },
+              identifier: "gloups.timer.2",
+              trigger: {
+                date: 90_000,
+                type: SchedulableTriggerInputTypes.DATE,
+              },
+            }),
+          () => getAllScheduledNotificationsAsync(),
           () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
           () => cancelAllScheduledNotificationsAsync(),
           () => addNotificationResponseReceivedListener(() => {}),
@@ -477,7 +504,14 @@ for (const os of PLATFORMS) {
             minute: 30,
             title: "Title",
           });
-          yield* notifications.cancel("gloups.reminder.journal");
+          yield* notifications.schedule({
+            at: 90_000,
+            body: "Body",
+            href: "/batch/session",
+            id: "gloups.timer.2",
+            title: "Title",
+          });
+          yield* notifications.cancelWhere((id) => !Notifications.isTimer(id));
           yield* notifications.cancelAll;
           // Listens, then leaves.
           yield* notifications.opened.pipe(

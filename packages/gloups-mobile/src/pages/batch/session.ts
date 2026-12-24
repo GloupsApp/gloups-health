@@ -50,6 +50,7 @@ import {
   Ticked,
   Unreached,
 } from "#plans/components/parts";
+import { alertsOf, TimerAlerts } from "#plans/components/TimerAlerts";
 import { TimerCapsule } from "#plans/components/TimerCapsule";
 import * as Kept from "#plans/kept";
 import { Now, onNow } from "#plans/now";
@@ -727,6 +728,8 @@ const BatchSessionPageNoDeps = Native.component({
 
     if (session === null) {
       return page.children(
+        // Nothing cooks any more, unless nobody could say.
+        !isUnreached(cooking) && TimerAlerts(h, { props: { alerts: [] } }),
         Body(h).children(
           Back(h),
           !leaving &&
@@ -747,10 +750,6 @@ const BatchSessionPageNoDeps = Native.component({
       )
     );
 
-    if (!progress.shopped && items.length > 0) {
-      return page.children(ToBuy(h, { items, leaving, session }));
-    }
-
     const timers = Arr.flatMap(progress.timers, ({ endsAt, step: place }) => {
       const step = session.steps[place];
 
@@ -766,7 +765,16 @@ const BatchSessionPageNoDeps = Native.component({
       ];
     });
 
+    const alerts = TimerAlerts(h, {
+      props: { alerts: alertsOf(timers, language) },
+    });
+
+    if (!progress.shopped && items.length > 0) {
+      return page.children(alerts, ToBuy(h, { items, leaving, session }));
+    }
+
     return page.children(
+      alerts,
       Thread(h, { items, leaving, progress, session }),
       Arr.isArrayNonEmpty(timers) &&
         TimerCapsule(h, {

@@ -187,7 +187,10 @@ export const makePhone = Effect.gen(function* () {
   const storage = yield* Layer.build(KeyValueStore.layerMemory);
   const store = Context.get(storage, KeyValueStore.KeyValueStore);
   const files = new Map<string, Uint8Array>();
-  const scheduled = new Map<string, Notifications.Reminder>();
+  const scheduled = new Map<
+    string,
+    Notifications.Alert | Notifications.Reminder
+  >();
   const widget: Widget.TestWidget = {};
   const network = makeNetwork();
 

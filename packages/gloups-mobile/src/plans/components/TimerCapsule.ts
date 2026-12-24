@@ -23,7 +23,7 @@ import * as Svg from "#native/Svg";
 
 import { countdown } from "../batch.ts";
 
-const Timer = Schema.Struct({
+export const Timer = Schema.Struct({
   /** The place of its step. */
   step: Schema.Int,
   endsAt: Schema.Int,

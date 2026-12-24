@@ -13,7 +13,11 @@ import * as Str from "effect/String";
 
 import { t } from "#i18n/index";
 import type { Locales } from "#native/services/Locales";
-import { Notifications, type Reminder } from "#native/services/Notifications";
+import {
+  isTimer,
+  Notifications,
+  type Reminder,
+} from "#native/services/Notifications";
 import { spokenLanguage } from "#sync/language";
 
 const SETTING_KEY = "gloups.reminders";
@@ -129,10 +133,11 @@ export const RemindersLive = Layer.effect(
     let today: Today | null = null;
     /** What the phone holds. Null until this launch has written them once. */
     let scheduled: readonly Reminder[] | null = null;
-    const cancelAll = Effect.suspend(() => {
+    /** A timer of the kitchen goes on. */
+    const cancelOwn = Effect.suspend(() => {
       scheduled = null;
 
-      return notifications.cancelAll;
+      return notifications.cancelWhere((id) => !isTimer(id));
     });
 
     const write = Effect.gen(function* () {
@@ -151,7 +156,7 @@ export const RemindersLive = Layer.effect(
       }
 
       // All of them: an earlier version gave them names nobody knows.
-      yield* cancelAll;
+      yield* cancelOwn;
       yield* Effect.forEach(wanted, notifications.schedule, {
         concurrency: 1,
         discard: true,
@@ -182,7 +187,7 @@ export const RemindersLive = Layer.effect(
         inTurn
       ),
       turnOff: Effect.ignore(store.set(SETTING_KEY, "off")).pipe(
-        Effect.andThen(Effect.ignore(cancelAll)),
+        Effect.andThen(Effect.ignore(cancelOwn)),
         inTurn
       ),
       sync: (now) =>
@@ -194,9 +199,10 @@ export const RemindersLive = Layer.effect(
       speakAgain: inTurn(write),
       clear: Effect.suspend(() => {
         today = null;
+        scheduled = null;
 
         return Effect.ignore(store.remove(SETTING_KEY));
-      }).pipe(Effect.andThen(Effect.ignore(cancelAll)), inTurn),
+      }).pipe(Effect.andThen(Effect.ignore(notifications.cancelAll)), inTurn),
     });
   })
 );

@@ -378,6 +378,7 @@ export const planning = {
     },
   },
   session: {
+    alert: "{{what}}: time's up",
     boxing: "Boxing up · {{boxes}} boxes",
     cancel: "Cancel this batch",
     cancelAlert: {

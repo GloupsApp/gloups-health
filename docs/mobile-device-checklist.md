@@ -60,6 +60,9 @@ account of a real person.
       what waited is sent once.
 - [ ] A session in the kitchen keeps the screen lit, and its timers are right
       after ten minutes locked.
+- [ ] The phone rings when a timer ends while it is locked, and a tap on the alert
+      opens the session. A step ticked off before rings no more. On Android the
+      alert may be some minutes late while the phone sleeps.
 
 ### VoiceOver
 
