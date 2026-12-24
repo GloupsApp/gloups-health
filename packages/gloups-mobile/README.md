@@ -55,7 +55,6 @@ it costs nothing.
 | `src/meals`, `src/days`, `src/plans`, …                   | What the screens of one subject share                                                      |
 | `src/i18n/locales`                                        | The words, in English and French. A missing French one is a type error                     |
 | `modules`, `targets`                                      | The camera that measures a distance, and the iOS widget                                    |
-| `legacy`                                                  | The app before this one, on React. Nothing builds it. It goes once the comparison is over  |
 
 The journal is read and written through [`@gloups/client`](../gloups-client/README.md),
 which also keeps it for a start with no network. The rules are in
