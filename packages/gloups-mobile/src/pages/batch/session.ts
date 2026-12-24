@@ -45,6 +45,7 @@ import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
 import { LARGEST_IN_BAR } from "#kit/typography";
+import { UnderClock } from "#kit/UnderClock";
 import { KeepAwake } from "#native/services/KeepAwake";
 import { boxCount, duration, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
@@ -808,12 +809,17 @@ const BatchSessionPageNoDeps = Native.component({
     });
 
     if (!progress.shopped && items.length > 0) {
-      return page.children(alerts, ToBuy(h, { items, leaving, session }));
+      return page.children(
+        alerts,
+        ToBuy(h, { items, leaving, session }),
+        UnderClock(h)
+      );
     }
 
     return page.children(
       alerts,
       Thread(h, { items, leaving, progress, session }),
+      UnderClock(h),
       Arr.isArrayNonEmpty(timers) &&
         TimerCapsule(h, {
           onEmit: {

@@ -128,7 +128,7 @@ export const WelcomePage = Native.component({
       ),
   },
   view: (h) => {
-    const { insets, language, scheme } = h.reads.app;
+    const { insets, language, os, scheme } = h.reads.app;
     const { color, space } = theme(scheme);
     const start = t(language, "account.welcome.start");
 
@@ -194,7 +194,14 @@ export const WelcomePage = Native.component({
             }),
             Text(h, "caption", "inkSecondary")
               .style({ textAlign: "center" })
-              .children(t(language, "account.welcome.footnote"))
+              .children(
+                t(
+                  language,
+                  os === "android"
+                    ? "account.welcome.footnote.android"
+                    : "account.welcome.footnote.ios"
+                )
+              )
           )
       );
   },

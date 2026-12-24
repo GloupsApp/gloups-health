@@ -33,10 +33,13 @@ export const account = {
       body: "The erase stopped partway. Try again in a moment.",
       title: "Couldn’t erase",
     },
-    intro:
-      "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
+    intro: {
+      android:
+        "To work, Gloups processes health data: your weight, your height, and your meals. It needs your consent.",
+      ios: "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
+    },
     points: {
-      ai: "Your meal photos and your messages to the coach, with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
+      ai: "Your meal photos, the meals and corrections you describe, your messages to the coach, and what you ask of the kitchen (ideas, weeks, batch sessions), with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
       neverSold: "It’s never sold, or used for advertising.",
       storage: "It’s stored in the European Union.",
       withdraw:
@@ -429,8 +432,11 @@ export const account = {
   },
   targetWeight: "Target weight",
   welcome: {
-    footnote:
-      "With Apple, Google, or your email. Your first meal is logged in fifteen seconds.",
+    footnote: {
+      android:
+        "With Google or your email. Your first meal is logged in fifteen seconds.",
+      ios: "With Apple, Google, or your email. Your first meal is logged in fifteen seconds.",
+    },
     haveAccount: "I already have an account",
     sample: {
       chicken: "Grilled chicken",

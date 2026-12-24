@@ -106,7 +106,7 @@ export const TypeCode = Native.component({
               ),
             h.view
               .style({
-                paddingBottom: space.md,
+                paddingBottom: Math.max(insets.bottom, space.md),
                 paddingHorizontal: space.screen,
               })
               .children(

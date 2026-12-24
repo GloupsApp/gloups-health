@@ -173,6 +173,26 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
       })
     );
 
+    it.effect("is told when the server never answers, and tries again", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { home, press, sees } = phoneOf;
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("common.continue");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+        home.silent.add("SaveProfile");
+        yield* press("account.onboarding.finish");
+        yield* TestClock.adjust("31 seconds");
+        yield* sees("account.onboarding.saveFailed");
+
+        home.silent.clear();
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+      })
+    );
+
     it.effect("is told when their day does not come, and asks again", () =>
       Effect.gen(function* () {
         yield* setClock;

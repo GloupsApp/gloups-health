@@ -13,6 +13,7 @@ import {
 } from "#ambient/components/ScanSession";
 import { t } from "#i18n/index";
 import { theme } from "#kit/theme";
+import { UnderClock } from "#kit/UnderClock";
 import { hasLiquidGlass } from "#native/Glass";
 import { Tabs } from "#native/Screens";
 import { type Report, Telemetry } from "#telemetry/Telemetry";
@@ -130,7 +131,7 @@ export const TabsPage = Native.component({
       BackHandler.onPress(Message.PressedBack()),
   ],
   view: (h, { evenings, provenance, selected }) => {
-    const { insets, language, scheme } = h.reads.app;
+    const { language, scheme } = h.reads.app;
     const { color } = theme(scheme);
     const fallback = () => Unavailable(h);
     const accessory = {
@@ -204,16 +205,7 @@ export const TabsPage = Native.component({
         selected,
         tint: color.accentText,
       }),
-      // No tab has a title bar: without it, what scrolls shows by the clock.
-      h.view.style({
-        backgroundColor: color.background,
-        height: insets.top,
-        left: 0,
-        pointerEvents: "none",
-        position: "absolute",
-        right: 0,
-        top: 0,
-      }),
+      UnderClock(h),
       !hasLiquidGlass() && FloatingAccessory(h, accessory)
     );
   },

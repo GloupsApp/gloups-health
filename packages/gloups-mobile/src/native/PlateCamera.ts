@@ -121,6 +121,7 @@ export const takePicture = Effect.fn("takePicture")(function* (
 
 interface Permission {
   readonly granted: boolean;
+  readonly status: "granted" | "denied" | "undetermined";
   /** Once false, only the system's settings can allow the camera. */
   readonly canAskAgain: boolean;
 }

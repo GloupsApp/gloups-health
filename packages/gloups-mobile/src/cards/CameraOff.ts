@@ -1,4 +1,4 @@
-import type * as Native from "@effect/ui-native/Native";
+import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -42,13 +42,25 @@ export const ReadCamera = Command.make("camera.read", {}, () =>
  * back to the app: Android's question itself brings the app back, and would
  * come again for ever.
  */
-export const AskForCamera = Command.make("camera.ask", {}, () =>
-  answered(Camera.permission).pipe(
-    Effect.filterOrElse(
-      ({ granted }) => granted,
-      () => answered(Camera.requestPermission)
-    )
-  )
+export const AskForCamera = Command.make(
+  "camera.ask",
+  {},
+  Effect.fnUntraced(function* () {
+    const { os } = yield* Native.Device;
+    const before = yield* Effect.orElseSucceed(Camera.permission, () => null);
+
+    if (before?.granted === true) {
+      return { canAskAgain: true, granted: true };
+    }
+
+    const answer = yield* answered(Camera.requestPermission);
+
+    // Android can ask twice. It says "blocked" of its first question only when
+    // that was closed with no answer, and will ask it again.
+    return os === "android" && before?.status === "undetermined"
+      ? { ...answer, canAskAgain: true }
+      : answer;
+  })
 );
 
 /**

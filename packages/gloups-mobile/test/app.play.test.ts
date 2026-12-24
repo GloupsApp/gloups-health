@@ -207,6 +207,26 @@ layer(phone({ os: "android" }), { buildPerTest: true })(
       })
     );
 
+    it.effect("leaves the camera's question to be asked again", () =>
+      Effect.gen(function* () {
+        // What Android answers of a first question closed with no answer.
+        const closed = { canAskAgain: false, granted: false, status: "denied" };
+        const never = { ...closed, canAskAgain: true, status: "undetermined" };
+        vi.stubGlobal("expo", {
+          modules: {
+            ExpoCamera: {
+              getCameraPermissionsAsync: () => Promise.resolve(never),
+              requestCameraPermissionsAsync: () => Promise.resolve(closed),
+            },
+          },
+        });
+        const { finds, open, play } = yield* using;
+        yield* open("camera");
+        yield* finds(labelled(said("common.continue")));
+        yield* play.expect(labelled(said("common.openSettings"))).toBeAbsent();
+      })
+    );
+
     it.effect("closes the words over the camera, and keeps them", () =>
       Effect.gen(function* () {
         vi.stubGlobal("expo", {

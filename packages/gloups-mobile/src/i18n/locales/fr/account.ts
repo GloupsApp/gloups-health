@@ -36,10 +36,13 @@ export const account: Messages<typeof en> = {
       body: "L'effacement s'est arrêté en route. Réessaie dans un instant.",
       title: "Effacement impossible",
     },
-    intro:
-      "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+    intro: {
+      android:
+        "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille et tes repas. Il lui faut ton accord.",
+      ios: "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+    },
     points: {
-      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
+      ai: "Tes photos de repas, les repas et les corrections que tu décris, tes messages au coach et ce que tu demandes à la cuisine (idées, semaines, sessions de batch cooking), avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
       neverSold:
         "Elles ne sont jamais vendues, ni utilisées pour la publicité.",
       storage: "Elles sont stockées dans l’Union européenne.",
@@ -443,8 +446,11 @@ export const account: Messages<typeof en> = {
   },
   targetWeight: "Poids visé",
   welcome: {
-    footnote:
-      "Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+    footnote: {
+      android:
+        "Avec Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+      ios: "Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+    },
     haveAccount: "J'ai déjà un compte",
     sample: {
       chicken: "Poulet grillé",

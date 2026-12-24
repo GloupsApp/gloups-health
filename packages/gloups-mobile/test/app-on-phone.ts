@@ -97,6 +97,8 @@ export interface Home {
   readonly network: Network;
   /** What no network carries. */
   readonly unasked: Set<"DaySheet" | "SaveProfile" | "ChangeKitchen">;
+  /** What the server takes, and never answers. */
+  readonly silent: Set<"SaveProfile">;
   /** The sheets that say nothing new: what is shown of them is from before. */
   readonly late: Set<"BodySheet" | "Me">;
   /** The photos the server was asked to remove. */
@@ -121,6 +123,7 @@ export const newHome = (): Home => ({
   opens: Effect.void,
   refused: new Set(),
   scheduled: new Map(),
+  silent: new Set(),
   signIn: answering(),
   stored: { "gloups.policy": POLICY },
   takenBack: [],
@@ -143,6 +146,7 @@ const connection = ({
   network,
   opens,
   refused,
+  silent,
   takenBack,
   unasked,
 }: Home) =>
@@ -195,7 +199,11 @@ const connection = ({
                     ),
                 },
                 SaveProfile: (...asked: Parameters<typeof api.SaveProfile>) =>
-                  unasked.has("SaveProfile") ? away : api.SaveProfile(...asked),
+                  silent.has("SaveProfile")
+                    ? Effect.never
+                    : unasked.has("SaveProfile")
+                      ? away
+                      : api.SaveProfile(...asked),
                 ChangeKitchen: (
                   ...asked: Parameters<typeof api.ChangeKitchen>
                 ) =>

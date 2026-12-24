@@ -133,7 +133,7 @@ export const ConsentPage = Native.component({
       $.run(Linking.Open.make({ url: PRIVACY_URL }).pipe(Command.asNoop)),
   },
   view: (h, { erasing, saving }) => {
-    const { insets, language, scheme } = h.reads.app;
+    const { insets, language, os, scheme } = h.reads.app;
     const { color, space } = theme(scheme);
 
     return h.view
@@ -151,7 +151,12 @@ export const ConsentPage = Native.component({
           .children(
             Heading(h, "title").children(t(language, "account.consent.title")),
             Text(h, "body", "inkSecondary").children(
-              t(language, "account.consent.intro")
+              t(
+                language,
+                os === "android"
+                  ? "account.consent.intro.android"
+                  : "account.consent.intro.ios"
+              )
             ),
             h.view.style({ gap: space.sm }).children(
               Arr.map(POINTS, (point) =>
