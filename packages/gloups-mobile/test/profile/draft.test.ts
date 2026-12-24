@@ -5,6 +5,7 @@ import {
   budgetOf,
   Change,
   changed,
+  gentlePace,
   isSavable,
   isTooFast,
   limitsOf,
@@ -130,9 +131,36 @@ describe("the figures", () => {
 
     expect(isTooFast({ draft: fast, maintenanceKcal: 2000 })).toBe(true);
     expect(isTooFast({ draft: fast, maintenanceKcal: 4000 })).toBe(false);
+  });
+
+  it("warn past half a percent of the weight a week, for a gain", () => {
+    const gain = { ...draft, goal: "gain", targetWeightKg: 80 } as const;
+    const isFast = (rateKgPerWeek: number, weightKg: number) =>
+      isTooFast({
+        draft: { ...gain, rateKgPerWeek, weightKg },
+        maintenanceKcal: 2000,
+      });
+
+    expect([isFast(0.25, 45), isFast(0.5, 75), isFast(0.5, 100)]).toStrictEqual(
+      [false, true, false]
+    );
     expect(
-      isTooFast({ draft: { ...fast, goal: "gain" }, maintenanceKcal: 2000 })
-    ).toBe(false);
+      Arr.map(
+        ratesOf({ draft: gain, language: "en", maintenanceKcal: 2000, now }),
+        ({ warning }) => warning
+      )
+    ).toStrictEqual([null, "Too fast", "Too fast"]);
+  });
+
+  it("suggest no pace past those there are to pick from", () => {
+    expect(
+      Arr.map([1900, 2200, 4400], (maintenanceKcal) =>
+        gentlePace({ draft, maintenanceKcal })
+      )
+    ).toStrictEqual([0.25, 0.5, 0.75]);
+    expect(
+      gentlePace({ draft: { ...draft, goal: "gain" }, maintenanceKcal: 0 })
+    ).toBe(0.25);
   });
 
   it("say what each pace costs, and when it arrives", () => {

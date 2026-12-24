@@ -11,6 +11,7 @@ import {
   FAT_RATIO_OF_KCAL,
   KCAL_PER_KG,
   LOWEST_HEALTHY_BMI,
+  MAX_GAIN_SHARE,
   MIN_BUDGET_KCAL,
   MIN_FIBER_G,
   PROTEIN_G_PER_KG,
@@ -22,14 +23,12 @@ import {
   MAX_ORGANIC,
   MAX_PROCESSING,
 } from "@gloups/domain/rules/product-score";
-import * as Arr from "effect/Array";
-import * as Order from "effect/Order";
 import * as Str from "effect/String";
 
 import { formatDecimal } from "../i18n/format.ts";
 import { t } from "../i18n/index.ts";
 import type { details } from "../i18n/locales/en/details.ts";
-import { GOAL_RATES, RATES } from "../profile/draft.ts";
+import { FASTEST_RATE, GOAL_RATES } from "../profile/draft.ts";
 import { formatKcal } from "./format.ts";
 
 interface Page {
@@ -308,12 +307,13 @@ export const SECTIONS = [
         ours: true,
         sources: ["nhsWeight"],
         values: (language) => ({
-          rate: formatDecimal(Arr.max(RATES, Order.Number), language),
+          rate: formatDecimal(FASTEST_RATE, language),
         }),
       }),
       figure("gaining", {
         sources: ["gainingMuscle"],
         values: (language) => ({
+          percent: formatDecimal(MAX_GAIN_SHARE * 100, language),
           rate: formatDecimal(GOAL_RATES.gain, language),
         }),
       }),

@@ -217,6 +217,8 @@ export const account: Messages<typeof en> = {
       title: "Où tu veux aller ?",
       tooFast:
         "C'est plus d'un quart de ta dépense. {{rate}} kg par semaine est plus doux.",
+      tooFastGain:
+        "C'est plus de {{percent}} % de ton poids par semaine, au-delà de ce qui est conseillé pour prendre du muscle. {{rate}} kg par semaine suffisent.",
       underFloor:
         "Sous {{floor}} kg, tu passerais sous le seuil de santé. Vise {{floor}} kg au moins.",
     },
@@ -359,8 +361,10 @@ export const account: Messages<typeof en> = {
     inUnit: "{{label}}, en {{unit}}",
     keepPace: "Si tu gardes ce rythme",
     linkHealth: "Relier Santé",
+    maxGain:
+      "Gloups te conseille {{rate}} kg par semaine au plus. Au-delà d'environ {{percent}} % de ton poids par semaine, tu risques de prendre plus de gras.",
     maxPace:
-      "Gloups te conseille {{rate}} kg par semaine au plus, un quart de ta dépense.",
+      "Gloups te conseille {{rate}} kg par semaine au plus, pour rester sous un quart de ta dépense.",
     meals: "Tes repas",
     minor: "Gloups calcule pour les adultes, à partir de 18 ans.",
     no: "Non",

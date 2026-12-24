@@ -162,6 +162,17 @@ export function safeRateKgPerWeek(maintenanceKcal: number): number {
   return Math.max(0.25, Math.floor(allowed * 4) / 4);
 }
 
+/**
+ * The fastest weekly gain that builds muscle more than fat, as a share of the
+ * weight: 0.25 to 0.5% (Iraki et al. 2019).
+ */
+export const MAX_GAIN_SHARE = 0.005;
+
+/** That pace, rounded down to the quarter kilo the app offers. */
+export function safeGainKgPerWeek(weightKg: number): number {
+  return Math.max(0.25, Math.floor(weightKg * MAX_GAIN_SHARE * 4) / 4);
+}
+
 /** In UTC, so the phone and the server agree on the age. */
 export const ageFromBirthYear: {
   (now: number): (birthYear: number) => number;

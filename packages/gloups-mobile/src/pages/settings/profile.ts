@@ -6,7 +6,11 @@ import { SavedBody, stateOf } from "@gloups/client/saved";
 import type { BodyState } from "@gloups/domain/Body/Body.state";
 import { dayKey } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
-import { type Goal, usualActivity } from "@gloups/domain/rules/nutrition";
+import {
+  type Goal,
+  MAX_GAIN_SHARE,
+  usualActivity,
+} from "@gloups/domain/rules/nutrition";
 import { progressReport } from "@gloups/domain/rules/progress-report";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
@@ -46,6 +50,7 @@ import {
   changed,
   changesIn,
   draftOf,
+  gentlePace,
   isSavable,
   isTooFast,
   type Limits,
@@ -370,14 +375,21 @@ const Form = (
           arrival === null ? "account.profile.pace" : "account.profile.keepPace"
         ),
         PaceCard(h, { chosen: draft.rateKgPerWeek, onChange: say, rates }),
-        isLosing &&
-          Note(
-            h,
-            t(language, "account.profile.maxPace", {
-              rate: formatDecimal(safeRateKgPerWeek, language),
-            }),
-            isTooFast({ draft, maintenanceKcal })
-          )
+        Note(
+          h,
+          t(
+            language,
+            isLosing ? "account.profile.maxPace" : "account.profile.maxGain",
+            {
+              percent: formatDecimal(MAX_GAIN_SHARE * 100, language),
+              rate: formatDecimal(
+                gentlePace({ draft, maintenanceKcal }),
+                language
+              ),
+            }
+          ),
+          isTooFast({ draft, maintenanceKcal })
+        )
       ),
     h.view.style({ gap: 6 }).children(
       Details(h, {

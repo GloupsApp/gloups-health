@@ -7,6 +7,8 @@ import {
   Goal,
   lowestHealthyKg,
   MAX_SAFE_DEFICIT_RATIO,
+  safeGainKgPerWeek,
+  safeRateKgPerWeek,
   Sex,
 } from "@gloups/domain/rules/nutrition";
 import { Profile, profileBudget } from "@gloups/domain/rules/profile";
@@ -14,6 +16,7 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Num from "effect/Number";
+import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -63,6 +66,7 @@ export const rebased = ({
 });
 
 export const RATES = [0.25, 0.5, 0.75] as const;
+export const FASTEST_RATE = Arr.max(RATES, Order.Number);
 
 /** The pace each goal starts with, in kilos a week. */
 export const GOAL_RATES: Readonly<Record<Goal, number>> = {
@@ -155,7 +159,7 @@ export const changed = ({
           ? Math.round(value)
           : value,
     }),
-    Goal: ({ goal, keepsTarget, safeRateKgPerWeek }) => {
+    Goal: ({ goal, keepsTarget, safeRateKgPerWeek: gentle }) => {
       const suggested = suggestedTarget({ ...draft, goal });
 
       return {
@@ -163,7 +167,7 @@ export const changed = ({
         goal,
         rateKgPerWeek:
           goal === "lose"
-            ? Math.min(GOAL_RATES.lose, safeRateKgPerWeek)
+            ? Math.min(GOAL_RATES.lose, gentle)
             : GOAL_RATES[goal],
         targetWeightKg:
           keepsTarget && goal !== "maintain"
@@ -215,18 +219,37 @@ export const budgetOf = ({
     : null;
 };
 
-/** Whether the weekly loss takes too much of what this person spends a day. */
-export const isTooFast = ({
-  draft: { goal, rateKgPerWeek },
-  maintenanceKcal,
-}: {
+/** A draft, and what this body spends on an ordinary day. */
+interface Paced {
   readonly draft: ProfileDraft;
   readonly maintenanceKcal: number;
-}): boolean =>
-  goal === "lose" &&
-  maintenanceKcal > 0 &&
-  Math.abs(dailyDeltaKcal(goal, rateKgPerWeek)) / maintenanceKcal >
-    MAX_SAFE_DEFICIT_RATIO;
+}
+
+/**
+ * Whether a loss takes too much of what this person spends a day, or a gain is
+ * too much for their weight.
+ */
+export const isTooFast = ({
+  draft: { goal, rateKgPerWeek, weightKg },
+  maintenanceKcal,
+}: Paced): boolean =>
+  goal === "gain"
+    ? rateKgPerWeek > safeGainKgPerWeek(weightKg)
+    : maintenanceKcal > 0 &&
+      -dailyDeltaKcal(goal, rateKgPerWeek) / maintenanceKcal >
+        MAX_SAFE_DEFICIT_RATIO;
+
+/** The fastest pace to suggest, among those there are to pick from. */
+export const gentlePace = ({
+  draft: { goal, weightKg },
+  maintenanceKcal,
+}: Paced): number =>
+  Math.min(
+    FASTEST_RATE,
+    goal === "gain"
+      ? safeGainKgPerWeek(weightKg)
+      : safeRateKgPerWeek(maintenanceKcal)
+  );
 
 /** What stands between a draft and the server. */
 export interface Limits {

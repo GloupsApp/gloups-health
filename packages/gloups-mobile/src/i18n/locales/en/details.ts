@@ -288,7 +288,7 @@ export const details = {
       gaining: {
         title: "The pace of a gain",
         words:
-          "To gain, we start with {{rate}} kg a week, a small surplus. It builds muscle only together with strength training.",
+          "To gain, we start with {{rate}} kg a week, the slowest pace we offer. We warn you past {{percent}}% of your weight a week, the top of the range the study advises. It builds muscle only together with strength training.",
       },
       healthyWeight: {
         title: "The lowest healthy weight",

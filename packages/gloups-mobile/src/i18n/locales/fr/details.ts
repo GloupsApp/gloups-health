@@ -293,7 +293,7 @@ export const details: Messages<typeof en> = {
       gaining: {
         title: "Le rythme d'une prise de poids",
         words:
-          "Pour prendre du poids, on part de {{rate}} kg par semaine, un petit surplus. Il ne construit du muscle qu'avec un entraînement de force.",
+          "Pour prendre du poids, on part de {{rate}} kg par semaine, le rythme le plus lent qu'on propose. On te prévient au-delà de {{percent}} % de ton poids par semaine, le haut de la fourchette que conseille l'étude. Il ne construit du muscle qu'avec un entraînement de force.",
       },
       healthyWeight: {
         title: "Le poids sain le plus bas",

@@ -1,6 +1,10 @@
 import * as Native from "@effect/ui-native/Native";
 import type { Language } from "@gloups/domain/rules/language";
-import { ADULT_AGE, Goal } from "@gloups/domain/rules/nutrition";
+import {
+  ADULT_AGE,
+  Goal,
+  MAX_GAIN_SHARE,
+} from "@gloups/domain/rules/nutrition";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Num from "effect/Number";
@@ -35,6 +39,7 @@ import {
   budgetOf,
   Change,
   changed,
+  gentlePace,
   GOAL_RATES,
   isHeight,
   isTooFast,
@@ -580,9 +585,19 @@ const GoalStep = (
           isTooFast({ draft, maintenanceKcal }) &&
             Warning(
               h,
-              t(language, "account.onboarding.goal.tooFast", {
-                rate: formatDecimal(safeRateKgPerWeek, language),
-              })
+              t(
+                language,
+                draft.goal === "gain"
+                  ? "account.onboarding.goal.tooFastGain"
+                  : "account.onboarding.goal.tooFast",
+                {
+                  percent: formatDecimal(MAX_GAIN_SHARE * 100, language),
+                  rate: formatDecimal(
+                    gentlePace({ draft, maintenanceKcal }),
+                    language
+                  ),
+                }
+              )
             )
         ),
       !draft.expecting &&

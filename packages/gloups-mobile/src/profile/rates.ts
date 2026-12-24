@@ -13,7 +13,7 @@ import { formatDay } from "#format/progress-format";
 import { formatDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
 
-import { type ProfileDraft, RATES } from "./draft.ts";
+import { isTooFast, type ProfileDraft, RATES } from "./draft.ts";
 
 /** A pace to pick: what it costs a day, and where it leads. */
 export interface Rate {
@@ -36,8 +36,8 @@ interface Asked {
 }
 
 /**
- * The rates to pick from. One past a quarter of what the body spends says so
- * before it is touched.
+ * The rates to pick from. One past a quarter of what the body spends, or too
+ * quick a gain, says so before it is touched.
  */
 export const ratesOf = ({
   draft,
@@ -48,6 +48,7 @@ export const ratesOf = ({
   const isLosing = draft.goal === "lose";
 
   return Arr.map(RATES, (rate) => {
+    const paced = { ...draft, rateKgPerWeek: rate };
     const asked = Math.round(Math.abs(dailyDeltaKcal(draft.goal, rate)));
     // A loss stops at the floor, so a day may give up less than the rate asks.
     const daily = isLosing
@@ -98,7 +99,8 @@ export const ratesOf = ({
           ? pace
           : t(language, "account.profile.rates.byDate", { date: arrival }),
       warning:
-        share > MAX_SAFE_DEFICIT_RATIO
+        share > MAX_SAFE_DEFICIT_RATIO ||
+        (!isLosing && isTooFast({ draft: paced, maintenanceKcal }))
           ? t(language, "account.profile.rates.tooFast")
           : null,
     };

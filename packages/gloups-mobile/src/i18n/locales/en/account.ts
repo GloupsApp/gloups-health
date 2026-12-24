@@ -208,6 +208,8 @@ export const account = {
       title: "Where do you want to go?",
       tooFast:
         "That takes more than a quarter of what you burn. {{rate}} kg a week is gentler.",
+      tooFastGain:
+        "That is more than {{percent}}% of your weight a week, past what is advised to build muscle. {{rate}} kg a week is enough.",
       underFloor:
         "Below {{floor}} kg, you’d drop under the healthy threshold. Aim for {{floor}} kg at least.",
     },
@@ -350,8 +352,10 @@ export const account = {
     inUnit: "{{label}}, in {{unit}}",
     keepPace: "If you keep this pace",
     linkHealth: "Connect Health",
+    maxGain:
+      "Gloups suggests {{rate}} kg a week at most. Past about {{percent}}% of your weight a week, more of it may be fat.",
     maxPace:
-      "Gloups suggests {{rate}} kg a week at most, a quarter of what you burn.",
+      "Gloups suggests {{rate}} kg a week at most, to stay under a quarter of what you burn.",
     meals: "Your meals",
     minor: "Gloups calculates for adults, 18 and over.",
     no: "No",
