@@ -8,7 +8,7 @@ Gloups is a wellness companion for iOS and Android.
 | `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                  |
 | `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                   |
 | `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                           |
-| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts               |
+| `gloups-contracts` | `@gloups/contracts` | What crosses a wire beside the model: `EdgeApi`, app events  |
 | `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model            |
 | `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too |
 | `gloups-ai`        | `@gloups/ai`        | Model calls                                                  |

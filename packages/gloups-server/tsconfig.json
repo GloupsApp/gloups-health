@@ -19,14 +19,12 @@
         "allowedUnstableApis": [
           "effect",
           "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "@effect/sql-pg"
         ],
         "allowedExperimentalApis": [
           "effect",
           "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "@effect/sql-pg"
         ]
       }
     ]

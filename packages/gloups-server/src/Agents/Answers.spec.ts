@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { daySummarySchema } from '@gloups/contracts';
 import { unknownBody } from '@gloups/domain/Body/Body.state';
 import { emptyDay } from '@gloups/domain/Day/Day.state';
 import { rescaledLine } from '@gloups/domain/Day/figures';
@@ -10,6 +9,7 @@ import { declared, eatenShares } from '@gloups/domain/rules/meal';
 import { planOf } from '@gloups/domain/rules/planned';
 import { Array as Arr, Effect, Schema } from 'effect';
 import { dayAnswer } from './Answers.ts';
+import { AgentDay } from './Shapes.ts';
 
 const person = PersonId.make('synthetic-person');
 const DATE = '2026-11-09';
@@ -54,8 +54,8 @@ const summary = daySummary({
   now: eatenAt,
 });
 /** As it leaves for the agent. */
-const answered = (check: (answer: typeof daySummarySchema.Encoded) => void) => () =>
-  Schema.encodeEffect(daySummarySchema)(dayAnswer({ date: DATE, person, summary })).pipe(
+const answered = (check: (answer: typeof AgentDay.Encoded) => void) => () =>
+  Schema.encodeEffect(AgentDay)(dayAnswer({ date: DATE, person, summary })).pipe(
     Effect.map(check),
     Effect.runPromise,
   );

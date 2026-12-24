@@ -1,9 +1,9 @@
-import type { DaySummary, Meal } from '@gloups/contracts';
 import type { PersonId } from '@gloups/domain/Person.id';
 import type { DaySummary as Summary } from '@gloups/domain/rules/day';
 import type { MealView } from '@gloups/domain/rules/meal';
 import { Array as Arr, DateTime, String as Str } from 'effect';
 import { personPrefix } from '../Photos/photo-key.ts';
+import type { AgentDay, AgentMeal } from './Shapes.ts';
 
 /*
  * What the tools answer, in the words agents have had from the start. Some of
@@ -14,8 +14,8 @@ import { personPrefix } from '../Photos/photo-key.ts';
 const LEAST = 0.1;
 
 /** A meal as agents read it. */
-export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly person: PersonId }): Meal {
-  const eatenAt = DateTime.toDateUtc(DateTime.makeUnsafe(meal.eatenAt));
+export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly person: PersonId }): AgentMeal {
+  const eatenAt = DateTime.formatIso(DateTime.makeUnsafe(meal.eatenAt));
   return {
     ...meal,
     eatenAt,
@@ -26,7 +26,6 @@ export function mealAnswer({ meal, person }: { readonly meal: MealView; readonly
     items: Arr.map(meal.items, (item) => ({
       ...item,
       quantity: item.quantity > 0 ? item.quantity : LEAST,
-      alternatives: Arr.copy(item.alternatives),
       photoId: null,
     })),
   };
@@ -37,19 +36,15 @@ export function dayAnswer(input: {
   readonly date: string;
   readonly person: PersonId;
   readonly summary: Summary;
-}): DaySummary {
+}): AgentDay {
   const { date, person, summary } = input;
   return {
     ...summary,
-    recentActivity: Arr.copy(summary.recentActivity),
-    fasted: Arr.copy(summary.fasted),
     planned: Arr.map(summary.planned, (plan) => ({
       ...plan,
       // A day holds one plan a moment at most, so the moment names it.
       id: `${date}.${plan.mealType}`,
       date,
-      ingredients: Arr.copy(plan.ingredients),
-      steps: Arr.copy(plan.steps),
     })),
     meals: Arr.map(summary.meals, (meal) => mealAnswer({ meal, person })),
   };
