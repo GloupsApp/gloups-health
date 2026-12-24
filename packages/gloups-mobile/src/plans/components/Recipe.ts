@@ -236,18 +236,16 @@ export const Recipe = <Msg>(
           )
     );
 
-  return h.view
-    .key(title)
-    .children(
-      index > 0 && Hairline(h, INSET),
-      row,
-      whole !== undefined &&
-        isOpen &&
-        Details(h, {
-          ...dish,
-          index,
-          onSwap: whole.onSwap,
-          session: whole.session,
-        })
-    );
+  return h.view.key(title).children(
+    index > 0 && Hairline(h, INSET),
+    row,
+    whole !== undefined &&
+      isOpen &&
+      Details(h, {
+        ...dish,
+        index,
+        onSwap: whole.onSwap,
+        session: whole.session,
+      })
+  );
 };

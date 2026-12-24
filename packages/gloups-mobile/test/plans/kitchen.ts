@@ -8,7 +8,10 @@ import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Gloups, GloupsHandlers } from "@gloups/domain/Gloups.model";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
+import { ConfirmBatch } from "@gloups/domain/Kitchen/ConfirmBatch.command";
+import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
+import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import type { BatchPlan, BatchRecipe } from "@gloups/domain/rules/batch";
 import { Session } from "@gloups/domain/Session.middleware";
 import { Silence } from "@gloups/domain/testing/silence";
@@ -19,7 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import { sam } from "../sync/journal.ts";
+import { eventually, sam, setClock } from "../sync/journal.ts";
 
 type Said =
   | Written<MealIdea, readonly MealIdea[]>
@@ -178,14 +181,43 @@ export const request = {
   ],
 } as const;
 
-/** Asks for that session, as the week page does. */
-export const askForBatch = GloupsApi.Client.use((api) =>
-  api.AskKitchen(
-    AskKitchen.make({
-      language: "en",
-      run: KitchenRunId.make(`${sam}.batch-1`),
-      wish: { _tag: "Batch", ...request },
-    }),
-    { commandId: "batch-1" }
-  )
-);
+/**
+ * Asks for that session, as the week page does. The clock is set first: moved
+ * later, it would tick through all the years since 1970.
+ */
+export const askForBatch = Effect.gen(function* () {
+  yield* setClock;
+  yield* GloupsApi.Client.use((api) =>
+    api.AskKitchen(
+      AskKitchen.make({
+        language: "en",
+        run: KitchenRunId.make(`${sam}.batch-1`),
+        wish: { _tag: "Batch", ...request },
+      }),
+      { commandId: "batch-1" }
+    )
+  );
+});
+
+/** That session, written and said yes to: its boxes are planned and its shopping is on the list. */
+export const confirmBatch = Effect.gen(function* () {
+  const { says } = yield* Cook;
+  yield* askForBatch;
+  yield* says(done(dishes));
+  const written = Cooking.use((all) => all.get(sam)).pipe(
+    Effect.map(({ draft }) => draft?.id ?? null)
+  );
+  yield* eventually(written, "batch-1");
+  yield* GloupsApi.Client.use((api) =>
+    api.ConfirmBatch(
+      ConfirmBatch.make({ batchId: "batch-1", language: "en", person: sam }),
+      { commandId: "yes-1" }
+    )
+  );
+  yield* eventually(
+    ShoppingList.use((lists) => lists.get(sam)).pipe(
+      Effect.map(({ items }) => items.length)
+    ),
+    dishes.shopping.length
+  );
+});
