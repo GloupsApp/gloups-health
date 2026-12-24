@@ -11,9 +11,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
+  AmbientLive,
   AmbientMessage,
   initial,
-  PaintWindowLive,
   Surroundings,
 } from "./ambient/components/Ambient.ts";
 import * as Insets from "./native/Insets.ts";
@@ -130,7 +130,7 @@ export const props = Effect.gen(function* () {
 
 /** The app, with the state every screen shares. */
 export const App = Component.provide(AppView, [
-  PaintWindowLive,
+  AmbientLive,
   {
     provider: Ambient,
     props: ({ surroundings }) => ({ initial: surroundings }),

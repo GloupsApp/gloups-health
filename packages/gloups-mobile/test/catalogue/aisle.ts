@@ -43,7 +43,7 @@ import { vi } from "vitest";
 
 import {
   Ambient,
-  PaintWindowLive,
+  AmbientLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import { ScanSession } from "../../src/ambient/components/ScanSession.ts";
@@ -171,6 +171,8 @@ const server = (shop: Shop) =>
 
 const home: Surroundings = {
   hairline: 0.5,
+  hours24: false,
+  largeText: false,
   insets: { bottom: 34, left: 0, right: 0, top: 47 },
   language: "en",
   locale: "en-US",
@@ -306,7 +308,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const open = Effect.fnUntraced(function* (route: AppRoute) {
     const context = yield* layers;
     const App = Component.provide(Screens, [
-      PaintWindowLive,
+      AmbientLive,
       { provider: Ambient, props: () => ({ initial: { ...home, ...around } }) },
       { provider: SignedIn, props: () => ({ person: sam }) },
       ScanSession,

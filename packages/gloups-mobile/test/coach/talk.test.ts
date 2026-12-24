@@ -254,7 +254,13 @@ describe("the time over a turn", () => {
 
   it("is written after an hour of silence, and names the day", () => {
     expect(
-      stampsOf({ language: "en", locale: "en-US", turns, ...moment })
+      stampsOf({
+        hours24: false,
+        language: "en",
+        locale: "en-US",
+        turns,
+        ...moment,
+      })
     ).toStrictEqual([
       expect.stringMatching(/^October 12 \d/u),
       expect.stringMatching(/^Yesterday \d/u),
@@ -263,7 +269,13 @@ describe("the time over a turn", () => {
       expect.stringMatching(/^Today \d/u),
     ]);
     expect(
-      stampsOf({ language: "fr", locale: "fr-FR", turns, ...moment })[0]
+      stampsOf({
+        hours24: true,
+        language: "fr",
+        locale: "fr-FR",
+        turns,
+        ...moment,
+      })[0]
     ).toMatch(/^12 octobre \d+\u00A0h\u00A052$/u);
   });
 });

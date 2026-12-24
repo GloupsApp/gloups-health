@@ -404,10 +404,13 @@ for (const os of PLATFORMS) {
       );
 
       return expectSameCalls(
-        inTurn(() => Vendor.getLocales()),
-        Effect.flatMap(Locales.Locales, ({ current }) => current).pipe(
-          Effect.provide(Locales.layer)
-        )
+        inTurn(
+          () => Vendor.getLocales(),
+          () => Vendor.getCalendars()
+        ),
+        Effect.flatMap(Locales.Locales, ({ current, hours24 }) =>
+          Effect.andThen(current, hours24)
+        ).pipe(Effect.provide(Locales.layer))
       );
     });
 

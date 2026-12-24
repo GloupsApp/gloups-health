@@ -10,7 +10,8 @@ import {
   formatTime,
 } from "../../src/format/format.ts";
 
-const FRENCH = { language: "fr", locale: "fr-FR" } as const;
+const FRENCH = { hours24: true, language: "fr", locale: "fr-FR" } as const;
+const ENGLISH = { hours24: false, language: "en", locale: "en-US" } as const;
 const PHONE_ZONE = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 describe("formatKcal", () => {
@@ -56,12 +57,17 @@ it("tells the time on the phone's clock, as each region does", () => {
   expect([
     formatTime(morning, FRENCH),
     formatTime(evening, FRENCH),
-    formatTime(evening, { language: "en", locale: "en-US" }),
-    formatTime(evening, { language: "en", locale: "en-GB" }),
+    formatTime(evening, ENGLISH),
+    formatTime(evening, { ...ENGLISH, locale: "en-GB" }),
+    // The setting of the phone wins over the habit of its region.
+    formatTime(evening, { ...ENGLISH, hours24: true }),
+    formatTime(morning, { ...ENGLISH, hours24: true }),
   ]).toStrictEqual([
     "8\u00A0h\u00A005",
     "20\u00A0h\u00A005",
     "8:05\u00A0PM",
+    "8:05\u00A0pm",
     "20:05",
+    "08:05",
   ]);
 });

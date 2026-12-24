@@ -11,10 +11,11 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
-  PaintWindowLive,
+  AmbientLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import type { Look } from "../../src/kit/theme.ts";
+import * as Locales from "../../src/native/services/Locales.ts";
 import * as SystemBackground from "../../src/native/services/SystemBackground.ts";
 
 const Said = UiSchema.TaggedEnum({ Said: { what: Schema.Unknown } });
@@ -25,8 +26,10 @@ export const say = (what: unknown): Said => Said.Said({ what });
 
 const home: Surroundings = {
   hairline: 0.5,
+  hours24: false,
   insets: { bottom: 34, left: 0, right: 0, top: 47 },
   language: "en",
+  largeText: false,
   locale: "en-US",
   os: "ios",
   reduceMotion: false,
@@ -50,6 +53,7 @@ export const benchIn =
       const { scheme, ...phoneOf } = { ...home, ...around };
       const device = yield* TestDevice.TestDevice;
       device.setColorScheme(scheme);
+      device.setFontScale(phoneOf.largeText ? 3 : 1);
       device.setAccessibility("reduceMotion", phoneOf.reduceMotion);
       device.setAccessibility("reduceTransparency", phoneOf.reduceTransparency);
 
@@ -66,7 +70,7 @@ export const benchIn =
             view: (h, said) => h.view.children(view(h, said)),
           }),
           [
-            PaintWindowLive,
+            AmbientLive,
             {
               provider: Ambient,
               props: () => ({ initial: { ...phoneOf, scheme } }),
@@ -101,6 +105,7 @@ export const labelled = withProp("accessibilityLabel");
 /** A phone for the bench, which keeps no time of its own. */
 export const phone = Layer.mergeAll(
   TestDevice.layer("ios"),
+  Locales.layerTest([]),
   SystemBackground.layerTest(),
   AtomRegistry.layer
 ).pipe(Layer.provideMerge(TestHost.layer()));

@@ -7,6 +7,7 @@ import * as Native from "@effect/ui-native/Native";
 import { Language } from "@gloups/domain/rules/language";
 import { app as colors } from "@gloups/ui/tokens";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
@@ -29,6 +30,13 @@ export const Surroundings = Schema.Struct({
   language: Language,
   /** What dates and numbers are written for, such as `fr-CA`. */
   locale: Schema.String,
+  /** Whether the phone's clock is set to 24 hours. */
+  hours24: Schema.Boolean,
+  /**
+   * Whether the text is so large that two things side by side leave each other
+   * no room: a row then stands its parts one over the other.
+   */
+  largeText: Schema.Boolean,
   insets: Insets.Insets,
   reduceMotion: Schema.Boolean,
   reduceTransparency: Schema.Boolean,
@@ -38,12 +46,15 @@ export const Surroundings = Schema.Struct({
 });
 export type Surroundings = typeof Surroundings.Type;
 
+/** Past the largest of the sizes iOS offers to everyone, 1.35. */
+const isLarge = ({ window }: Dimensions.Dimensions): boolean =>
+  window.fontScale >= 1.5;
+
 /** Read before the first screen is drawn, so none is drawn twice. */
 export const initial = Effect.gen(function* () {
   const { os } = yield* Native.Device;
-  const {
-    window: { scale },
-  } = yield* Dimensions.get;
+  const dimensions = yield* Dimensions.get;
+  const { scale } = dimensions.window;
   const locales = yield* Locales;
   const speech = speechOf({
     choice: yield* languageChoice,
@@ -53,7 +64,9 @@ export const initial = Effect.gen(function* () {
   return Surroundings.make({
     ...speech,
     hairline: Dimensions.roundToPixel(0.4, scale) || 1 / scale,
+    hours24: yield* locales.hours24,
     insets: yield* Insets.initial,
+    largeText: isLarge(dimensions),
     os,
     reduceMotion: yield* AccessibilityInfo.isEnabled("reduceMotion"),
     reduceTransparency:
@@ -68,7 +81,21 @@ class PaintWindow extends Command.Service<PaintWindow>()(
   { args: { scheme: Scheme } }
 ) {}
 
-export const PaintWindowLive = PaintWindow.toLayer(
+/** Someone can change the clock in the phone's settings, and come back. */
+class ReadClock extends Command.Service<ReadClock>()("ambient/ReadClock", {
+  success: Schema.Boolean,
+}) {}
+
+const ReadClockLive = ReadClock.toLayer(
+  Effect.map(
+    Locales,
+    ({ hours24 }) =>
+      () =>
+        hours24
+  )
+);
+
+const PaintWindowLive = PaintWindow.toLayer(
   Effect.map(
     SystemBackground,
     (background) =>
@@ -76,6 +103,9 @@ export const PaintWindowLive = PaintWindow.toLayer(
         background.set(colors[scheme].background)
   )
 );
+
+/** What the commands of {@link Ambient} need. */
+export const AmbientLive = Layer.merge(PaintWindowLive, ReadClockLive);
 
 /** The window, and the clock that is drawn over it. */
 const paint = (scheme: Scheme) =>
@@ -89,11 +119,13 @@ const paint = (scheme: Scheme) =>
 export const AmbientMessage = UiSchema.TaggedEnum({
   /** Once Back has left the app, Android gives it a new window. */
   CameBack: {},
+  ChangedClock: { hours24: Schema.Boolean },
   ChangedInsets: { insets: Insets.Insets },
   ChangedMotion: { reduceMotion: Schema.Boolean },
   ChangedScheme: { scheme: Scheme },
   /** The person chose a language, or their phone did. */
   ChangedSpeech: { language: Language, locale: Schema.String },
+  ChangedTextSize: { largeText: Schema.Boolean },
   ChangedTransparency: { reduceTransparency: Schema.Boolean },
 });
 
@@ -113,7 +145,14 @@ export const Ambient = Component.define({
 }).make({
   init: ($) => $.set($.props.initial).run(...paint($.props.initial.scheme)),
   update: {
-    CameBack: ($) => $.run(...paint($.model.scheme)),
+    CameBack: ($) =>
+      $.run(
+        ...paint($.model.scheme),
+        ReadClock.make().pipe(
+          Command.map((hours24) => AmbientMessage.ChangedClock({ hours24 }))
+        )
+      ),
+    ChangedClock: ($, { hours24 }) => $.evolve({ hours24 }),
     ChangedInsets: ($, { insets }) => $.evolve({ insets: () => insets }),
     ChangedMotion: ($, { reduceMotion }) => $.evolve({ reduceMotion }),
     ChangedScheme: ($, { scheme }) =>
@@ -122,6 +161,7 @@ export const Ambient = Component.define({
         : $.evolve({ scheme: () => scheme }).run(...paint(scheme)),
     ChangedSpeech: ($, { language, locale }) =>
       $.evolve({ language: () => language, locale }),
+    ChangedTextSize: ($, { largeText }) => $.evolve({ largeText }),
     ChangedTransparency: ($, { reduceTransparency }) =>
       $.evolve({ reduceTransparency }),
   },
@@ -132,6 +172,9 @@ export const Ambient = Component.define({
         Stream.filter((state) => state === "active"),
         Stream.map(() => AmbientMessage.CameBack())
       )
+    ),
+    Dimensions.onChange((dimensions) =>
+      AmbientMessage.ChangedTextSize({ largeText: isLarge(dimensions) })
     ),
     Appearance.onChange((scheme) => AmbientMessage.ChangedScheme({ scheme })),
     AccessibilityInfo.onChange("reduceMotion", (reduceMotion) =>
