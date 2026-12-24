@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { Locator } from "effect/ui/testing";
 
 import { type Report, Telemetry } from "../src/telemetry/Telemetry.ts";
-import { app, phone, topSheet } from "./app-on-phone.ts";
+import { app, phone, soon, topSheet } from "./app-on-phone.ts";
 
 const tracked: Report[] = [];
 
@@ -15,6 +15,24 @@ const screens = (...operations: readonly string[]) =>
     operation,
     outcome: "success",
   }));
+
+const scrolls = Locator.tag("scroll");
+
+/**
+ * What draws over the scroll of a tab. iOS shrinks its bar with the first
+ * scroll it finds, and a view that draws hides one a level too deep: a phone
+ * alone shows it.
+ */
+const drawnOverScroll = (tab: Locator.Node): readonly unknown[] =>
+  Arr.flatMap(tab.children ?? [], (child) =>
+    child.tag === "scroll" ||
+    Arr.isReadonlyArrayEmpty(Locator.all(child, scrolls))
+      ? []
+      : [
+          ...Arr.fromNullishOr(child.props?.["backgroundColor"]),
+          ...drawnOverScroll(child),
+        ]
+  );
 
 const counting = Layer.sync(Telemetry, () => {
   tracked.length = 0;
@@ -49,6 +67,17 @@ layer(Layer.merge(phone({ os: "ios" }), counting), { buildPerTest: true })(
         expect(tracked).toStrictEqual(
           screens("home", "cuisine", "progress", "settings", "home")
         );
+      })
+    );
+
+    it.effect("each reach their scroll through nothing that draws", () =>
+      Effect.gen(function* () {
+        const { play } = yield* app;
+        yield* soon(play.expect(scrolls).toHaveCount(4));
+
+        expect(
+          Arr.map(play.root.all(Locator.tag("rnsTabContent")), drawnOverScroll)
+        ).toStrictEqual([[], [], [], []]);
       })
     );
 

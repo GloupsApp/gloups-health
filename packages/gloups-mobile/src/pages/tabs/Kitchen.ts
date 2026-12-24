@@ -690,7 +690,7 @@ export const KitchenTabNoDeps = Native.component({
     const { color, space } = theme(scheme);
 
     if (now === null) {
-      return h.view.style({ backgroundColor: color.background, flex: 1 });
+      return h.view.style({ flex: 1 }).children(Scroll(h));
     }
 
     const { cooking, days: read, outbox, shopping } = h.queries;
@@ -714,95 +714,94 @@ export const KitchenTabNoDeps = Native.component({
             Option.getOrNull
           );
 
-    return h.view
-      .style({ backgroundColor: color.background, flex: 1 })
-      .children(
-        Scroll(h).children(
-          RefreshControl(h)
-            .refreshing(false)
-            .style({ colors: [color.accent], tintColor: color.accent })
-            .on("refresh", Message.PulledToRefresh()),
-          h.view
-            .style({
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.sm,
-            })
-            .children(
-              Heading(h, "title")
-                .props({
-                  adjustsFontSizeToFit: true,
-                  minimumFontScale: 0.6,
-                  numberOfLines: 1,
-                })
-                .style({ flex: 1 })
-                .children(t(language, "planning.cuisine.title")),
-              CoachButton(h, {})
-            ),
-          Arr.some(read, ({ result }) => isUnreached(result)) &&
-            h.view
-              .style({ marginTop: 12 })
-              .children(Unreached(h, { onRetry: Message.PulledToRefresh() })),
-          Week(h, days),
-          Tools(h, {
-            left: toBuy(shoppingOf({ outbox, person, shopping })),
-            session,
-            today,
-          }),
-          Eyebrow(h)
-            .style({
-              marginBottom: 6,
-              marginTop: 22,
-              paddingHorizontal: space.lg,
-            })
-            .children(
-              t(language, "planning.cuisine.week.weekOf", {
-                day: formatDay(today, { language, now: now.at }),
-              })
-            ),
-          Card(h).children(
-            Arr.map(days, (day, index) =>
-              h.view
-                .key(day.date)
-                .children(DayRows(h, { day, last: index === days.length - 1 }))
-            )
-          )
-        ),
-        slot !== null &&
-          SlotSheet(h, {
-            onEmit: {
-              Asked: (asked) => Message.AskedIdeas(asked),
-              Closed: () => Message.ClosedSlot(),
-              PickedIdea: (picked) => Message.PickedIdea(picked),
-              PickedMeal: (picked) => Message.PickedMeal(picked),
-            },
-            props: {
-              asked: ideas,
-              at: now.at,
-              date: slot.date,
-              initialMealType: slot.mealType,
-              label: dayLabel(slot.date, { ...app, today }),
-            },
-          }),
-        open !== null &&
-          planned !== null &&
-          PlannedSheet(h, {
-            onEmit: {
-              Ate: () => Message.Ate({ date: open.date, plan: planned }),
-              Changed: () => Message.Changed({ slot: open }),
-              Closed: () => Message.ClosedPlan(),
-              Removed: () => Message.Removed({ slot: open }),
-              Shopped: () =>
-                Message.Shopped({ date: open.date, plan: planned }),
-            },
-            props: {
-              changes: true,
-              date: open.date,
-              meal: planned,
-              shops: true,
-            },
+    // The scroll has the colour: one on the view around it would keep iOS from
+    // finding the scroll, which shrinks the tab bar.
+    return h.view.style({ flex: 1 }).children(
+      Scroll(h).children(
+        RefreshControl(h)
+          .refreshing(false)
+          .style({ colors: [color.accent], tintColor: color.accent })
+          .on("refresh", Message.PulledToRefresh()),
+        h.view
+          .style({
+            alignItems: "center",
+            flexDirection: "row",
+            gap: space.sm,
           })
-      );
+          .children(
+            Heading(h, "title")
+              .props({
+                adjustsFontSizeToFit: true,
+                minimumFontScale: 0.6,
+                numberOfLines: 1,
+              })
+              .style({ flex: 1 })
+              .children(t(language, "planning.cuisine.title")),
+            CoachButton(h, {})
+          ),
+        Arr.some(read, ({ result }) => isUnreached(result)) &&
+          h.view
+            .style({ marginTop: 12 })
+            .children(Unreached(h, { onRetry: Message.PulledToRefresh() })),
+        Week(h, days),
+        Tools(h, {
+          left: toBuy(shoppingOf({ outbox, person, shopping })),
+          session,
+          today,
+        }),
+        Eyebrow(h)
+          .style({
+            marginBottom: 6,
+            marginTop: 22,
+            paddingHorizontal: space.lg,
+          })
+          .children(
+            t(language, "planning.cuisine.week.weekOf", {
+              day: formatDay(today, { language, now: now.at }),
+            })
+          ),
+        Card(h).children(
+          Arr.map(days, (day, index) =>
+            h.view
+              .key(day.date)
+              .children(DayRows(h, { day, last: index === days.length - 1 }))
+          )
+        )
+      ),
+      slot !== null &&
+        SlotSheet(h, {
+          onEmit: {
+            Asked: (asked) => Message.AskedIdeas(asked),
+            Closed: () => Message.ClosedSlot(),
+            PickedIdea: (picked) => Message.PickedIdea(picked),
+            PickedMeal: (picked) => Message.PickedMeal(picked),
+          },
+          props: {
+            asked: ideas,
+            at: now.at,
+            date: slot.date,
+            initialMealType: slot.mealType,
+            label: dayLabel(slot.date, { ...app, today }),
+          },
+        }),
+      open !== null &&
+        planned !== null &&
+        PlannedSheet(h, {
+          onEmit: {
+            Ate: () => Message.Ate({ date: open.date, plan: planned }),
+            Changed: () => Message.Changed({ slot: open }),
+            Closed: () => Message.ClosedPlan(),
+            Removed: () => Message.Removed({ slot: open }),
+            Shopped: () => Message.Shopped({ date: open.date, plan: planned }),
+          },
+          props: {
+            changes: true,
+            date: open.date,
+            meal: planned,
+            shops: true,
+          },
+        })
+    );
   },
 });
 
