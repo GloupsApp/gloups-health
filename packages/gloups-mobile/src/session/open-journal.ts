@@ -1,0 +1,51 @@
+import { keptFor } from "@gloups/client/phone";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import * as Agents from "#agents/commands";
+import { EdgeClient } from "#agents/services/EdgeClient";
+import * as Billing from "#billing/commands";
+import { FindPhoto } from "#cards/FindPhoto";
+import { behindTheScreens } from "#sync/behind";
+
+import * as Leaving from "./leaving.ts";
+import { Connection } from "./services/Connection.ts";
+import type { PhoneSession } from "./services/KeptSession.ts";
+import { OpenJournal } from "./services/OpenJournal.ts";
+import { shoppingOf } from "./shopping.ts";
+
+/**
+ * All that lives and ends with one session: what the screens read and write,
+ * and what goes on behind them. Build it under a key made of the session, so
+ * that the next one starts from nothing.
+ */
+export const openJournal = (session: PhoneSession) => {
+  const { person, token } = session;
+  const saved = Connection.pipe(
+    Effect.map(({ open }) =>
+      keptFor(person).pipe(Layer.provideMerge(open(session)))
+    ),
+    Layer.unwrap
+  );
+
+  return Layer.mergeAll(
+    Billing.layer(person),
+    Leaving.layer(session),
+    Connection.pipe(
+      Effect.map(({ origin }) =>
+        Layer.merge(
+          Agents.layer.pipe(Layer.provide(EdgeClient.layer({ origin, token }))),
+          FindPhoto.layer({ baseUrl: origin, token: Effect.succeed(token) })
+        )
+      ),
+      Layer.unwrap
+    )
+  ).pipe(
+    Layer.provideMerge(
+      behindTheScreens({ person, shopping: shoppingOf(person) })
+    ),
+    Layer.provideMerge(saved),
+    // Under all the others, so it lets go once each of them has closed.
+    Layer.provideMerge(Layer.effectDiscard(OpenJournal.use(({ hold }) => hold)))
+  );
+};

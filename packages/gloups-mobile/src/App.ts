@@ -1,6 +1,7 @@
 import * as Native from "@effect/ui-native/Native";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Num from "effect/Number";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -15,53 +16,26 @@ import {
   PaintWindow,
   Surroundings,
 } from "./ambient/components/Ambient.ts";
-import { ScanSession } from "./ambient/components/ScanSession.ts";
-import { Unsaved } from "./ambient/components/Unsaved.ts";
-import { theme } from "./kit/theme.ts";
-import { ToastHost } from "./kit/ToastHost.ts";
-import { Toasts } from "./kit/Toasts.ts";
 import * as Insets from "./native/Insets.ts";
-import { NativeStack } from "./native/Screens.ts";
-import { ActivityPage } from "./pages/activity.ts";
-import { BatchPage } from "./pages/batch/index.ts";
-import { BatchSessionPage } from "./pages/batch/session.ts";
-import { CameraPage } from "./pages/camera.ts";
-import { CoachPage } from "./pages/coach.ts";
-import { ConsentPage } from "./pages/consent.ts";
-import { CoursesPage } from "./pages/courses.ts";
-import { DayPage } from "./pages/day.ts";
-import { HistoryPage } from "./pages/history.ts";
-import { LogPage } from "./pages/log.ts";
-import { MacroPage } from "./pages/macro.ts";
-import { ManualPage } from "./pages/manual.ts";
-import { MealPage } from "./pages/meal.ts";
-import { NutrientPage } from "./pages/nutrient.ts";
-import { OnboardingPage } from "./pages/onboarding.ts";
-import { PaywallPage } from "./pages/paywall.ts";
-import { PhotoPage } from "./pages/photo.ts";
-import { ProductPage } from "./pages/product.ts";
-import { ProductsPage } from "./pages/products.ts";
-import { ScannerPage } from "./pages/scanner.ts";
-import { SessionPage } from "./pages/session.ts";
-import { AgentsPage } from "./pages/settings/agents.ts";
-import { FavoritesPage } from "./pages/settings/favorites.ts";
-import { HealthPage } from "./pages/settings/health.ts";
-import { KitchenPage } from "./pages/settings/kitchen.ts";
-import { OfflinePage } from "./pages/settings/offline.ts";
-import { ProfilePage } from "./pages/settings/profile.ts";
-import { SignInPage } from "./pages/sign-in.ts";
-import { TabsPage } from "./pages/Tabs.ts";
+import { Entrance, isEntrance } from "./pages/Entrance.ts";
+import { Opening } from "./pages/Opening.ts";
+import { Screens } from "./pages/Screens.ts";
 import { Unavailable } from "./pages/Unavailable.ts";
-import { WeekPage } from "./pages/week.ts";
-import { WeightPage } from "./pages/weight.ts";
-import { WelcomePage } from "./pages/welcome.ts";
-import { AppRoute, presentationOf } from "./routes.ts";
+import { AppRoute } from "./routes.ts";
+import { readSession, SessionRead } from "./session/commands.ts";
+import {
+  Session,
+  SessionMessage,
+  SessionState,
+} from "./session/components/Session.ts";
 
 const Message = UiSchema.TaggedEnum({
   Navigated: { navigation: RouterStack.Navigation(AppRoute) },
-  /** Native closed screens, or was stopped from it: the Router follows. */
-  Dismissed: { count: Schema.Int },
   MeasuredInsets: { insets: Insets.Insets },
+  /** The keychain was closed, and the person asks to look again. */
+  Retried: {},
+  /** What a session keeps open could not be opened. */
+  Reopened: {},
 });
 
 const AppView = Native.component({
@@ -69,114 +43,65 @@ const AppView = Native.component({
   props: Schema.Struct({
     /** What the link that started the app opens. */
     link: Schema.NullOr(AppRoute),
+    session: SessionRead,
     stack: RouterStack.Stack(AppRoute),
     surroundings: Surroundings,
   }),
-  model: Schema.Struct({ stack: RouterStack.Stack(AppRoute) }),
+  model: Schema.Struct({
+    stack: RouterStack.Stack(AppRoute),
+    /** How often the screens were built again after they failed. */
+    attempt: Schema.Int,
+  }),
   message: Message,
-  reads: { app: Ambient, unsaved: Unsaved },
+  reads: { app: Ambient, session: Session },
 }).make({
   init: ($) => {
-    const { link, stack } = $.props;
-    const first = $.set({ stack });
+    const { link, session, stack } = $.props;
+    const first = $.set({ attempt: 0, stack });
 
-    return link === null
+    return link === null || session.session === null
       ? first
       : first.run(Router.push(AppRoute, link).pipe(Command.asNoop));
   },
   update: {
-    Dismissed: ($, { count }) =>
-      $.run(
-        ...Arr.makeBy(count, () => Router.Back.make({}).pipe(Command.asNoop))
-      ),
     MeasuredInsets: ($, { insets }) =>
       $.send(Ambient, AmbientMessage.ChangedInsets({ insets })),
-    Navigated: ($, { navigation }) =>
-      $.evolve({
+    Navigated: ($, { navigation }) => {
+      const next = $.evolve({
         stack: (stack) => RouterStack.follow(AppRoute, stack, navigation),
-      }),
+      });
+
+      // A link opens nothing until someone is signed in.
+      return Predicate.isTagged($.reads.session, "SignedOut") &&
+        navigation.index > 0 &&
+        !isEntrance(navigation.route)
+        ? next.run(Router.Back.make({}).pipe(Command.asNoop))
+        : next;
+    },
+    Reopened: ($) => $.evolve({ attempt: Num.increment }),
+    Retried: ($) => $.send(Session, SessionMessage.Retried()),
   },
   subscriptions: ({ model }) => [
     RouterStack.subscription(AppRoute, model.stack, (navigation) =>
       Message.Navigated({ navigation })
     ),
   ],
-  view: (h, { stack }) => {
-    const { app, unsaved } = h.reads;
-    const top = Arr.lastNonEmpty(stack);
-    const [first] = stack;
-
-    return Insets.SafeAreaProvider(h, (insets) =>
+  view: (h, { attempt, stack }) =>
+    Insets.SafeAreaProvider(h, (insets) =>
       Message.MeasuredInsets({ insets })
     ).children(
-      NativeStack(h, {
-        background: theme(app.scheme).color.background,
-        entries: stack,
-        onDismissCancelled: (count) => Message.Dismissed({ count }),
-        onDismissed: (count) => Message.Dismissed({ count }),
-        options: (route) => ({
-          ...presentationOf(route),
-          blocked: unsaved && route === top.route,
-        }),
-        screen: (_, { id, route }) => {
-          const fallback = () =>
-            Unavailable(h, {
-              onClose:
-                id === first.id ? undefined : Message.Dismissed({ count: 1 }),
-            });
-
-          // The view gathers what each page requires.
-          return h.view.style({ flex: 1 }).children(
-            AppRoute.match(route, {
-              Activity: () => ActivityPage(h, { fallback }),
-              Agents: () => AgentsPage(h, { fallback }),
-              Batch: () => BatchPage(h, { fallback }),
-              BatchSession: () => BatchSessionPage(h, { fallback }),
-              Camera: ({ search }) =>
-                CameraPage(h, { fallback, props: search }),
-              Coach: ({ search }) => CoachPage(h, { fallback, props: search }),
-              Consent: () => ConsentPage(h, { fallback }),
-              Courses: () => CoursesPage(h, { fallback }),
-              Day: ({ params }) => DayPage(h, { fallback, props: params }),
-              Favorites: () => FavoritesPage(h, { fallback }),
-              Health: () => HealthPage(h, { fallback }),
-              History: () => HistoryPage(h, { fallback }),
-              Kitchen: () => KitchenPage(h, { fallback }),
-              Log: ({ search }) => LogPage(h, { fallback, props: search }),
-              Macro: ({ params }) => MacroPage(h, { fallback, props: params }),
-              Manual: ({ search }) =>
-                ManualPage(h, { fallback, props: search }),
-              Meal: ({ params, search }) =>
-                MealPage(h, { fallback, props: { ...params, ...search } }),
-              Nutrient: ({ params }) =>
-                NutrientPage(h, { fallback, props: params }),
-              Offline: () => OfflinePage(h, { fallback }),
-              Onboarding: () => OnboardingPage(h, { fallback }),
-              Paywall: ({ search }) =>
-                PaywallPage(h, { fallback, props: search }),
-              Photo: ({ params, search }) =>
-                PhotoPage(h, { fallback, props: { ...params, ...search } }),
-              Product: ({ search }) =>
-                ProductPage(h, { fallback, props: search }),
-              Products: () => ProductsPage(h, { fallback }),
-              Profile: () => ProfilePage(h, { fallback }),
-              Scanner: ({ search }) =>
-                ScannerPage(h, { fallback, props: search }),
-              Session: () => SessionPage(h, { fallback }),
-              SignIn: ({ search }) =>
-                SignInPage(h, { fallback, props: search }),
-              Tabs: () =>
-                TabsPage(h, { fallback, props: { covered: id !== top.id } }),
-              Week: () => WeekPage(h, { fallback }),
-              Weight: () => WeightPage(h, { fallback }),
-              Welcome: () => WelcomePage(h, { fallback }),
-            })
-          );
-        },
-      }),
-      ToastHost(h, {})
-    );
-  },
+      SessionState.match(h.reads.session, {
+        Changing: () => Opening(h),
+        Locked: () => Unavailable(h, { onRetry: Message.Retried() }),
+        SignedIn: ({ isNew, session }) =>
+          Screens(h, {
+            fallback: () => Unavailable(h, { onRetry: Message.Reopened() }),
+            key: String(attempt),
+            props: { isNew, session, stack },
+          }),
+        SignedOut: () => Entrance(h, { props: { stack } }),
+      })
+    ),
 });
 
 /**
@@ -195,7 +120,12 @@ export const props = Effect.gen(function* () {
 
   const { stack } = yield* RouterStack.props(AppRoute);
 
-  return { link, stack, surroundings: yield* initial };
+  return {
+    link,
+    session: yield* readSession,
+    stack,
+    surroundings: yield* initial,
+  };
 });
 
 /** The app, with the state every screen shares. */
@@ -205,7 +135,8 @@ export const App = Component.provide(AppView, [
     provider: Ambient,
     props: ({ surroundings }) => ({ initial: surroundings }),
   },
-  Unsaved,
-  ScanSession,
-  Toasts,
+  {
+    provider: Session,
+    props: ({ session }) => ({ initial: session }),
+  },
 ]);

@@ -302,6 +302,11 @@ export const account = {
       googlePlay: "Can’t reach Google Play. Try again in a moment.",
     },
   },
+  policy: {
+    body: "It now says where your journal is kept, who handles crash reports, and how long erasing your account takes.",
+    read: "Read it",
+    title: "Our privacy policy has changed",
+  },
   profile: {
     activity: "Your activity",
     atThisPace: "At this pace",

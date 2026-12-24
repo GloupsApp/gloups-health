@@ -313,6 +313,11 @@ export const account: Messages<typeof en> = {
         "Impossible de joindre Google Play. Réessaie dans un instant.",
     },
   },
+  policy: {
+    body: "Elle dit maintenant où ton journal est conservé, qui reçoit les rapports de plantage, et le temps que prend l’effacement de ton compte.",
+    read: "La lire",
+    title: "Notre politique de confidentialité a changé",
+  },
   profile: {
     activity: "Ton activité",
     atThisPace: "À ce rythme",
