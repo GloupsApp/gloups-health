@@ -91,6 +91,7 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
   // Read only while importing, so the Worker holds no import secret at any other time.
   const importing = moving === 'importing';
   const importSecret = importing ? yield* secret('GLOUPS_IMPORT_SECRET') : Option.none<Redacted.Redacted>();
+  const ownerSecret = yield* secret('GLOUPS_OWNER_SECRET');
 
   const needed: Record<string, Option.Option<unknown>> = {
     BETTER_AUTH_SECRET: signing,
@@ -141,6 +142,8 @@ export const readSettings = Effect.fn('readSettings')(function* (stage: string, 
     storeSecret: found.REVENUECAT_WEBHOOK_SECRET,
     /** None unless the stage is importing. */
     importSecret,
+    /** What `scripts/list-named-photos.ts` sends. Set for as long as it runs; none, nobody is let in. */
+    ownerSecret,
     /** A collector for a test or a local run. Production's comes from the stack. */
     telemetryUrl: given.telemetry,
   };
