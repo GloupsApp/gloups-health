@@ -9,6 +9,7 @@ import { RemovalPolicy } from 'alchemy/RemovalPolicy';
 import { ByteSize, Effect, Layer, String as Str } from 'effect';
 import { FetchHttpClient, HttpRouter, HttpServerRequest } from 'effect/http';
 import { McpLive } from './Agents/Mcp.ts';
+import { CutoverEdge } from './Cutover/CutoverEdge.ts';
 import { EdgeLive } from './Edge/EdgeLive.ts';
 import { unavailable } from './Edge/Fallback.ts';
 import { Healthz, HealthzUntraced } from './Edge/Healthz.ts';
@@ -21,6 +22,7 @@ import { CatalogueLive } from './Library/Catalogue.ts';
 import { EstimateCacheLive } from './Library/EstimateCache.ts';
 import { OfflineCatalogue } from './Library/OfflineCatalogue.ts';
 import { ProductImages } from './Library/ProductImages.ts';
+import { NamedPhotos } from './Photos/NamedPhotos.ts';
 import { Photos } from './Photos/Photos.ts';
 import { PhotoStoreLive } from './Photos/PhotoStore.ts';
 import { cutover, PROD_API_URL, Settings } from './Settings.ts';
@@ -95,8 +97,17 @@ const Journal = Effect.map(GloupsApi, ({ fetch }) =>
   ),
 ).pipe(Layer.unwrap);
 
+/** All the API answers. */
+const Open = Layer.mergeAll(EdgeLive, Journal, McpLive, NamedPhotos);
+
 /** While production's data moves, nobody writes. Phones keep what waits on a 503. */
-const Closed = unavailable({ message: 'moving', retryAfterSeconds: 300 });
+const Closed = Layer.merge(unavailable({ message: 'moving', retryAfterSeconds: 300 }), Healthz);
+
+/** Nobody then, but the owner's import. */
+const Importing = Layer.merge(Closed, CutoverEdge);
+
+type Served = typeof Open | typeof Importing;
+type Doors = Layer.Layer<never, Layer.Error<Served>, Layer.Services<Served>>;
 
 /**
  * Gloups' API: the health journal on Durable Objects, and beside it accounts,
@@ -121,9 +132,8 @@ export default class GloupsWorker extends Cloudflare.Worker<GloupsWorker>()(
   }),
   Effect.gen(function* () {
     const { cutover: moving } = yield* Settings;
-    const answer = yield* (
-      moving === 'open' ? Layer.mergeAll(EdgeLive, Journal, McpLive) : Layer.merge(Closed, Healthz)
-    ).pipe(HttpRouter.toHttpEffect, Effect.orDie);
+    const doors: Doors = moving === 'open' ? Open : moving === 'importing' ? Importing : Closed;
+    const answer = yield* doors.pipe(HttpRouter.toHttpEffect, Effect.orDie);
     return { fetch: observeRequests(answer).pipe(Effect.orDie) };
   }).pipe(Effect.provide(Hosted)),
 ) {}

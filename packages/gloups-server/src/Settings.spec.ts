@@ -208,4 +208,16 @@ describe('the cutover', () => {
       expect(settings.importSecret).toEqual(Option.none());
     }),
   );
+
+  check(
+    "holds the owner's secret for as long as it is set, at any stage and in any state",
+    Effect.gen(function* () {
+      const without = yield* read('prod', complete);
+      expect(without.ownerSecret).toEqual(Option.none());
+      const empty = yield* read('prod', { ...complete, GLOUPS_OWNER_SECRET: '' });
+      expect(empty.ownerSecret).toEqual(Option.none());
+      const set = yield* read('prod', { ...complete, GLOUPS_CUTOVER: 'open', GLOUPS_OWNER_SECRET: 'synthetic-owner-secret' });
+      expect(Option.map(set.ownerSecret, Redacted.value)).toEqual(Option.some('synthetic-owner-secret'));
+    }),
+  );
 });
