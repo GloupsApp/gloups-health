@@ -1,6 +1,7 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Alert from "@effect/ui-native/kit/Alert";
 import * as Dimensions from "@effect/ui-native/kit/Dimensions";
+import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import * as Native from "@effect/ui-native/Native";
 import { shownFavorites } from "@gloups/client/overlay";
 import {
@@ -711,7 +712,7 @@ const Page = Native.component({
     // The menu holds the sentence correction, so its wait shows on the button.
     const busy = reread?.kind === "whole" && reread.state === "going";
 
-    return h.view
+    const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
         MealEditor(h, {
@@ -783,6 +784,8 @@ const Page = Native.component({
           ),
         menu && Menu(h, actionsOf({ at, favorites, language, meal, person }))
       );
+
+    return KeyboardAvoidingView(h, { view: ({ root }) => root(page) });
   },
 });
 

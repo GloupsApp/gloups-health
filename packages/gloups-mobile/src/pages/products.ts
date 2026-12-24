@@ -18,6 +18,7 @@ import { ScoreBadge } from "#catalogue/components/Score";
 import { CatalogueHere } from "#catalogue/queries/CatalogueHere";
 import { LONGEST_SEARCH, SearchNames } from "#catalogue/queries/SearchNames";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Icon } from "#kit/Icon";
 import { Scroll } from "#kit/Scroll";
 import { SearchField } from "#kit/SearchField";
@@ -170,7 +171,7 @@ export const ProductsPage = Native.component({
         .style({ paddingHorizontal: space.lg })
         .children(words);
 
-    return h.view
+    const page = h.view
       .style({ backgroundColor: color.background, flex: 1 })
       .children(
         h.view
@@ -264,5 +265,7 @@ export const ProductsPage = Native.component({
               )
           )
       );
+
+    return AboveKeyboard(h, page);
   },
 });

@@ -14,6 +14,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { formatKcal } from "#format/format";
 import { formatNumber } from "#i18n/format";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
 import { Icon, type IconName } from "#kit/Icon";
@@ -797,7 +798,7 @@ export const OnboardingPage = Native.component({
       budgetOf({ adjustKcal: 0, draft, now, usualMovingKcal: null })
         ?.baseKcal ?? 0;
 
-    return h.view
+    const page = h.view
       .style({
         backgroundColor: color.background,
         flex: 1,
@@ -863,5 +864,7 @@ export const OnboardingPage = Native.component({
               )
           )
       );
+
+    return AboveKeyboard(h, page);
   },
 });

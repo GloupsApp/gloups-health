@@ -30,6 +30,7 @@ import {
   DIETS,
 } from "#format/kitchen";
 import { t } from "#i18n/index";
+import { AboveKeyboard } from "#kit/AboveKeyboard";
 import { Chip } from "#kit/Chip";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -594,7 +595,7 @@ export const KitchenPage = Native.component({
         : Opening(h);
     }
 
-    return Sheet(h, {
+    const page = Sheet(h, {
       children: Scroll(h, { sheet: true })
         .prop("automaticallyAdjustKeyboardInsets", true)
         .children(
@@ -607,5 +608,7 @@ export const KitchenPage = Native.component({
       done: true,
       onClose: Message.PressedClose(),
     });
+
+    return AboveKeyboard(h, page);
   },
 });
