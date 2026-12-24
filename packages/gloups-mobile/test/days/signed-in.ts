@@ -15,6 +15,7 @@ import * as Router from "effect/ui/Router";
 import { type Locator, TestHost } from "effect/ui/testing";
 
 import type { Surroundings } from "../../src/ambient/components/Ambient.ts";
+import { SearchNames } from "../../src/catalogue/queries/SearchNames.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
@@ -24,6 +25,7 @@ import * as ReminderCommands from "../../src/reminders/commands.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
 import { phone as cardsPhone } from "../cards/phone.ts";
+import { biscuits, holding } from "../catalogue/held.ts";
 import { benchIn, type Said } from "../kit/bench.ts";
 import {
   eventually,
@@ -112,11 +114,12 @@ export const launch = Effect.gen(function* () {
   const phone = yield* makePhone;
   const app = yield* Layer.build(
     behindTheScreens({ person: sam, shopping: Stream.never }).pipe(
+      Layer.merge(SearchNames.layer),
       Layer.provideMerge(phone.app(HealthStore.layerTest())),
       Layer.provideMerge(
         ReminderCommands.layer.pipe(Layer.provideMerge(phone.launched))
       ),
-      Layer.provideMerge(Haptics.layerTest())
+      Layer.provideMerge(Layer.merge(Haptics.layerTest(), holding([biscuits])))
     )
   );
   const later = TestClock.withLive(Effect.sleep("10 millis"));

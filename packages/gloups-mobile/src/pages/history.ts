@@ -19,6 +19,7 @@ import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { LONGEST_SEARCH, SearchNames } from "#catalogue/queries/SearchNames";
 import { Rows } from "#days/components/DayGroup";
 import { Nothing } from "#days/components/Nothing";
 import { ProductRow } from "#days/components/ProductRow";
@@ -341,15 +342,13 @@ export const HistoryPage = Native.component({
     },
     outbox: { ...personal.outbox, onChange: () => Message.Changed() },
     products: {
-      query: GloupsUI.SearchProducts,
+      query: SearchNames,
       args: ({ model, reads }) =>
         model.query.length < LETTERS
           ? undefined
           : {
-              input: {
-                language: reads.app.language,
-                text: Str.slice(0, 200)(model.query),
-              },
+              language: reads.app.language,
+              text: Str.slice(0, LONGEST_SEARCH)(model.query),
             },
       dropPrevious: true,
     },

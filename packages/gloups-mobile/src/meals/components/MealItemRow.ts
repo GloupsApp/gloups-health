@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { QuantityEditor } from "#cards/QuantityEditor";
 import { formatCalories } from "#format/format";
 import { MACROS } from "#format/macros";
 import { formatDecimal } from "#i18n/format";
@@ -20,7 +21,6 @@ import { type Look, theme, type Tone } from "#kit/theme";
 
 import { MealEdit } from "../edits.ts";
 import { Answer, Dot, rule } from "./look.ts";
-import { QuantityEditor } from "./QuantityEditor.ts";
 
 const Message = UiSchema.TaggedEnum({
   PressedRow: {},

@@ -159,56 +159,57 @@ const ScreensView = Native.component({
           blocked: unsaved && route === top.route,
         }),
         screen: (_, { id, route }) => {
-          const fallback = () =>
-            Unavailable(h, {
-              onClose: id === first.id ? undefined : dismissed(1),
-            });
+          const page = {
+            fallback: () =>
+              Unavailable(h, {
+                onClose: id === first.id ? undefined : dismissed(1),
+              }),
+            // Two days can be open, one over the other.
+            key: String(id),
+          };
 
           // The view gathers what each page requires.
           return h.view.style({ flex: 1 }).children(
             AppRoute.match(route, {
-              Activity: () => ActivityPage(h, { fallback }),
-              Agents: () => AgentsPage(h, { fallback }),
-              Batch: () => BatchPage(h, { fallback }),
-              BatchSession: () => BatchSessionPage(h, { fallback }),
-              Camera: ({ search }) =>
-                CameraPage(h, { fallback, props: search }),
-              Coach: ({ search }) => CoachPage(h, { fallback, props: search }),
-              Consent: () => ConsentPage(h, { fallback }),
-              Courses: () => CoursesPage(h, { fallback }),
-              Day: ({ params }) => DayPage(h, { fallback, props: params }),
-              Favorites: () => FavoritesPage(h, { fallback }),
-              Health: () => HealthPage(h, { fallback }),
-              History: () => HistoryPage(h, { fallback }),
-              Kitchen: () => KitchenPage(h, { fallback }),
-              Log: ({ search }) => LogPage(h, { fallback, props: search }),
-              Macro: ({ params }) => MacroPage(h, { fallback, props: params }),
-              Manual: ({ search }) =>
-                ManualPage(h, { fallback, props: search }),
+              Activity: () => ActivityPage(h, { ...page }),
+              Agents: () => AgentsPage(h, { ...page }),
+              Batch: () => BatchPage(h, { ...page }),
+              BatchSession: () => BatchSessionPage(h, { ...page }),
+              Camera: ({ search }) => CameraPage(h, { ...page, props: search }),
+              Coach: ({ search }) => CoachPage(h, { ...page, props: search }),
+              Consent: () => ConsentPage(h, { ...page }),
+              Courses: () => CoursesPage(h, { ...page }),
+              Day: ({ params }) => DayPage(h, { ...page, props: params }),
+              Favorites: () => FavoritesPage(h, { ...page }),
+              Health: () => HealthPage(h, { ...page }),
+              History: () => HistoryPage(h, { ...page }),
+              Kitchen: () => KitchenPage(h, { ...page }),
+              Log: ({ search }) => LogPage(h, { ...page, props: search }),
+              Macro: ({ params }) => MacroPage(h, { ...page, props: params }),
+              Manual: ({ search }) => ManualPage(h, { ...page, props: search }),
               Meal: ({ params, search }) =>
-                MealPage(h, { fallback, props: { ...params, ...search } }),
+                MealPage(h, { ...page, props: { ...params, ...search } }),
               Nutrient: ({ params }) =>
-                NutrientPage(h, { fallback, props: params }),
-              Offline: () => OfflinePage(h, { fallback }),
-              Onboarding: () => OnboardingPage(h, { fallback }),
+                NutrientPage(h, { ...page, props: params }),
+              Offline: () => OfflinePage(h, { ...page }),
+              Onboarding: () => OnboardingPage(h, { ...page }),
               Paywall: ({ search }) =>
-                PaywallPage(h, { fallback, props: search }),
+                PaywallPage(h, { ...page, props: search }),
               Photo: ({ params, search }) =>
-                PhotoPage(h, { fallback, props: { ...params, ...search } }),
+                PhotoPage(h, { ...page, props: { ...params, ...search } }),
               Product: ({ search }) =>
-                ProductPage(h, { fallback, props: search }),
-              Products: () => ProductsPage(h, { fallback }),
-              Profile: () => ProfilePage(h, { fallback }),
+                ProductPage(h, { ...page, props: search }),
+              Products: () => ProductsPage(h, { ...page }),
+              Profile: () => ProfilePage(h, { ...page }),
               Scanner: ({ search }) =>
-                ScannerPage(h, { fallback, props: search }),
-              Session: () => SessionPage(h, { fallback }),
-              SignIn: ({ search }) =>
-                SignInPage(h, { fallback, props: search }),
+                ScannerPage(h, { ...page, props: search }),
+              Session: () => SessionPage(h, { ...page }),
+              SignIn: ({ search }) => SignInPage(h, { ...page, props: search }),
               Tabs: () =>
-                TabsPage(h, { fallback, props: { covered: id !== top.id } }),
-              Week: () => WeekPage(h, { fallback }),
-              Weight: () => WeightPage(h, { fallback }),
-              Welcome: () => WelcomePage(h, { fallback }),
+                TabsPage(h, { ...page, props: { covered: id !== top.id } }),
+              Week: () => WeekPage(h, { ...page }),
+              Weight: () => WeightPage(h, { ...page }),
+              Welcome: () => WelcomePage(h, { ...page }),
             })
           );
         },

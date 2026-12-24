@@ -4,8 +4,10 @@ import * as Effect from "effect/Effect";
 import { Locator, TestHost } from "effect/ui/testing";
 import { afterEach, vi } from "vitest";
 
+import { pictureOf } from "../../src/catalogue/product.ts";
 import { CameraPage } from "../../src/pages/camera.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { biscuits } from "../catalogue/held.ts";
 import { labelled } from "../kit/bench.ts";
 import { eventually } from "../sync/journal.ts";
 import { elsewhere, firstReading, onPhone, open } from "./phone.ts";
@@ -14,7 +16,8 @@ const text = Locator.text;
 const touch = { x: 0, y: 0 };
 const camera = Locator.tag("expo:DepthCamera");
 const photo = labelled("Photo to analyze");
-const NUTELLA = "3017620422003";
+/** A code nobody has. */
+const UNKNOWN = "3033710065967";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -156,18 +159,41 @@ it.effect("names a packet once, and not again once it is waved away", () =>
 
       yield* sees("not a barcode");
       yield* play.expect(text("Barcode detected")).toBeAbsent();
-      yield* sees(NUTELLA);
-      yield* sees(NUTELLA);
+      yield* sees(UNKNOWN);
+      yield* sees(UNKNOWN);
       // The catalogue of this server is empty.
       yield* shows(text("This code isn’t in the database"));
       yield* play.expect(text("Take a photo of it or describe it")).toExist();
       yield* play.expect(labelled("See the product page")).toBeAbsent();
       yield* press("Ignore this barcode");
-      yield* sees(NUTELLA);
+      yield* sees(UNKNOWN);
       yield* play
         .expect(text("Aim at your plate, at a slight angle"))
         .toExist();
       expect(visited).toStrictEqual([]);
+    })
+  )
+);
+
+it.effect("names a packet of the phone's own catalogue with no network", () =>
+  onPhone(({ network, visited }) =>
+    Effect.gen(function* () {
+      allow(granted);
+      network.up = false;
+      const { play, press, props, shows } = yield* page();
+      yield* shows(camera);
+      yield* play.fire(camera, "barcode", { data: biscuits.barcode });
+      yield* shows(text("Oat biscuits"));
+      yield* play
+        .expect(text("Synthetic Biscuits · 450\u00A0cal / 100\u00A0g"))
+        .toExist();
+      expect(props(Locator.tag("image"))["source"]).toStrictEqual({
+        uri: pictureOf(biscuits),
+      });
+      yield* press("See the product page for Oat biscuits");
+      expect(visited).toStrictEqual([
+        AppRoute.Product({ search: { barcode: biscuits.barcode } }),
+      ]);
     })
   )
 );
@@ -230,7 +256,7 @@ it.effect("a past day keeps to the photo and the words", () =>
       const { play, press, shows } = yield* page({ date: "2026-12-19" });
       yield* shows(camera);
       yield* play.expect(text("Usuals")).toBeAbsent();
-      yield* play.fire(camera, "barcode", { data: NUTELLA });
+      yield* play.fire(camera, "barcode", { data: UNKNOWN });
       yield* play.expect(text("Barcode detected")).toBeAbsent();
       yield* press("Describe the meal");
       yield* play.fire(labelled("What you ate"), "input", { value: "soup" });

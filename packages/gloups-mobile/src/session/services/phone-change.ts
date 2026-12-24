@@ -1,9 +1,9 @@
-import { OfflineCountry } from "@gloups/contracts";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Router from "effect/ui/Router";
 
+import { OfflineCatalogue } from "#catalogue/services/OfflineCatalogue";
+import { SHOTS } from "#meals/shots";
 import { Files } from "#native/services/Files";
 import { HealthStore } from "#native/services/HealthStore";
 import { Purchases } from "#native/services/Purchases";
@@ -21,28 +21,6 @@ import { OpenJournal } from "./OpenJournal.ts";
  */
 const ERASED_KEY = "gloups.erased";
 
-/** What the phone says of the catalogue it holds. */
-const CATALOGUE_KEYS = /^gloups\.catalog\./u;
-
-/** The products downloaded for the scanner. */
-const forgetCatalogue = Effect.gen(function* () {
-  const files = yield* Files;
-  const store = yield* KeyValueStore.KeyValueStore;
-  const documents = yield* files.documents;
-  const keys = yield* store.keys;
-
-  yield* Effect.forEach(
-    Arr.filter(keys, (key) => CATALOGUE_KEYS.test(key)),
-    store.remove,
-    { concurrency: 1, discard: true }
-  );
-  yield* Effect.forEach(
-    OfflineCountry.literals,
-    (country) => files.remove(`${documents}SQLite/catalog-${country}.db`),
-    { concurrency: 1, discard: true }
-  );
-});
-
 /**
  * The folder of the cache a journal is exported to. An app closed under the
  * share sheet leaves it there, for whoever empties the phone.
@@ -55,6 +33,7 @@ export const EXPORTS = "export";
  */
 const LEFT_BEHIND = [
   EXPORTS,
+  SHOTS,
   "Camera",
   "ImagePicker",
   "ImageManipulator",
@@ -101,6 +80,7 @@ export const changeHands = Effect.fn("changeHands")(function* ({
   readonly erased: boolean;
   readonly next: PhoneSession | null;
 }) {
+  const catalogue = yield* OfflineCatalogue;
   const health = yield* HealthStore;
   const kept = yield* KeptSession;
   const journal = yield* OpenJournal;
@@ -122,7 +102,7 @@ export const changeHands = Effect.fn("changeHands")(function* ({
   // Signing out is not erasing: the meals in Health are the person's own.
   if (erased || wasErased !== undefined) {
     yield* bestEffort(health.forgetAllMeals);
-    yield* bestEffort(forgetCatalogue);
+    yield* bestEffort(catalogue.remove);
   }
 
   yield* bestEffort(purchases.signOut);

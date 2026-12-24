@@ -28,6 +28,7 @@
   "devDependencies": {
     "@alchemy.run/axiom": "2.0.0-beta.88",
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/domain": "2.0.0-beta.88",
     "@alchemy.run/drizzle": "2.0.0-beta.88",
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
     "@alchemy.run/github": "2.0.0-beta.88",

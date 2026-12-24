@@ -6,6 +6,7 @@ import * as Agents from "#agents/commands";
 import { EdgeClient } from "#agents/services/EdgeClient";
 import * as Billing from "#billing/commands";
 import { FindPhoto } from "#cards/FindPhoto";
+import * as Catalogue from "#catalogue/layer";
 import * as Profile from "#profile/commands";
 import { behindTheScreens } from "#sync/behind";
 
@@ -31,6 +32,7 @@ export const openJournal = (session: PhoneSession) => {
 
   return Layer.mergeAll(
     Billing.layer(person),
+    Catalogue.layer,
     Leaving.layer(session),
     Profile.layer(session),
     Connection.pipe(

@@ -124,6 +124,22 @@ export const TabsPage = Native.component({
       products: h.reads.products,
     };
 
+    const pages = {
+      kitchen: KitchenTab(h, { fallback }),
+      progress: ProgressTab(h, { fallback }),
+      settings: SettingsTab(h, {
+        fallback,
+        props: { shown: selected === "settings" },
+      }),
+      today: TodayTab(h, {
+        fallback,
+        onEmit: { OpenedKitchen: () => Message.OpenedKitchen() },
+      }),
+    };
+    // The view gathers what each page requires, so that the four are one type.
+    const page = (key: keyof typeof pages) =>
+      h.view.style({ flex: 1 }).children(pages[key]);
+
     return h.view.style({ flex: 1 }).children(
       Tabs(h, {
         accessory: (placement) => Accessory(h, { ...accessory, placement }),
@@ -137,34 +153,28 @@ export const TabsPage = Native.component({
         // The icons keep their own two tones: the tint only reaches the words.
         items: [
           {
-            content: TodayTab(h, {
-              fallback,
-              onEmit: { OpenedKitchen: () => Message.OpenedKitchen() },
-            }),
+            content: page("today"),
             icon: bowl,
             key: "today",
             selectedIcon: bowlSelected,
             title: t(language, "home.tabs.today"),
           },
           {
-            content: KitchenTab(h, { fallback }),
+            content: page("kitchen"),
             icon: pan,
             key: "kitchen",
             selectedIcon: panSelected,
             title: t(language, "home.tabs.kitchen"),
           },
           {
-            content: ProgressTab(h, { fallback }),
+            content: page("progress"),
             icon: curve,
             key: "progress",
             selectedIcon: curveSelected,
             title: t(language, "home.tabs.progress"),
           },
           {
-            content: SettingsTab(h, {
-              fallback,
-              props: { shown: selected === "settings" },
-            }),
+            content: page("settings"),
             icon: sliders,
             key: "settings",
             selectedIcon: slidersSelected,

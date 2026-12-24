@@ -30,13 +30,17 @@ import { Locator, Play, TestHost } from "effect/ui/testing";
 
 import { App, props } from "../src/App.ts";
 import * as Files from "../src/native/services/Files.ts";
+import * as Haptics from "../src/native/services/Haptics.ts";
 import * as HealthStore from "../src/native/services/HealthStore.ts";
+import * as KeepAwake from "../src/native/services/KeepAwake.ts";
 import * as Locales from "../src/native/services/Locales.ts";
 import { NativeError } from "../src/native/services/Module.ts";
 import * as Notifications from "../src/native/services/Notifications.ts";
+import * as Photos from "../src/native/services/Photos.ts";
 import * as Purchases from "../src/native/services/Purchases.ts";
 import * as SecureStore from "../src/native/services/SecureStore.ts";
 import * as SignInSheets from "../src/native/services/SignInSheets.ts";
+import * as Sqlite from "../src/native/services/Sqlite.ts";
 import * as Storage from "../src/native/services/Storage.ts";
 import * as SystemBackground from "../src/native/services/SystemBackground.ts";
 import * as Widget from "../src/native/services/Widget.ts";
@@ -44,6 +48,7 @@ import * as ReminderCommands from "../src/reminders/commands.ts";
 import { Reminders } from "../src/reminders/Reminders.ts";
 import { AppRoute } from "../src/routes.ts";
 import * as SessionCommands from "../src/session/commands.ts";
+import { phoneCatalogue } from "../src/session/phone-catalogue.ts";
 import { Connection } from "../src/session/services/Connection.ts";
 import { KeptSession } from "../src/session/services/KeptSession.ts";
 import { OpenJournal } from "../src/session/services/OpenJournal.ts";
@@ -282,10 +287,13 @@ export const phone = ({
         ),
         Files.layerTest({ entries: home.files }),
         HealthStore.layerTest({ meals: home.healthMeals }),
+        Haptics.layerTest(),
+        KeepAwake.layerTest(),
         Locales.layerTest([
           { languageCode: "fr", languageTag: "fr-CA", regionCode: "CA" },
         ]),
         Notifications.layerTest({ scheduled: home.scheduled }),
+        Photos.layerTest(null),
         Purchases.layerTest(purchases),
         keychainOf(home),
         SignInSheets.layerTest(),
@@ -304,6 +312,10 @@ export const phone = ({
             )
           )
         ),
+        // No catalogue is held, so no file is ever opened.
+        Layer.succeed(Sqlite.Sqlite, {
+          open: () => Effect.die("no database on this phone"),
+        }),
         SystemBackground.layerTest(windows),
         Widget.layerTest(home.widget),
         client(home.signIn),
@@ -315,6 +327,7 @@ export const phone = ({
         SessionCommands.layer,
         Layer.effectDiscard(known(sam))
       ).pipe(
+        Layer.provideMerge(phoneCatalogue),
         Layer.provideMerge(
           NativeRouter.layer({ prefixes: ["gloups://"], routes: AppRoute })
         ),

@@ -1,10 +1,14 @@
 // What a phone keeps, from one person to the next.
+import "../native-views/react-native.ts";
 import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { OfflineCatalogue } from "../../src/catalogue/services/OfflineCatalogue.ts";
 import { OpenJournal } from "../../src/session/services/OpenJournal.ts";
 import { changeHands } from "../../src/session/services/phone-change.ts";
 import { AtHome, type Home, phone, samsHome } from "../app-on-phone.ts";
@@ -28,6 +32,7 @@ const lived = (): Home => {
     "documents/pending/plate.jpg",
     "documents/SQLite/catalog-fr.db",
     "cache/Camera/plate.jpg",
+    "cache/plates/plate.jpg",
     "cache/export/gloups-2026-12-24.json",
     "cache/ImageManipulator/plate.jpg",
     "cache/app.gloups.health/fsCachedData/plate",
@@ -94,10 +99,21 @@ layer(phone({ home: lived, os: "ios" }), { buildPerTest: true })(
     it.effect("keeps nothing of an account that was erased", () =>
       Effect.gen(function* () {
         const { files, healthMeals } = yield* AtHome;
+        const { state } = yield* OfflineCatalogue;
+        const held = state.pipe(
+          Stream.runHead,
+          Effect.map(Option.map((now) => now.held?.country))
+        );
+        const before = yield* held;
         yield* changeHands({ erased: true, next: null });
 
         yield* keysLeft.pipe(answers(new Set(["gloups.language"])));
         expect([files.size, healthMeals.size]).toStrictEqual([0, 0]);
+        // Whoever comes next is not told of a catalogue that is gone.
+        expect([before, yield* held]).toStrictEqual([
+          Option.some("fr"),
+          Option.some(undefined),
+        ]);
       })
     );
 

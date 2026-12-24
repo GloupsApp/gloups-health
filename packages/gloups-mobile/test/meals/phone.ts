@@ -29,12 +29,14 @@ import * as Router from "effect/ui/Router";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { FindPhoto } from "../../src/cards/FindPhoto.ts";
+import { ReadProduct } from "../../src/catalogue/queries/ReadProduct.ts";
 import type { Look } from "../../src/kit/theme.ts";
 import { ToastHost } from "../../src/kit/ToastHost.ts";
 import { Toasts } from "../../src/kit/Toasts.ts";
 import * as Haptics from "../../src/native/services/Haptics.ts";
 import * as Photos from "../../src/native/services/Photos.ts";
 import { SignedIn } from "../../src/session/components/SignedIn.ts";
+import { biscuits, holding } from "../catalogue/held.ts";
 import * as Bench from "../kit/bench.ts";
 import { logged, makePhone, monday, sam, setClock } from "../sync/journal.ts";
 
@@ -180,7 +182,8 @@ const making = Effect.gen(function* () {
   const played: Haptics.Haptic[] = [];
 
   /** The app, signed in, over the journal. */
-  const app = phone.app().pipe(
+  const app = ReadProduct.layer.pipe(
+    Layer.provideMerge(phone.app()),
     Layer.provideMerge(journal(model)),
     Layer.provideMerge(
       Layer.mergeAll(
@@ -189,6 +192,7 @@ const making = Effect.gen(function* () {
           token: Effect.succeed(null),
         }),
         Haptics.layerTest(played),
+        holding([biscuits]),
         Photos.layerTest("file:///picked.jpg"),
         router(visited)
       )

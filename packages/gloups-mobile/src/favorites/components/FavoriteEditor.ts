@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { QuantityEditor } from "#cards/QuantityEditor";
 import { formatCalories, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
@@ -18,8 +19,6 @@ import { Sheet } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-
-import { QuantityEditor } from "./QuantityEditor.ts";
 
 /** What the server takes of a name. */
 const MAX_TITLE = 200;
@@ -86,7 +85,8 @@ const Food = (
       QuantityEditor(h, {
         key: String(id),
         onEmit: {
-          Changed: (changed) => Message.Resized({ ...changed, id }),
+          Changed: ({ quantity: next, unit: said = unit }) =>
+            Message.Resized({ id, quantity: next, unit: said }),
         },
         props: { grams, quantity, unit },
       }),

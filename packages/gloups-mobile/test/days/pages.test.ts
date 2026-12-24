@@ -15,6 +15,8 @@ import { ActivityPage } from "../../src/pages/activity.ts";
 import { DayPage } from "../../src/pages/day.ts";
 import { HistoryPage } from "../../src/pages/history.ts";
 import { MacroPage } from "../../src/pages/macro.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { biscuits } from "../catalogue/held.ts";
 import { date, logged, sam } from "../sync/journal.ts";
 import { eachOf, earlier, tabOn } from "./journal-page.ts";
 import { called, written } from "./locate.ts";
@@ -288,6 +290,20 @@ layer(world, { buildPerTest: true })("the journal", (it) => {
       yield* shows(written("No meal or product mentions “lasagna”."));
       yield* search("");
       yield* shows(rice, 2);
+    })
+  );
+
+  it.effect("finds a product the phone holds, with no network", () =>
+    Effect.gen(function* () {
+      const { network, press, search, shows } = yield* history;
+      yield* shows(rice, 2);
+      network.up = false;
+      yield* search("oat");
+      yield* shows(written("Oat biscuits"));
+      yield* press(/Oat biscuits/u);
+      expect(visited).toStrictEqual([
+        AppRoute.Product({ search: { barcode: biscuits.barcode } }),
+      ]);
     })
   );
 

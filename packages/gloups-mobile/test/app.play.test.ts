@@ -80,6 +80,19 @@ for (const os of ["ios", "android"] as const) {
       })
     );
 
+    it.effect("opens a day over another, each with its own page", () =>
+      Effect.gen(function* () {
+        const { open, play } = yield* app;
+        // The clock of a test starts in 1970, and no day to come opens.
+        yield* open("day/1969-12-30");
+        yield* open("day/1969-12-31");
+
+        yield* play.expect(sheets).toHaveCount(2);
+        yield* play.fire(topSheet, "dismissed", { dismissCount: 1 });
+        yield* play.expect(sheets).toHaveCount(1);
+      })
+    );
+
     it.effect("opens the camera from the bar, over everything", () =>
       Effect.gen(function* () {
         const { play } = yield* app;

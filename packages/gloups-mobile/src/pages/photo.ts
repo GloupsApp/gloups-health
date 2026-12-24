@@ -10,13 +10,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { FindPhoto, imageOf, PhotoSource } from "#cards/FindPhoto";
+import { wholePictureOf } from "#catalogue/product";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
-import { productPicture } from "#meals/product-picture";
 
 import { AppRoute } from "../routes.ts";
 
@@ -86,7 +86,7 @@ export const PhotoPage = Native.component({
         ? [
             {
               key: id,
-              source: { uri: productPicture({ barcode: id, whole: true }) },
+              source: { uri: wholePictureOf(id) },
             },
           ]
         : Arr.flatMap(photos, (key) => {

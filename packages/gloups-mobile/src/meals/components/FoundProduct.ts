@@ -2,6 +2,7 @@ import { Image } from "@effect/ui-native/kit/Image";
 import type { ProductView } from "@gloups/domain/rules/product";
 import * as Predicate from "effect/Predicate";
 
+import { pictureOf } from "#catalogue/product";
 import { formatCalories } from "#format/format";
 import { t } from "#i18n/index";
 import { Glass } from "#kit/Glass";
@@ -9,8 +10,6 @@ import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
-
-import { productPicture } from "../product-picture.ts";
 
 /**
  * What became of a barcode: its product, or why there is none to show.
@@ -62,6 +61,7 @@ export const FoundProduct = <Msg>(
   const { color, overlay, radius } = theme(scheme);
   const { detail, name } = wordsOf(h, found);
   const product = Predicate.isString(found) ? null : found;
+  const uri = product === null ? null : pictureOf(product);
   const opens = product !== null || found === "looking";
   const onGlass = { color: overlay.onGlass };
 
@@ -76,11 +76,11 @@ export const FoundProduct = <Msg>(
       width: 44,
     })
     .children(
-      product === null || product.imageUrl === null
+      uri === null
         ? Icon({ color: overlay.ink, name: "barcode", size: 20 })
         : Image(h, {
             resizeMode: "contain",
-            source: { uri: productPicture(product) },
+            source: { uri },
           }).style({ height: 44, width: 44 })
     );
 

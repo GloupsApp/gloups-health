@@ -2,7 +2,6 @@ import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
-import { GloupsUI } from "@gloups/client/GloupsUI";
 import { SavedMe } from "@gloups/client/saved";
 import { isValidBarcode } from "@gloups/domain/rules/product";
 import * as Effect from "effect/Effect";
@@ -17,6 +16,7 @@ import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
+import { ReadProduct } from "#catalogue/queries/ReadProduct";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
@@ -383,11 +383,11 @@ const Page = Native.component({
   queries: {
     me: { query: SavedMe, args: ({ reads }) => ({ person: reads.person }) },
     product: {
-      query: GloupsUI.FindProduct,
+      query: ReadProduct,
       args: ({ model: { barcode }, reads }) =>
         barcode === null
           ? undefined
-          : { input: { barcode, language: reads.app.language } },
+          : { barcode, language: reads.app.language },
       dropPrevious: true,
     },
   },
@@ -577,8 +577,7 @@ const Page = Native.component({
     const found = AsyncResult.matchWithError(h.queries.product, {
       onDefect: () => "unread" as const,
       onError: (error) =>
-        Predicate.isTagged(error, "Rejected") &&
-        Predicate.isTagged(error.rejection, "ProductNotFound")
+        Predicate.isTagged(error, "ProductUnknown")
           ? ("unknown" as const)
           : ("unread" as const),
       onInitial: () => "looking" as const,

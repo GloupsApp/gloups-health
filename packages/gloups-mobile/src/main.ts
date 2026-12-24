@@ -30,6 +30,7 @@ import * as OpenedReminders from "./reminders/opened.ts";
 import { Reminders } from "./reminders/Reminders.ts";
 import { AppRoute } from "./routes.ts";
 import * as SessionCommands from "./session/commands.ts";
+import { phoneCatalogue } from "./session/phone-catalogue.ts";
 import { Connection } from "./session/services/Connection.ts";
 import { KeptSession } from "./session/services/KeptSession.ts";
 import { OpenJournal } from "./session/services/OpenJournal.ts";
@@ -72,6 +73,7 @@ const services = Layer.mergeAll(
   ReminderCommands.layer,
   SessionCommands.layer
 ).pipe(
+  Layer.provideMerge(phoneCatalogue),
   Layer.provideMerge(
     Layer.mergeAll(
       Connection.layer({ origin }),

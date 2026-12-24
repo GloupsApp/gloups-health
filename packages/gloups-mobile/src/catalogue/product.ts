@@ -36,6 +36,10 @@ export const pictureOf = ({
     ? null
     : catalogue.image({ params: { code: barcode }, query: {} });
 
+/** The same at its full size, for a page that knows the barcode alone. */
+export const wholePictureOf = (barcode: string): string =>
+  catalogue.image({ params: { code: barcode }, query: { size: "full" } });
+
 /** The brand and the calories of a product, as the line under its name. */
 export const perHundred: Written<{
   readonly brand: string | null;
