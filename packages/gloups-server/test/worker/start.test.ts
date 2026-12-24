@@ -40,16 +40,17 @@ const built = Effect.gen(function* () {
     extraOptions: { ...props.build, output: { ...props.build?.output, dir: directory } },
   });
   const code = Arr.filter(files, ({ path }) => Str.endsWith('.js')(path));
-  return { directory, files: Rec.fromEntries(Arr.map(code, ({ content, path }) => [path, String(content)] as const)) };
+  return { directory, flags: props.compatibility?.flags ?? [], files: Rec.fromEntries(Arr.map(code, ({ content, path }) => [path, String(content)] as const)) };
 });
 
 let directory = '';
+let flags: readonly string[] = [];
 let files: Readonly<Record<string, string>> = {};
 beforeAll(
   () =>
     built.pipe(
       Effect.map((made) => {
-        ({ directory, files } = made);
+        ({ directory, files, flags } = made);
       }),
       Effect.provide(PlatformServices),
       Effect.runPromise,
@@ -89,6 +90,14 @@ describe('the start of the API', () => {
     const read = Arr.map([...atStart(ENTRY)], (name) => [name, Str.length(files[name] ?? '')] as const);
     expect(read.length).toBeGreaterThan(1);
     expect(Arr.reduce(read, 0, (sum, [, length]) => sum + length)).toBeLessThanOrEqual(MOST);
+  });
+
+  // Neither shows in the size, yet the start would cost a third more without them.
+  it('is spared the stack traces Effect takes, and the files nobody has asked for', () => {
+    const spared = /^globalThis\.Object\.defineProperty\(globalThis\.Error,.stackTraceLimit.,\{get\(/;
+    const without = Arr.filter([...atStart(ENTRY)], (name) => !spared.test(files[name] ?? ''));
+    expect(without).toEqual([]);
+    expect(flags).toContain('new_module_registry');
   });
 
   it('leaves the food table, the agents and the models to whoever asks for them', () => {
