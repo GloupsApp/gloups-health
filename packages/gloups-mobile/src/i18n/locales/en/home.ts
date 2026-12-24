@@ -533,6 +533,10 @@ export const home = {
     dropped: {
       bodyMany: "Log them again if they still count.",
       bodyOne: "{{reason}} Log it again.",
+      changeBodyMany: "Make them again if they still count.",
+      changeBodyOne: "Make it again if it still counts.",
+      changeMany: "{{count}} changes couldn't go out",
+      changeOne: "A change couldn't go out",
       expired: "Offline for too long.",
       gotIt: "Got it",
       refused: "Refused by the server.",

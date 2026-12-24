@@ -1,10 +1,10 @@
 // The days before today, as the journal lists them.
+import type { GloupsUI } from "@gloups/client/GloupsUI";
 import type { Entry } from "@gloups/client/Outbox";
 import { shownDay } from "@gloups/client/overlay";
 import type { SavedDay } from "@gloups/client/saved";
 import { streamsOf } from "@gloups/client/Write";
 import { dateOf, DayId } from "@gloups/domain/Day/Day.id";
-import type { BookDay } from "@gloups/domain/Journal/MonthBook.view";
 import { addDays, atWallClock } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
 import { mealView } from "@gloups/domain/rules/meal";
@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Str from "effect/String";
 import type * as Component from "effect/ui/Component";
@@ -29,6 +30,9 @@ export interface PastDay {
   readonly totalKcal: number;
 }
 
+/** Before any answer, there may be days to come. */
+const NO_ANSWER = { _tag: "Available" } as const;
+
 const DAY = "Day/";
 
 /** The days that what waits on this phone shows on. */
@@ -41,6 +45,27 @@ export const touchedBy = (entries: readonly Entry[]): readonly DayId[] =>
           : []
       )
     )
+  );
+
+/** Whether a write that waits takes the meal off that day. */
+const isTakenOff = ({
+  day,
+  entries,
+  mealId,
+}: {
+  readonly day: DayId;
+  readonly entries: readonly Entry[];
+  readonly mealId: string;
+}) =>
+  Arr.some(
+    entries,
+    ({ draft: { write } }) =>
+      (Predicate.isTagged(write, "RemoveMeal") &&
+        write.day === day &&
+        write.mealId === mealId) ||
+      (Predicate.isTagged(write, "MoveMeal") &&
+        write.from === day &&
+        write.mealId === mealId)
   );
 
 const pastDay = (date: string, meals: readonly CardMeal[]): PastDay => ({
@@ -58,72 +83,88 @@ const latestDay = Order.mapInput(
   ({ date }: PastDay) => date
 );
 
+export interface Journal {
+  /** Latest first. */
+  readonly days: readonly PastDay[];
+  /** Whether there are no days before these. */
+  readonly ended: boolean;
+  /** Whether the days before are on their way. */
+  readonly isLoading: boolean;
+}
+
+export const emptyJournal: Journal = {
+  days: [],
+  ended: false,
+  isLoading: false,
+};
+
 /**
- * The days found so far, latest first. The search is an answer of a moment ago:
- * a day this phone wrote to since is read from its own sheet, over what waits.
+ * The days found so far. The search is an answer of a moment ago: a day this
+ * phone wrote to since is read from its own sheet, over what waits.
  */
-export const pastDays = ({
-  ended,
+export const journalOf = ({
   entries,
-  found,
+  history,
   isShown = () => true,
   sheets,
 }: {
-  readonly found: readonly BookDay[];
-  /** Whether there are no days before those found. */
-  readonly ended: boolean;
+  readonly history: Component.QueryResultOf<
+    Component.QueryOne<typeof GloupsUI.MealHistory>
+  >;
   readonly entries: readonly Entry[];
   /** The sheets of the days this phone wrote to. */
   readonly sheets: Component.KeyedResults<typeof SavedDay>;
   /** Which of their meals belong here. */
   readonly isShown?: ((meal: CardMeal) => boolean) | undefined;
-}): readonly PastDay[] => {
-  const read = Arr.flatMap(sheets, ({ args: { day }, result }) =>
-    result.pipe(
-      AsyncResult.value,
-      Option.match({
-        onNone: () => [],
-        onSome: (sheet) => {
-          const { meals } = shownDay({
-            day,
-            entries,
-            sheet: Option.some(sheet),
-          });
-          const cards = Arr.map(meals, (meal) => cardMeal(mealView(meal)));
-
-          return [
-            pastDay(
-              dateOf(day),
-              Arr.sort(Arr.filter(cards, isShown), latestMeal)
-            ),
-          ];
-        },
-      })
-    )
+}): Journal => {
+  const { items: found, more } = history.pipe(
+    AsyncResult.value,
+    Option.getOrElse(() => ({ items: [], more: NO_ANSWER }))
   );
+  const ended = Predicate.isTagged(more, "End");
+  const read = Arr.map(sheets, ({ args: { day }, result }) => {
+    const date = dateOf(day);
+    const sheet = AsyncResult.value(result);
+    const cards = Arr.map(
+      shownDay({ day, entries, sheet }).meals,
+      (meal): CardMeal => cardMeal(mealView(meal))
+    );
+    // A sheet nobody could read yet: what waits, over the answer.
+    const others = Option.isSome(sheet)
+      ? []
+      : Arr.filter(
+          Arr.flatMap(found, (one) => (one.date === date ? one.meals : [])),
+          ({ id }) => !isTakenOff({ day, entries, mealId: id })
+        );
+
+    return pastDay(
+      date,
+      Arr.sort(Arr.filter([...cards, ...others], isShown), latestMeal)
+    );
+  });
   const others = Arr.filter(
     found,
     ({ date }) => !Arr.some(read, (day) => day.date === date)
   );
-  const oldest = ended
-    ? ""
-    : Option.match(Arr.last(found), {
-        onNone: () => "",
-        onSome: ({ date }) => date,
-      });
+  const oldest = found.at(-1)?.date;
 
-  return Arr.sort(
-    [
-      ...Arr.map(others, ({ date, meals }) => pastDay(date, meals)),
-      // One before them comes in its turn, with the days around it.
-      ...Arr.filter(
-        read,
-        ({ date, meals }) =>
-          date >= oldest && Arr.isReadonlyArrayNonEmpty(meals)
-      ),
-    ],
-    latestDay
-  );
+  return {
+    days: Arr.sort(
+      [
+        ...Arr.map(others, ({ date, meals }) => pastDay(date, meals)),
+        // One before them comes in its turn, with the days around it.
+        ...Arr.filter(
+          read,
+          ({ date, meals }) =>
+            Arr.isReadonlyArrayNonEmpty(meals) &&
+            (ended || oldest === undefined || date >= oldest)
+        ),
+      ],
+      latestDay
+    ),
+    ended,
+    isLoading: Predicate.isTagged(more, "Loading"),
+  };
 };
 
 /** What a day is called in the journal: "Today", "Yesterday", or its date. */

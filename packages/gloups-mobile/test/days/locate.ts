@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import * as Str from "effect/String";
 import { Locator } from "effect/ui/testing";
 
@@ -18,9 +19,9 @@ export const written = (words: string): Locator.Locator =>
   Locator.text(pattern(words));
 
 /** What a screen reader calls so, whatever its spaces. */
-export const called = (words: string): Locator.Locator =>
+export const called = (words: string | RegExp): Locator.Locator =>
   Locator.make(`called ${words}`, (root) => {
-    const label = pattern(words);
+    const label = Predicate.isString(words) ? pattern(words) : words;
 
     return Arr.filter(Locator.elements(root), ({ props }) => {
       const said = props?.["accessibilityLabel"];
@@ -28,3 +29,9 @@ export const called = (words: string): Locator.Locator =>
       return typeof said === "string" && label.test(said);
     });
   });
+
+/** The first of them: the bar repeats what the title holds. */
+export const firstOf = (locator: Locator.Locator): Locator.Locator =>
+  Locator.make("the first of them", (root) =>
+    Arr.take(Locator.all(root, locator), 1)
+  );

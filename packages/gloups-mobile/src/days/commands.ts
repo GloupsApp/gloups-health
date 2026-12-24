@@ -1,11 +1,14 @@
+import { GloupsUI } from "@gloups/client/GloupsUI";
 import { Outbox } from "@gloups/client/Outbox";
 import { SavedBody, SavedDay } from "@gloups/client/saved";
 import { Draft } from "@gloups/client/Write";
 import { DayId } from "@gloups/domain/Day/Day.id";
+import { EatPlanned } from "@gloups/domain/Day/EatPlanned.command";
 import { LogMeal } from "@gloups/domain/Day/LogMeal.command";
 import { RemoveMeal } from "@gloups/domain/Day/RemoveMeal.command";
 import { PastDayMeal } from "@gloups/domain/Journal/Habits.state";
 import { personOf } from "@gloups/domain/owned";
+import type { PersonId } from "@gloups/domain/Person.id";
 import { localHour } from "@gloups/domain/rules/calendar";
 import { MealType, mealTypeForHour, totalsOf } from "@gloups/domain/rules/meal";
 import { PlannedMeal } from "@gloups/domain/rules/planned";
@@ -17,7 +20,6 @@ import * as Layer from "effect/Layer";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
-import type * as Query from "effect/ui/Query";
 
 import { ToastEffect } from "#kit/Toasts";
 import { Haptics } from "#native/services/Haptics";
@@ -62,14 +64,13 @@ export class EatPlan extends Command.Service<EatPlan>()("days/EatPlan", {
         yield* add(
           {
             plan,
-            write: {
-              _tag: "EatPlanned",
+            write: EatPlanned.make({
               eatenAt,
               from: day,
               mealId,
               mealType: plan.mealType,
               to: day,
-            },
+            }),
           },
           mealId
         ).pipe(notKept);
@@ -201,34 +202,45 @@ export class AcknowledgeDropped extends Command.Service<AcknowledgeDropped>()(
   );
 }
 
+// What is saved follows the live sheet, and stops with it when nothing was
+// saved yet: both begin again, and the live one says when it has answered.
+const readAgain = (day: DayId) =>
+  GloupsUI.DaySheet.invalidate({ key: day }).pipe(
+    Effect.andThen(SavedDay.invalidate({ day })),
+    Effect.andThen(GloupsUI.DaySheet.get({ key: day }))
+  );
+const bodyAgain = (person: PersonId) =>
+  GloupsUI.BodySheet.invalidate({ key: person }).pipe(
+    Effect.andThen(SavedBody.invalidate({ person })),
+    Effect.andThen(GloupsUI.BodySheet.get({ key: person }))
+  );
+
 /** Reads a day again from the server, and ends when it has answered. */
 export class Refresh extends Command.Service<Refresh>()("days/Refresh", {
   args: { day: DayId },
+  success: Schema.Void,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const { flush } = yield* Outbox;
       const context = yield* Effect.context<
-        Query.Cache | SavedBody | SavedDay
+        | Effect.Services<ReturnType<typeof readAgain>>
+        | Effect.Services<ReturnType<typeof bodyAgain>>
       >();
 
-      return ({ day }) => {
-        const body = { person: personOf(day) };
-
-        return Effect.all(
-          [
-            Effect.forkDetach(flush),
-            Effect.andThen(SavedBody.invalidate(body), SavedBody.get(body)),
-            Effect.andThen(SavedDay.invalidate({ day }), SavedDay.get({ day })),
-          ],
-          { concurrency: "unbounded", discard: true }
-        ).pipe(
+      return ({ day }) =>
+        Effect.forkDetach(flush).pipe(
+          Effect.andThen(
+            Effect.all([readAgain(day), bodyAgain(personOf(day))], {
+              concurrency: "unbounded",
+              discard: true,
+            })
+          ),
           // Without a network it never answers: the pages say so by themselves.
           Effect.timeout("8 seconds"),
           Effect.ignore,
           Effect.provideContext(context)
         );
-      };
     })
   );
 }
