@@ -1,4 +1,3 @@
-import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon, type IconName } from "#kit/Icon";
@@ -37,11 +36,9 @@ export const TroublePanel = <Msg>(
   h: Look<Msg>,
   {
     kind,
-    now,
     ways,
   }: {
     readonly kind: Trouble;
-    readonly now: number;
     readonly ways: WaysOn<Msg>;
   }
 ) => {
@@ -135,11 +132,7 @@ export const TroublePanel = <Msg>(
       .children(t(language, `logging.log.trouble.${kind}.title`)),
     Text(h, "body", "inkSecondary")
       .style({ marginTop: space.sm, textAlign: "center" })
-      .children(
-        t(language, `logging.log.trouble.${kind}.body`, {
-          time: formatFreeAgain(now, h.reads.app),
-        })
-      ),
+      .children(t(language, `logging.log.trouble.${kind}.body`)),
     h.view
       .style({ alignSelf: "stretch", gap: space.sm, marginTop: space.xl })
       .children(buttons[kind])

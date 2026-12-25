@@ -4,7 +4,6 @@ import * as Arr from "effect/Array";
 
 import {
   formatCalories,
-  formatFreeAgain,
   formatGrams,
   formatKcal,
   formatMealType,
@@ -49,18 +48,6 @@ it("names a meal in each language", () => {
     formatMealType("breakfast", "fr"),
     formatMealType("snack", "fr"),
   ]).toStrictEqual(["Breakfast", "Petit-déjeuner", "Collation"]);
-});
-
-it("says when the free AI is back, on the phone's clock", () => {
-  const evening = atWallClock("2026-12-24", 22 * 60, "Europe/Paris");
-  const pastOne = atWallClock("2026-12-25", 60 + 5, "Europe/Paris");
-
-  // At midnight UTC, which is one in the morning in Paris in winter.
-  expect([
-    formatFreeAgain(evening, ENGLISH),
-    formatFreeAgain(evening, FRENCH),
-    formatFreeAgain(pastOne, FRENCH),
-  ]).toStrictEqual(["1:00\u00A0AM", "1\u00A0h\u00A000", "1\u00A0h\u00A000"]);
 });
 
 it("tells the time on the phone's clock, as each region does", () => {

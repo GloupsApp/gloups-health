@@ -66,6 +66,9 @@ and in French.
       Also on the daily goal, the last step of the set-up, each meal, each
       nutrient, each product, the week summary and the coach. No message of ours comes before the camera's
       question."
+- [ ] If the free AI is used up during these checks, the app says that it comes back
+      within a day or so, with no hour, and offers to ask again at once. The checks
+      that need it may have to wait a day, and not for midnight UTC.
 
 ## On an iPhone
 

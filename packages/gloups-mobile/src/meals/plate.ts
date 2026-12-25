@@ -20,7 +20,7 @@ export type Trouble =
   | "unreadable"
   | "nofood"
   | "unavailable"
-  /** Everybody's free answers of the day are spent. */
+  /** The free AI that everybody shares is used up. */
   | "usedUp"
   | "queued"
   | "error";
@@ -185,7 +185,7 @@ export const Reread = Schema.Struct({
     "going",
     "failed",
     "quota",
-    /** Everybody's free answers of the day are spent. */
+    /** The free AI that everybody shares is used up. */
     "usedUp",
     /** The person changed the meal meanwhile, and their change stands. */
     "changed",

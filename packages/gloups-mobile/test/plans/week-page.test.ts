@@ -276,7 +276,10 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       });
       yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
       yield* play.expect(Locator.text(/^The free AI was used up/u)).toExist();
-      yield* play.expect(labelled("Prepare the missing meals")).toBeAbsent();
+
+      // Some of it can be back at any moment.
+      yield* press("Prepare the missing meals");
+      yield* shows(drawn, Locator.text("0 of 13"));
     })
   );
 

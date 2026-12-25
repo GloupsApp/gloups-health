@@ -142,7 +142,7 @@ export const planning = {
     title: "Your coach",
     usedUp: {
       message:
-        "It’s back every day at {{time}}. Your question is waiting in the field, nothing was counted.",
+        "It comes back within a day or so. Your question is waiting in the field, nothing was counted. Meanwhile, you can log your meals by hand.",
       title: "The free AI was used up",
     },
   },

@@ -5,7 +5,7 @@ import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { unasked } from "@gloups/domain/Kitchen/KitchenRun.state";
 import { Idea } from "@gloups/domain/Kitchen/Wish";
 import { isPaid } from "@gloups/domain/rules/billing";
-import { DAY_MS, Instant } from "@gloups/domain/rules/calendar";
+import { Instant } from "@gloups/domain/rules/calendar";
 import { frequentMeals } from "@gloups/domain/rules/habits";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
@@ -17,7 +17,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { CookingLoader } from "#drawings/Cooking";
-import { formatCalories, formatFreeAgain } from "#format/format";
+import { formatCalories } from "#format/format";
 import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
 import { beside } from "#kit/beside";
@@ -48,18 +48,18 @@ import {
 export const AskedIdeas = Schema.Struct({
   date: Schema.String,
   mealType: MealType,
-  /** When it was asked. */
-  at: Instant,
   /** Null until the question leaves. */
   run: Schema.NullOr(KitchenRunId),
   failure: Schema.NullOr(AskFailure),
+  /** Those already there, kept until the question brings others. */
+  had: Schema.Array(Idea),
 });
 export type AskedIdeas = typeof AskedIdeas.Type;
 
 const Tab = Schema.Literals(["ideas", "mine"]);
 
 const Message = UiSchema.TaggedEnum({
-  PressedAsk: { again: Schema.NullOr(KitchenRunId) },
+  PressedAsk: { again: Schema.NullOr(KitchenRunId), had: Schema.Array(Idea) },
   PressedClose: {},
   PressedIdea: { idea: Idea },
   PressedMeal: { mealId: Schema.String },
@@ -72,7 +72,11 @@ type Message = typeof Message.Type;
 const SlotSheetEvents = UiSchema.TaggedEnum({
   Closed: {},
   /** Ideas are wanted for this moment, under the run of `again` if it was lost. */
-  Asked: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
+  Asked: {
+    mealType: MealType,
+    again: Schema.NullOr(KitchenRunId),
+    had: Schema.Array(Idea),
+  },
   PickedIdea: { mealType: MealType, idea: Idea },
   /** A meal eaten before, by its name in the habits. */
   PickedMeal: { mealType: MealType, mealId: Schema.String },
@@ -85,12 +89,9 @@ const PICTURE = 56;
 /** The meals eaten most often that are offered. */
 const HABITS = 4;
 
-/** The day of the free AI, which starts at midnight UTC. */
-const dayOf = (at: number): number => Math.floor(at / DAY_MS);
-
 /** What came of a question so far. */
 const answerOf = (
-  { failure }: AskedIdeas,
+  { failure, had }: AskedIdeas,
   result: AsyncResult.AsyncResult<typeof unasked, unknown>
 ) => {
   const run = result.pipe(
@@ -105,17 +106,18 @@ const answerOf = (
   const lost = status === "unasked" ? failure : null;
   const writing = status === "unasked" || status === "writing";
 
+  /** It brought nothing: the ideas of before are still good. */
+  const nothing = (why: keyof typeof FAILURES, taken: boolean) =>
+    had.length === 0
+      ? { cut: null, ideas: had, status: why, taken }
+      : { cut: why, ideas: had, status: "ready" as const, taken };
+
   if (lost !== null) {
-    return { cut: null, ideas, status: lost, taken: false };
+    return nothing(lost, false);
   }
 
   if (ideas.length === 0 && !writing) {
-    return {
-      cut: null,
-      ideas,
-      status: status === "full" ? ("full" as const) : breakdownOf(run),
-      taken: true,
-    };
+    return nothing(status === "full" ? "full" : breakdownOf(run), true);
   }
 
   return {
@@ -203,7 +205,7 @@ const AskButton = (
     Button(h, {
       id: "ask",
       label: t(language, "logging.slotSheet.ask"),
-      onPress: Message.PressedAsk({ again }),
+      onPress: Message.PressedAsk({ again, had: [] }),
     }).style({ marginTop: theme(scheme).space.xs }),
     free &&
       Text(h, "caption", "inkSecondary")
@@ -219,10 +221,8 @@ const Ideas = (
     asked,
     free,
     mealType,
-    now,
     result,
   }: {
-    readonly now: number;
     readonly asked: AskedIdeas | null;
     readonly free: boolean;
     readonly mealType: MealType;
@@ -237,16 +237,17 @@ const Ideas = (
   }
 
   const { cut, ideas, status, taken } = answerOf(asked, result);
-  const time = formatFreeAgain(now, h.reads.app);
 
   if (status !== "ready" && status !== "writing") {
-    return h.view.style({ gap: 12 }).children(
-      Notice(h)
-        .style({ paddingVertical: space.md })
-        .children(t(language, FAILURES[status], { time })),
-      (status === "error" || status === "usedUp") &&
-        AskButton(h, { again: taken ? null : asked.run, free })
-    );
+    return h.view
+      .style({ gap: 12 })
+      .children(
+        Notice(h)
+          .style({ paddingVertical: space.md })
+          .children(t(language, FAILURES[status])),
+        (status === "error" || status === "usedUp") &&
+          AskButton(h, { again: taken ? null : asked.run, free })
+      );
   }
 
   const waiting = status === "writing" ? Math.max(0, IDEAS - ideas.length) : 0;
@@ -274,7 +275,10 @@ const Ideas = (
 
   const more = Tap(h, {
     id: "more",
-    onPress: Message.PressedAsk({ again: null }),
+    onPress: Message.PressedAsk({
+      again: taken ? null : asked.run,
+      had: ideas,
+    }),
   })
     .prop("accessibilityLabel", t(language, "logging.slotSheet.moreLabel"))
     .style({
@@ -309,16 +313,10 @@ const Ideas = (
       ),
       cut !== null &&
         Notice(h).children(
-          t(
-            language,
-            cut === "usedUp" ? "common.usedUp" : "logging.slotSheet.cut",
-            { time }
-          )
+          t(language, cut === "error" ? "logging.slotSheet.cut" : FAILURES[cut])
         ),
       status === "ready" && [
-        // Asked the same day, they would be refused, and take these ones away.
-        (cut !== "usedUp" || dayOf(now) > dayOf(asked.at)) &&
-          Group(h).key("more").children(more),
+        Group(h).key("more").children(more),
         Footnote(h).children(t(language, "logging.slotSheet.pickHint")),
       ]
     );
@@ -495,8 +493,8 @@ export const SlotSheet = Native.component({
     tab: "ideas",
   }),
   update: {
-    PressedAsk: ($, { again }) =>
-      $.emit(SlotSheetEvents.Asked({ again, mealType: $.model.mealType })),
+    PressedAsk: ($, { again, had }) =>
+      $.emit(SlotSheetEvents.Asked({ again, had, mealType: $.model.mealType })),
     PressedClose: ($) => $.emit(SlotSheetEvents.Closed()),
     PressedIdea: ($, { idea }) =>
       $.emit(SlotSheetEvents.PickedIdea({ idea, mealType: $.model.mealType })),
@@ -568,7 +566,6 @@ export const SlotSheet = Native.component({
                 Option.exists(({ plan }) => !isPaid(plan, at))
               ),
               mealType,
-              now: at,
               result: answer,
             })
           : Habits(h, {

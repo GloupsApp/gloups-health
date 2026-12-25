@@ -1,4 +1,3 @@
-import { DAY_MS } from "@gloups/domain/rules/calendar";
 import type { Language } from "@gloups/domain/rules/language";
 import type { MealType } from "@gloups/domain/rules/meal";
 import * as DateTime from "effect/DateTime";
@@ -70,15 +69,4 @@ export const formatTime: Written<number, Clock> = dual(
       "\u00A0"
     );
   }
-);
-
-/**
- * When the free AI is back, each day that everybody's allowance is spent: it
- * starts again at midnight UTC, which this says on the phone's clock. Say it as
- * the hour of every day: the page may be read long after the failure.
- */
-export const formatFreeAgain: Written<number, Clock> = dual(
-  2,
-  (now: number, clock: Clock) =>
-    formatTime((Math.floor(now / DAY_MS) + 1) * DAY_MS, clock)
 );

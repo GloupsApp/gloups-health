@@ -23,5 +23,5 @@ export const common: Messages<typeof en> = {
   /** In place of a screen that failed. */
   unavailable: "Cet écran n’a pas pu s’afficher. Réessaie dans un instant.",
   usedUp:
-    "L’IA gratuite était épuisée. Elle revient chaque jour à {{time}}, et rien n’a été décompté.",
+    "L’IA gratuite était épuisée. Elle revient sous 24 heures environ, et tu peux réessayer à tout moment. Rien n’a été décompté.",
 };

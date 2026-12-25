@@ -15,7 +15,6 @@ import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
-import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { makeRoom } from "#kit/motion";
@@ -297,11 +296,7 @@ export const MealEditor = Native.component({
       .children(
         Text(h, "caption", "inkOnSurface")
           .prop("role", "alert")
-          .children(
-            t(language, TROUBLES[failed ?? "saveFailed"], {
-              time: formatFreeAgain(at.now, app),
-            })
-          )
+          .children(t(language, TROUBLES[failed ?? "saveFailed"]))
       );
 
     const plate = MealPlate(h, {

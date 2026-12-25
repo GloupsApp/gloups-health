@@ -120,8 +120,12 @@ The plan of step 2 proves it, and says what to do if it is not so.
   typed meals, which production, staging and the evaluations share. Past it
   nothing breaks. The app says "The free AI was used up" on a plate, in
   the coach and in the plans, meals are still logged by hand, and nobody loses an
-  analysis. It comes back after midnight UTC. Cloudflare's dashboard shows the
-  neurons used, under Workers AI.
+  analysis. It does not come back at midnight UTC, whatever Cloudflare's page
+  says, but [about 24 hours after the last use](https://github.com/cloudflare/cloudflare-docs/issues/34137):
+  a heavy day can leave everyone without AI for up to a day after. Workers Paid
+  ends it, and bills what is past the 10,000. Cloudflare's dashboard shows the
+  neurons used, under Workers AI, but counts from midnight UTC: it can say 0
+  while every call is still refused. Only an answer in the app is proof.
 - The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
   Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 
@@ -409,6 +413,10 @@ Check three things.
    agent, nor from the passwords of point 1, nor from the `--apply` above. If there
    are some, people will be refused now and then, with error 1102. Take Workers
    Paid, then **deploy again**: a version from before it keeps the old limit.
+
+The copy asks the real AI, from the allowance production will share: a meal or a
+question tried here can be missing there for up to a day. Try few, and none on the
+day before the move.
 
 Destroy the copy the same day, since it holds real data:
 
