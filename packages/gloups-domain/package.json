@@ -26,7 +26,7 @@
     "@alchemy.run/test": "2.0.0-beta.88",
     "@effect/platform-node": "4.2.2",
     "@effect/vitest": "4.2.2",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "vitest": "5.1.2"
   }
 }

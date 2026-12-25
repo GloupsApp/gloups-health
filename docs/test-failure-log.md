@@ -1,5 +1,9 @@
 # Test failure log
 
+> **Closed on 2026-12-24.** No test failures were logged on `main` during the
+> 2026-12-10 to 2026-12-24 window, so no test files were deleted and no test
+> pattern was banned in [`AGENTS.md`](../AGENTS.md).
+
 From 2026-12-10 to 2026-12-24, every test failure that someone fixes gets one
 row here. The log decides which tests earn their CI time.
 

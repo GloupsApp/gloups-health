@@ -24,6 +24,18 @@ updates:
       # @astrojs/check still expects TypeScript 6 in @gloups/front; bump by hand once it supports 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Expo names the versions its SDK works with: `bunx expo install --check`.
+      # They move with the SDK, by hand.
+      - dependency-name: react-native
+      - dependency-name: react-native-gesture-handler
+      - dependency-name: react-native-reanimated
+      - dependency-name: react-native-svg
+      - dependency-name: react-native-worklets
+      - dependency-name: "@react-native-community/datetimepicker"
+      - dependency-name: "@sentry/react-native"
+      # 12 needs a Swift package where Expo still builds iOS with CocoaPods.
+      - dependency-name: react-native-purchases
+        update-types: ["version-update:semver-major"]
     groups:
       expo-and-react:
         patterns:
