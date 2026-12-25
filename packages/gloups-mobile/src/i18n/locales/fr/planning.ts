@@ -145,7 +145,7 @@ export const planning: Messages<typeof en> = {
     title: "Ton coach",
     usedUp: {
       message:
-        "Elle revient en un jour environ. Ta question attend dans le champ, rien n’a été décompté. D’ici là, tu peux noter tes repas à la main.",
+        "Elle revient sous 24 heures environ. Ta question attend dans le champ, rien n’a été décompté. D’ici là, tu peux noter tes repas à la main.",
       title: "L’IA gratuite était épuisée",
     },
   },

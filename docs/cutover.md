@@ -124,7 +124,8 @@ The plan of step 2 proves it, and says what to do if it is not so.
   says, but [about 24 hours after the last use](https://github.com/cloudflare/cloudflare-docs/issues/34137):
   a heavy day can leave everyone without AI for up to a day after. Workers Paid
   ends it, and bills what is past the 10,000. Cloudflare's dashboard shows the
-  neurons used, under Workers AI.
+  neurons used, under Workers AI, but counts from midnight UTC: it can say 0
+  while every call is still refused. Only an answer in the app is proof.
 - The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
   Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 

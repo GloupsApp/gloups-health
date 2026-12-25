@@ -105,7 +105,8 @@ The account is on the free plan: 10,000 neurons a day. Everybody shares them,
 with `staging` and the evaluations. A typed meal takes 50 to 70, so a day holds
 about 150. Past them every call fails with `ai_used_up`: the person is told so,
 may log by hand, and gets the analysis or the question back. Nothing is billed.
-To see what was used, open Workers AI in the Cloudflare dashboard.
+Workers AI in the Cloudflare dashboard shows what was used since midnight UTC,
+which can be 0 while calls are still refused.
 
 Cloudflare's page says that they start again at 00:00 UTC. They do not: our
 account was still refused at 03:06 UTC, and [others measure](https://github.com/cloudflare/cloudflare-docs/issues/34137)

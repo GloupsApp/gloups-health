@@ -51,13 +51,15 @@ export const AskedIdeas = Schema.Struct({
   /** Null until the question leaves. */
   run: Schema.NullOr(KitchenRunId),
   failure: Schema.NullOr(AskFailure),
+  /** Those already there, kept until the question brings others. */
+  had: Schema.Array(Idea),
 });
 export type AskedIdeas = typeof AskedIdeas.Type;
 
 const Tab = Schema.Literals(["ideas", "mine"]);
 
 const Message = UiSchema.TaggedEnum({
-  PressedAsk: { again: Schema.NullOr(KitchenRunId) },
+  PressedAsk: { again: Schema.NullOr(KitchenRunId), had: Schema.Array(Idea) },
   PressedClose: {},
   PressedIdea: { idea: Idea },
   PressedMeal: { mealId: Schema.String },
@@ -70,7 +72,11 @@ type Message = typeof Message.Type;
 const SlotSheetEvents = UiSchema.TaggedEnum({
   Closed: {},
   /** Ideas are wanted for this moment, under the run of `again` if it was lost. */
-  Asked: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
+  Asked: {
+    mealType: MealType,
+    again: Schema.NullOr(KitchenRunId),
+    had: Schema.Array(Idea),
+  },
   PickedIdea: { mealType: MealType, idea: Idea },
   /** A meal eaten before, by its name in the habits. */
   PickedMeal: { mealType: MealType, mealId: Schema.String },
@@ -85,7 +91,7 @@ const HABITS = 4;
 
 /** What came of a question so far. */
 const answerOf = (
-  { failure }: AskedIdeas,
+  { failure, had }: AskedIdeas,
   result: AsyncResult.AsyncResult<typeof unasked, unknown>
 ) => {
   const run = result.pipe(
@@ -100,17 +106,18 @@ const answerOf = (
   const lost = status === "unasked" ? failure : null;
   const writing = status === "unasked" || status === "writing";
 
+  /** It brought nothing: the ideas of before are still good. */
+  const nothing = (why: keyof typeof FAILURES, taken: boolean) =>
+    had.length === 0
+      ? { cut: null, ideas: had, status: why, taken }
+      : { cut: why, ideas: had, status: "ready" as const, taken };
+
   if (lost !== null) {
-    return { cut: null, ideas, status: lost, taken: false };
+    return nothing(lost, false);
   }
 
   if (ideas.length === 0 && !writing) {
-    return {
-      cut: null,
-      ideas,
-      status: status === "full" ? ("full" as const) : breakdownOf(run),
-      taken: true,
-    };
+    return nothing(status === "full" ? "full" : breakdownOf(run), true);
   }
 
   return {
@@ -198,7 +205,7 @@ const AskButton = (
     Button(h, {
       id: "ask",
       label: t(language, "logging.slotSheet.ask"),
-      onPress: Message.PressedAsk({ again }),
+      onPress: Message.PressedAsk({ again, had: [] }),
     }).style({ marginTop: theme(scheme).space.xs }),
     free &&
       Text(h, "caption", "inkSecondary")
@@ -268,7 +275,10 @@ const Ideas = (
 
   const more = Tap(h, {
     id: "more",
-    onPress: Message.PressedAsk({ again: null }),
+    onPress: Message.PressedAsk({
+      again: taken ? null : asked.run,
+      had: ideas,
+    }),
   })
     .prop("accessibilityLabel", t(language, "logging.slotSheet.moreLabel"))
     .style({
@@ -303,10 +313,7 @@ const Ideas = (
       ),
       cut !== null &&
         Notice(h).children(
-          t(
-            language,
-            cut === "usedUp" ? "common.usedUp" : "logging.slotSheet.cut"
-          )
+          t(language, cut === "error" ? "logging.slotSheet.cut" : FAILURES[cut])
         ),
       status === "ready" && [
         Group(h).key("more").children(more),
@@ -486,8 +493,8 @@ export const SlotSheet = Native.component({
     tab: "ideas",
   }),
   update: {
-    PressedAsk: ($, { again }) =>
-      $.emit(SlotSheetEvents.Asked({ again, mealType: $.model.mealType })),
+    PressedAsk: ($, { again, had }) =>
+      $.emit(SlotSheetEvents.Asked({ again, had, mealType: $.model.mealType })),
     PressedClose: ($) => $.emit(SlotSheetEvents.Closed()),
     PressedIdea: ($, { idea }) =>
       $.emit(SlotSheetEvents.PickedIdea({ idea, mealType: $.model.mealType })),

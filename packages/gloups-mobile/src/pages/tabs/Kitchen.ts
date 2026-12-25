@@ -98,7 +98,11 @@ const Message = UiSchema.TaggedEnum({
   StartedOver: { trouble: Schema.NullOr(Schema.Literal("server")) },
   PressedAdd: { slot: Slot },
   ClosedSlot: {},
-  AskedIdeas: { mealType: MealType, again: Schema.NullOr(KitchenRunId) },
+  AskedIdeas: {
+    mealType: MealType,
+    again: Schema.NullOr(KitchenRunId),
+    had: Schema.Array(Idea),
+  },
   /** `ask` counts the questions: only the reply to the latest is listened to. */
   BeganIdeas: { ask: Schema.Int, run: KitchenRunId },
   LostIdeas: { ask: Schema.Int, run: KitchenRunId, reason: AskFailure },
@@ -553,7 +557,7 @@ const KitchenTabNoDeps = Native.component({
         )
       );
     },
-    AskedIdeas: ($, { again, mealType }) => {
+    AskedIdeas: ($, { again, had, mealType }) => {
       const { now, slot } = $.model;
 
       if (now === null || slot === null) {
@@ -565,7 +569,7 @@ const KitchenTabNoDeps = Native.component({
 
       return $.evolve({
         asks: ask,
-        ideas: () => ({ ...asked, failure: null, run: null }),
+        ideas: () => ({ ...asked, failure: null, had, run: null }),
       }).run(
         AskForMeals.make({
           again,

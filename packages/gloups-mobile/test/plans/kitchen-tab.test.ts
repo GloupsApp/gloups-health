@@ -209,6 +209,12 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* shows(drawn, Locator.text(/^The free AI was used up/u));
       yield* play.expect(labelled("Plan Lentil dal")).toExist();
 
+      // Refused again, it takes away none of those already there.
+      yield* press("More ideas, 1 request");
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, labelled("Plan Lentil dal"));
+
       // Some of the free AI can be back at any moment.
       yield* press("More ideas, 1 request");
       yield* cook.says(part(dal), done([dal]));
