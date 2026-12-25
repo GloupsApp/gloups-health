@@ -37,8 +37,12 @@ export function replyOf(input: {
  */
 export function plateQuantity({ language, quantity }: { readonly quantity: string; readonly language: Language }): string {
   if (language === 'fr') return quantity;
-  const [, number = '', unit = ''] = /^(\d+(?:[.,]\d+)?)\s+(.+)$/u.exec(Str.trim(quantity)) ?? [];
+  const match = /^(\d+(?:[.,]\d+)?|\d+\/\d+)\s+(.+)$/u.exec(Str.trim(quantity));
+  if (match === null) return quantity;
+  const [, number = '', unit = ''] = match;
   const amount = Str.replace(',', '.')(number);
-  const label = unitLabel(unit, Number(amount), language);
+  const parts = Str.split('/')(amount);
+  const count = parts.length === 2 ? Number(parts[0]) / Number(parts[1]) : Number(amount);
+  const label = unitLabel(unit, parts.length === 2 && count <= 1 ? 1 : count, language);
   return label === unit ? quantity : `${amount} ${label}`;
 }
