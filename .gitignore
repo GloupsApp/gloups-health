@@ -20,6 +20,7 @@ packages/gloups-mobile/android/
 *.log.*
 .cache/
 .metro-health-check*
+/snapshot-fallback.png
 
 # Local workspaces, state and editor files
 .alchemy/
