@@ -1,3 +1,4 @@
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@gloups/contracts";
 import * as Effect from "effect/Effect";
@@ -130,6 +131,8 @@ export const SignInPage = Native.component({
   message: Message,
   reads: { app: Ambient },
 }).make({
+  // Android's own Back would leave the app.
+  subscriptions: () => [BackHandler.onPress(Message.PressedBack())],
   init: ($) =>
     $.set({
       apple: false,
@@ -158,7 +161,10 @@ export const SignInPage = Native.component({
       $.model.busy === null
         ? $.evolve({ busy: "Apple", trouble: null }).run(signIn(Way.Apple()))
         : $.model,
-    PressedBack: ($) => $.run(AppRoute.Welcome.replace().pipe(Command.asNoop)),
+    PressedBack: ($) =>
+      $.model.busy === null
+        ? $.run(AppRoute.Welcome.replace().pipe(Command.asNoop))
+        : $.model,
     PressedGoogle: ($) =>
       $.evolve({ busy: "Google", trouble: null }).run(signIn(Way.Google())),
     Submitted: ($) => {

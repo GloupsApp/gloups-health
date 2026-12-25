@@ -287,6 +287,53 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
       })
     );
 
+    it.effect.each(["57", "50"])(
+      "is offered no loss from %s kg at 175 cm, and told what to pick",
+      (kg) =>
+        Effect.gen(function* () {
+          const phoneOf = yield* using;
+          const { finds, play, press, sees } = phoneOf;
+          const target = labelled(
+            said("account.onboarding.goal.targetWeightKilos")
+          );
+          const finish = () =>
+            play.root.get(labelled(said("account.onboarding.finish"))).props;
+          yield* signUp(phoneOf);
+          yield* press("account.consent.accept");
+          yield* press("common.continue");
+          yield* play.fire(
+            labelled(
+              saidWith("account.onboarding.inKilos")({
+                label: said("account.measure.weight"),
+              })
+            ),
+            "endEditing",
+            { value: kg }
+          );
+          yield* press("common.continue");
+          yield* finds(
+            Locator.text(
+              saidWith("account.onboarding.goal.nothingToLose")({ floor: 57 })
+            )
+          );
+          yield* play.expect(target).toBeAbsent();
+          expect(finish()).toMatchObject({
+            accessibilityState: { disabled: true },
+          });
+
+          yield* play.fire(
+            Locator.text(said("account.onboarding.goals.maintain.label")),
+            "press",
+            { x: 0, y: 0 }
+          );
+          expect(finish()).toMatchObject({
+            accessibilityState: { disabled: false },
+          });
+          yield* press("account.onboarding.finish");
+          yield* sees("account.dailyGoal");
+        })
+    );
+
     it.effect("is offered no loss while she is expecting", () =>
       Effect.gen(function* () {
         const phoneOf = yield* using;
@@ -320,6 +367,12 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* open("activity");
         yield* play.expect(sheets).toHaveCount(0);
         yield* sees("account.onboarding.who.title");
+
+        // Signed in still, on the page the set-up began from.
+        yield* press("common.back");
+        yield* sees("account.welcome.title");
+        yield* open("activity");
+        yield* play.expect(sheets).toHaveCount(0);
       })
     );
 
@@ -396,7 +449,16 @@ layer(phone({ home: answeredBy(ada), os: "android" }), { buildPerTest: true })(
         const { device, press, sees } = phoneOf;
         const isLeft = () => Arr.some(device.log(), Predicate.isTagged("Exit"));
         const back = Effect.sync(device.pressBack);
+        yield* press("account.welcome.start");
+        yield* sees("account.signIn.title.signUp");
+        yield* back;
+        yield* sees("account.welcome.title");
+
         yield* signUp(phoneOf);
+        yield* sees("account.consent.title");
+        yield* back;
+        yield* sees("account.welcome.title");
+        yield* press("account.welcome.start");
         yield* press("account.consent.accept");
         yield* press("common.continue");
         yield* sees("account.onboarding.body.title");

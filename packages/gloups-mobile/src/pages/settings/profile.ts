@@ -154,7 +154,7 @@ const fixOf = ({
     return null;
   }
 
-  if (limits.isExpectingLoss || limits.isUnderFloor) {
+  if (limits.isExpectingLoss || limits.isAtFloor) {
     return {
       change: Change.Goal({
         goal: "maintain",
@@ -321,10 +321,9 @@ const Form = (
     draft.targetWeightKg === saved.targetWeightKg
       ? formatArrival(projection, { language, now })
       : null;
-  const { aimsUnderFloor, floor, isExpectingLoss, isMinor, isUnderFloor } =
-    limits;
+  const { aimsUnderFloor, floor, isExpectingLoss, isMinor, isAtFloor } = limits;
   const suggestedKg = suggestedTarget(draft);
-  const isBelow = isUnderFloor || aimsUnderFloor;
+  const isBelow = isAtFloor || aimsUnderFloor;
   const isLosing = draft.goal === "lose";
   const fix = fixOf({ language, limits, suggestedKg });
   const goals: readonly { readonly label: string; readonly value: Goal }[] =

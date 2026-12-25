@@ -4,7 +4,6 @@ import type { Language } from "@gloups/domain/rules/language";
 import {
   ADULT_AGE,
   Goal,
-  lowestHealthyKg,
   MAX_GAIN_SHARE,
 } from "@gloups/domain/rules/nutrition";
 import * as Arr from "effect/Array";
@@ -184,11 +183,6 @@ const hintsOf = (
       return weight;
     }
 
-    // Under a healthy weight there is nothing to lose, which is said below.
-    if (goal === "lose" && lowestHealthyKg(draft.heightCm) >= weightKg) {
-      return null;
-    }
-
     const isBehind =
       goal === "lose" ? targetWeightKg >= weightKg : targetWeightKg <= weightKg;
 
@@ -238,7 +232,7 @@ const isReady = ({
   return !(
     Arr.some(Rec.values(hints), Predicate.isNotNull) ||
     limits.isExpectingLoss ||
-    limits.isUnderFloor ||
+    limits.isAtFloor ||
     limits.aimsUnderFloor
   );
 };
@@ -632,16 +626,21 @@ const GoalStep = (
   // The step before let no figure through that gives no day.
   const { maintenanceKcal = 0, safeRateKgPerWeek = GOAL_RATES.lose } =
     budget ?? {};
-  const { aimsUnderFloor, floor, isUnderFloor } = limitsOf({ draft, now });
+  const { aimsUnderFloor, floor, isAtFloor } = limitsOf({ draft, now });
+  const aim = isAtFloor ? null : draft.targetWeightKg;
 
   return Question(h, {
     children: [
       Goals(h, { draft, safeRateKgPerWeek }),
       draft.expecting &&
         Warning(h, t(language, "account.onboarding.goal.expecting")),
-      draft.targetWeightKg !== null &&
-        Target(h, { hint: hints.targetWeightKg, value: draft.targetWeightKg }),
-      draft.targetWeightKg !== null &&
+      isAtFloor &&
+        Warning(
+          h,
+          t(language, "account.onboarding.goal.nothingToLose", { floor })
+        ),
+      aim !== null && Target(h, { hint: hints.targetWeightKg, value: aim }),
+      aim !== null &&
         h.view.style({ gap: 6 }).children(
           Eyebrow(h)
             .style({ paddingHorizontal: space.lg })
@@ -675,8 +674,8 @@ const GoalStep = (
               )
             )
         ),
-      !draft.expecting &&
-        (isUnderFloor || aimsUnderFloor) &&
+      aim !== null &&
+        aimsUnderFloor &&
         Warning(
           h,
           t(language, "account.onboarding.goal.underFloor", { floor })

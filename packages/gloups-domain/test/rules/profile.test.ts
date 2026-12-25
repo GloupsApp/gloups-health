@@ -23,8 +23,10 @@ describe('goalRefusal', () => {
     expect(goalRefusal(profile)).toBeNull();
   });
 
-  it('refuses to lose from a weight already under the floor', () => {
+  it('refuses to lose from a weight at the floor, or under it', () => {
     expect(goalRefusal({ ...profile, weightKg: floor - 1, targetWeightKg: null })).toBe('underweight');
+    expect(goalRefusal({ ...profile, weightKg: floor, targetWeightKg: floor })).toBe('underweight');
+    expect(goalRefusal({ ...profile, weightKg: floor + 0.5, targetWeightKg: floor })).toBeNull();
   });
 
   it('refuses to lose towards a weight under the floor', () => {

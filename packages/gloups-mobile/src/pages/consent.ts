@@ -1,4 +1,5 @@
 import * as Alert from "@effect/ui-native/kit/Alert";
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
 import { GloupsUI } from "@gloups/client/GloupsUI";
@@ -60,6 +61,13 @@ export const ConsentPage = Native.component({
   reads: { app: Ambient, person: SignedIn },
 }).make({
   init: () => ({ erasing: false, saving: false }),
+  // Android's own Back would leave the app. Someone asked again, whose meals
+  // are here, came from nowhere: they are not asked to erase it all for that.
+  subscriptions: ({ model, queries }) => [
+    !model.saving &&
+      !hasProfile(queries.body) &&
+      BackHandler.onPress(Message.Declined()),
+  ],
   update: {
     Accepted: ($) =>
       $.evolve({ saving: true }).run(

@@ -214,6 +214,8 @@ export const account: Messages<typeof en> = {
       hint: "On en déduit ton objectif du jour.",
       kiloLess: "Un kilo de moins",
       kiloMore: "Un kilo de plus",
+      nothingToLose:
+        "Le seuil de santé pour ta taille est de {{floor}} kg, donc il n'y a pas de poids à perdre. Choisis de maintenir ou de prendre du muscle.",
       pace: "Rythme par semaine",
       rate: "{{rate}} kg",
       targetWeightKilos: "Poids visé en kilos",

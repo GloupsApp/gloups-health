@@ -205,6 +205,8 @@ export const account = {
       hint: "Your daily goal comes from this.",
       kiloLess: "One kilo less",
       kiloMore: "One kilo more",
+      nothingToLose:
+        "The healthy threshold for your height is {{floor}} kg, so there is no weight to lose. Choose to maintain or to build muscle.",
       pace: "Pace per week",
       rate: "{{rate}} kg",
       targetWeightKilos: "Target weight in kilos",
