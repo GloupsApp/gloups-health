@@ -312,7 +312,7 @@ export const Compass = Native.component({
             .style({ fontSize: 12, textTransform: "uppercase" })
             .children(t(language, "home.compass.title")),
           Text(h, "label")
-            .prop("numberOfLines", largeText ? 2 : 1)
+            .prop("numberOfLines", largeText ? undefined : 1)
             .style(font.bodyHeavy)
             .children(title),
           week !== null &&

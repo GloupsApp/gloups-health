@@ -34,6 +34,7 @@ import {
 } from "#days/past";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
 import { Icon } from "#kit/Icon";
@@ -174,8 +175,17 @@ const Day = (
     paddingLeft: space.lg,
   } as const;
   const heading = [
-    h.view.style({ flex: 1 }).children(Eyebrow(h).children(label)),
-    DayTotal(h, { objective, total: totalKcal }),
+    h.view
+      .style({
+        alignItems: "center",
+        columnGap: space.sm,
+        flex: 1,
+        ...beside(h).row,
+      })
+      .children(
+        Eyebrow(h).style(beside(h).fill).children(label),
+        DayTotal(h, { objective, total: totalKcal })
+      ),
   ];
 
   return h.view.style({ paddingBottom: space.xl }).children(

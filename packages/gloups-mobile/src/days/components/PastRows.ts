@@ -88,17 +88,19 @@ const DayName = <Msg>(
       paddingRight: space.xl,
     })
     .children(
-      h.view.style({ flex: 1, columnGap: space.sm, ...row }).children(
-        Text(h, "heading")
-          .props({
-            adjustsFontSizeToFit: true,
-            minimumFontScale: 0.6,
-            numberOfLines: 1,
-          })
-          .style(fill)
-          .children(label),
-        DayTotal(h, { objective, total: totalKcal })
-      ),
+      h.view
+        .style({ alignItems: "center", columnGap: space.sm, flex: 1, ...row })
+        .children(
+          Text(h, "heading")
+            .props({
+              adjustsFontSizeToFit: true,
+              minimumFontScale: 0.6,
+              numberOfLines: 1,
+            })
+            .style(fill)
+            .children(label),
+          DayTotal(h, { objective, total: totalKcal })
+        ),
       Icon({
         color: color.inkTertiary,
         name: "chevron",
