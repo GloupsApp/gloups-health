@@ -248,6 +248,8 @@ describe('a call Gemma wrote as words', () => {
     '<|channel>thought\n<channel|>',
     'thought\r\n<channel|>',
     'thought\n\n<channel|>\n',
+    "thought\n- L'utilisateur a demandé une assiette.\n- Je lui propose un dîner.<channel|>",
+    '<|channel>thought\nInternal reasoning before answering.\n<channel|>\n',
   ]) {
     for (const size of [1, 3, 7, 400]) {
       it(`strips leading ${json(prefix)} ${size} at a time`, () =>
@@ -259,12 +261,12 @@ describe('a call Gemma wrote as words', () => {
     }
   }
 
-  it('strips leading markers before a leaked tool call', () =>
+  it('strips a thought block before a leaked tool call', () =>
     Effect.gen(function* () {
       heard.length = 0;
       const { asked, layer } = gemma(
-        says(...cut(`thought\n<channel|>call:${written}`, 5)),
-        says('thought\n<channel|>Bon appétit.'),
+        says(...cut(`thought\nJe prépare la carte.<channel|>call:${written}`, 5)),
+        says('thought\nLe repas est équilibré.<channel|>Bon appétit.'),
       );
       const said = yield* rounds({ ...call, tools: [lookUp, plate] }).pipe(Stream.runCollect, Effect.provide(layer));
       expect(heard).toEqual([{ items: [{ name: 'Riz, "blanc": {bio}' }], kcal: 620, title: 'Ton dîner' }]);
@@ -272,9 +274,9 @@ describe('a call Gemma wrote as words', () => {
       expect(asked).toHaveLength(2);
     }).pipe(scoped));
 
-  it('leaves empty words when the round holds only opening markers', () =>
+  it('leaves empty words when the round holds only a thought block', () =>
     Effect.gen(function* () {
-      const { layer } = gemma(says('thought', '\n<channel|>'));
+      const { layer } = gemma(says('thought\nRien à ajouter.', '<channel|>'));
       const said = yield* rounds(call).pipe(Stream.runCollect, Effect.provide(layer));
       expect(said.at(-1)).toEqual({ _tag: 'End', text: '', model: GEMMA });
     }).pipe(scoped));

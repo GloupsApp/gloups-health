@@ -7,15 +7,20 @@ import * as Str from 'effect/String';
 
 /**
  * Gemma speaks in two notations of its own that Workers AI does not always
- * hide: a tool call (`call:log_meal{title:<|"|>Riz<|"|>}`), and an empty
- * thought opening (`<|channel>thought\n<channel|>`, or what is left of it).
- * This turns the calls back into calls and strips the opening markers.
+ * hide: a tool call (`call:log_meal{title:<|"|>Riz<|"|>}`), and a thought
+ * channel opening (`<|channel>thought\n...<channel|>`, or what is left of it).
+ * This turns the calls back into calls and strips the thought channel.
  */
 const QUOTE = '<|"|>';
 
 const DATA = 'data: ';
 
-const MARKERS = ['<|channel>', '<channel|>', 'thought\r\n', 'thought\n'] as const;
+const CHANNEL_OPEN = '<|channel>';
+const CHANNEL_CLOSE = '<channel|>';
+const THOUGHTS = ['thought\r\n', 'thought\n'] as const;
+const MARKERS = [CHANNEL_OPEN, CHANNEL_CLOSE, ...THOUGHTS] as const;
+
+const trimLeadingBreaks = (text: string): string => Str.replace(/^[\r\n]+/u, '')(text);
 
 const anything = Schema.Record(Schema.String, Schema.Unknown);
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
@@ -58,28 +63,77 @@ const undecided = (text: string, ...[openings]: [openings: readonly string[]]): 
     return Math.max(most, Option.getOrElse(longest, () => 0));
   });
 
-/** Strips Gemma's empty-thought markers from the start of a round. `pending` holds while more of a marker could arrive. */
-const stripOpening = (
-  text: string,
-  stripped: boolean,
-): { readonly text: string; readonly stripped: boolean; readonly pending: boolean } => {
-  let rest = text;
-  let cut = stripped;
+type Phase = 'opening' | 'thinking' | 'after-marker' | 'body';
+
+/**
+ * Advances through Gemma's leaked thought/channel opening.
+ * Once `thought\n` starts a round, buffers until `<channel|>` drops the thought;
+ * if the round ends with no `<channel|>`, flushes the words as the reply.
+ */
+const advanceOpening = (
+  input: string,
+  startPhase: Phase,
+  startStripped: boolean,
+  over: boolean,
+): { readonly text: string; readonly phase: Phase; readonly stripped: boolean; readonly wait: boolean } => {
+  let text = input;
+  let phase = startPhase;
+  let stripped = startStripped;
+
   for (;;) {
-    const marker = Arr.findFirst(MARKERS, (one) => Str.startsWith(rest, one));
-    if (Option.isSome(marker)) {
-      rest = Str.slice(marker.value.length)(rest);
-      cut = true;
-      continue;
+    if (phase === 'opening') {
+      if (Str.startsWith(text, CHANNEL_OPEN)) {
+        text = Str.slice(CHANNEL_OPEN.length)(text);
+        stripped = true;
+        continue;
+      }
+      if (Str.startsWith(text, CHANNEL_CLOSE)) {
+        text = Str.slice(CHANNEL_CLOSE.length)(text);
+        stripped = true;
+        continue;
+      }
+      const thought = Arr.findFirst(THOUGHTS, (one) => Str.startsWith(text, one));
+      if (Option.isSome(thought)) {
+        text = Str.slice(thought.value.length)(text);
+        stripped = true;
+        phase = 'thinking';
+        continue;
+      }
+      if (stripped && (Str.startsWith(text, '\r') || Str.startsWith(text, '\n'))) {
+        text = Str.slice(1)(text);
+        continue;
+      }
+      const pending = text === '' || Arr.some(MARKERS, (one) => Str.startsWith(one, text));
+      if (pending && !over) return { text, phase, stripped, wait: true };
+      phase = 'body';
+      break;
     }
-    if (cut && (Str.startsWith(rest, '\r') || Str.startsWith(rest, '\n'))) {
-      rest = Str.slice(1)(rest);
-      continue;
+
+    if (phase === 'thinking') {
+      const close = Str.indexOf(CHANNEL_CLOSE)(text);
+      if (Option.isSome(close)) {
+        text = Str.slice(close.value + CHANNEL_CLOSE.length)(text);
+        phase = 'after-marker';
+        continue;
+      }
+      if (!over) return { text, phase, stripped, wait: true };
+      // Workers AI occasionally strips `<channel|>` and leaves bare `thought\n` ahead of the real reply.
+      text = trimLeadingBreaks(text);
+      phase = 'body';
+      break;
     }
+
+    if (phase === 'after-marker') {
+      text = trimLeadingBreaks(text);
+      if (text === '' && !over) return { text, phase, stripped, wait: true };
+      phase = 'body';
+      break;
+    }
+
     break;
   }
-  const pending = rest === '' || Arr.some(MARKERS, (one) => Str.startsWith(one, rest));
-  return { text: rest, stripped: cut, pending };
+
+  return { text, phase, stripped, wait: false };
 };
 
 interface State {
@@ -87,15 +141,15 @@ interface State {
   readonly held: string;
   /** Whether a call has begun in them. */
   readonly calling: boolean;
-  /** Whether the round is still at its opening, where empty-thought markers can leak. */
-  readonly opening: boolean;
+  /** Where the round is in stripping Gemma's leaked thought/channel opening. */
+  readonly phase: Phase;
   /** Whether an opening marker has already been stripped in this round. */
   readonly stripped: boolean;
 }
 
-const INITIAL: State = { held: '', calling: false, opening: true, stripped: false };
+const INITIAL: State = { held: '', calling: false, phase: 'opening', stripped: false };
 
-/** The lines of an answer, with Gemma's leaked opening markers stripped and calls written as words restored. */
+/** The lines of an answer, with Gemma's leaked thought channel stripped and calls written as words restored. */
 export const repaired = (tools: readonly string[]) => {
   const hasTools = Arr.isReadonlyArrayNonEmpty(tools);
   const openings = hasTools ? Arr.flatMap(tools, (name) => [`call:${name}{`, `${name}{`]) : [];
@@ -128,19 +182,19 @@ export const repaired = (tools: readonly string[]) => {
           if (content === '' && !over) return [state, [line]];
 
           let text = state.held + content;
-          let { opening, stripped } = state;
-          if (opening) {
-            const after = stripOpening(text, stripped);
+          let { phase, stripped } = state;
+          if (phase !== 'body') {
+            const after = advanceOpening(text, phase, stripped, over);
             text = after.text;
+            phase = after.phase;
             stripped = after.stripped;
-            if (after.pending && !over) return [{ held: text, calling: false, opening: true, stripped }, []];
-            opening = false;
+            if (after.wait) return [{ held: text, calling: false, phase, stripped }, []];
           }
 
           const at = call === null ? Option.none() : state.calling ? Option.some(0) : Str.search(call)(text);
           const calling = Option.isSome(at);
           const said = Option.getOrElse(at, () => text.length - undecided(text, openings));
-          const next: State = { held: Str.slice(said)(text), calling, opening, stripped };
+          const next: State = { held: Str.slice(said)(text), calling, phase, stripped };
           const passed = state.calling ? [] : wordsOf(Str.slice(0, said)(text));
           if (!over) return [next, passed];
           const last = json({
