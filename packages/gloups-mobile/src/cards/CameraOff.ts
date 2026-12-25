@@ -1,9 +1,6 @@
-import * as AppState from "@effect/ui-native/kit/AppState";
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 
 import { t } from "#i18n/index";
@@ -53,29 +50,32 @@ export const AskForCamera = Command.make(
   "camera.ask",
   {},
   Effect.fnUntraced(function* () {
-    const { os } = yield* Native.Device;
+    const { on, os } = yield* Native.Device;
     const before = yield* Effect.orElseSucceed(Camera.permission, () => null);
 
     if (before?.granted === true) {
       return { canAskAgain: true, granted: true };
     }
 
-    // Android's question is a screen of its own, which the app goes behind.
-    const behind = yield* AppState.changes.pipe(
-      Stream.filter((state) => state !== "active"),
-      Stream.runHead,
-      Effect.forkChild({ startImmediately: true })
+    // Android's question is a screen of its own, which the app goes behind. No
+    // fiber runs there, so the event is heard as it comes.
+    const asked = { was: false };
+    const answer = yield* Effect.acquireUseRelease(
+      Effect.sync(() =>
+        on("appStateDidChange", () => {
+          asked.was = true;
+        })
+      ),
+      () => answered(Camera.requestPermission),
+      (leave) => Effect.sync(leave)
     );
-    const answer = yield* answered(Camera.requestPermission);
-    const wasAsked = behind.pollUnsafe() !== undefined;
-    yield* Fiber.interrupt(behind);
 
     // Android can ask twice, and calls "blocked" a question closed with no
     // answer, which it will ask again. One truly refused twice was not blocked
     // before the second.
     return os === "android" &&
       (before?.status === "undetermined" ||
-        (before?.canAskAgain === false && wasAsked))
+        (before?.canAskAgain === false && asked.was))
       ? { ...answer, canAskAgain: true }
       : answer;
   })
