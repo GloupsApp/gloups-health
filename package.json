@@ -49,7 +49,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "pg": "8.23.1",
     "typescript": "7.0.2",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.11.1"
   },
   "overrides": {
     "@expo/plist": {
