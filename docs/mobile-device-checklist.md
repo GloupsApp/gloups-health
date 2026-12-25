@@ -160,7 +160,8 @@ phone speaks.
       time on a locked phone. The next timer asks nothing.
 - [ ] Android 14 or later, after "Not now": an alert may come late by three
       quarters of the timer, 19 minutes for one of 25, as an emulator did. Note
-      how late a real phone is.
+      how late a real phone is. Several that come together then ring once. With
+      the session open, each timer rings as it ends.
 - [ ] Android 14 or later, with alarms allowed and a timer running: turn them off
       in the system's settings, which closes the app. Open it on Today and lock
       the phone. The timer still rings, only later. Until the app is opened, it

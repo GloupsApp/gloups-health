@@ -20,9 +20,11 @@ import { Text } from "#kit/Text";
 import { theme } from "#kit/theme";
 import { LARGEST_IN_BAR } from "#kit/typography";
 import { Haptics } from "#native/services/Haptics";
+import { Notifications } from "#native/services/Notifications";
 import * as Svg from "#native/Svg";
 
 import { countdown } from "../batch.ts";
+import { Alert, alertsOf, ringLate } from "../timer-alerts.ts";
 
 export const Timer = Schema.Struct({
   /** The place of its step. */
@@ -44,16 +46,22 @@ const TimerCapsuleEvents = UiSchema.TaggedEnum({
   Done: { step: Schema.Int },
 });
 
-/** Lets the hand feel that a timer rings. */
-class Buzz extends Command.Service<Buzz>()("TimerCapsule/Buzz", {}) {}
+/** Lets the hand feel that timers end, and has the phone ring if it is late. */
+class Ring extends Command.Service<Ring>()("TimerCapsule/Ring", {
+  args: { alerts: Schema.Array(Alert) },
+}) {}
 
-const BuzzLive = Buzz.toLayer(
-  Effect.map(
-    Haptics,
-    ({ play }) =>
-      () =>
-        play("success")
-  )
+const RingLive = Ring.toLayer(
+  Effect.gen(function* () {
+    const { play } = yield* Haptics;
+    const notifications = yield* Notifications;
+
+    return ({ alerts }) =>
+      Effect.andThen(
+        play("success"),
+        Effect.provideService(ringLate(alerts), Notifications, notifications)
+      );
+  })
 );
 
 const soonest = Order.mapInput(
@@ -89,11 +97,18 @@ const Capsule = Native.component({
       const last = $.model.at;
       const next = $.evolve({ at: () => at });
       // One that ended while nobody looked says so, but rings no more.
-      const rings =
-        last !== null &&
-        Arr.some($.props.timers, ({ endsAt }) => endsAt > last && endsAt <= at);
+      const timers =
+        last === null
+          ? []
+          : Arr.filter(
+              $.props.timers,
+              ({ endsAt }) => endsAt > last && endsAt <= at
+            );
+      const { language } = $.reads.app;
 
-      return rings ? next.run(Buzz.make()) : next;
+      return timers.length > 0
+        ? next.run(Ring.make({ alerts: alertsOf({ language, timers }) }))
+        : next;
     },
   },
   subscriptions: ({ props }) => [
@@ -246,4 +261,4 @@ const Capsule = Native.component({
   },
 });
 
-export const TimerCapsule = Capsule.pipe(Component.provide(BuzzLive));
+export const TimerCapsule = Capsule.pipe(Component.provide(RingLive));

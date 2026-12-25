@@ -434,6 +434,10 @@ for (const os of PLATFORMS) {
                 },
                 { content: {}, identifier: "gloups.timer.2", trigger: null },
               ]),
+            "ExpoNotificationPresenter.getPresentedNotificationsAsync": () =>
+              Promise.resolve([
+                { request: { content: {}, identifier: "gloups.timer.1" } },
+              ]),
             "ExpoNotificationsEmitter.getLastNotificationResponse": () => null,
             "ExpoNotificationsEmitter.clearLastNotificationResponse": () => {},
           },
@@ -448,6 +452,12 @@ for (const os of PLATFORMS) {
         const { cancelScheduledNotificationAsync } = vendor<
           typeof NotificationsVendor
         >(`${BUILD}/cancelScheduledNotificationAsync.js`);
+        const { dismissNotificationAsync } = vendor<typeof NotificationsVendor>(
+          `${BUILD}/dismissNotificationAsync.js`
+        );
+        const { getPresentedNotificationsAsync } = vendor<
+          typeof NotificationsVendor
+        >(`${BUILD}/getPresentedNotificationsAsync.js`);
         const { dismissAllNotificationsAsync } = vendor<
           typeof NotificationsVendor
         >(`${BUILD}/dismissAllNotificationsAsync.js`);
@@ -516,6 +526,22 @@ for (const os of PLATFORMS) {
               }),
             () => getAllScheduledNotificationsAsync(),
             () => cancelScheduledNotificationAsync("gloups.reminder.journal"),
+            () => getAllScheduledNotificationsAsync(),
+            () => cancelScheduledNotificationAsync("gloups.timer.2"),
+            () =>
+              scheduleNotificationAsync({
+                content: {
+                  body: "Body",
+                  data: { href: "/batch/session" },
+                  sound: "default",
+                  threadIdentifier: "gloups.timers",
+                  title: "Title",
+                },
+                identifier: "gloups.timer.2",
+                trigger: null,
+              }),
+            () => getPresentedNotificationsAsync(),
+            () => dismissNotificationAsync("gloups.timer.1"),
             () => cancelAllScheduledNotificationsAsync(),
             () => dismissAllNotificationsAsync(),
             () => addNotificationResponseReceivedListener(() => {}),
@@ -546,6 +572,14 @@ for (const os of PLATFORMS) {
             yield* notifications.cancelWhere(
               (id) => !Notifications.isTimer(id)
             );
+            yield* notifications.ringLate({
+              at: 90_000,
+              body: "Body",
+              href: "/batch/session",
+              id: "gloups.timer.2",
+              title: "Title",
+            });
+            yield* notifications.dismissWhere(Notifications.isTimer);
             yield* notifications.clear;
             // Listens, then leaves.
             yield* notifications.opened.pipe(

@@ -76,6 +76,9 @@ const inTurn = <E, R>(change: Effect.Effect<void, E, R>) =>
     Effect.uninterruptible
   );
 
+/** Where an alert leads. */
+const SESSION = "/batch/session";
+
 /** Plans those still to come, each in the place of the one it had. */
 const plan = Effect.fnUntraced(function* (
   alerts: readonly (typeof Alert.Type)[]
@@ -84,10 +87,28 @@ const plan = Effect.fnUntraced(function* (
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.forEach(
     Arr.filter(alerts, ({ at }) => at > now),
-    (alert) => notifications.schedule({ ...alert, href: "/batch/session" }),
+    (alert) => notifications.schedule({ ...alert, href: SESSION }),
     { concurrency: 1, discard: true }
   );
+  // One that rang is shown until its step is ticked off, or timed again.
+  const rang = Arr.map(
+    Arr.filter(alerts, ({ at }) => at <= now),
+    ({ id }) => id
+  );
+  yield* notifications.dismissWhere(
+    (id) => isTimer(id) && !Arr.contains(rang, id)
+  );
 });
+
+/** Rings for those that just ended, where the phone has not yet. */
+export const ringLate = (alerts: readonly (typeof Alert.Type)[]) =>
+  Notifications.use((notifications) =>
+    Effect.forEach(
+      alerts,
+      (alert) => notifications.ringLate({ ...alert, href: SESSION }),
+      { concurrency: 1, discard: true }
+    )
+  ).pipe(inTurn);
 
 /** Leaves the phone with these alerts, and no other of a timer. */
 export const setAlerts = (alerts: readonly (typeof Alert.Type)[]) =>
@@ -124,5 +145,6 @@ export const keepAlertsOf = ({
       );
     } else if (isFresh) {
       yield* notifications.cancelWhere(isTimer);
+      yield* notifications.dismissWhere(isTimer);
     }
   }).pipe(inTurn);
