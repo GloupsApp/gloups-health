@@ -1,4 +1,5 @@
 import type { LegalSection } from "./legal";
+import { publishedOn } from "./legal";
 
 // The stores link to both pages. Keep the button names in step with the app's
 // English strings, and the steps in step with what Settings actually does.
@@ -38,7 +39,7 @@ export const support = {
           ],
           [
             "How do I get a copy of my data?",
-            "In Settings, choose “Export my data”. You get one file with everything on your account.",
+            "In Settings, choose “Export my data”. You get your profile, meals, weigh-ins, activity, planned meals, favorites, and coach conversations, as a file on iPhone and as text to share on Android. If the export fails, or you want your photos too, write to us.",
           ],
           [
             "How do I delete my account?",
@@ -56,14 +57,14 @@ export const support = {
       title: "Health questions",
     },
   ] satisfies readonly LegalSection[],
-  updated: "12 November 2026",
+  updated: publishedOn,
 } as const;
 
 export const deletion = {
   sections: [
     {
       before: [
-        "Open Gloups, go to Settings, and choose “Delete all my data”, then confirm. Your account and everything on it are erased from the phone and from our server at once.",
+        "Open Gloups, go to Settings, and choose “Delete all my data”, then confirm. The phone is emptied, you are signed out, and our server erases your account first, then everything on it, in the background. You don't need to keep the app open.",
       ],
       id: "in-app",
       title: "Delete your account in the app",
@@ -79,33 +80,38 @@ export const deletion = {
     {
       after: [
         "Erasing your account doesn't cancel a subscription. Cancel it in your App Store or Google Play account settings first.",
-        "To delete only part of your data and keep your account, delete a meal from your diary, a weigh-in from your weight history, or your coach conversations from the coach screen.",
+        "To delete only part of your data and keep your account, delete a meal from your diary, a weigh-in from your weight history, or your coach conversations from the coach screen. The history of changes to your diary still holds a deleted meal or weigh-in until you erase your account.",
       ],
       id: "what",
       table: {
         head: ["Information", "What happens"],
         rows: [
-          ["Account, email address, sign-in sessions", "Erased at once"],
+          ["Account, email address, sign-in sessions", "Erased first"],
           [
             "Profile, meals, photos, weight, plans, coach conversations",
-            "Erased at once",
+            "Erased next, in the background. Only a random ID and the dates it had entries on remain, with nothing on our server to say whose they were",
           ],
           [
             "Connected assistants and their access",
-            "Erased at once, and their access ends",
+            "Erased with your account, and their access ends",
           ],
-          ["Record of your consent", "Erased at once"],
+          ["Record of your consent", "Erased in the background"],
           [
             "Meals Gloups wrote to Apple Health",
-            "Removed from Apple Health when you erase from the app",
+            "Removed from Apple Health when you erase from the app. Weigh-ins stay there: delete them in the Health app",
+          ],
+          ["Backups of our databases", "Kept 30 days, then gone"],
+          [
+            "Copy in our old database",
+            "We moved our databases to Cloudflare, and keep the old copy until we're sure of the move. What you erase before we delete it stays in it until then",
           ],
           [
-            "Encrypted backups",
-            "Kept up to 90 days, then erased. They aren't used for anything else",
+            "Estimates of meals you typed, and AI usage records",
+            "Kept with nothing that says they were yours",
           ],
           [
             "Server logs, anonymous app events, crash reports",
-            "Kept 7 to 90 days as the Privacy Policy lists. They hold no account ID or health data",
+            "Kept 7 days to three months as the Privacy Policy lists. They hold no account ID or health data",
           ],
           [
             "Subscription records",
@@ -116,5 +122,5 @@ export const deletion = {
       title: "What is erased and what is kept",
     },
   ] satisfies readonly LegalSection[],
-  updated: "24 December 2026",
+  updated: publishedOn,
 } as const;
