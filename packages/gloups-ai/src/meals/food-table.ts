@@ -181,26 +181,36 @@ export const foodTable = (language: Language): ModelTool =>
 
 const round1 = (value: number): number => Num.round(value, 1);
 
+const isComplete = ({ alcoholG, carbG, fatG, fiberG, kcal, proteinG }: PhotoItem): boolean =>
+  Arr.every([kcal, proteinG, carbG, fatG, fiberG, alcoholG], (figure) => figure !== null);
+
+/** Shown as a doubt to settle. */
+const doubted = ({ confidence }: PhotoItem): number => Math.min(confidence, COUNTED_CONFIDENCE / 2);
+
 /** One line of an estimation, so a food streams with its table values already in place. */
-export function groundItem(item: PhotoItem): EstimationItem {
+export function groundItem(item: PhotoItem, ...[language]: [language: Language]): EstimationItem {
+  const complete = isComplete(item);
   const matched = item.ciqualCode !== null && item.grams > 0;
-  const food = matched ? BY_CODE.get(item.ciqualCode) : undefined;
+  const known = matched ? BY_CODE.get(item.ciqualCode) : undefined;
+  // A code the model made up, and no figure of its own: the food nearest to its name is closer than nothing.
+  const food = known ?? (complete || item.grams <= 0 ? undefined : searchFoods(item.name, language)[0]);
 
   if (food !== undefined && food.kcal > 0) {
     const share = item.grams / 100;
     return {
       ...item,
+      ciqualCode: food.code,
       kcal: Math.round(food.kcal * share),
       proteinG: round1(food.proteinG * share),
       carbG: round1(food.carbG * share),
       fatG: round1(food.fatG * share),
       fiberG: round1(food.fiberG * share),
       alcoholG: round1(food.alcoholG * share),
+      confidence: food === known ? item.confidence : doubted(item),
     };
   }
 
   const { alcoholG, carbG, fatG, fiberG, kcal, proteinG } = item;
-  const complete = Arr.every([kcal, proteinG, carbG, fatG, fiberG, alcoholG], (figure) => figure !== null);
   return {
     ...item,
     // No entry, or an entry with no energy: the model's guess stands.
@@ -212,7 +222,7 @@ export function groundItem(item: PhotoItem): EstimationItem {
     fiberG: fiberG ?? 0,
     alcoholG: alcoholG ?? 0,
     // Figures left to a table that has none: shown as a doubt to settle, never counted as nothing.
-    confidence: complete ? item.confidence : Math.min(item.confidence, COUNTED_CONFIDENCE / 2),
+    confidence: complete ? item.confidence : doubted(item),
   };
 }
 
@@ -221,7 +231,7 @@ export function groundItem(item: PhotoItem): EstimationItem {
  * matched a line to an entry. The model still owns what is on the plate and
  * how much of it; the calories per gram are a thing to look up.
  */
-export const ground = (estimation: PhotoEstimation): Estimation => ({
+export const ground = (estimation: PhotoEstimation, ...[language]: [language: Language]): Estimation => ({
   ...estimation,
-  items: Arr.map(estimation.items, groundItem),
+  items: Arr.map(estimation.items, (item) => groundItem(item, language)),
 });

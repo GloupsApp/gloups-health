@@ -11,6 +11,7 @@ import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as Str from 'effect/String';
 
+import { callsRestored } from './leaked-calls.ts';
 import { Models } from './models.ts';
 
 /** Reads pictures and calls tools, on the free plan. */
@@ -49,6 +50,7 @@ interface Message {
 
 interface Input {
   readonly messages: readonly Message[];
+  readonly tools?: readonly { readonly function: { readonly name: string } }[];
 }
 
 const picturesFirst = Order.mapInput(Order.Boolean, ({ type }: Part) => type === 'text');
@@ -96,8 +98,11 @@ const ours = (code: AiCode) => new Error(code);
  */
 const BROKEN = /"(?:error|internalCode)"\s*:\s*(?!null)[^\s]|"errors"\s*:\s*\[\s*\{/;
 
-/** The same answer, which fails where the provider says it broke, or where the connection did. */
-const unbroken = (response: Response) => {
+/**
+ * The same answer, which fails where the provider says it broke, or where the
+ * connection did, and where a call written as words is a call.
+ */
+const mended = (response: Response, ...[{ tools = [] }]: [input: Input]) => {
   const { body } = response;
   if (body === null) return response;
   const lines = Stream.fromReadableStream({ evaluate: () => body, onError: () => ours('ai_overloaded') }).pipe(
@@ -106,11 +111,13 @@ const unbroken = (response: Response) => {
     Stream.mapArrayEffect((some) =>
       Arr.findFirst(some, (line) => BROKEN.test(line)).pipe(
         Option.match({
-          onNone: () => Effect.succeed(Arr.map(some, (line) => `${line}\n`)),
+          onNone: () => Effect.succeed(some),
           onSome: (line) => Effect.fail(ours(Str.includes(line, USED_UP) ? 'ai_used_up' : 'ai_overloaded')),
         }),
       ),
     ),
+    callsRestored(Arr.map(tools, (tool) => tool.function.name)),
+    Stream.map((line) => `${line}\n`),
     Stream.encodeText,
   );
   return new Response(Stream.toReadableStream(lines));
@@ -132,7 +139,7 @@ const asking =
       ai.run(model, forGemma(input), { ...options, signal }).then(
         (response) =>
           response.ok
-            ? unbroken(response)
+            ? mended(response, input)
             : response.text().then((said) => Promise.reject(ours(codeOf(response.status, said)))),
         () => Promise.reject(ours('ai_overloaded')),
       ),

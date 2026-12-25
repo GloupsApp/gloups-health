@@ -8,6 +8,7 @@ import {
 } from '@gloups/domain/Ai/MealReader';
 import type { Written } from '@gloups/domain/Ai/Written';
 import { localHour } from '@gloups/domain/rules/calendar';
+import type { Language } from '@gloups/domain/rules/language';
 import type { Serving } from '@gloups/domain/rules/meal';
 import * as Arr from 'effect/Array';
 import * as Context from 'effect/Context';
@@ -33,7 +34,7 @@ type Asked = Pick<Question<unknown>, 'caller' | 'image' | 'purpose' | 'system' |
 /** Every plate is estimated the same way, but a photo, which is new. */
 const estimated = (asked: Asked) =>
   answerTo({ ...asked, answer: Estimation, effort: 'low', tools: [foodTable(asked.caller.language)] }).pipe(
-    Effect.map(({ model, value }) => ({ estimation: ground(value), model })),
+    Effect.map(({ model, value }) => ({ estimation: ground(value, asked.caller.language), model })),
   );
 
 const described = (request: TextRequest) =>
@@ -62,12 +63,14 @@ const corrected = (request: CorrectionRequest) =>
     }),
   });
 
-function grounded(written: Written<PhotoItem, PhotoEstimation>): Written<EstimationItem, Estimation> {
+const groundedIn =
+  (language: Language) =>
+  (written: Written<PhotoItem, PhotoEstimation>): Written<EstimationItem, Estimation> => {
   switch (written._tag) {
     case 'Part':
-      return { ...written, part: groundItem(written.part) };
+      return { ...written, part: groundItem(written.part, language) };
     case 'Done':
-      return { ...written, value: ground(written.value) };
+      return { ...written, value: ground(written.value, language) };
     case 'Restarted':
       return written;
   }
@@ -89,7 +92,7 @@ const photographed = (request: PhotoRequest) =>
       personal: usualText(request.record),
     }),
     tools: [foodTable(request.language)],
-  }).pipe(Stream.map(grounded));
+  }).pipe(Stream.map(groundedIn(request.language)));
 
 /** A food to add to a meal: its confidence and what else it could be are left behind. */
 const servingOf = ({ hidden, name, ...item }: EstimationItem): Serving => ({

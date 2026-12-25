@@ -6,6 +6,7 @@ import { type Call, rounds } from '../../src/engine/rounds.ts';
 import { defineTool } from '../../src/engine/tool-schema.ts';
 import { GEMMA, workersAiLayer } from '../../src/engine/workers-ai.ts';
 import { PURPOSES } from '../golden/golden.ts';
+import { json } from '../provider-stub.ts';
 import { breaksOff, breaksWith, calls, clientOf, gemma, refuses, says, saysNoUsage } from '../workers-ai-stub.ts';
 import { sam, scoped } from './engine.ts';
 
@@ -183,6 +184,63 @@ const shapesOf = (internalCode: number, message: string) => [
   { name: 'AiError', internalCode, message },
   { success: false, errors: [{ code: internalCode, message }] },
 ];
+
+describe('a call Gemma wrote as words', () => {
+  const Q = '<|"|>';
+  const heard: unknown[] = [];
+  const plate = defineTool({
+    name: 'show_plate',
+    description: 'Montre une assiette.',
+    input: Schema.Struct({ title: Schema.String, kcal: Schema.Finite, items: Schema.Array(Schema.Struct({ name: Schema.String })) }),
+    run: (input) => Effect.sync(() => heard.push(input)).pipe(Effect.as('Montré.')),
+  });
+  const cut = (text: string, size: number) => Arr.map(Arr.chunksOf(Arr.fromIterable(text), size), (some) => Arr.join(some, ''));
+  const words = (said: Iterable<{ readonly _tag: string }>) =>
+    Arr.join(Arr.map(Arr.fromIterable(said), (one) => ('delta' in one ? String(one.delta) : '')), '');
+  const written = `show_plate{items:[{name:${Q}Riz, "blanc": {bio}${Q}}],kcal:620,title:${Q}Ton dîner${Q}}`;
+
+  for (const size of [1, 3, 7, 400]) {
+    for (const opening of ['call:', '']) {
+      it(`is run, and none of it is read, ${size} at a time ${opening === '' ? 'without' : 'with'} its opening`, () =>
+        Effect.gen(function* () {
+          heard.length = 0;
+          const text = `Voici une idée.\n\n${opening}${written}`;
+          const { asked, layer } = gemma(says(...cut(text, size)), says('Bon appétit.'));
+          const said = yield* rounds({ ...call, tools: [lookUp, plate] }).pipe(Stream.runCollect, Effect.provide(layer));
+          expect(heard).toEqual([{ items: [{ name: 'Riz, "blanc": {bio}' }], kcal: 620, title: 'Ton dîner' }]);
+          expect(words(said)).toBe('Voici une idée.\n\nBon appétit.');
+          expect(asked).toHaveLength(2);
+        }).pipe(scoped));
+    }
+  }
+
+  it('is run twice when it wrote two', () =>
+    Effect.gen(function* () {
+      const two = `lookup{food:${Q}riz${Q}}lookup{food:${Q}thon${Q}}`;
+      const { asked, layer } = gemma(says(two), says('Voilà.'));
+      yield* rounds(call).pipe(Stream.runDrain, Effect.provide(layer));
+      expect(json(asked[1]?.input['messages'])).toContain('riz: 130 kcal');
+      expect(json(asked[1]?.input['messages'])).toContain('thon: 130 kcal');
+    }).pipe(scoped));
+
+  it('is told to the model when it cannot be read', () =>
+    Effect.gen(function* () {
+      const { asked, layer } = gemma(says('lookup{food:'), says('Voilà.'));
+      const said = yield* rounds(call).pipe(Stream.runCollect, Effect.provide(layer));
+      expect(words(said)).toBe('Voilà.');
+      expect(json(asked[1]?.input['messages'])).toContain('Erreur');
+    }).pipe(scoped));
+
+  for (const text of ['Tu peux faire un lookup.', 'call me, show_', 'Le riz: 130 kcal {environ}.']) {
+    it(`is not seen in "${text}"`, () =>
+      Effect.gen(function* () {
+        const { asked, layer } = gemma(says(...cut(text, 3)));
+        const said = yield* rounds({ ...call, tools: [lookUp, plate] }).pipe(Stream.runCollect, Effect.provide(layer));
+        expect(words(said)).toBe(text);
+        expect(asked).toHaveLength(1);
+      }).pipe(scoped));
+  }
+});
 
 describe('a refusal of Workers AI', () => {
   const usedUp =
