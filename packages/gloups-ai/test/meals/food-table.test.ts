@@ -102,7 +102,7 @@ const guess = { kcal: 300, proteinG: 6, carbG: 65, fatG: 1, fiberG: 2, alcoholG:
 
 describe('grounding an estimation', () => {
   it('fills the figures a photo leaves to the table', () => {
-    expect(groundItem(rice)).toEqual({
+    expect(groundItem(rice, 'fr')).toEqual({
       ...rice,
       kcal: 290,
       proteinG: 5.8,
@@ -114,37 +114,45 @@ describe('grounding an estimation', () => {
   });
 
   it('prefers the table to what the model guessed', () => {
-    expect(groundItem({ ...rice, ...guess }).kcal).toBe(290);
+    expect(groundItem({ ...rice, ...guess }, 'fr').kcal).toBe(290);
   });
 
   it('keeps the guess when no code was given', () => {
     const guessed = { ...rice, ...guess, ciqualCode: null };
-    expect(groundItem(guessed)).toEqual(guessed);
+    expect(groundItem(guessed, 'fr')).toEqual(guessed);
   });
 
   it('drops a code the table does not know and keeps the guess', () => {
     const unknown = { ...rice, ...guess, ciqualCode: 99_999_999 };
-    expect(groundItem(unknown)).toEqual({ ...unknown, ciqualCode: null });
+    expect(groundItem(unknown, 'fr')).toEqual({ ...unknown, ciqualCode: null });
   });
 
   it('keeps the guess for a food nothing weighed', () => {
     const unweighed = { ...rice, ...guess, grams: 0 };
-    expect(groundItem(unweighed)).toEqual(unweighed);
+    expect(groundItem(unweighed, 'fr')).toEqual(unweighed);
   });
 
-  it('shows a line left without any figure as a doubt, not as nothing', () => {
-    expect(groundItem({ ...rice, ciqualCode: 99_999_999 })).toMatchObject({
+  it('takes the nearest food by its name when the code is made up, and says it is a doubt', () => {
+    expect(groundItem({ ...rice, ciqualCode: 99_999_999, name: 'Riz blanc cuit' }, 'fr')).toMatchObject({
+      ciqualCode: 9104,
+      kcal: 290,
+      confidence: 0.25,
+    });
+    expect(groundItem({ ...rice, ciqualCode: null, name: 'Cooked white rice' }, 'en').kcal).toBeGreaterThan(200);
+  });
+
+  it('shows a line that no food is near as a doubt, not as nothing', () => {
+    expect(groundItem({ ...rice, ciqualCode: 99_999_999, name: 'zzzz' }, 'fr')).toMatchObject({
       ciqualCode: null,
       kcal: 0,
       confidence: 0.25,
     });
   });
-
   it('goes line by line, and leaves the rest of the meal as it was', () => {
     const meal = { title: 'Riz', mealType: 'lunch', uncertainty: 0.1, notFood: false, scale: '' } as const;
-    expect(ground({ ...meal, items: [rice, { ...rice, grams: 100 }] })).toEqual({
+    expect(ground({ ...meal, items: [rice, { ...rice, grams: 100 }] }, 'fr')).toEqual({
       ...meal,
-      items: [groundItem(rice), groundItem({ ...rice, grams: 100 })],
+      items: [groundItem(rice, 'fr'), groundItem({ ...rice, grams: 100 }, 'fr')],
     });
   });
 });
