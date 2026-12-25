@@ -9,6 +9,7 @@ import { OkButton } from "./OkButton.ts";
 import { Tap, type TapOptions } from "./Tap.ts";
 import { Text } from "./Text.ts";
 import { type Look, theme } from "./theme.ts";
+import { LARGEST_IN_BAR } from "./typography.ts";
 
 const TARGET = 44;
 
@@ -74,7 +75,11 @@ export const Sheet = <Msg, R = never, RR = never>(
       .children(
         title !== undefined &&
           Text(h, "bodyStrong")
-            .props({ numberOfLines: 1, role: "heading" })
+            .props({
+              maxFontSizeMultiplier: LARGEST_IN_BAR,
+              numberOfLines: 1,
+              role: "heading",
+            })
             .style({
               bottom: 11,
               left: 72,

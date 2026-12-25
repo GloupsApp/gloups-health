@@ -76,14 +76,13 @@ layer(phone({ permission: "askable", answer: "granted", scheduled }), {
   );
 
   it.effect.each([
-    ["en-US", "5:40 PM", "8:30 PM"],
-    // An English phone that shows 24 hours.
-    ["en-GB", "17:40", "20:30"],
+    [false, "5:40 PM", "8:30 PM"],
+    [true, "17:40", "20:30"],
   ] as const)(
-    "says when they ring as a phone in %s does",
-    ([locale, shopping, nothing]) =>
+    "says when they ring as the phone's clock does, on 24 hours: %s",
+    ([hours24, shopping, nothing]) =>
       Effect.gen(function* () {
-        const { play } = yield* benchIn({ locale })((h) =>
+        const { play } = yield* benchIn({ hours24 })((h) =>
           RemindersOffer(h, { props: { now, onScreen: true } })
         );
         yield* TestHost.settle;

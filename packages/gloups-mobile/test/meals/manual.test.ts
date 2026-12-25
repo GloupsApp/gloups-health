@@ -1,12 +1,14 @@
 import { expect, it } from "@effect/vitest";
+import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { Locator } from "effect/ui/testing";
 
+import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { ManualPage } from "../../src/pages/manual.ts";
 import { labelled } from "../kit/bench.ts";
-import { eventually } from "../sync/journal.ts";
+import { eventually, sam } from "../sync/journal.ts";
 import { elsewhere, first, onPhone, open, today } from "./phone.ts";
 
 it.effect("a meal typed in is logged, and its page leaves a toast", () =>
@@ -39,6 +41,56 @@ it.effect("a meal typed in is logged, and its page leaves a toast", () =>
         ),
         [["Feta salad", 21.3, 150]]
       );
+    })
+  )
+);
+
+it.effect("a meal in place of one not read ends its reading once saved", () =>
+  onPhone(({ model }) =>
+    Effect.gen(function* () {
+      const reading = Effect.map(today, (day) => day.reading.length);
+      const { mealId } = yield* AskMeal.make({
+        evidence: { _tag: "Words", text: "Feta salad" },
+        language: "en",
+        person: sam,
+      }).effect.pipe(Effect.provide(Meals));
+      yield* model.fails("ai_used_up");
+      yield* eventually(
+        Effect.map(today, (day) => day.reading[0]?.failed),
+        "used_up"
+      );
+      const { play, press, shows } = yield* open((h) =>
+        ManualPage(h, { props: { meal: mealId, q: "Feta salad" } })
+      );
+      yield* play.fire(labelled("Calories"), "input", { value: "264" });
+      yield* press("Add");
+      yield* settled;
+      yield* eventually(reading, 1);
+
+      yield* press("Add to journal");
+      yield* shows(Locator.text(/^Added to lunch, /u));
+      yield* eventually(reading, 0);
+      yield* eventually(
+        Effect.map(today, ({ meals }) => Arr.map(meals, ({ id }) => id)),
+        [mealId]
+      );
+    })
+  )
+);
+
+it.effect("the words brought there come before the usual foods", () =>
+  onPhone(() =>
+    Effect.gen(function* () {
+      yield* elsewhere({ mealId: "m-1" });
+      const { play, shows } = yield* open((h) =>
+        ManualPage(h, { props: { q: "Feta salad" } })
+      );
+      yield* shows(labelled("Add Rice"));
+      const labels = Arr.map(
+        Locator.elements(play.root.container),
+        ({ props }) => props?.["accessibilityLabel"]
+      );
+      expect(labels.indexOf("Food")).toBeLessThan(labels.indexOf("Add Rice"));
     })
   )
 );

@@ -40,6 +40,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
 import { SourcesLink } from "#cards/SourcesLink";
 import { CookingLoader } from "#drawings/Cooking";
+import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
@@ -61,6 +62,7 @@ import {
   shortDay,
   span,
   storageDays,
+  timelineOf,
 } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
@@ -447,7 +449,8 @@ const Summary = (h: Look<Message>, draft: CookingSession | null) => {
       t(language, "planning.batch.summary", {
         boxes: boxCount(draft),
         day: dayName(draft.cookDate, app),
-        duration: duration(draft.minutes, app),
+        // The time its steps take, as the session will say it.
+        duration: duration(timelineOf(draft.steps).minutes, app),
       })
     ),
     draft.inBox &&
@@ -475,7 +478,8 @@ const Answers = (
     h.view
       .style({
         flexDirection: "row",
-        gap: space.xxl,
+        columnGap: space.xxl,
+        flexWrap: "wrap",
         justifyContent: "center",
       })
       .children(
@@ -892,7 +896,11 @@ const BatchPageNoDeps = Native.component({
         page.children(
           heading,
           trouble !== null &&
-            Notice(h, "ink").children(t(language, TROUBLES[trouble])),
+            Notice(h, "ink").children(
+              t(language, TROUBLES[trouble], {
+                time: formatFreeAgain(now.now, h.reads.app),
+              })
+            ),
           proposal !== null && Proposal(h, { draft: proposal, open })
         ),
         proposal !== null &&

@@ -1,4 +1,4 @@
-import type * as Native from "@effect/ui-native/Native";
+import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -28,7 +28,11 @@ const answered = (
     Effect.orElseSucceed(() => ({ canAskAgain: true, granted: false }))
   );
 
-/** Whether the camera is allowed, for the way back from the settings. */
+/**
+ * Whether the camera is allowed, for the way back to the app. Only a yes is
+ * news: what the system says of a no may be the answer to its last question,
+ * and `AskForCamera` knows better whether it asks again.
+ */
 export const ReadCamera = Command.make("camera.read", {}, () =>
   answered(Camera.permission)
 );
@@ -42,13 +46,39 @@ export const ReadCamera = Command.make("camera.read", {}, () =>
  * back to the app: Android's question itself brings the app back, and would
  * come again for ever.
  */
-export const AskForCamera = Command.make("camera.ask", {}, () =>
-  answered(Camera.permission).pipe(
-    Effect.filterOrElse(
-      ({ granted }) => granted,
-      () => answered(Camera.requestPermission)
-    )
-  )
+export const AskForCamera = Command.make(
+  "camera.ask",
+  {},
+  Effect.fnUntraced(function* () {
+    const { on, os } = yield* Native.Device;
+    const before = yield* Effect.orElseSucceed(Camera.permission, () => null);
+
+    if (before?.granted === true) {
+      return { canAskAgain: true, granted: true };
+    }
+
+    // Android's question is a screen of its own, which the app goes behind. No
+    // fiber runs there, so the event is heard as it comes.
+    const asked = { was: false };
+    const answer = yield* Effect.acquireUseRelease(
+      Effect.sync(() =>
+        on("appStateDidChange", () => {
+          asked.was = true;
+        })
+      ),
+      () => answered(Camera.requestPermission),
+      (leave) => Effect.sync(leave)
+    );
+
+    // Android can ask twice, and calls "blocked" a question closed with no
+    // answer, which it will ask again. One truly refused twice was not blocked
+    // before the second.
+    return os === "android" &&
+      (before?.status === "undetermined" ||
+        (before?.canAskAgain === false && asked.was))
+      ? { ...answer, canAskAgain: true }
+      : answer;
+  })
 );
 
 /**

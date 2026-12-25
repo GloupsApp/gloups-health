@@ -40,6 +40,13 @@ export interface Alert extends Pick<
 
 const TIMER = "gloups.timer.";
 
+/**
+ * What the alerts of the timers are grouped under. Android 16 puts those of an
+ * app that names no group in one of its own, and only the first of them then
+ * rings: the second dish would burn in silence.
+ */
+const TIMERS = "gloups.timers";
+
 /** The alert of a timer, by the place of its step. */
 export const timerId = (step: number): string => `${TIMER}${step}`;
 
@@ -62,7 +69,17 @@ export class Notifications extends Context.Service<
     readonly schedule: (
       planned: Alert | Reminder
     ) => Effect.Effect<void, NativeError>;
+    /**
+     * Rings now, if the phone has not yet: without exact alarms, Android holds
+     * an alert back, and rings once for all those it then delivers together.
+     */
+    readonly ringLate: (alert: Alert) => Effect.Effect<void, NativeError>;
+    /** Drops what is planned. */
     readonly cancelWhere: (
+      isOne: (id: string) => boolean
+    ) => Effect.Effect<void, NativeError>;
+    /** Drops what the phone still shows. */
+    readonly dismissWhere: (
       isOne: (id: string) => boolean
     ) => Effect.Effect<void, NativeError>;
     /** Drops what is planned, and what the phone still shows. */
@@ -98,6 +115,7 @@ interface Scheduler {
       readonly body: string;
       readonly data: { readonly href: string };
       readonly sound?: "default";
+      readonly threadIdentifier?: string;
     },
     trigger:
       | {
@@ -111,6 +129,8 @@ interface Scheduler {
           /** On Android, on time if `exact` is allowed. iOS reads none of it. */
           readonly delivery: "alarmClock";
         }
+      /** Now. */
+      | null
   ) => Promise<string>;
   readonly getAllScheduledNotificationsAsync: () => Promise<
     readonly { readonly identifier: string }[]
@@ -120,6 +140,10 @@ interface Scheduler {
 }
 
 interface Presenter {
+  readonly getPresentedNotificationsAsync: () => Promise<
+    readonly { readonly request: { readonly identifier: string } }[]
+  >;
+  readonly dismissNotificationAsync: (id: string) => Promise<void>;
   readonly dismissAllNotificationsAsync: () => Promise<void>;
 }
 
@@ -254,6 +278,21 @@ const answering = Effect.gen(function* () {
   );
 });
 
+/** The ids of what is planned. */
+const planned = scheduler("list", (native) =>
+  native.getAllScheduledNotificationsAsync()
+).pipe(Effect.map(Arr.map(({ identifier }) => identifier)));
+
+const cancel = (id: string) =>
+  scheduler("cancel", (native) => native.cancelScheduledNotificationAsync(id));
+
+const contentOf = ({ body, href, title }: Alert | Reminder) => ({
+  title,
+  body,
+  data: { href },
+});
+const ringing = { sound: "default", threadIdentifier: TIMERS } as const;
+
 const service = Layer.succeed(
   Notifications,
   Notifications.of({
@@ -276,40 +315,63 @@ const service = Layer.succeed(
     requestExact: exactly("requestExact", (native) =>
       native.requestExactAlarmPermissionsAsync()
     ),
-    schedule: (planned) => {
-      const { id, title, body, href } = planned;
-      const content = { title, body, data: { href } };
+    schedule: (one) => {
+      const { id } = one;
+      const content = contentOf(one);
 
       return Effect.asVoid(
         scheduler("schedule", (native) =>
-          "at" in planned
+          "at" in one
             ? native.scheduleNotificationAsync(
                 id,
-                { ...content, sound: "default" },
+                { ...content, ...ringing },
                 {
                   type: "date",
-                  timestamp: planned.at,
+                  timestamp: one.at,
                   delivery: "alarmClock",
                 }
               )
             : native.scheduleNotificationAsync(id, content, {
                 type: "daily",
-                hour: planned.hour,
-                minute: planned.minute,
+                hour: one.hour,
+                minute: one.minute,
               })
         )
       );
     },
+    ringLate: Effect.fnUntraced(function* (alert) {
+      const { id } = alert;
+      const ids = yield* planned;
+
+      if (Arr.contains(ids, id)) {
+        yield* cancel(id);
+        yield* scheduler("ring", (native) =>
+          native.scheduleNotificationAsync(
+            id,
+            { ...contentOf(alert), ...ringing },
+            null
+          )
+        );
+      }
+    }),
     cancelWhere: (isOne) =>
-      scheduler("list", (native) =>
-        native.getAllScheduledNotificationsAsync()
+      Effect.flatMap(planned, (ids) =>
+        Effect.forEach(Arr.filter(ids, isOne), cancel, {
+          concurrency: 1,
+          discard: true,
+        })
+      ),
+    dismissWhere: (isOne) =>
+      presenter("list", (native) =>
+        native.getPresentedNotificationsAsync()
       ).pipe(
-        Effect.flatMap((all) =>
+        Effect.map(Arr.map(({ request: { identifier } }) => identifier)),
+        Effect.flatMap((ids) =>
           Effect.forEach(
-            Arr.filter(all, ({ identifier }) => isOne(identifier)),
-            ({ identifier }) =>
-              scheduler("cancel", (native) =>
-                native.cancelScheduledNotificationAsync(identifier)
+            Arr.filter(ids, isOne),
+            (id) =>
+              presenter("dismiss", (native) =>
+                native.dismissNotificationAsync(id)
               ),
             { concurrency: 1, discard: true }
           )
@@ -345,6 +407,8 @@ export interface TestNotifications {
   /** How often the system's screen for exact alarms was opened. */
   readonly exactAsked?: { count: number };
   readonly scheduled?: Map<string, Alert | Reminder>;
+  /** The ids of those it rang, and still shows. */
+  readonly shown?: Set<string>;
   /** The reminders the person taps. */
   readonly opened?: Stream.Stream<string>;
 }
@@ -356,6 +420,7 @@ export const layerTest = ({
   exact = "granted",
   exactAsked = { count: 0 },
   scheduled = new Map(),
+  shown = new Set(),
   opened: taps = Stream.empty,
 }: TestNotifications = {}): Layer.Layer<Notifications> =>
   Layer.sync(Notifications, () => {
@@ -377,6 +442,18 @@ export const layerTest = ({
       }),
       schedule: (reminder) =>
         Effect.sync(() => void scheduled.set(reminder.id, reminder)),
+      ringLate: ({ id }) =>
+        Effect.sync(() => {
+          if (scheduled.delete(id)) {
+            shown.add(id);
+          }
+        }),
+      dismissWhere: (isOne) =>
+        Effect.sync(() => {
+          for (const id of Arr.filter([...shown], isOne)) {
+            shown.delete(id);
+          }
+        }),
       cancelWhere: (isOne) =>
         Effect.sync(() => {
           for (const id of Arr.filter([...scheduled.keys()], isOne)) {

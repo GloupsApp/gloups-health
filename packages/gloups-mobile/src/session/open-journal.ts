@@ -10,6 +10,7 @@ import * as Catalogue from "#catalogue/layer";
 import { LogKnownLive } from "#meals/log-known";
 import * as Profile from "#profile/commands";
 import { behindTheScreens } from "#sync/behind";
+import { untilAgreed } from "#sync/consent";
 
 import * as Leaving from "./leaving.ts";
 import { Connection } from "./services/Connection.ts";
@@ -26,7 +27,10 @@ export const openJournal = (session: PhoneSession) => {
   const { person, token } = session;
   const saved = Connection.pipe(
     Effect.map(({ open }) =>
-      keptFor(person).pipe(Layer.provideMerge(open(session)))
+      keptFor(person).pipe(
+        Layer.provideMerge(open(session)),
+        Layer.provideMerge(untilAgreed)
+      )
     ),
     Layer.unwrap
   );

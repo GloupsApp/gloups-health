@@ -33,10 +33,13 @@ export const account = {
       body: "The erase stopped partway. Try again in a moment.",
       title: "Couldn’t erase",
     },
-    intro:
-      "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
+    intro: {
+      android:
+        "To work, Gloups processes health data: your weight, your height, and your meals. It needs your consent.",
+      ios: "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
+    },
     points: {
-      ai: "Your meal photos and your messages to the coach, with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
+      ai: "Your meal photos, the meals and corrections you describe, your messages to the coach, and what you ask of the kitchen (ideas, weeks, batch sessions), with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
       neverSold: "It’s never sold, or used for advertising.",
       storage: "It’s stored in the European Union.",
       withdraw:
@@ -202,6 +205,8 @@ export const account = {
       hint: "Your daily goal comes from this.",
       kiloLess: "One kilo less",
       kiloMore: "One kilo more",
+      nothingToLose:
+        "The healthy threshold for your height is {{floor}} kg, so there is no weight to lose. Choose to maintain or to build muscle.",
       pace: "Pace per week",
       rate: "{{rate}} kg",
       targetWeightKilos: "Target weight in kilos",
@@ -218,7 +223,7 @@ export const account = {
         detail: "A light surplus, with strength training",
         label: "Build muscle",
       },
-      lose: { detail: "About 0.5 kg a week", label: "Lose weight" },
+      lose: { detail: "A deficit, at the pace you pick", label: "Lose weight" },
       maintain: { detail: "Stay where you are", label: "Maintain" },
     },
     healthCard: {
@@ -227,6 +232,8 @@ export const account = {
       title: "Gloups can read your height and weight in {{store}}",
     },
     hints: {
+      aimHigher: "To build muscle, aim above your {{kg}} kg.",
+      aimLower: "To lose weight, aim below your {{kg}} kg.",
       adultsOnly: "Gloups is made for adults, {{age}} and over.",
       height: "Between 100 and 250 cm.",
       weight: "Between 30 and 400 kg.",
@@ -250,8 +257,8 @@ export const account = {
     alwaysFree:
       "Always free: 3 analyses a day, scanning, manual entry, and your charts.",
     included: {
-      coach: "Unlimited coach requests",
-      photos: "Unlimited photo analyses",
+      coach: "No weekly quota on your coach requests",
+      photos: "No daily quota on your analyses",
     },
     legal:
       "Monthly subscription, renewed automatically every month until you cancel. Payment is charged to your {{store}} account when you confirm the purchase. To cancel, go to that account’s settings at least 24 hours before the end of the current month.",
@@ -265,7 +272,7 @@ export const account = {
     noneFound: "No subscription found on your {{store}} account.",
     offerUnavailable: "The offer isn’t available right now.",
     paid: {
-      body: "Unlimited analyses and coach. Manage your subscription in your {{store}} account.",
+      body: "You have no quota on analyses or on the coach. Manage your subscription in your {{store}} account.",
       manage: "Manage my subscription",
       title: "Gloups Unlimited\nis yours",
     },
@@ -291,12 +298,14 @@ export const account = {
         title: "You’ve used your 3 analyses for today",
       },
       settings: {
-        body: "Free, 3 analyses a day. With a subscription, everything is unlimited.",
+        body: "Free, 3 analyses a day. With a subscription, you have no quota.",
         stay: "Stay on free",
         title: "Gloups Unlimited",
       },
     },
     restored: "Your subscription is back.",
+    shared:
+      "The AI has a daily allowance that everybody shares, subscribers included. On a day when it runs out, analyses and the coach come back at {{time}}.",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",
@@ -427,8 +436,11 @@ export const account = {
   },
   targetWeight: "Target weight",
   welcome: {
-    footnote:
-      "With Apple, Google, or your email. Your first meal is logged in fifteen seconds.",
+    footnote: {
+      android:
+        "With Google or your email. Your first meal is logged in fifteen seconds.",
+      ios: "With Apple, Google, or your email. Your first meal is logged in fifteen seconds.",
+    },
     haveAccount: "I already have an account",
     sample: {
       chicken: "Grilled chicken",

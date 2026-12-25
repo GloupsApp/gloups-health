@@ -598,6 +598,11 @@ const weekOf = (slots: readonly Slot[], run: RunState) => {
 
   return {
     count: meals.length,
+    /** The moments that got no meal. */
+    missing: Arr.filter(
+      slots,
+      (slot) => !Arr.some(places, (place) => slotKey(place) === slotKey(slot))
+    ),
     places,
     /** Why nothing came of it, or only some of its meals, once it ended. */
     trouble:
@@ -872,10 +877,14 @@ const WeekPageNoDeps = Native.component({
               language,
               failure === null ? "planning.week.cut" : "planning.batch.error"
             )
-          : weekTrouble(trouble, language)
+          : weekTrouble({ clock: app, now: now.now, trouble })
       );
 
     if (isWritten) {
+      // Not with the AI used up: it would be refused.
+      const asksAgain =
+        failure === null && trouble === "error" && week.missing.length > 0;
+
       return Sheet(h, {
         children: [
           page.children(
@@ -899,10 +908,19 @@ const WeekPageNoDeps = Native.component({
           ),
           !week.writing &&
             BottomBar(h).children(
+              asksAgain &&
+                Button(h, {
+                  id: "missing",
+                  label: t(language, "planning.week.askMissing"),
+                  onPress: Message.PressedAsk({
+                    wishes: [{ _tag: "Week", slots: week.missing }],
+                  }),
+                }),
               Button(h, {
                 id: "seeWeek",
                 label: t(language, "planning.week.seeWeek"),
                 onPress: onClose,
+                variant: asksAgain ? "secondary" : "primary",
               })
             ),
         ],

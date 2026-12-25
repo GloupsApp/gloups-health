@@ -43,7 +43,7 @@ export const planning = {
     restartA11y: "Start over with other choices",
     span: "{{from}} to {{to}}",
     storageNote: "In the fridge {{days}} days, the rest in the freezer.",
-    summary: "{{boxes}} boxes in {{duration}}, {{day}}",
+    summary: "{{boxes}} boxes in about {{duration}}, {{day}}",
     takeOut: "{{days}}, take out the day before",
     title: "Batch cooking",
     yourWeek: "Your week",
@@ -142,8 +142,8 @@ export const planning = {
     title: "Your coach",
     usedUp: {
       message:
-        "It’s back after midnight UTC. Your question is waiting in the field, nothing was counted.",
-      title: "The free AI is used up for today",
+        "It’s back every day at {{time}}. Your question is waiting in the field, nothing was counted.",
+      title: "The free AI was used up",
     },
   },
   cookingLoader: {
@@ -420,7 +420,7 @@ export const planning = {
     shoppingTitle: "Groceries",
     steps_one: "{{done}} of {{count}} step",
     steps_other: "{{done}} of {{count}} steps",
-    summary: "{{boxes}} boxes, about {{minutes}} min · {{dishes}}",
+    summary: "{{boxes}} boxes, about {{duration}} · {{dishes}}",
     timer: "Timer {{minutes}} min",
     timerA11y: "Start a {{minutes}}-minute timer",
     title: "Session for {{day}}",
@@ -481,6 +481,8 @@ export const planning = {
     see: "View",
     seeListA11y: "See the grocery list",
     seeWeek: "See my week",
+    askMissing: "Prepare the missing meals",
+    nothingLeft: "Tick a meal to plan",
     suggest_one: "Suggest {{count}} meal",
     suggest_other: "Suggest {{count}} meals",
     title: {

@@ -79,13 +79,16 @@ export const makeKitchen = Effect.gen(function* () {
 
   /** Draws a page, signed in. Its scope is the time it is on the screen. */
   const open = <R>(
-    page: (h: Look<Said>) => Native.NoTextInput<Said, R>,
+    page: (
+      h: Look<Said>,
+      said: readonly unknown[]
+    ) => Native.NoTextInput<Said, R>,
     around: Partial<Surroundings> = {}
   ) =>
-    benchIn(around)((h) =>
+    benchIn(around)((h, said) =>
       SignedIn(h, {
         props: { person: sam },
-        view: () => h.view.children(page(h)),
+        view: () => h.view.children(page(h, said)),
       })
     ).pipe(Effect.provideContext(services));
 

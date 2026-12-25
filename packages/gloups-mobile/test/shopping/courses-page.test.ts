@@ -4,6 +4,7 @@ import { ChangePantry } from "@gloups/domain/Kitchen/ChangePantry.command";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { CoursesPage } from "../../src/pages/courses.ts";
@@ -129,7 +130,12 @@ suite(layer, { buildPerTest: true })("the groceries", (it) => {
 
   it.effect("are held to be taken off, or kept at home for good", () =>
     Effect.gen(function* () {
-      const { drawn, play } = yield* page;
+      const { drawn, network, play } = yield* page;
+      // The answer comes once the screen is still, and the last line leaves after it.
+      network.slow.set(
+        "ChangePantry",
+        TestClock.withLive(Effect.sleep("50 millis"))
+      );
       yield* play.fire(labelled("Leeks"), "longPress", { x: 0, y: 0 });
       yield* answer("Cancel");
       yield* play.expect(labelled("Leeks")).toExist();

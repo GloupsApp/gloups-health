@@ -512,7 +512,7 @@ export const home = {
     subscription: {
       free: "Free, 3 analyses a day",
       manage: "Manage my subscription",
-      paid: "Unlimited analyses and coach",
+      paid: "No quota on analyses and the coach",
       yours: "Your subscription",
     },
     title: "Settings",
@@ -584,7 +584,7 @@ export const home = {
     },
     repeatFailed: "{{title}} didn't go through. Try again in a moment.",
     stale: {
-      offlineBody: "It updates once you're back online.",
+      offlineBody: "Your day updates once you're back online.",
       offlineTitle: "Offline",
       serverBody: "Here is your day as it was when you last opened it.",
       serverTitle: "The server didn't answer",

@@ -97,6 +97,15 @@ const PAST: Readonly<Record<MealType, readonly MealType[]>> = {
   snack: ["breakfast", "lunch"],
 };
 
+/** Whether the clock has left this moment behind: `moment` is the one it is now. */
+export const isBehind = ({
+  date,
+  mealType,
+  moment,
+  today,
+}: Slot & { readonly moment: MealType; readonly today: string }): boolean =>
+  date === today && Arr.contains(PAST[moment], mealType);
+
 interface Table extends Pick<Choices, "mixed" | "mode"> {
   readonly today: string;
   /** The moment it is now. */
@@ -122,13 +131,11 @@ export const cellIn = ({ mixed, mode, ...table }: Table) => {
       return "planned";
     }
 
-    const isPast =
-      date === table.today && Arr.contains(PAST[table.moment], mealType);
     const isBeforeCooking =
       Arr.contains(boxed, mealType) && date < table.cookDate;
 
     if (
-      isPast ||
+      isBehind({ ...slot, moment: table.moment, today: table.today }) ||
       isBeforeCooking ||
       (mode === "batch" && mealType === "breakfast")
     ) {

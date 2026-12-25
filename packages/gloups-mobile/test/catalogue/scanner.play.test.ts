@@ -8,7 +8,14 @@ import { Locator } from "effect/ui/testing";
 
 import { AppRoute } from "../../src/routes.ts";
 import { labelled } from "../kit/bench.ts";
-import { aislePhone, makeAisle, press, skyr, soon } from "./aisle.ts";
+import {
+  aislePhone,
+  aislePhoneOn,
+  makeAisle,
+  press,
+  skyr,
+  soon,
+} from "./aisle.ts";
 import { ham } from "./build-catalogue.ts";
 import { resembles } from "./shelf.ts";
 
@@ -136,6 +143,51 @@ layer(aislePhone, { buildPerTest: true })("the scanner", (it) => {
     })
   );
 });
+
+layer(aislePhoneOn("android"), { buildPerTest: true })(
+  "the scanner, on Android",
+  (it) => {
+    it.effect("leaves the typing of a code with the system's Back", () =>
+      Effect.gen(function* () {
+        const { camera: allowed, device, open } = yield* makeAisle();
+        Object.assign(allowed, { answer: false, granted: false });
+        const { play } = yield* open(scanner);
+        yield* soon(play.expect(labelled("Type the code")).toExist());
+        yield* press(play)("Type the code");
+        yield* play.expect(labelled("Back to the camera")).toExist();
+
+        device.pressBack();
+        yield* soon(play.expect(labelled("Back to the camera")).toBeAbsent());
+        yield* play.expect(labelled("Type the code")).toExist();
+      })
+    );
+
+    it.effect("goes on asking for the camera while the system does", () =>
+      Effect.gen(function* () {
+        const { camera: allowed, device, open } = yield* makeAisle();
+        const goes = (state: "active" | "background") =>
+          Effect.sync(() => {
+            device.setAppState(state);
+          }).pipe(Effect.delay("1 millis"));
+        // Closed with no answer once, which Android calls "blocked".
+        Object.assign(allowed, {
+          answer: false,
+          canAskAgain: false,
+          granted: false,
+          shows: Effect.andThen(goes("background"), goes("active")),
+        });
+        const { play } = yield* open(scanner);
+        yield* soon(play.expect(labelled("Continue")).toExist());
+        yield* play.expect(labelled("Open settings")).toBeAbsent();
+
+        // Refused for good, no question comes any more.
+        allowed.shows = Effect.void;
+        yield* press(play)("Continue");
+        yield* soon(play.expect(labelled("Open settings")).toExist());
+      })
+    );
+  }
+);
 
 layer(aislePhone, { buildPerTest: true })("a camera not allowed", (it) => {
   it.effect("is asked for by the system at once, and shows once allowed", () =>

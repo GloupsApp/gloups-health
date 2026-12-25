@@ -39,6 +39,9 @@ export class HoldProfile extends Command.Service<HoldProfile>()(
   { args: HoldArgs, success: Schema.Void }
 ) {}
 
+/** A server that says nothing for this long will not. */
+const ANSWERED_WITHIN = "30 seconds";
+
 /** How long to wait for it. It is saved by then, whatever the phone holds. */
 const HELD_WITHIN = "10 seconds";
 
@@ -49,6 +52,8 @@ const saveProfileLive = (person: PersonId) =>
         api.SaveProfile({ person, profile: { ...said, timeZone } })
       ).pipe(
         Effect.map(({ version }) => version),
+        // Said twice, it is the same profile: whoever waited can try again.
+        Effect.timeout(ANSWERED_WITHIN),
         Effect.catchCause(() => Effect.fail("failed" as const))
       )
     )

@@ -1,6 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
+import { beside } from "#kit/beside";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
@@ -61,9 +62,9 @@ export const PaceCard = <Msg>(
               h.view
                 .style({
                   alignItems: "baseline",
-                  flexDirection: "row",
-                  gap: space.sm,
+                  columnGap: space.sm,
                   justifyContent: "space-between",
+                  ...beside(h).row,
                 })
                 .children(
                   Text(h, isOn ? "bodyStrong" : "body")

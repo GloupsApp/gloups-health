@@ -1,4 +1,4 @@
-import { Outbox, type OutboxState } from "@gloups/client/Outbox";
+import { MaySend, Outbox, type OutboxState } from "@gloups/client/Outbox";
 import { shownBody, shownDay } from "@gloups/client/overlay";
 import {
   SavedBody,
@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 
@@ -31,6 +32,7 @@ import { Widget } from "#native/services/Widget";
 import { keepAlertsOf } from "#plans/timer-alerts";
 import { Reminders } from "#reminders/Reminders";
 
+import { hasAgreed } from "./consent.ts";
 import { HealthMeals, healthMealsLive } from "./HealthMeals.ts";
 import {
   HealthReadAtLive,
@@ -58,10 +60,21 @@ const known = <A, E, R>(
   sheet: Stream.Stream<AsyncResult.AsyncResult<A, E>, never, R>
 ) => sheet.pipe(Stream.map(AsyncResult.value), Stream.filter(Option.isSome));
 
-/** The outbox goes on by itself. This wakes it when the app or the network is back. */
+/**
+ * The outbox goes on by itself, once this knows that the person agreed to what
+ * is done with what they write. It wakes it then, and when the app or the
+ * network is back.
+ */
 const sending = Effect.fnUntraced(function* (person: PersonId) {
   const outbox = yield* Outbox;
   const legacy = yield* LegacyQueue;
+  const maySend = yield* MaySend;
+  const agreed = SavedMe.changes({ person }).pipe(
+    Stream.filter((me) => me.pipe(AsyncResult.value, Option.isSome)),
+    Stream.map(hasAgreed),
+    Stream.changes,
+    Stream.tap((agrees) => Ref.set(maySend, agrees))
+  );
   // The account is always being read: that it is again says who answers.
   const answered = SavedMe.changes({ person }).pipe(
     Stream.map((me) => AsyncResult.isSuccess(me) && !me.waiting),
@@ -71,6 +84,8 @@ const sending = Effect.fnUntraced(function* (person: PersonId) {
 
   yield* answered.pipe(
     Stream.merge(returns),
+    Stream.merge(agreed),
+    Stream.filterEffect(() => Ref.get(maySend)),
     Stream.runForEach(() => Effect.andThen(outbox.flush, legacy.convert))
   );
 });

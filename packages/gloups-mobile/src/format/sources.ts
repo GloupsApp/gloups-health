@@ -234,7 +234,11 @@ export const pageOf = ({
 }): Page => {
   const source: Source = SOURCES[id];
 
-  return language === "fr" ? (source.fr ?? source) : source;
+  if (language !== "fr") {
+    return source;
+  }
+
+  return source.fr ?? { ...source, name: `${source.name} (en anglais)` };
 };
 
 export interface Figure {

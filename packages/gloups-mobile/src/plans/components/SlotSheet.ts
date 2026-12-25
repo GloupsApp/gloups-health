@@ -5,7 +5,7 @@ import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { unasked } from "@gloups/domain/Kitchen/KitchenRun.state";
 import { Idea } from "@gloups/domain/Kitchen/Wish";
 import { isPaid } from "@gloups/domain/rules/billing";
-import { Instant } from "@gloups/domain/rules/calendar";
+import { DAY_MS, Instant } from "@gloups/domain/rules/calendar";
 import { frequentMeals } from "@gloups/domain/rules/habits";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
@@ -17,9 +17,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Ambient } from "#ambient/components/Ambient";
 import { CookingLoader } from "#drawings/Cooking";
-import { formatCalories } from "#format/format";
+import { formatCalories, formatFreeAgain } from "#format/format";
 import { applianceLabel } from "#format/kitchen";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { BottomSheet } from "#kit/BottomSheet";
 import { Button } from "#kit/Button";
 import { Chip } from "#kit/Chip";
@@ -47,6 +48,8 @@ import {
 export const AskedIdeas = Schema.Struct({
   date: Schema.String,
   mealType: MealType,
+  /** When it was asked. */
+  at: Instant,
   /** Null until the question leaves. */
   run: Schema.NullOr(KitchenRunId),
   failure: Schema.NullOr(AskFailure),
@@ -82,6 +85,9 @@ const PICTURE = 56;
 /** The meals eaten most often that are offered. */
 const HABITS = 4;
 
+/** The day of the free AI, which starts at midnight UTC. */
+const dayOf = (at: number): number => Math.floor(at / DAY_MS);
+
 /** What came of a question so far. */
 const answerOf = (
   { failure }: AskedIdeas,
@@ -100,11 +106,12 @@ const answerOf = (
   const writing = status === "unasked" || status === "writing";
 
   if (lost !== null) {
-    return { ideas, status: lost, taken: false };
+    return { cut: null, ideas, status: lost, taken: false };
   }
 
   if (ideas.length === 0 && !writing) {
     return {
+      cut: null,
       ideas,
       status: status === "full" ? ("full" as const) : breakdownOf(run),
       taken: true,
@@ -112,6 +119,8 @@ const answerOf = (
   }
 
   return {
+    /** Why the ideas stopped before the last. */
+    cut: status === "failed" ? breakdownOf(run) : null,
     ideas,
     status: writing ? ("writing" as const) : ("ready" as const),
     taken: true,
@@ -210,8 +219,10 @@ const Ideas = (
     asked,
     free,
     mealType,
+    now,
     result,
   }: {
+    readonly now: number;
     readonly asked: AskedIdeas | null;
     readonly free: boolean;
     readonly mealType: MealType;
@@ -225,18 +236,17 @@ const Ideas = (
     return AskButton(h, { again: null, free });
   }
 
-  const { ideas, status, taken } = answerOf(asked, result);
+  const { cut, ideas, status, taken } = answerOf(asked, result);
+  const time = formatFreeAgain(now, h.reads.app);
 
   if (status !== "ready" && status !== "writing") {
-    return h.view
-      .style({ gap: 12 })
-      .children(
-        Notice(h)
-          .style({ paddingVertical: space.md })
-          .children(t(language, FAILURES[status])),
-        (status === "error" || status === "usedUp") &&
-          AskButton(h, { again: taken ? null : asked.run, free })
-      );
+    return h.view.style({ gap: 12 }).children(
+      Notice(h)
+        .style({ paddingVertical: space.md })
+        .children(t(language, FAILURES[status], { time })),
+      (status === "error" || status === "usedUp") &&
+        AskButton(h, { again: taken ? null : asked.run, free })
+    );
   }
 
   const waiting = status === "writing" ? Math.max(0, IDEAS - ideas.length) : 0;
@@ -297,8 +307,18 @@ const Ideas = (
         ),
         places
       ),
+      cut !== null &&
+        Notice(h).children(
+          t(
+            language,
+            cut === "usedUp" ? "common.usedUp" : "logging.slotSheet.cut",
+            { time }
+          )
+        ),
       status === "ready" && [
-        Group(h).key("more").children(more),
+        // Asked the same day, they would be refused, and take these ones away.
+        (cut !== "usedUp" || dayOf(now) > dayOf(asked.at)) &&
+          Group(h).key("more").children(more),
         Footnote(h).children(t(language, "logging.slotSheet.pickHint")),
       ]
     );
@@ -498,7 +518,7 @@ export const SlotSheet = Native.component({
       t(language, `logging.mealMoment.spoken.${moment}`);
 
     const title = h.view
-      .style({ alignItems: "center", flexDirection: "row", gap: space.md })
+      .style({ alignItems: "center", gap: space.md, ...beside(h).row })
       .children(
         Heading(h, "bodyStrong")
           .style({ flexShrink: 1 })
@@ -548,6 +568,7 @@ export const SlotSheet = Native.component({
                 Option.exists(({ plan }) => !isPaid(plan, at))
               ),
               mealType,
+              now: at,
               result: answer,
             })
           : Habits(h, {

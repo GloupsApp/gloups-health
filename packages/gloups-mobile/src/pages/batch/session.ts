@@ -44,8 +44,10 @@ import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
+import { UnderClock } from "#kit/UnderClock";
 import { KeepAwake } from "#native/services/KeepAwake";
-import { boxCount, timelineOf } from "#plans/batch";
+import { boxCount, duration, timelineOf } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
   confirm,
@@ -160,7 +162,9 @@ const Back = (h: Look<Message>) => {
         size: 20,
         weight: "bold",
       }),
-      Text(h, "body", "accentText").children(t(language, "common.back"))
+      Text(h, "body", "accentText")
+        .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+        .children(t(language, "common.back"))
     );
 };
 
@@ -431,9 +435,11 @@ const Thread = (
       })
       .children(
         Back(h),
-        Text(h, "caption", "inkSecondary").children(
-          t(language, "planning.session.steps", { count: steps.length, done })
-        )
+        Text(h, "caption", "inkSecondary")
+          .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+          .children(
+            t(language, "planning.session.steps", { count: steps.length, done })
+          )
       ),
     Heading(h, "title").children(
       t(language, "planning.session.title", { day: dayName(cookDate, app) })
@@ -445,7 +451,7 @@ const Thread = (
           Arr.map(recipes, ({ title }) => title),
           ", "
         ),
-        minutes,
+        duration: duration(minutes, app),
       })
     ),
     h.view
@@ -803,12 +809,17 @@ const BatchSessionPageNoDeps = Native.component({
     });
 
     if (!progress.shopped && items.length > 0) {
-      return page.children(alerts, ToBuy(h, { items, leaving, session }));
+      return page.children(
+        alerts,
+        ToBuy(h, { items, leaving, session }),
+        UnderClock(h)
+      );
     }
 
     return page.children(
       alerts,
       Thread(h, { items, leaving, progress, session }),
+      UnderClock(h),
       Arr.isArrayNonEmpty(timers) &&
         TimerCapsule(h, {
           onEmit: {

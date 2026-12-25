@@ -32,8 +32,11 @@ export const Segmented = <Msg, const Value extends string | number | null>(
     readonly compact?: boolean | undefined;
   }
 ) => {
-  const { scheme } = h.reads.app;
+  const { largeText, scheme } = h.reads.app;
   const { color, font, radius, space } = theme(scheme);
+  // In large text the names take a line each, and are read whole.
+  const isStacked = largeText && !compact;
+  const round = isStacked ? radius.tile : radius.pill;
   const raised =
     scheme === "light" ? color.card : compact ? color.track : color.surface;
 
@@ -42,18 +45,20 @@ export const Segmented = <Msg, const Value extends string | number | null>(
     .style({
       backgroundColor: compact ? color.surface : color.track,
       borderCurve: "continuous",
-      borderRadius: compact ? 9 : radius.pill,
-      flexDirection: "row",
+      borderRadius: compact ? 9 : round,
+      flexDirection: isStacked ? "column" : "row",
       padding: 2,
     })
     .children(
       Arr.map(options, (option) => {
         const active = option.value === value;
-        const label = Text(h, "label").props({
-          adjustsFontSizeToFit: true,
-          minimumFontScale: 0.85,
-          numberOfLines: 1,
-        });
+        const label = isStacked
+          ? Text(h, "label").style({ textAlign: "center" })
+          : Text(h, "label").props({
+              adjustsFontSizeToFit: true,
+              minimumFontScale: 0.85,
+              numberOfLines: 1,
+            });
 
         return Tap(h, {
           disabled,
@@ -74,10 +79,10 @@ export const Segmented = <Msg, const Value extends string | number | null>(
           .style({
             alignItems: "center",
             borderCurve: "continuous",
-            borderRadius: compact ? 7 : radius.pill,
-            flex: 1,
+            borderRadius: compact ? 7 : round,
+            ...(!isStacked && { flex: 1 }),
             justifyContent: "center",
-            minHeight: compact ? 28 : 36,
+            minHeight: isStacked ? 44 : compact ? 28 : 36,
             paddingHorizontal: space.sm,
             ...(active && {
               backgroundColor: raised,

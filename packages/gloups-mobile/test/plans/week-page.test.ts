@@ -238,7 +238,7 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
       yield* wishes.pipe(Effect.map((asked) => expect(asked).toHaveLength(2)));
 
       yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
       yield* shows(drawn, labelled("Suggest 14 meals"));
     })
   );
@@ -258,6 +258,9 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
         .expect(Locator.text(/^Some meals couldn't be prepared/u))
         .toExist();
       yield* play.expect(labelled("See my week")).toExist();
+
+      yield* press("Prepare the missing meals");
+      yield* shows(drawn, Locator.text("0 of 13"));
     })
   );
 
@@ -272,9 +275,8 @@ suite(layer, { buildPerTest: true })("the week page", (it) => {
         code: "ai_used_up",
       });
       yield* shows(drawn, Locator.text("1 meal planned · 2 items"));
-      yield* play
-        .expect(Locator.text(/^The free AI is used up for today/u))
-        .toExist();
+      yield* play.expect(Locator.text(/^The free AI was used up/u)).toExist();
+      yield* play.expect(labelled("Prepare the missing meals")).toBeAbsent();
     })
   );
 

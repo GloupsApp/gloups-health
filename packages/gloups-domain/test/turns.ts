@@ -1,7 +1,9 @@
 import * as Deferred from 'effect/Deferred';
 import * as Effect from 'effect/Effect';
 import { identity } from 'effect/Function';
+import * as Option from 'effect/Option';
 import * as TestClock from 'effect/testing/TestClock';
+import { TestHost } from 'effect/ui/testing';
 import { vi } from 'vitest';
 
 /*
@@ -35,9 +37,19 @@ export const elsewhere = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<
     );
   });
 
+/**
+ * Runs what a screen has queued, if there is one. All that began with a gesture
+ * goes through that queue, to the last write it left to send, and only a test
+ * empties it: left alone, it stops at the first answer that came late.
+ */
+const drawn = Effect.serviceOption(TestHost.TestHost).pipe(
+  Effect.map(Option.map(({ budget, drain }) => drain(budget))),
+);
+
 /** One step for every fiber, once no other thread works for us. */
 const step = Effect.suspend(() => Effect.forEach([...away], identity, { concurrency: 1, discard: true })).pipe(
   Effect.andThen(Effect.yieldNow),
+  Effect.andThen(drawn),
 );
 
 /**

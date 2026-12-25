@@ -62,9 +62,13 @@ export const ReadingRow = <Msg>(
   const isWritten =
     Predicate.isTagged(aim, "NewMeal") &&
     Predicate.isTagged(aim.evidence, "Words");
-  const seen = Str.isNonEmpty(names)
-    ? names
-    : t(language, "logging.analysingSheet.lookingAtPlate");
+  const plate = t(
+    language,
+    failed === null
+      ? "logging.analysingSheet.lookingAtPlate"
+      : "logging.analysingSheet.unread"
+  );
+  const seen = Str.isNonEmpty(names) ? names : plate;
   const title = isWritten
     ? t(language, "logging.analysingSheet.quoted", { what: aim.evidence.text })
     : seen;
@@ -73,13 +77,15 @@ export const ReadingRow = <Msg>(
     : t(language, "logging.analysingSheet.busy");
   const caption = failed === null ? going : t(language, FAILED[failed]);
 
+  const kcal = Arr.isReadonlyArrayEmpty(foods)
+    ? null
+    : Num.sumAll(Arr.map(foods, ({ portion }) => portion.kcal));
+
   return MealRow(h, {
     caption:
       isWritten && failed === null && Str.isNonEmpty(names) ? names : caption,
     id: `reading:${mealId}`,
-    kcal: Arr.isReadonlyArrayEmpty(foods)
-      ? null
-      : Num.sumAll(Arr.map(foods, ({ portion }) => portion.kcal)),
+    kcal: failed === null ? kcal : undefined,
     label: `${title}, ${caption}`,
     lines: 2,
     onPress: onOpen,

@@ -1,4 +1,5 @@
 import { ActivityIndicator } from "@effect/ui-native/kit/ActivityIndicator";
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Keyboard from "@effect/ui-native/kit/Keyboard";
 import * as Linking from "@effect/ui-native/kit/Linking";
 import * as Native from "@effect/ui-native/Native";
@@ -329,6 +330,8 @@ const Page = Native.component({
       Keyboard.onChange((keyboard) =>
         Message.ChangedKeyboard({ height: keyboard?.height ?? 0 })
       ),
+    // Android's Back closes the drawer first, which keeps what was written.
+    model.writing && BackHandler.onPress(Message.LeftDrawer()),
     model.permission !== null &&
       !model.permission.granted &&
       Subscription.make(
@@ -412,7 +415,13 @@ const Page = Native.component({
         shot: () => null,
       }),
     Returned: ($) =>
-      $.run(ReadCamera.make({}).pipe(Command.map(readPermission))),
+      $.run(
+        ReadCamera.make({}).pipe(
+          Command.map((seen) =>
+            seen.granted ? readPermission(seen) : Component.noop
+          )
+        )
+      ),
     // The camera says a code for as long as it sees it. A product logs now: a
     // past day keeps to the photo and the words.
     SawBarcode: ($, { barcode }) =>

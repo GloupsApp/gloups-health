@@ -102,7 +102,9 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
 
   it.effect("are asked again when the page is pulled", () =>
     Effect.gen(function* () {
-      const { play, shows } = yield* today(eachOf({ days: [1] }));
+      const { play, shows } = yield* today(
+        eachOf({ days: [1] }).pipe(Effect.andThen(remembered(["2026-12-20"])))
+      );
       yield* shows(called(/^Yesterday, 130 calories/u));
       yield* elsewhere(earlier({ days: 1, mealId: "other" }));
       yield* remembered(["2026-12-20"]);
@@ -118,7 +120,9 @@ layer(world, { buildPerTest: true })("the days before today", (it) => {
   it.effect("leave the title for a bar, which brings the top back", () =>
     Effect.gen(function* () {
       const device = yield* TestDevice.TestDevice;
-      const { play, press, props, shows } = yield* today(eachOf({ days: [1] }));
+      const { play, press, props, shows } = yield* today(
+        eachOf({ days: [1] }).pipe(Effect.andThen(remembered(["2026-12-20"])))
+      );
       yield* shows(called(/^Yesterday, 130 calories/u));
       const bar = Locator.make("the bar", (root) =>
         Arr.filter(

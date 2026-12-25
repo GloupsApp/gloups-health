@@ -19,6 +19,7 @@ import { StartOver } from "@gloups/domain/Kitchen/StartOver.command";
 import { Idea } from "@gloups/domain/Kitchen/Wish";
 import { MealType } from "@gloups/domain/rules/meal";
 import { PlannedMeal } from "@gloups/domain/rules/planned";
+import { mealTypeAt } from "@gloups/domain/rules/slot";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Num from "effect/Number";
@@ -47,6 +48,7 @@ import { Chevron, SettingsRow } from "#kit/SettingsRow";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { boxCount } from "#plans/batch";
 import { EatPlan, layer, Tell } from "#plans/commands";
 import { confirm, sayTrouble, Unreached } from "#plans/components/parts";
@@ -60,7 +62,13 @@ import {
   shoppingOf,
   toBuy,
 } from "#plans/sheets";
-import { DAY_MOMENTS, dayLabel, weekdayOf, weekFrom } from "#plans/week";
+import {
+  DAY_MOMENTS,
+  dayLabel,
+  isBehind,
+  weekdayOf,
+  weekFrom,
+} from "#plans/week";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";
 
@@ -79,6 +87,8 @@ const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 const Message = UiSchema.TaggedEnum({
   ToldNow: { now: PhoneTime },
+  /** Today offered ideas for the evening, and they said yes. */
+  AskedForTonight: {},
   PulledToRefresh: {},
   PressedWeek: {},
   PressedGroceries: {},
@@ -154,12 +164,18 @@ const uneaten = ({ day }: DayRead): readonly PlannedMeal[] =>
     inOrder
   );
 
-/** The first moment with nothing planned, nor eaten already. */
-const firstOpen = ({ day, plans }: Day): MealType =>
+/** The first moment still to come with nothing planned, nor eaten already. */
+const firstOpen = ({ date, day, plans }: Day, now: PhoneTime): MealType =>
   Arr.findFirst(
     FIRST_OPEN,
-    (moment) =>
-      !Arr.some([...plans, ...day.meals], ({ mealType }) => mealType === moment)
+    (mealType) =>
+      !isBehind({
+        date,
+        mealType,
+        moment: mealTypeAt(now.now, now.zone),
+        today: now.date,
+      }) &&
+      !Arr.some([...plans, ...day.meals], (meal) => meal.mealType === mealType)
   ).pipe(Option.getOrElse((): MealType => "dinner"));
 
 /** A row of a group, which lights up under the finger. */
@@ -179,13 +195,19 @@ const RowTap = (
 /** A day of the list: its planned meals, or a row to add one. A day with room left keeps a plus. */
 const DayRows = (
   h: Look<Message>,
-  { day, last }: { readonly day: Day; readonly last: boolean }
+  {
+    day,
+    last,
+    now,
+  }: { readonly day: Day; readonly last: boolean; readonly now: PhoneTime }
 ) => {
   const { hairline, language, scheme } = h.reads.app;
   const { color, font, space } = theme(scheme);
   const { date, label, plans } = day;
   const weekday = WEEKDAYS[weekdayOf(date)] ?? "sun";
-  const add = Message.PressedAdd({ slot: { date, mealType: firstOpen(day) } });
+  const add = Message.PressedAdd({
+    slot: { date, mealType: firstOpen(day, now) },
+  });
   const planFor = t(language, "planning.cuisine.planFor", { day: label });
 
   // The column keeps its width, so past this size "Wed" would break in two.
@@ -302,7 +324,9 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
           .key(date)
           .style({ alignItems: "center", flex: 1, gap: 4 })
           .children(
+            // Seven to a row: past this size a date would break in two.
             h.text
+              .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
               .style({
                 ...font.bodyBold,
                 color: color.inkSecondary,
@@ -315,9 +339,9 @@ const Strip = (h: Look<Message>, days: readonly Day[]) => {
                   `planning.cuisine.letters.${WEEKDAYS[weekdayOf(date)] ?? "sun"}`
                 )
               ),
-            Text(h, "label", index === 0 ? "accentText" : "ink").children(
-              dayNumber(date)
-            ),
+            Text(h, "label", index === 0 ? "accentText" : "ink")
+              .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+              .children(dayNumber(date)),
             h.view.style({
               backgroundColor: plans.length > 0 ? color.accent : "transparent",
               borderRadius: 3,
@@ -454,6 +478,10 @@ const Tools = (
  */
 const KitchenTabNoDeps = Native.component({
   name: "KitchenTab",
+  props: Schema.Struct({
+    /** Grows each time Today leads here for its evening. */
+    evenings: Schema.Int,
+  }),
   model: Schema.Struct({
     /** Null until the clock is read. */
     now: Schema.NullOr(PhoneTime),
@@ -503,6 +531,8 @@ const KitchenTabNoDeps = Native.component({
     slot: null,
   }),
   subscriptions: () => [ticking((now) => Message.ToldNow({ now }))],
+  onPropsChange: ({ evenings }, before) =>
+    evenings === before.evenings ? undefined : Message.AskedForTonight(),
   update: {
     AnsweredStartOver: ($, { sure }) => {
       const { person } = $.reads;
@@ -524,9 +554,9 @@ const KitchenTabNoDeps = Native.component({
       );
     },
     AskedIdeas: ($, { again, mealType }) => {
-      const { slot } = $.model;
+      const { now, slot } = $.model;
 
-      if (slot === null) {
+      if (now === null || slot === null) {
         return $.model;
       }
 
@@ -535,7 +565,7 @@ const KitchenTabNoDeps = Native.component({
 
       return $.evolve({
         asks: ask,
-        ideas: () => ({ ...asked, failure: null, run: null }),
+        ideas: () => ({ ...asked, at: now.now, failure: null, run: null }),
       }).run(
         AskForMeals.make({
           again,
@@ -551,6 +581,13 @@ const KitchenTabNoDeps = Native.component({
         )
       );
     },
+    AskedForTonight: ($) =>
+      $.evolve({
+        slot: () =>
+          $.model.now === null
+            ? null
+            : { date: $.model.now.date, mealType: "dinner" as const },
+      }),
     Ate: ($, { date, plan }) =>
       $.evolve({ open: () => null }).run(
         EatPlan.make({ date, person: $.reads.person, plan }).pipe(kept)
@@ -730,7 +767,9 @@ const KitchenTabNoDeps = Native.component({
           Arr.map(days, (day, index) =>
             h.view
               .key(day.date)
-              .children(DayRows(h, { day, last: index === days.length - 1 }))
+              .children(
+                DayRows(h, { day, last: index === days.length - 1, now })
+              )
           )
         )
       ),

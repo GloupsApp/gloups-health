@@ -31,7 +31,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { AskTurn, AskTurnLive, Refused } from "#coach/AskTurn";
 import { Answer } from "#coach/components/Answer";
 import { Compass } from "#coach/components/Compass";
-import { Composer, Field } from "#coach/components/Composer";
+import { ByAi, Composer, Field } from "#coach/components/Composer";
 import { Header } from "#coach/components/Header";
 import { Notice } from "#coach/components/Notice";
 import { Suggestions } from "#coach/components/Suggestions";
@@ -57,6 +57,7 @@ import {
   Talk,
 } from "#coach/talk";
 import { isUnanswered, stampsOf } from "#coach/thread";
+import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { withKeyboard } from "#kit/motion";
 import { Scroll } from "#kit/Scroll";
@@ -230,9 +231,10 @@ const isAtEnd = ({ contentHeight, height, y }: Native.ScrollPayload) =>
 
 const words = (
   language: Language,
-  what: "error" | "offline" | "quota" | "usedUp"
+  what: "error" | "offline" | "quota" | "usedUp",
+  time = ""
 ) => ({
-  message: t(language, `planning.coach.${what}.message`),
+  message: t(language, `planning.coach.${what}.message`, { time }),
   title: t(language, `planning.coach.${what}.title`),
 });
 
@@ -624,7 +626,7 @@ const CoachPageNoDeps = Native.component({
   },
   view: (h, model) => {
     const { app, person } = h.reads;
-    const { language, scheme } = app;
+    const { language, largeText, scheme } = app;
     const { color, font, space } = theme(scheme);
     const { asking, draft, errands, failed, keyboard, moment: current } = model;
     const { me, outbox, thread } = h.queries;
@@ -687,8 +689,54 @@ const CoachPageNoDeps = Native.component({
         : Notice(h, {
             action: t(language, "planning.coach.reload"),
             onPress: Message.PressedReload(),
-            ...words(language, failed.reason),
+            ...words(
+              language,
+              failed.reason,
+              current === null ? "" : formatFreeAgain(current.now, app)
+            ),
           }));
+
+    const compass = h.view
+      .style({
+        marginBottom: space.xs,
+        ...(!largeText && { marginHorizontal: space.screen }),
+      })
+      .children(
+        current !== null &&
+          Compass(h, {
+            fallback: () => h.view,
+            onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
+            props: {
+              blocked: isBusy(model),
+              lever: leverOf(thread),
+              now: current.now,
+              person,
+              today: current.date,
+            },
+          })
+      );
+    const suggestions =
+      current !== null &&
+      isKnown &&
+      !isLost &&
+      failed === null &&
+      !isBusy(model) &&
+      Suggestions(h, {
+        fallback: () => h.view,
+        onEmit: {
+          Picked: ({ suggestion: { draft: start, label } }) =>
+            start === undefined
+              ? Message.Asked({ text: label })
+              : Message.Drafted({ text: start }),
+        },
+        props: {
+          asked: Arr.map(turns, ({ question }) => question),
+          now: current.now,
+          person,
+          today: current.date,
+          zone: current.zone,
+        },
+      });
 
     return h.view
       .style({ backgroundColor: color.background, flex: 1 })
@@ -697,22 +745,7 @@ const CoachPageNoDeps = Native.component({
           onClose: Message.PressedClose(),
           onMore: Message.PressedMenu(),
         }),
-        h.view
-          .style({ marginBottom: space.xs, marginHorizontal: space.screen })
-          .children(
-            current !== null &&
-              Compass(h, {
-                fallback: () => h.view,
-                onEmit: { Asked: ({ text }) => Message.Asked({ text }) },
-                props: {
-                  blocked: isBusy(model),
-                  lever: leverOf(thread),
-                  now: current.now,
-                  person,
-                  today: current.date,
-                },
-              })
-          ),
+        !largeText && compass,
         Scroll(h, { sheet: true })
           .ref(Conversation)
           .prop("keyboardDismissMode", "on-drag")
@@ -738,6 +771,9 @@ const CoachPageNoDeps = Native.component({
               : undefined
           )
           .children(
+            // Over the turns: the page scrolls to its end, where the last
+            // answer has to be.
+            largeText && [compass, ByAi(h)],
             isKnown &&
               turns.length === 0 &&
               Text(h, "label", "inkSecondary")
@@ -786,31 +822,11 @@ const CoachPageNoDeps = Native.component({
                       : answering.value.id,
                 },
               }),
-            lost === false ? refusal : lost
+            lost === false ? refusal : lost,
+            largeText && suggestions
           ),
         Composer(h, {
-          above:
-            current !== null &&
-            isKnown &&
-            !isLost &&
-            failed === null &&
-            !isBusy(model) &&
-            Suggestions(h, {
-              fallback: () => h.view,
-              onEmit: {
-                Picked: ({ suggestion: { draft: start, label } }) =>
-                  start === undefined
-                    ? Message.Asked({ text: label })
-                    : Message.Drafted({ text: start }),
-              },
-              props: {
-                asked: Arr.map(turns, ({ question }) => question),
-                now: current.now,
-                person,
-                today: current.date,
-                zone: current.zone,
-              },
-            }),
+          above: !largeText && suggestions,
           blocked: !canAsk(model),
           draft,
           keyboard,

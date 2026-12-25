@@ -114,6 +114,8 @@ describe("what the server would refuse", () => {
     [{ birthYear: 2008 }, true],
     [{ expecting: true }, false],
     [{ weightKg: 50 }, false],
+    [{ targetWeightKg: 57, weightKg: 57 }, false],
+    [{ targetWeightKg: 57, weightKg: 57.5 }, true],
     [{ targetWeightKg: 50 }, false],
     [{ targetWeightKg: null }, false],
     [{ goal: "maintain", targetWeightKg: null, weightKg: 50 }, true],

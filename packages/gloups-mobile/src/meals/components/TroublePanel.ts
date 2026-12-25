@@ -1,3 +1,4 @@
+import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { Button } from "#kit/Button";
 import { Icon, type IconName } from "#kit/Icon";
@@ -23,6 +24,8 @@ interface WaysOn<Msg> {
   /** To the sentence, from the start. */
   readonly onDescribe: Msg;
   readonly onManual: Msg;
+  /** Gives up a question that would be kept, to try again later. */
+  readonly onDiscard: Msg;
   readonly onPlans: Msg;
   readonly onRetake: Msg;
   /** Null for a photo nobody has any more. */
@@ -32,7 +35,15 @@ interface WaysOn<Msg> {
 /** How an analysis ended without a meal, and the way on from there. */
 export const TroublePanel = <Msg>(
   h: Look<Msg>,
-  { kind, ways }: { readonly kind: Trouble; readonly ways: WaysOn<Msg> }
+  {
+    kind,
+    now,
+    ways,
+  }: {
+    readonly kind: Trouble;
+    readonly now: number;
+    readonly ways: WaysOn<Msg>;
+  }
 ) => {
   const { language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
@@ -56,7 +67,13 @@ export const TroublePanel = <Msg>(
     onPress: ways.onRetry,
   };
 
-  // What waits is let go of as they write it by hand, or it would land twice.
+  const discard = Button(h, {
+    id: "discard",
+    label: t(language, "logging.log.discard"),
+    onPress: ways.onDiscard,
+    variant: "ghost",
+  });
+
   const spent = [
     manual,
     Button(h, {
@@ -97,7 +114,9 @@ export const TroublePanel = <Msg>(
     usedUp: [
       manual,
       retry !== false && Button(h, { ...retry, variant: "secondary" }),
+      discard,
     ],
+    unavailable: [retry === false ? retake : Button(h, retry), discard],
   };
 
   return h.view.style({ alignItems: "center", paddingHorizontal: 32 }).children(
@@ -116,9 +135,13 @@ export const TroublePanel = <Msg>(
       .children(t(language, `logging.log.trouble.${kind}.title`)),
     Text(h, "body", "inkSecondary")
       .style({ marginTop: space.sm, textAlign: "center" })
-      .children(t(language, `logging.log.trouble.${kind}.body`)),
+      .children(
+        t(language, `logging.log.trouble.${kind}.body`, {
+          time: formatFreeAgain(now, h.reads.app),
+        })
+      ),
     h.view
       .style({ alignSelf: "stretch", gap: space.sm, marginTop: space.xl })
-      .children(buttons[kind === "unavailable" ? "error" : kind])
+      .children(buttons[kind])
   );
 };

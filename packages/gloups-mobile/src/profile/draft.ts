@@ -273,7 +273,8 @@ export interface Limits {
   readonly floor: number;
   readonly isMinor: boolean;
   readonly isExpectingLoss: boolean;
-  readonly isUnderFloor: boolean;
+  /** They are there, or under it: there is nothing to lose. */
+  readonly isAtFloor: boolean;
   readonly aimsUnderFloor: boolean;
   /** Without a weight to aim at, there is no road to draw. */
   readonly lacksTarget: boolean;
@@ -291,7 +292,7 @@ export const limitsOf = ({
     floor,
     isExpectingLoss: isLosing && draft.expecting,
     isMinor: draft.birthYear > youngestYear(now),
-    isUnderFloor: isLosing && draft.weightKg < floor,
+    isAtFloor: isLosing && draft.weightKg <= floor,
     lacksTarget: draft.goal !== "maintain" && draft.targetWeightKg === null,
   };
 };
@@ -301,7 +302,7 @@ export const isSavable = (limits: Limits): boolean =>
   !(
     limits.isMinor ||
     limits.isExpectingLoss ||
-    limits.isUnderFloor ||
+    limits.isAtFloor ||
     limits.aimsUnderFloor ||
     limits.lacksTarget
   );

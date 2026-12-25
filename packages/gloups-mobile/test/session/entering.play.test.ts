@@ -1,4 +1,6 @@
 import { expect, layer } from "@effect/vitest";
+import { Account } from "@gloups/domain/Account/Account.aggregate";
+import { GiveHealthConsent } from "@gloups/domain/Account/GiveHealthConsent.command";
 import { Body } from "@gloups/domain/Body/Body.aggregate";
 import { WeighIn } from "@gloups/domain/Body/WeighIn.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
@@ -12,6 +14,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { Locator } from "effect/ui/testing";
 
 import { POLICY } from "../../src/session/services/policy-notice.ts";
+import { CONSENT_VERSION } from "../../src/sync/consent.ts";
 import {
   type Home,
   kept,
@@ -170,6 +173,26 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
       })
     );
 
+    it.effect("is told when the server never answers, and tries again", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { home, press, sees } = phoneOf;
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("common.continue");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+        home.silent.add("SaveProfile");
+        yield* press("account.onboarding.finish");
+        yield* TestClock.adjust("31 seconds");
+        yield* sees("account.onboarding.saveFailed");
+
+        home.silent.clear();
+        yield* press("account.onboarding.finish");
+        yield* sees("account.dailyGoal");
+      })
+    );
+
     it.effect("is told when their day does not come, and asks again", () =>
       Effect.gen(function* () {
         yield* setClock;
@@ -220,6 +243,136 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         );
         yield* press("common.continue");
         expect(isPicked("0,5")).toMatchObject({ selected: true });
+      })
+    );
+
+    it.effect("aims under their own weight, whatever it is", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phoneOf = yield* using;
+        const { play, press, sees } = phoneOf;
+        const types = (key: string, value: string) =>
+          play.fire(labelled(key), "endEditing", { value });
+        const target = labelled(
+          said("account.onboarding.goal.targetWeightKilos")
+        );
+        const weight = saidWith("account.onboarding.inKilos")({
+          label: said("account.measure.weight"),
+        });
+        const finish = () =>
+          play.root.get(labelled(said("account.onboarding.finish"))).props?.[
+            "accessibilityState"
+          ];
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("common.continue");
+        yield* types(weight, "68");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.goal.title");
+        expect(play.root.get(target).props?.["value"]).toBe("63");
+
+        // One they typed stays theirs, and has to be on the way.
+        yield* types(said("account.onboarding.goal.targetWeightKilos"), "66");
+        yield* press("common.back");
+        yield* types(weight, "65");
+        yield* press("common.continue");
+        yield* play
+          .expect(
+            Locator.text(
+              saidWith("account.onboarding.hints.aimLower")({ kg: "65" })
+            )
+          )
+          .toExist();
+        expect(finish()).toMatchObject({ disabled: true });
+      })
+    );
+
+    it.effect.each(["57", "50"])(
+      "is offered no loss from %s kg at 175 cm, and told what to pick",
+      (kg) =>
+        Effect.gen(function* () {
+          const phoneOf = yield* using;
+          const { finds, play, press, sees } = phoneOf;
+          const target = labelled(
+            said("account.onboarding.goal.targetWeightKilos")
+          );
+          const finish = () =>
+            play.root.get(labelled(said("account.onboarding.finish"))).props;
+          yield* signUp(phoneOf);
+          yield* press("account.consent.accept");
+          yield* press("common.continue");
+          yield* play.fire(
+            labelled(
+              saidWith("account.onboarding.inKilos")({
+                label: said("account.measure.weight"),
+              })
+            ),
+            "endEditing",
+            { value: kg }
+          );
+          yield* press("common.continue");
+          yield* finds(
+            Locator.text(
+              saidWith("account.onboarding.goal.nothingToLose")({ floor: 57 })
+            )
+          );
+          yield* play.expect(target).toBeAbsent();
+          expect(finish()).toMatchObject({
+            accessibilityState: { disabled: true },
+          });
+
+          yield* play.fire(
+            Locator.text(said("account.onboarding.goals.maintain.label")),
+            "press",
+            { x: 0, y: 0 }
+          );
+          expect(finish()).toMatchObject({
+            accessibilityState: { disabled: false },
+          });
+          yield* press("account.onboarding.finish");
+          yield* sees("account.dailyGoal");
+        })
+    );
+
+    it.effect("is offered no loss while she is expecting", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { play, press, sees } = phoneOf;
+        yield* signUp(phoneOf);
+        yield* press("account.consent.accept");
+        yield* press("account.sex.female");
+        yield* press("account.onboarding.who.expecting");
+        yield* press("common.continue");
+        yield* press("common.continue");
+
+        yield* sees("account.onboarding.goal.expecting");
+        yield* sees("account.onboarding.goals.maintain.label");
+        yield* play
+          .expect(Locator.text(said("account.onboarding.goals.lose.label")))
+          .toBeAbsent();
+      })
+    );
+
+    it.effect("opens no link over the set-up", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { open, play, press, sees } = phoneOf;
+        yield* signUp(phoneOf);
+        yield* sees("account.consent.title");
+        yield* open("activity");
+        yield* play.expect(sheets).toHaveCount(0);
+
+        yield* press("account.consent.accept");
+        yield* sees("account.onboarding.who.title");
+        yield* open("activity");
+        yield* play.expect(sheets).toHaveCount(0);
+        yield* sees("account.onboarding.who.title");
+
+        // Signed in still, on the page the set-up began from.
+        yield* press("common.back");
+        yield* sees("account.welcome.title");
+        yield* open("activity");
+        yield* play.expect(sheets).toHaveCount(0);
       })
     );
 
@@ -282,6 +435,68 @@ layer(phone({ home: answeredBy(ada), os: "ios" }), { buildPerTest: true })(
         yield* open("week");
         yield* play.expect(sheets).toHaveCount(0);
         yield* sees("account.welcome.title");
+      })
+    );
+  }
+);
+
+layer(phone({ home: answeredBy(ada), os: "android" }), { buildPerTest: true })(
+  "someone new, on Android",
+  (it) => {
+    it.effect("goes one step back with the system's Back", () =>
+      Effect.gen(function* () {
+        const phoneOf = yield* using;
+        const { device, press, sees } = phoneOf;
+        const isLeft = () => Arr.some(device.log(), Predicate.isTagged("Exit"));
+        const back = Effect.sync(device.pressBack);
+        yield* press("account.welcome.start");
+        yield* sees("account.signIn.title.signUp");
+        yield* back;
+        yield* sees("account.welcome.title");
+
+        yield* signUp(phoneOf);
+        yield* sees("account.consent.title");
+        yield* back;
+        yield* sees("account.welcome.title");
+        yield* press("account.welcome.start");
+        yield* press("account.consent.accept");
+        yield* press("common.continue");
+        yield* sees("account.onboarding.body.title");
+
+        yield* back;
+        yield* sees("account.onboarding.who.title");
+        yield* back;
+        yield* sees("account.welcome.title");
+        expect(isLeft()).toBe(false);
+      })
+    );
+  }
+);
+
+/** Who agreed, and closed the app before they said who they are. */
+const halfway = (): Home => {
+  const home = newHome();
+  home.keychain.set("gloups.session", kept("ada"));
+
+  return home;
+};
+
+layer(phone({ home: halfway, os: "ios" }), { buildPerTest: true })(
+  "someone who stopped halfway",
+  (it) => {
+    it.effect("is not asked to agree again", () =>
+      Effect.gen(function* () {
+        const person = PersonId.make("ada");
+        const accounts = yield* Account;
+        yield* accounts
+          .send(GiveHealthConsent.make({ person, version: CONSENT_VERSION }))
+          .pipe(Effect.provideService(CurrentPerson, { personId: person }));
+        const { play, sees } = yield* using;
+
+        yield* sees("account.onboarding.who.title");
+        yield* play
+          .expect(Locator.text(said("account.consent.title")))
+          .toBeAbsent();
       })
     );
   }

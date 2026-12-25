@@ -4,13 +4,15 @@ import * as Arr from "effect/Array";
 
 import {
   formatCalories,
+  formatFreeAgain,
   formatGrams,
   formatKcal,
   formatMealType,
   formatTime,
 } from "../../src/format/format.ts";
 
-const FRENCH = { language: "fr", locale: "fr-FR" } as const;
+const FRENCH = { hours24: true, language: "fr", locale: "fr-FR" } as const;
+const ENGLISH = { hours24: false, language: "en", locale: "en-US" } as const;
 const PHONE_ZONE = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 describe("formatKcal", () => {
@@ -49,6 +51,18 @@ it("names a meal in each language", () => {
   ]).toStrictEqual(["Breakfast", "Petit-déjeuner", "Collation"]);
 });
 
+it("says when the free AI is back, on the phone's clock", () => {
+  const evening = atWallClock("2026-12-24", 22 * 60, "Europe/Paris");
+  const pastOne = atWallClock("2026-12-25", 60 + 5, "Europe/Paris");
+
+  // At midnight UTC, which is one in the morning in Paris in winter.
+  expect([
+    formatFreeAgain(evening, ENGLISH),
+    formatFreeAgain(evening, FRENCH),
+    formatFreeAgain(pastOne, FRENCH),
+  ]).toStrictEqual(["1:00\u00A0AM", "1\u00A0h\u00A000", "1\u00A0h\u00A000"]);
+});
+
 it("tells the time on the phone's clock, as each region does", () => {
   const morning = atWallClock("2026-09-09", 8 * 60 + 5, PHONE_ZONE);
   const evening = atWallClock("2026-09-09", 20 * 60 + 5, PHONE_ZONE);
@@ -56,12 +70,17 @@ it("tells the time on the phone's clock, as each region does", () => {
   expect([
     formatTime(morning, FRENCH),
     formatTime(evening, FRENCH),
-    formatTime(evening, { language: "en", locale: "en-US" }),
-    formatTime(evening, { language: "en", locale: "en-GB" }),
+    formatTime(evening, ENGLISH),
+    formatTime(evening, { ...ENGLISH, locale: "en-GB" }),
+    // The setting of the phone wins over the habit of its region.
+    formatTime(evening, { ...ENGLISH, hours24: true }),
+    formatTime(morning, { ...ENGLISH, hours24: true }),
   ]).toStrictEqual([
     "8\u00A0h\u00A005",
     "20\u00A0h\u00A005",
     "8:05\u00A0PM",
+    "8:05\u00A0pm",
     "20:05",
+    "08:05",
   ]);
 });

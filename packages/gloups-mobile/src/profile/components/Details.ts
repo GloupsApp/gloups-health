@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { formatKcal } from "#format/format";
 import { formatKg } from "#format/progress-format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -65,8 +66,9 @@ const Disclosure = <Msg>(
     readonly onPress: Msg;
   }
 ) => {
-  const { hairline, scheme } = h.reads.app;
+  const { hairline, largeText, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
+  const { row } = beside(h);
 
   return Tap(h, { id: panel, onPress, state: { expanded: isOpen } })
     .key(panel)
@@ -82,12 +84,22 @@ const Disclosure = <Msg>(
       paddingRight: space.md,
     })
     .children(
-      Text(h, "body").children(label),
-      // One line whatever the figures: it sits above the fields they come from.
-      Text(h, "body", "inkSecondary")
-        .prop("numberOfLines", 1)
-        .style({ flex: 1, textAlign: "right" })
-        .children(value),
+      h.view
+        .style({
+          flex: 1,
+          columnGap: space.sm,
+          paddingVertical: largeText ? space.sm : 0,
+          ...row,
+        })
+        .children(
+          Text(h, "body").children(label),
+          // One line whatever the figures: it sits above the fields they come
+          // from. In large text it has as many as it needs, under the name.
+          Text(h, "body", "inkSecondary")
+            .prop("numberOfLines", largeText ? undefined : 1)
+            .style(largeText ? {} : { flex: 1, textAlign: "right" })
+            .children(value)
+        ),
       h.view
         .style({ transform: [{ rotate: isOpen ? "90deg" : "0deg" }] })
         .children(

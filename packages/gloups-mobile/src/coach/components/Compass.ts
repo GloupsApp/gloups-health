@@ -259,7 +259,7 @@ export const Compass = Native.component({
     PressedClose: () => ({ open: false }),
   },
   view: (h, { open }) => {
-    const { language, scheme } = h.reads.app;
+    const { language, largeText, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
     const { blocked, lever, now, today } = h.props;
 
@@ -307,21 +307,19 @@ export const Compass = Native.component({
         paddingVertical: 10,
       })
       .children(
-        h.view
-          .style({ flex: 1, gap: 2, minWidth: 0 })
-          .children(
-            Text(h, "caption", "inkSecondary")
-              .style({ fontSize: 12, textTransform: "uppercase" })
-              .children(t(language, "home.compass.title")),
-            Text(h, "label")
-              .prop("numberOfLines", 1)
-              .style(font.bodyHeavy)
-              .children(title),
-            week !== null &&
-              h.view
-                .style({ flexDirection: "row", gap: 4, marginTop: 4 })
-                .children(Arr.map(week, (day) => Dot(h, { day, size: 9 })))
-          ),
+        h.view.style({ flex: 1, gap: 2, minWidth: 0 }).children(
+          Text(h, "caption", "inkSecondary")
+            .style({ fontSize: 12, textTransform: "uppercase" })
+            .children(t(language, "home.compass.title")),
+          Text(h, "label")
+            .prop("numberOfLines", largeText ? undefined : 1)
+            .style(font.bodyHeavy)
+            .children(title),
+          week !== null &&
+            h.view
+              .style({ flexDirection: "row", gap: 4, marginTop: 4 })
+              .children(Arr.map(week, (day) => Dot(h, { day, size: 9 })))
+        ),
         Icon({
           color: color.inkTertiary,
           name: "chevron",

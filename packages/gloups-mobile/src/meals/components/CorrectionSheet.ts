@@ -36,12 +36,16 @@ const SHORTCUTS = ["bigger", "smaller", "noSauce", "twoServings"] as const;
  */
 export const CorrectionSheet = Native.component({
   name: "CorrectionSheet",
+  props: Schema.Struct({
+    /** What was written before, when it could not be read. */
+    initial: Schema.String,
+  }),
   model: Schema.Struct({ text: Schema.String }),
   message: Message,
   events: CorrectionSheetEvents,
   reads: { app: Ambient },
 }).make({
-  init: () => ({ text: "" }),
+  init: ($) => ({ text: $.props.initial }),
   update: {
     PressedCancel: ($) => $.emit(CorrectionSheetEvents.Cancelled()),
     Submitted: ($, { text }) =>
@@ -49,12 +53,13 @@ export const CorrectionSheet = Native.component({
     Typed: ($, { text }) => $.evolve({ text }),
   },
   view: (h, { text }) => {
-    const { language, scheme } = h.reads.app;
+    const { language, largeText, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
     const written = Str.trim(text);
 
     // Two by two: easier to aim at than a row running off the edge.
     const shortcuts = h.view
+      .key("shortcuts")
       .style({ flexDirection: "row", flexWrap: "wrap", gap: space.sm })
       .children(
         Arr.map(SHORTCUTS, (id) => {
@@ -85,6 +90,19 @@ export const CorrectionSheet = Native.component({
         })
       );
 
+    const intro = Text(h, "label", "inkSecondary")
+      .key("intro")
+      .style(font.body)
+      .children(t(language, "logging.correctionSheet.intro"));
+    const field = Paragraph(h, {
+      label: t(language, "logging.correctionSheet.inputLabel"),
+      placeholder: t(language, "logging.correctionSheet.placeholder"),
+      value: text,
+    })
+      .key("field")
+      .style({ backgroundColor: color.surface, borderRadius: radius.tile })
+      .on("input", ({ value }) => Message.Typed({ text: value }));
+
     const card = h.view
       .style({
         backgroundColor: color.card,
@@ -103,17 +121,8 @@ export const CorrectionSheet = Native.component({
           onCancel: Message.PressedCancel(),
           title: t(language, "logging.correctionSheet.title"),
         }),
-        Text(h, "label", "inkSecondary")
-          .style(font.body)
-          .children(t(language, "logging.correctionSheet.intro")),
-        shortcuts,
-        Paragraph(h, {
-          label: t(language, "logging.correctionSheet.inputLabel"),
-          placeholder: t(language, "logging.correctionSheet.placeholder"),
-          value: text,
-        })
-          .style({ backgroundColor: color.surface, borderRadius: radius.tile })
-          .on("input", ({ value }) => Message.Typed({ text: value })),
+        // Above the keyboard, large text only leaves room for the field.
+        largeText ? [field, intro, shortcuts] : [intro, shortcuts, field],
         Text(h, "caption", "inkSecondary")
           .style({ textAlign: "center" })
           .children(t(language, "logging.correctionSheet.footer"))

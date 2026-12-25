@@ -34,6 +34,7 @@ import {
 } from "#days/past";
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Button } from "#kit/Button";
 import { Glass } from "#kit/Glass";
 import { Icon } from "#kit/Icon";
@@ -42,6 +43,7 @@ import { SearchField } from "#kit/SearchField";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";
 
@@ -111,7 +113,9 @@ const backBar = (h: Look<Message>) => {
                 size: 17,
                 weight: "bold",
               }),
-              Text(h, "body").children(t(language, "common.back"))
+              Text(h, "body")
+                .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+                .children(t(language, "common.back"))
             )
         )
     );
@@ -171,8 +175,17 @@ const Day = (
     paddingLeft: space.lg,
   } as const;
   const heading = [
-    h.view.style({ flex: 1 }).children(Eyebrow(h).children(label)),
-    DayTotal(h, { objective, total: totalKcal }),
+    h.view
+      .style({
+        alignItems: "center",
+        columnGap: space.sm,
+        flex: 1,
+        ...beside(h).row,
+      })
+      .children(
+        Eyebrow(h).style(beside(h).fill).children(label),
+        DayTotal(h, { objective, total: totalKcal })
+      ),
   ];
 
   return h.view.style({ paddingBottom: space.xl }).children(

@@ -12,6 +12,8 @@ import {
   Effect,
   FileSystem,
   Path,
+  Predicate,
+  Record as Rec,
   Redacted,
   Schema,
   type Scope,
@@ -29,7 +31,7 @@ const DATABASE = '11111111-1111-4111-8111-111111111111';
 
 /** The library's database, and what Cloudflare was sent to put in it. */
 let library: Database;
-let imported: string[] = [];
+let sent: string[] = [];
 
 const migrated = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -39,27 +41,33 @@ const migrated = Effect.gen(function* () {
   return database;
 }).pipe(Effect.provide(BunServices.layer));
 
-const Asked = Schema.fromJsonString(
-  Schema.Struct({ action: Schema.String, etag: Schema.optionalKey(Schema.String) }),
-);
+const Asked = Schema.fromJsonString(Schema.Struct({ sql: Schema.String }));
 
-/** Cloudflare's import: it gives an address, takes the file there, then runs it. */
+/** What a load wrote, as Cloudflare counts it: the row, and one more for each of its indexes. */
+const ROWS_EACH = 4;
+
+/** A figure that Bun's SQLite writes in JSON with 15 digits, and Cloudflare's with the 17 that say it whole. */
+const LONG = '39.436619718309856';
+const asCloudflareWrites = (value: unknown) =>
+  Predicate.isString(value) ? Str.replaceAll('39.4366197183099', LONG)(value) : value;
+type Row = Readonly<Record<string, unknown>>;
+
+/** Cloudflare's database, asked over HTTP. */
 const answer = Effect.fnUntraced(function* (request: Request) {
-  const { pathname, origin } = new URL(request.url);
+  const { pathname } = new URL(request.url);
+  if (pathname !== `/accounts/${ACCOUNT}/d1/database/${DATABASE}/query`) return new Response(null, { status: 404 });
   const text = yield* Effect.promise(() => request.text());
-  if (request.method === 'PUT') {
-    imported = Arr.append(imported, text);
-    return new Response(null, { status: 200 });
-  }
-  if (pathname !== `/accounts/${ACCOUNT}/d1/database/${DATABASE}/import`) return new Response(null, { status: 404 });
-  const { action } = yield* Schema.decodeEffect(Asked)(text);
-  const say = (result: unknown) => Response.json({ success: true, errors: [], messages: [], result });
-  if (action === 'init') return say({ success: true, upload_url: `${origin}/upload`, filename: 'part.sql' });
-  if (action === 'ingest') {
-    yield* Effect.sync(() => library.run(imported[imported.length - 1] ?? ''));
-    return say({ success: true, at_bookmark: 'mark', status: 'active' });
-  }
-  return say({ success: true, status: 'complete', result: { num_queries: 1 } });
+  const { sql } = yield* Schema.decodeEffect(Asked)(text);
+  const isRead = Str.startsWith(sql, 'SELECT');
+  if (!isRead) sent = Arr.append(sent, sql);
+  const rows = isRead ? Arr.map(library.query<Row, []>(sql).all(), Rec.map(asCloudflareWrites)) : [];
+  const changes = isRead ? 0 : library.query(sql).run().changes;
+  return Response.json({
+    success: true,
+    errors: [],
+    messages: [],
+    result: [{ success: true, results: rows, meta: { rows_written: changes * ROWS_EACH } }],
+  });
 });
 
 const cloudflare = Bun.serve({ port: 0, fetch: (request) => Effect.runPromise(answer(request)) });
@@ -135,11 +143,11 @@ const rowsOf = (file: string, sql: string) =>
 
 /** The owner loads that file. */
 const load = Effect.fnUntraced(
-  function* (file: string) {
+  function* (file: string, ...flags: readonly string[]) {
     const fs = yield* FileSystem.FileSystem;
     const plain = yield* fs.readFile(file);
     yield* fs.writeFile(`${file}.gz`, gzipSync(plain));
-    yield* Command.runWith(loadCommand, { version: 'test' })(['--database', DATABASE, '--file', `${file}.gz`]);
+    yield* Command.runWith(loadCommand, { version: 'test' })(['--database', DATABASE, '--file', `${file}.gz`, ...flags]);
   },
   Effect.provide([
     fromApiToken({ apiToken: Redacted.make('synthetic'), apiBaseUrl: Str.replace(cloudflare.url.href, /\/$/, '') }),
@@ -255,7 +263,7 @@ describe('loading the catalogue into the database', () => {
     migrated.pipe(
       Effect.map((empty) => {
         library = empty;
-        imported = [];
+        sent = [];
       }),
       Effect.runPromise,
     ),
@@ -298,7 +306,7 @@ describe('loading the catalogue into the database', () => {
           product('4', 'Mango loco'),
         ]);
         yield* load(target);
-        expect(library.query('SELECT barcode, "canonicalId" FROM entry ORDER BY id').values()).toEqual([
+        expect(library.query('SELECT barcode, "canonicalId" FROM entry ORDER BY barcode').values()).toEqual([
           ['1', '2'],
           ['2', '2'],
           ['3', '3'],
@@ -341,12 +349,49 @@ describe('loading the catalogue into the database', () => {
             }),
           ),
         );
-        yield* load(target);
+        yield* load(target, '--rows', '1000000');
         expect(library.query('SELECT count(*) FROM entry').values()).toEqual([[20_000]]);
-        expect(imported.length).toBeGreaterThan(1);
-        const statements = Arr.flatMap(imported, (sql) => Str.split(sql, ';\n'));
-        const tooLong = Arr.filter(statements, (sql) => new TextEncoder().encode(sql).byteLength > 100_000);
+        expect(sent.length).toBeGreaterThan(1);
+        const tooLong = Arr.filter(sent, (sql) => new TextEncoder().encode(sql).byteLength > 100_000);
         expect(tooLong).toHaveLength(0);
+      }),
+    ));
+
+  it('stops at its rows of the day, and goes on the next with the most scanned first', () =>
+    run(
+      Effect.gen(function* () {
+        const { target } = yield* built(
+          Arr.makeBy(2000, (index) =>
+            product(String(index), `Produit ${index} ${Str.repeat('é', 60)}`, { unique_scans_n: String(index) }),
+          ),
+        );
+        const count = () => library.query<{ readonly n: number }, []>('SELECT count(*) AS n FROM entry').get()?.n ?? 0;
+        yield* load(target, '--rows', '100');
+        const first = count();
+        expect(first).toBeLessThan(2000);
+        expect(library.query('SELECT min(scans) FROM entry').values()).toEqual([[2000 - first]]);
+
+        yield* load(target, '--rows', '100');
+        expect(count()).toBeGreaterThan(first);
+        yield* load(target);
+        expect(count()).toBe(2000);
+
+        // All of it is there: nothing is written again.
+        sent = [];
+        yield* load(target);
+        expect(sent).toEqual([]);
+      }),
+    ));
+
+  it('writes a figure of many digits once, however each side writes it', () =>
+    run(
+      Effect.gen(function* () {
+        const { target } = yield* built([product('1', 'Soupe', { 'energy-kcal_100g': LONG })]);
+        yield* load(target);
+        expect(library.query('SELECT kcal FROM entry').values()).toEqual([[Number(LONG)]]);
+        sent = [];
+        yield* load(target);
+        expect(sent).toEqual([]);
       }),
     ));
 
@@ -358,7 +403,7 @@ describe('loading the catalogue into the database', () => {
         });
         const exit = yield* Effect.exit(load(target));
         expect(exit._tag).toBe('Failure');
-        expect(imported).toEqual([]);
+        expect(sent).toEqual([]);
       }),
     ));
 });

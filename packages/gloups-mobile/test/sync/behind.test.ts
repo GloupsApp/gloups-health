@@ -3,6 +3,7 @@ import { expect, layer } from "@effect/vitest";
 import { Outbox } from "@gloups/client/Outbox";
 import { SavedCooking, SavedDay } from "@gloups/client/saved";
 import { Account } from "@gloups/domain/Account/Account.aggregate";
+import { GiveHealthConsent } from "@gloups/domain/Account/GiveHealthConsent.command";
 import { RecordStoreEvent } from "@gloups/domain/Account/RecordStoreEvent.command";
 import { CurrentPerson } from "@gloups/domain/CurrentPerson.context";
 import { Day } from "@gloups/domain/Day/Day.aggregate";
@@ -31,6 +32,7 @@ import * as HealthStore from "../../src/native/services/HealthStore.ts";
 import { isTimer, timerId } from "../../src/native/services/Notifications.ts";
 import { Progress } from "../../src/plans/kept.ts";
 import { behindTheScreens } from "../../src/sync/behind.ts";
+import { CONSENT_VERSION, untilAgreed } from "../../src/sync/consent.ts";
 import { clearPhone } from "../../src/sync/leaving.ts";
 import { dishes, request } from "../plans/kitchen.ts";
 import {
@@ -68,6 +70,7 @@ const eggs: ShoppingItem = {
 /** One launch of the app, with all that goes on behind it. */
 const signedIn = Effect.gen(function* () {
   yield* setClock;
+  yield* agree;
   const phone = yield* makePhone;
   const meals = new Map<string, HealthStore.MealExport>();
   yield* phone.store.set("gloups.health.connected", "true");
@@ -106,6 +109,54 @@ const tick = TestClock.adjust("1 second");
 layer(Layer.merge(journal(), TestDevice.layer("ios")), { buildPerTest: true })(
   "behind the screens",
   (it) => {
+    it.effect("sends nothing before they agree to what is done with it", () =>
+      Effect.gen(function* () {
+        yield* setClock;
+        const phone = yield* makePhone;
+        const accounts = yield* Account;
+        yield* accounts
+          .send(
+            GiveHealthConsent.make({
+              person: sam,
+              version: CONSENT_VERSION - 1,
+            })
+          )
+          .pipe(Effect.provideService(CurrentPerson, { personId: sam }));
+        const write = logged({ mealId: "m-1" });
+        const isSent = Effect.sync(() =>
+          Arr.contains(phone.network.sent, "LogMeal")
+        );
+        // Left by the build before, on a phone with no network.
+        phone.network.up = false;
+        yield* Outbox.use(({ add }) => add({ write }, "c-1")).pipe(
+          Effect.provide(phone.app())
+        );
+        phone.network.sent.length = 0;
+        phone.network.up = true;
+
+        yield* Effect.gen(function* () {
+          const outbox = yield* Outbox;
+          yield* tick;
+          yield* aMoment;
+          yield* inFront(false);
+          yield* inFront(true);
+          yield* outbox.retry;
+          yield* TestClock.adjust("1 hour");
+          yield* aMoment;
+          yield* isSent.pipe(answers(false));
+
+          yield* agree;
+          yield* eventually(isSent, true);
+        }).pipe(
+          Effect.provide(
+            behindTheScreens({ person: sam, shopping: Stream.never }).pipe(
+              Layer.provideMerge(phone.app(undefined, sam, untilAgreed))
+            )
+          )
+        );
+      })
+    );
+
     it.effect("the widget waits for a goal that is theirs", () =>
       Effect.gen(function* () {
         const { launch, widget } = yield* signedIn;

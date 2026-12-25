@@ -323,6 +323,15 @@ export class Outbox extends Context.Service<
   }
 >()('@gloups/client/Outbox') {}
 
+/**
+ * Whether what the person writes may leave the phone, which only whoever knows
+ * what they agreed to can say. While it is false, the outbox keeps what it is
+ * given. It does not look by itself: flush it once this turns true.
+ */
+export const MaySend = Context.Reference<Ref.Ref<boolean>>('@gloups/client/MaySend', {
+  defaultValue: () => Ref.makeUnsafe(true),
+});
+
 export const OutboxLive = Layer.effect(
   Outbox,
   Effect.gen(function* () {
@@ -331,6 +340,7 @@ export const OutboxLive = Layer.effect(
     const photos = yield* PhotoServer;
     const api = yield* GloupsApi.Client;
     const scope = yield* Effect.scope;
+    const maySend = yield* MaySend;
 
     // A phone that cannot read must not go on: the next write would replace what waits.
     const text = yield* Effect.orDie(store.get(KEY));
@@ -544,6 +554,7 @@ export const OutboxLive = Layer.effect(
 
     const sending = yield* Semaphore.make(1);
     const flush = Effect.gen(function* () {
+      if (!(yield* Ref.get(maySend))) return;
       const calm = yield* Ref.get(calmUntil);
       if (calm > (yield* Clock.currentTimeMillis)) return;
       const paused = (yield* sendAll()) ?? (yield* removeUnwanted());

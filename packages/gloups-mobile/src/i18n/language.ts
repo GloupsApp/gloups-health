@@ -19,6 +19,12 @@ export interface Speech {
   readonly locale: string;
 }
 
+/** The same, for a time of the day. */
+export interface Clock extends Speech {
+  /** Whether the phone's clock goes on to 24. No language or region says it. */
+  readonly hours24: boolean;
+}
+
 /** For whoever reads a language the app does not speak. */
 export const DEFAULT_LANGUAGE: Language = "en";
 

@@ -2,6 +2,7 @@ import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
 import * as Num from "effect/Number";
 import * as Predicate from "effect/Predicate";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -11,9 +12,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   Ambient,
+  AmbientLive,
   AmbientMessage,
   initial,
-  PaintWindowLive,
   Surroundings,
 } from "./ambient/components/Ambient.ts";
 import * as Insets from "./native/Insets.ts";
@@ -21,7 +22,7 @@ import { Entrance, isEntrance } from "./pages/Entrance.ts";
 import { Opening } from "./pages/Opening.ts";
 import { Screens } from "./pages/Screens.ts";
 import { Unavailable } from "./pages/Unavailable.ts";
-import { AppRoute } from "./routes.ts";
+import { AppRoute, opensOver } from "./routes.ts";
 import { readSession, SessionRead } from "./session/commands.ts";
 import {
   Session,
@@ -71,10 +72,14 @@ const AppView = Native.component({
         stack: (stack) => RouterStack.follow(AppRoute, stack, navigation),
       });
 
-      // A link opens nothing until someone is signed in.
-      return Predicate.isTagged($.reads.session, "SignedOut") &&
-        navigation.index > 0 &&
-        !isEntrance(navigation.route)
+      const { index, route } = navigation;
+      const [{ route: first }] = $.model.stack;
+
+      // A link opens nothing until someone is signed in, and set up.
+      return index > 0 &&
+        ((Predicate.isTagged($.reads.session, "SignedOut") &&
+          !isEntrance(route)) ||
+          !opensOver({ first, route }))
         ? next.run(Router.Back.make({}).pipe(Command.asNoop))
         : next;
     },
@@ -130,7 +135,9 @@ export const props = Effect.gen(function* () {
 
 /** The app, with the state every screen shares. */
 export const App = Component.provide(AppView, [
-  PaintWindowLive,
+  AmbientLive,
+  // A session has its own, which a page drawn as the app starts cannot wait for.
+  AtomRegistry.layer,
   {
     provider: Ambient,
     props: ({ surroundings }) => ({ initial: surroundings }),

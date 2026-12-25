@@ -4,9 +4,11 @@ import * as Arr from "effect/Array";
 import { dual } from "effect/Function";
 import * as Str from "effect/String";
 
+import { formatFreeAgain } from "#format/format";
 import { COOKING_LEVELS, DIETS } from "#format/kitchen";
 import type { Written } from "#i18n/format";
 import { t } from "#i18n/index";
+import type { Clock } from "#i18n/language";
 
 import { type Asked, isTooMuch, MAX_SLOTS } from "./week.ts";
 
@@ -64,6 +66,10 @@ export const askLabel = ({
   const { meals, mode } = asked;
   const boxes = asked.boxes * household;
 
+  if (meals + boxes === 0) {
+    return t(language, "planning.week.nothingLeft");
+  }
+
   if (isTooMuch(asked)) {
     return t(language, "planning.week.atMost", { max: MAX_SLOTS });
   }
@@ -85,8 +91,15 @@ const WEEK_TROUBLES = {
 } as const;
 
 /** Why the last week asked for came back empty. */
-export const weekTrouble: Written<keyof typeof WEEK_TROUBLES> = dual(
-  2,
-  (failure: keyof typeof WEEK_TROUBLES, language: Language) =>
-    t(language, WEEK_TROUBLES[failure])
-);
+export const weekTrouble = ({
+  clock,
+  now,
+  trouble,
+}: {
+  readonly trouble: keyof typeof WEEK_TROUBLES;
+  readonly clock: Clock;
+  readonly now: number;
+}): string =>
+  t(clock.language, WEEK_TROUBLES[trouble], {
+    time: formatFreeAgain(now, clock),
+  });

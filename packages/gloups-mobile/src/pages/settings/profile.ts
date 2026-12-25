@@ -40,6 +40,7 @@ import { sheetTop } from "#kit/Sheet";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { BudgetCard } from "#profile/components/BudgetCard";
 import { Details, Panel } from "#profile/components/Details";
 import { GoalCard } from "#profile/components/GoalCard";
@@ -153,7 +154,7 @@ const fixOf = ({
     return null;
   }
 
-  if (limits.isExpectingLoss || limits.isUnderFloor) {
+  if (limits.isExpectingLoss || limits.isAtFloor) {
     return {
       change: Change.Goal({
         goal: "maintain",
@@ -233,9 +234,13 @@ const TopRow = (
       Tap(h, { id: "cancel", onPress: Message.PressedClose() })
         .prop("accessibilityLabel", cancel)
         .style(side)
-        .children(Text(h, "body", "accentText").children(cancel)),
+        .children(
+          Text(h, "body", "accentText")
+            .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+            .children(cancel)
+        ),
       Heading(h, "bodyStrong")
-        .prop("numberOfLines", 1)
+        .props({ maxFontSizeMultiplier: LARGEST_IN_BAR, numberOfLines: 1 })
         .style({ flex: 1, textAlign: "center" })
         .children(t(language, "account.profile.title")),
       Tap(h, {
@@ -251,6 +256,7 @@ const TopRow = (
           isSaving
             ? ActivityIndicator(h, { props: { color: color.accent } })
             : Text(h, "bodyStrong", "accentText")
+                .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
                 .style({ fontWeight: "700" })
                 .children(save)
         )
@@ -315,10 +321,9 @@ const Form = (
     draft.targetWeightKg === saved.targetWeightKg
       ? formatArrival(projection, { language, now })
       : null;
-  const { aimsUnderFloor, floor, isExpectingLoss, isMinor, isUnderFloor } =
-    limits;
+  const { aimsUnderFloor, floor, isExpectingLoss, isMinor, isAtFloor } = limits;
   const suggestedKg = suggestedTarget(draft);
-  const isBelow = isUnderFloor || aimsUnderFloor;
+  const isBelow = isAtFloor || aimsUnderFloor;
   const isLosing = draft.goal === "lose";
   const fix = fixOf({ language, limits, suggestedKg });
   const goals: readonly { readonly label: string; readonly value: Goal }[] =
