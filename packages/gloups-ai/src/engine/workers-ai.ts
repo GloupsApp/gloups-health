@@ -11,7 +11,7 @@ import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import * as Str from 'effect/String';
 
-import { callsRestored } from './leaked-calls.ts';
+import { repaired } from './leaked-calls.ts';
 import { Models } from './models.ts';
 
 /** Reads pictures and calls tools, on the free plan. */
@@ -116,7 +116,7 @@ const mended = (response: Response, ...[{ tools = [] }]: [input: Input]) => {
         }),
       ),
     ),
-    callsRestored(Arr.map(tools, (tool) => tool.function.name)),
+    repaired(Arr.map(tools, (tool) => tool.function.name)),
     Stream.map((line) => `${line}\n`),
     Stream.encodeText,
   );

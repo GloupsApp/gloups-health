@@ -240,6 +240,53 @@ describe('a call Gemma wrote as words', () => {
         expect(asked).toHaveLength(1);
       }).pipe(scoped));
   }
+
+  for (const prefix of [
+    'thought\n<channel|>',
+    '<channel|>',
+    'thought\n',
+    '<|channel>thought\n<channel|>',
+    'thought\r\n<channel|>',
+    'thought\n\n<channel|>\n',
+  ]) {
+    for (const size of [1, 3, 7, 400]) {
+      it(`strips leading ${json(prefix)} ${size} at a time`, () =>
+        Effect.gen(function* () {
+          const { layer } = gemma(says(...cut(`${prefix}Bon appétit.`, size)));
+          const said = yield* rounds({ ...call, tools: [] }).pipe(Stream.runCollect, Effect.provide(layer));
+          expect(words(said)).toBe('Bon appétit.');
+        }).pipe(scoped));
+    }
+  }
+
+  it('strips leading markers before a leaked tool call', () =>
+    Effect.gen(function* () {
+      heard.length = 0;
+      const { asked, layer } = gemma(
+        says(...cut(`thought\n<channel|>call:${written}`, 5)),
+        says('thought\n<channel|>Bon appétit.'),
+      );
+      const said = yield* rounds({ ...call, tools: [lookUp, plate] }).pipe(Stream.runCollect, Effect.provide(layer));
+      expect(heard).toEqual([{ items: [{ name: 'Riz, "blanc": {bio}' }], kcal: 620, title: 'Ton dîner' }]);
+      expect(words(said)).toBe('Bon appétit.');
+      expect(asked).toHaveLength(2);
+    }).pipe(scoped));
+
+  it('leaves empty words when the round holds only opening markers', () =>
+    Effect.gen(function* () {
+      const { layer } = gemma(says('thought', '\n<channel|>'));
+      const said = yield* rounds(call).pipe(Stream.runCollect, Effect.provide(layer));
+      expect(said.at(-1)).toEqual({ _tag: 'End', text: '', model: GEMMA });
+    }).pipe(scoped));
+
+  for (const text of ['thoughtful choice.', 'thought', 'Just a thought\nNext line.', '\nStarts with a break.']) {
+    it(`keeps real words intact: ${json(text)}`, () =>
+      Effect.gen(function* () {
+        const { layer } = gemma(says(...cut(text, 3)));
+        const said = yield* rounds({ ...call, tools: [] }).pipe(Stream.runCollect, Effect.provide(layer));
+        expect(words(said)).toBe(text);
+      }).pipe(scoped));
+  }
 });
 
 describe('a refusal of Workers AI', () => {
