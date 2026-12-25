@@ -3,6 +3,7 @@ import * as Str from "effect/String";
 
 import { formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Icon } from "#kit/Icon";
 import { Tap } from "#kit/Tap";
 import { Text } from "#kit/Text";
@@ -64,6 +65,7 @@ const DayName = <Msg>(
   const { language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
   const kcal = formatKcal(totalKcal, language);
+  const { fill, row } = beside(h);
 
   return Tap(h, { id: `day:${date}`, onPress: onOpen })
     .props({
@@ -86,15 +88,17 @@ const DayName = <Msg>(
       paddingRight: space.xl,
     })
     .children(
-      Text(h, "heading")
-        .props({
-          adjustsFontSizeToFit: true,
-          minimumFontScale: 0.6,
-          numberOfLines: 1,
-        })
-        .style({ flex: 1 })
-        .children(label),
-      DayTotal(h, { objective, total: totalKcal }),
+      h.view.style({ flex: 1, columnGap: space.sm, ...row }).children(
+        Text(h, "heading")
+          .props({
+            adjustsFontSizeToFit: true,
+            minimumFontScale: 0.6,
+            numberOfLines: 1,
+          })
+          .style(fill)
+          .children(label),
+        DayTotal(h, { objective, total: totalKcal })
+      ),
       Icon({
         color: color.inkTertiary,
         name: "chevron",

@@ -467,7 +467,7 @@ export const planning: Messages<typeof en> = {
       novelty: "Un peu de nouveauté",
       title: "Ta cuisine",
     },
-    mealsPlanned_one: "{{count}} repas prévus",
+    mealsPlanned_one: "{{count}} repas prévu",
     mealsPlanned_other: "{{count}} repas prévus",
     mixedLabel: "{{boxes}} boîtes et {{meals}} repas",
     modes: {

@@ -4,6 +4,7 @@ import type * as Component from "effect/ui/Component";
 
 import { formatCalories, formatMealType } from "#format/format";
 import { AnimatedNumber } from "#kit/AnimatedNumber";
+import { beside } from "#kit/beside";
 import { Group } from "#kit/Group";
 import { Eyebrow, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
@@ -61,10 +62,10 @@ export const DayGroup = <Msg>(
     h.view
       .style({
         alignItems: "baseline",
-        flexDirection: "row",
         justifyContent: "space-between",
         paddingBottom: 6,
         paddingHorizontal: 2 * space.screen,
+        ...beside(h).row,
       })
       .children(
         Eyebrow(h).children(formatMealType(mealType, language)),

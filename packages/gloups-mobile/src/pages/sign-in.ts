@@ -197,13 +197,16 @@ export const SignInPage = Native.component({
     TypedPassword: ($, { password }) => $.evolve({ password: () => password }),
   },
   view: (h, { apple, busy, email, mode, password, trouble }) => {
-    const { insets, language, os, scheme } = h.reads.app;
+    const { insets, language, largeText, os, scheme } = h.reads.app;
     const { color, space } = theme(scheme);
     const isNew = mode === "sign-up";
     const words = isNew ? "signUp" : "signIn";
     const isIos = os === "ios";
     const emailLabel = t(language, "account.signIn.email");
     const passwordLabel = t(language, "account.signIn.password");
+    const newPassword = t(language, "account.signIn.newPassword", {
+      min: PASSWORD_MIN_LENGTH,
+    });
 
     const page = h.scroll
       .props({
@@ -261,13 +264,7 @@ export const SignInPage = Native.component({
         Field(h, passwordLabel)
           .ref(passwordField)
           .value(Redacted.value(password))
-          .placeholder(
-            isNew
-              ? t(language, "account.signIn.newPassword", {
-                  min: PASSWORD_MIN_LENGTH,
-                })
-              : passwordLabel
-          )
+          .placeholder(isNew && !largeText ? newPassword : passwordLabel)
           .props({
             maxLength: PASSWORD_MAX_LENGTH,
             returnKeyType: "go",
@@ -280,6 +277,10 @@ export const SignInPage = Native.component({
             Message.TypedPassword({ password: Redacted.make(value) })
           )
           .on("submit", Message.Submitted()),
+        // In the field, large text would cut how long it has to be.
+        isNew &&
+          largeText &&
+          Text(h, "caption", "inkSecondary").children(newPassword),
         trouble !== null &&
           Text(h, "caption", "danger")
             .prop("accessibilityLiveRegion", "polite")

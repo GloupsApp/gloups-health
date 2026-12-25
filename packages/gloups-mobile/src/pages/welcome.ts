@@ -14,6 +14,7 @@ import { Glass } from "#kit/Glass";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { Session } from "#session/components/Session";
 
 import { AppRoute } from "../routes.ts";
@@ -148,7 +149,9 @@ export const WelcomePage = Native.component({
               .style({ alignItems: "center", paddingHorizontal: space.sm })
               .children(
                 GloupMark(h, { props: { enter: true, size: 72 } }),
+                // Larger, its longest word would break in two.
                 Heading(h, "title")
+                  .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
                   .style({ marginTop: 20, textAlign: "center" })
                   .children(t(language, "account.welcome.title")),
                 Text(h, "body", "inkSecondary")

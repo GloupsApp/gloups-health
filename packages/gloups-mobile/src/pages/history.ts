@@ -42,6 +42,7 @@ import { SearchField } from "#kit/SearchField";
 import { Tap } from "#kit/Tap";
 import { Eyebrow, Heading, Text } from "#kit/Text";
 import { type Look, theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";
 
@@ -111,7 +112,9 @@ const backBar = (h: Look<Message>) => {
                 size: 17,
                 weight: "bold",
               }),
-              Text(h, "body").children(t(language, "common.back"))
+              Text(h, "body")
+                .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+                .children(t(language, "common.back"))
             )
         )
     );
