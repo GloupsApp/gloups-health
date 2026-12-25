@@ -463,13 +463,8 @@ summary {
     clip-path: inset(var(--hero-inset) round var(--hero-radius));
   }
 
-  .hero-invitation,
   .hero-motion {
     transition: transform 700ms var(--ease);
-  }
-
-  .hero-track.is-inset .hero-invitation {
-    transform: translateY(-50px);
   }
 
   .hero-track.is-inset .hero-motion {
@@ -480,23 +475,19 @@ summary {
   }
 
   .hero-activity span {
-    animation: activity-cycle 15s linear infinite both;
+    animation: activity-cycle 12s linear infinite both;
     animation-play-state: paused;
   }
 
   .hero-activity span:nth-child(2) {
-    animation-delay: -12s;
-  }
-
-  .hero-activity span:nth-child(3) {
     animation-delay: -9s;
   }
 
-  .hero-activity span:nth-child(4) {
+  .hero-activity span:nth-child(3) {
     animation-delay: -6s;
   }
 
-  .hero-activity span:nth-child(5) {
+  .hero-activity span:nth-child(4) {
     animation-delay: -3s;
   }
 
@@ -506,19 +497,19 @@ summary {
 
   @keyframes activity-cycle {
     0%,
-    17% {
+    21.25% {
       animation-timing-function: var(--ease);
       opacity: 1;
       transform: translateY(0);
     }
 
-    20% {
+    25% {
       opacity: 0;
       transform: translateY(-100%);
     }
 
-    21%,
-    97% {
+    26.25%,
+    96.25% {
       animation-timing-function: var(--ease);
       opacity: 0;
       transform: translateY(100%);
@@ -556,12 +547,6 @@ summary {
 .glass-invitation input::placeholder {
   color: var(--muted);
   opacity: 1;
-}
-
-.hero-invitation {
-  position: absolute;
-  inset: auto 0 16px;
-  margin-inline: auto;
 }
 
 .hero-motion {
@@ -690,11 +675,6 @@ summary {
   filter: url("#feature-vertical-blur") saturate(0.48) brightness(0.94);
 }
 
-.feature-scene[data-scene="water"] .feature-photo {
-  transform: scale(1.6) rotate(14deg);
-  filter: url("#feature-horizontal-blur") saturate(0.65);
-}
-
 .sample-card {
   width: min(80%, 430px);
   padding: clamp(10px, 1.25vw, 18px);
@@ -768,10 +748,6 @@ summary {
   background: color-mix(in srgb, var(--green) 16%, var(--white));
   color: color-mix(in srgb, var(--green) 40%, var(--ink));
   font-size: 11px;
-}
-
-.feature-scene[data-scene="water"] .sample-card {
-  width: min(72%, 325px);
 }
 
 .feature-scene[data-scene="coach"] .sample-card {
@@ -853,11 +829,6 @@ summary {
   left: 7.6%;
 }
 
-.collage-water {
-  top: 5%;
-  right: 8.6%;
-}
-
 .collage-meal {
   right: 10.6%;
   bottom: 10%;
@@ -878,14 +849,9 @@ summary {
   bottom: 26%;
 }
 
-.collage-note[data-scene="water"] {
+.collage-note[data-scene="coach"] {
   top: 17%;
   left: 17%;
-}
-
-.collage-note[data-scene="coach"] {
-  bottom: 10%;
-  left: 14%;
 }
 
 .preview-track {
@@ -944,6 +910,7 @@ summary {
 
 .preview-scene {
   display: flex;
+  justify-content: safe center;
   width: 100%;
   gap: 16px;
   margin: 52px 0 30px;
@@ -972,10 +939,6 @@ summary {
   place-items: center;
   border-radius: 12px;
   background: color-mix(in srgb, var(--gold) 18%, var(--white));
-}
-
-.preview-card[data-scene="water"] .preview-screen {
-  background: var(--sky);
 }
 
 .preview-card[data-scene="coach"] .preview-screen {
@@ -1090,14 +1053,6 @@ summary {
 
 .habit-art[data-scene="meals"] .habit-step-icon img {
   visibility: hidden;
-}
-
-.habit-art[data-scene="water"] .habit-step {
-  width: 58%;
-}
-
-.habit-art[data-scene="water"] .habit-step-icon {
-  background: var(--sky);
 }
 
 .habit-art[data-scene="coach"] .habit-step {
@@ -1382,7 +1337,8 @@ summary {
   }
 
   .habit-grid {
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(0, 33vw);
+    justify-content: center;
     gap: 24px;
     overflow: visible;
     scroll-snap-type: none;
@@ -1573,11 +1529,6 @@ summary {
     left: 5%;
   }
 
-  .collage-water {
-    top: 5%;
-    right: 6%;
-  }
-
   .collage-meal {
     right: 13%;
     bottom: 7%;
@@ -1588,14 +1539,9 @@ summary {
     bottom: 16%;
   }
 
-  .collage-note[data-scene="water"] {
+  .collage-note[data-scene="coach"] {
     top: 8%;
     left: 13%;
-  }
-
-  .collage-note[data-scene="coach"] {
-    bottom: 21%;
-    left: 6%;
   }
 
   .collage-note {
@@ -1749,13 +1695,6 @@ summary {
     );
   }
 
-  .has-motion .collage-water {
-    transform: translate(
-      calc((0.65 - var(--drift-progress)) * -220px),
-      calc((var(--drift-progress) - 0.6) * 140px)
-    );
-  }
-
   .has-motion .collage-meal {
     transform: translate(
       calc((0.6 - var(--drift-progress)) * 150px),
@@ -1767,12 +1706,8 @@ summary {
     transform: translateY(calc((var(--drift-progress) - 0.55) * 180px));
   }
 
-  .has-motion .collage-note[data-scene="water"] {
-    transform: translateY(calc((0.6 - var(--drift-progress)) * 180px));
-  }
-
   .has-motion .collage-note[data-scene="coach"] {
-    transform: translateY(calc((0.55 - var(--drift-progress)) * 220px));
+    transform: translateY(calc((0.6 - var(--drift-progress)) * 180px));
   }
 }
 
@@ -1889,12 +1824,8 @@ summary {
     transform: none;
   }
 
-  .has-motion .collage-note[data-scene="water"] {
-    top: 14%;
-  }
-
   .has-motion .collage-note[data-scene="coach"] {
-    bottom: 12%;
+    top: 14%;
   }
 }
 
@@ -1943,8 +1874,7 @@ summary {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-copy > :not(h1),
-  .hero-invitation {
+  .hero-copy > :not(h1) {
     animation: hero-rise 1100ms var(--ease) both;
   }
 
@@ -1954,10 +1884,6 @@ summary {
 
   .hero-activity {
     animation-delay: 200ms;
-  }
-
-  .hero-invitation {
-    animation-delay: 320ms;
   }
 
   @keyframes hero-rise {

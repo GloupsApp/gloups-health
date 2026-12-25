@@ -31,6 +31,9 @@ ignorePatterns = [
   "**/worker-configuration.d.ts",
   "packages/gloups-server/**",
   "packages/gloups-contracts/**",
+  "packages/gloups-domain/**",
+  "packages/gloups-client/**",
+  "packages/gloups-ai/**",
 ]
 
 # Also sorts the names inside each import's braces.
@@ -40,4 +43,4 @@ newlinesBetween = true
 order = "asc"
 
 [fmt.sortTailwindcss]
-functions = ["buttonClass", "clsx", "cn", "cva", "tw"]
+functions = ["buttonClass"]

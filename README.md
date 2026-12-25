@@ -2,21 +2,24 @@
 
 Gloups is a wellness companion for iOS and Android.
 
-| Package            | Workspace           | Contents                                                       |
-| ------------------ | ------------------- | -------------------------------------------------------------- |
-| `gloups-server`    | `@gloups/server`    | Effect HTTP API, Cloudflare Worker, and PostgreSQL persistence |
-| `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                    |
-| `gloups-mobile`    | `@gloups/mobile`    | Expo mobile app                                                |
-| `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                             |
-| `gloups-contracts` | `@gloups/contracts` | Shared Effect Schema domain and HTTP contracts                 |
-| `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                        |
-| `gloups-docker`    | —                   | Local PostgreSQL container for development and e2e tests       |
+| Package            | Workspace           | Contents                                                     |
+| ------------------ | ------------------- | ------------------------------------------------------------ |
+| `gloups-server`    | `@gloups/server`    | Effect API on Cloudflare Workers, Durable Objects, D1 and R2 |
+| `gloups-web`       | `@gloups/web`       | Native Effect UI web app at `my.gloups.app`                  |
+| `gloups-mobile`    | `@gloups/mobile`    | Expo app for iOS and Android, on Effect UI                   |
+| `gloups-front`     | `@gloups/front`     | Astro landing page at `gloups.app`                           |
+| `gloups-contracts` | `@gloups/contracts` | What crosses a wire beside the model: `EdgeApi`, app events  |
+| `gloups-domain`    | `@gloups/domain`    | Business rules, as an `@alchemy.run/domain` model            |
+| `gloups-client`    | `@gloups/client`    | What the apps share to read and write the model, offline too |
+| `gloups-ai`        | `@gloups/ai`        | Model calls                                                  |
+| `gloups-ui`        | `@gloups/ui`        | Theme tokens and the web Tailwind theme                      |
 
 Nx projects live under `packages/`. Run `bun run nx show projects` to list
 them or `bun run nx graph` to see their dependencies. See [AGENTS.md](AGENTS.md)
 for repository conventions.
 
-See [Run the API locally](packages/gloups-server/README.md) for the server setup.
+See [Run the API locally](packages/gloups-server/README.md) for the server setup,
+and [Gloups on the phone](packages/gloups-mobile/README.md) for the app.
 The [security audit of 2026-11-08](docs/security-audit-2026-11-08.md) is
 archived: it reviewed a revision before the move to Cloudflare Workers.
 
@@ -24,9 +27,9 @@ archived: it reviewed a revision before the move to Cloudflare Workers.
 
 Production infrastructure is declared in [`alchemy.run.ts`](alchemy.run.ts) and
 deploys `gloups-server` (`api.gloups.app`), `gloups-web` (`my.gloups.app`), and
-`gloups-front` (`gloups.app`) to Cloudflare Workers, backed by Neon EU
-PostgreSQL (via Hyperdrive), EU R2 buckets, Cloudflare Analytics Engine, and
-Axiom OTLP observability.
+`gloups-front` (`gloups.app`) to Cloudflare Workers. Durable Objects, D1
+databases and R2 buckets keep the data in the EU jurisdiction. Telemetry goes to
+Cloudflare Analytics Engine and Axiom.
 
 Configure Alchemy credentials once per developer machine:
 
@@ -78,9 +81,11 @@ review.
 gh workflow run release-app.yml -f platform=ios   # or android, or both
 ```
 
-It releases `main`, or the branch given with `--ref`, and needs the secrets
-`EXPO_TOKEN`, an access token of the Expo account, and `GOOGLE_PLAY_KEY`, the JSON
-key of the Google Play service account.
+It releases `main`, or the branch given with `--ref`. Until Gloups has moved to the
+new server, read [the runbook](docs/cutover.md#until-step-8-a-fault-in-the-old-server)
+first. It needs the secrets `EXPO_TOKEN`, an access token of the Expo account,
+`GOOGLE_PLAY_KEY`, the JSON key of the Google Play service account, and
+`SENTRY_AUTH_TOKEN`, which sends what makes a crash readable.
 
 ## Install and verify
 
@@ -120,7 +125,7 @@ These run everything:
 
 - a change outside a workspace package, such as `bun.lock`, the root
   `package.json`, `nx.json`, a `tsconfig*.json`, `vite.config.ts`,
-  `alchemy.run.ts`, `.github/`, `scripts/` or `packages/gloups-docker/`;
+  `alchemy.run.ts`, `.github/` or `scripts/`;
 - every run on `main` and in the merge queue.
 
 Selection stays off until a merge queue guards `main`, so that every check
@@ -142,15 +147,19 @@ a new package, is still linted.
 
 Every test suite runs its files in random order, each with its own module
 registry, so a test that leans on what another left behind fails. A failed run
-prints its seed (`--seed=<n>` from Bun, `Seed: <n>` from Jest); pass
-`--seed=<n>` to rerun it in the same order. The Bun suites isolate files with
-`--parallel`, because Bun 1.4.4 and 1.4.5 drop `--isolate` without a word when
-`--randomize` is also set.
+prints its seed; pass `--seed=<n>` to rerun it in the same order (Vitest takes
+`--sequence.seed=<n>`). The Bun suites isolate files with `--parallel`, because
+Bun 1.4.4 and 1.4.5 drop `--isolate` without a word when `--randomize` is also
+set.
 
-The server job runs as three shards, each with its own Postgres. Bun splits
-the end-to-end files between them by the times in
-[`test/timings.json`](packages/gloups-server/test/timings.json), and
-[`scripts/shard-proof.ts`](scripts/shard-proof.ts) fails a shard unless it ran
-exactly its part and the parts cover every file. Each run on `main` records
-the files' times as artifacts; to rebalance, run `bun scripts/e2e-timings.ts`
-and commit the result.
+The worker job runs the tests that start Workers on a local workerd:
+`bun run nx run @gloups/server:test:worker`, and the same target of
+`@gloups/domain` and `@gloups/client`, on a second runner. They need no
+database and no Cloudflare account, and the other jobs leave them out. The
+[deploy workflow](.github/workflows/deploy.yml) runs the server's
+`test/worker/worker.test.ts` again on each pull request, against its preview.
+
+The import job moves the old database's rows into the new stores as
+[the cutover guide](docs/cutover.md) does, with
+`bun run nx run @gloups/server:test:import`. Its tests start a PostgreSQL
+container, so they need Docker.

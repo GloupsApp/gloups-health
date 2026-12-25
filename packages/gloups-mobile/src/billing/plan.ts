@@ -1,0 +1,36 @@
+import { stateOf } from "@gloups/client/saved";
+import type { SavedMe } from "@gloups/client/saved";
+import { isPaid } from "@gloups/domain/rules/billing";
+import type { Language } from "@gloups/domain/rules/language";
+import { analysesState } from "@gloups/domain/rules/quota";
+import * as Option from "effect/Option";
+import type * as Query from "effect/ui/Query";
+
+import { quotaLabel } from "#meals/quota";
+
+interface Reader {
+  readonly me: Query.Result<typeof SavedMe>;
+  /** In milliseconds: a plan the store gave an end to stops by itself. */
+  readonly now: number;
+}
+
+export const paysNow = (reader: Reader): boolean =>
+  stateOf(reader.me).pipe(
+    Option.exists(({ plan }) => isPaid(plan, reader.now))
+  );
+
+/** What is left of the day's analyses, in words. Null while unknown or endless. */
+export const analysesLeft = ({
+  language,
+  ...reader
+}: Reader & { readonly language: Language }): string | null =>
+  stateOf(reader.me).pipe(
+    Option.map((account) =>
+      quotaLabel(analysesState(account, reader.now), language)
+    ),
+    Option.getOrNull
+  );
+
+/** The store the phone buys from, by its name. */
+export const storeOf = (os: string): string =>
+  os === "android" ? "Google Play" : "App Store";

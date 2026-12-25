@@ -1,8 +1,19 @@
-import { Array as Arr, Layer, pipe, Schema } from "effect";
+import type { ConnectedAgent } from "@gloups/contracts";
+import { EdgeApi } from "@gloups/contracts";
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  pipe,
+  Predicate,
+  Schema,
+} from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, Router, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 
+import { GetConnectedAgents } from "#agents/queries/get-connected-agents";
+import { AccountClient } from "#agents/services/account-client";
 import {
   buttonClass,
   Card,
@@ -11,122 +22,177 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  ErrorText,
   Separator,
   SparklesIcon,
   Wordmark,
-} from "../components/ui";
-import { DisconnectAgent } from "../lib/api/disconnect-agent";
-import { GetConnectedAgents } from "../lib/api/get-connected-agents";
-import type { ConnectedAgent } from "../lib/api/shared";
-import {
-  ActionOutcome,
-  hostOf,
-  isBrowser,
-  WebApiHttpLayer,
-} from "../lib/api/shared";
-import { SignOut } from "../lib/api/sign-out";
-import { API_URL } from "../lib/config";
-import { failureCode, messageFor } from "../lib/messages";
-import { SCOPE_COPY } from "../lib/scopes";
-import { AppRoute } from "../routes";
+} from "#components/ui";
+import { hostOf, SCOPE_COPY } from "#domain/agents/scopes";
+import { codeOf, messageFor } from "#domain/session/refusal";
+import { WebAuth } from "#session/services/web-auth";
 
-const AppNavigation = Router.navigable(AppRoute);
+import { API_URL } from "../config.ts";
+import { AppNavigation } from "../navigation.ts";
+import { AppRoute } from "../routes.ts";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
+export const AgentsMessage = UiSchema.TaggedEnum({
+  ClickedConfirm: { clientId: Schema.String, name: Schema.String },
+  ClickedDisconnect: { clientId: Schema.String },
+  ClickedKeep: {},
+  ClickedSignOut: {},
+  FailedDisconnectAgent: { code: Schema.String },
+  FailedSignOut: { code: Schema.String },
+  SucceededDisconnectAgent: { name: Schema.String },
+  SucceededSignOut: {},
+});
+
+/** Ends one assistant's access at once. */
+export class DisconnectAgent extends UiHttpApi.CommandService<DisconnectAgent>()(
+  "agents/DisconnectAgent",
+  {
+    api: EdgeApi,
+    client: AccountClient,
+    endpoint: "disconnect",
+    group: "agents",
+    invalidates: () => [GetConnectedAgents],
+  }
+) {}
+
+/** Signs the web out. The app's own session is untouched. */
+export class SignOut extends Command.Service<SignOut>()("session/SignOut", {
+  invalidates: () => [GetConnectedAgents],
+  success: AgentsMessage,
+}) {}
+
+const SignOutLive = SignOut.toLayer(
+  Effect.gen(function* makeSignOut() {
+    const auth = yield* WebAuth;
+
+    return () =>
+      auth.signOut.pipe(
+        Effect.match({
+          onFailure: ({ code }) => AgentsMessage.FailedSignOut({ code }),
+          onSuccess: () => AgentsMessage.SucceededSignOut(),
+        })
+      );
+  })
+);
+
+const ConfirmButton = Html.ref("AgentsPage.confirm", "button");
+const AskedButton = Html.ref("AgentsPage.asked", "button");
+const Notice = Html.ref("AgentsPage.notice", "p");
+const Problem = Html.ref("AgentsPage.problem", "p");
+
+/** Where the focus goes when the element that had it goes away. */
+export const Focus = {
+  asked: HtmlCommand.focus(AskedButton, () => Component.noop),
+  confirm: HtmlCommand.focus(ConfirmButton, () => Component.noop),
+  // The list is read again after a failure, and may not come back: only the
+  // words of the failure are sure to stay.
+  error: HtmlCommand.focus(Problem, () => Component.noop),
+  notice: HtmlCommand.focus(Notice, () => Component.noop),
+};
+
+const connectedOn = DateTime.format({
   day: "numeric",
+  locale: "en-GB",
   month: "long",
   year: "numeric",
 });
 
-const AgentsMessage = UiSchema.TaggedEnum({
-  CancelledDisconnect: {},
-  ClickedSignOut: {},
-  CompletedDisconnect: { outcome: ActionOutcome },
-  CompletedSignOut: { outcome: ActionOutcome },
-  ConfirmedDisconnect: { clientId: Schema.String },
-  RequestedDisconnect: { clientId: Schema.String },
-});
-
-const AgentsPageBase = Html.component({
+export const AgentsPageNoDeps = Html.component({
   message: AgentsMessage,
   model: Schema.Struct({
-    askingClientId: Schema.NullOr(Schema.String),
-    disconnectErrorCode: Schema.NullOr(Schema.String),
+    /** The assistant last asked about: its button takes the focus back. */
+    asked: Schema.NullOr(Schema.String),
+    asking: Schema.Boolean,
+    /** A disconnect or a sign-out is on its way. */
+    busy: Schema.Boolean,
+    error: Schema.NullOr(Schema.String),
+    notice: Schema.NullOr(Schema.String),
   }),
   name: "AgentsPage",
-  queries: {
-    agents: {
-      args: () => (isBrowser() ? {} : undefined),
-      query: GetConnectedAgents,
-    },
-  },
+  queries: { agents: { args: () => ({}), query: GetConnectedAgents } },
+  // Back must not bring back the list of someone who has signed out since.
+  restore: false,
 }).make({
   head: () => [Head.title("Connected assistants")],
   init: () => ({
-    askingClientId: null,
-    disconnectErrorCode: null,
+    asked: null,
+    asking: false,
+    busy: false,
+    error: null,
+    notice: null,
   }),
   update: {
-    CancelledDisconnect: ($) => $.evolve({ askingClientId: null }),
-    ClickedSignOut: ($) =>
-      $.run(
-        SignOut.make({}).pipe(
-          Command.map((outcome) => AgentsMessage.CompletedSignOut({ outcome }))
-        )
-      ),
-    CompletedDisconnect: ($, { outcome }) =>
-      ActionOutcome.match(outcome, {
-        Failed: ({ code }) =>
-          $.evolve({ askingClientId: null, disconnectErrorCode: code }),
-        Succeeded: () =>
-          $.evolve({ askingClientId: null, disconnectErrorCode: null }),
-      }),
-    CompletedSignOut: ($, { outcome }) =>
-      ActionOutcome.match(outcome, {
-        Failed: ({ code }) => $.evolve({ disconnectErrorCode: code }),
-        Succeeded: () =>
-          $.evolve({ askingClientId: null, disconnectErrorCode: null }).run(
-            AppNavigation.SignIn.push().pipe(Command.asNoop)
+    ClickedConfirm: ($, { clientId, name }) =>
+      $.model.busy
+        ? $.model
+        : $.evolve({ busy: true, error: null }).run(
+            DisconnectAgent.make({ params: { clientId } }).pipe(
+              Command.match({
+                onFailure: (failure) =>
+                  // Already gone, here or in the app: that is what was asked for.
+                  Predicate.isTagged(failure, "AgentNotConnected")
+                    ? AgentsMessage.SucceededDisconnectAgent({ name })
+                    : AgentsMessage.FailedDisconnectAgent({
+                        code: codeOf(failure),
+                      }),
+                onSuccess: () =>
+                  AgentsMessage.SucceededDisconnectAgent({ name }),
+              })
+            )
           ),
-      }),
-    ConfirmedDisconnect: ($, { clientId }) =>
-      $.evolve({ disconnectErrorCode: null }).run(
-        DisconnectAgent.make({ clientId }).pipe(
-          Command.map((outcome) =>
-            AgentsMessage.CompletedDisconnect({ outcome })
-          )
-        )
-      ),
-    RequestedDisconnect: ($, { clientId }) =>
-      $.evolve({ askingClientId: clientId }),
+    ClickedDisconnect: ($, { clientId }) =>
+      $.model.busy
+        ? $.model
+        : $.evolve({
+            asked: clientId,
+            asking: true,
+            error: null,
+            notice: null,
+          }).run(Focus.confirm),
+    ClickedKeep: ($) =>
+      $.model.busy
+        ? $.model
+        : $.evolve({ asking: false, error: null }).run(Focus.asked),
+    ClickedSignOut: ($) =>
+      $.model.busy
+        ? $.model
+        : $.evolve({ busy: true, error: null }).run(SignOut.make({})),
+    FailedDisconnectAgent: ($, { code }) =>
+      $.evolve({ busy: false, error: messageFor(code) }).run(Focus.error),
+    FailedSignOut: ($, { code }) =>
+      $.evolve({ busy: false, error: messageFor(code) }).run(Focus.error),
+    SucceededDisconnectAgent: ($, { name }) =>
+      $.evolve({
+        asked: null,
+        asking: false,
+        busy: false,
+        notice: `${name} is disconnected.`,
+      }).run(Focus.notice),
+    SucceededSignOut: ($) =>
+      $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
   },
   view: (h, model) => {
-    const { agents } = h.queries;
-    const busy = h.isRunning(DisconnectAgent);
-    const refused = failureCode(agents);
-
-    if (refused === "SIGNED_OUT") {
-      return h.div(
-        Wordmark(h),
-        Card(h).children(
-          CardHeader(h).children(
-            CardTitle(h).children("Connected assistants"),
-            CardDescription(h).children(messageFor(refused))
-          ),
-          CardContent(h).children(
-            h.a
-              .class(buttonClass("default", "default", "w-full"))
-              .attr("href", AppRoute.SignIn.href())
-              .children("Sign in")
-          )
-        )
-      );
-    }
+    const waiting = {
+      "aria-disabled": model.busy ? "true" : undefined,
+      type: "button",
+    } as const;
 
     const renderRow = (agent: ConnectedAgent) => {
       const host = hostOf(agent.uri);
-      const asking = model.askingClientId === agent.clientId;
-      const connectedLabel = `connected ${DAY.format(Date.parse(agent.connectedAt))}`;
+      const last = model.asked === agent.clientId;
+      const connected = `connected ${connectedOn(agent.connectedAt)}`;
+
+      const disconnect = h.button
+        .class(buttonClass("outline", "sm"))
+        .attrs({ ...waiting, "aria-label": `Disconnect ${agent.name}` })
+        .on(
+          "click",
+          AgentsMessage.ClickedDisconnect({ clientId: agent.clientId })
+        )
+        .children("Disconnect");
 
       return h.li
         .key(agent.clientId)
@@ -137,62 +203,103 @@ const AgentsPageBase = Html.component({
               "bg-secondary mt-0.5 grid size-9 shrink-0 place-content-center rounded-xl"
             )
             .children(SparklesIcon(h)),
-          h.span.class("grid flex-1 gap-1").children(
-            h.span.class("font-medium").children(agent.name),
-            h.span.class("text-muted-foreground text-sm").children(
-              pipe(
-                [host, connectedLabel],
-                Arr.filter((part): part is string => part !== null),
-                Arr.join(" · ")
+          h.div.class("grid flex-1 gap-1").children(
+            h.p.class("font-medium").children(agent.name),
+            h.p
+              .class("text-muted-foreground text-sm")
+              .children(host === null ? connected : `${host} · ${connected}`),
+            h.p.class("text-muted-foreground text-sm").children(
+              Arr.join(
+                Arr.map(agent.scopes, (scope) => SCOPE_COPY[scope].title),
+                ", "
               )
             ),
-            h.span.class("text-muted-foreground text-sm").children(
-              pipe(
-                agent.scopes,
-                Arr.map((scope) => SCOPE_COPY[scope].title),
-                Arr.join(", ")
-              )
-            ),
-            asking
-              ? h.span.class("mt-2 flex flex-wrap items-center gap-2").children(
-                  h.span
+            last &&
+              model.asking &&
+              h.div
+                .class("mt-2 flex flex-wrap items-center gap-2")
+                .attrs({
+                  "aria-label": `Disconnect ${agent.name}?`,
+                  role: "group",
+                })
+                .children(
+                  h.p
                     .class("basis-full text-sm")
                     .children("It loses access at once."),
                   h.button
+                    .ref(ConfirmButton)
                     .class(buttonClass("destructive", "sm"))
-                    .attr("type", "button")
-                    .disabled(busy)
+                    .attrs(waiting)
                     .on(
                       "click",
-                      AgentsMessage.ConfirmedDisconnect({
+                      AgentsMessage.ClickedConfirm({
                         clientId: agent.clientId,
+                        name: agent.name,
                       })
                     )
                     .children("Disconnect"),
                   h.button
                     .class(buttonClass("ghost", "sm"))
-                    .attr("type", "button")
-                    .disabled(busy)
-                    .on("click", AgentsMessage.CancelledDisconnect())
+                    .attrs(waiting)
+                    .on("click", AgentsMessage.ClickedKeep())
                     .children("Keep")
                 )
-              : null
           ),
-          asking
-            ? null
-            : h.button
-                .class(buttonClass("outline", "sm"))
-                .attr("type", "button")
-                .disabled(busy)
-                .on(
-                  "click",
-                  AgentsMessage.RequestedDisconnect({
-                    clientId: agent.clientId,
-                  })
-                )
-                .children("Disconnect")
+          !(last && model.asking) &&
+            (last ? disconnect.ref(AskedButton) : disconnect)
         );
     };
+
+    const list = AsyncResult.builder(h.queries.agents)
+      .onInitial(() =>
+        h.p
+          .class("text-muted-foreground text-sm")
+          .attr("role", "status")
+          .children("Loading…")
+      )
+      .onErrorTag("SignedOut", () =>
+        h.div.class("grid gap-4").children(
+          h.p
+            .class("text-muted-foreground text-sm")
+            .children("Sign in to see the assistants you connected."),
+          h.a
+            .class(buttonClass("default", "default", "w-full"))
+            .attr("href", AppRoute.SignIn.href())
+            .children("Sign in")
+        )
+      )
+      // What failed first already says why.
+      .onError(
+        (failure) =>
+          model.error === null &&
+          ErrorText(h).children(pipe(failure, codeOf, messageFor))
+      )
+      .onFailure(
+        () =>
+          model.error === null && ErrorText(h).children(messageFor("UNKNOWN"))
+      )
+      .onSuccess((agents) =>
+        agents.length === 0
+          ? h.div
+              .class("grid gap-2 text-sm")
+              .children(
+                h.p
+                  .class("text-muted-foreground")
+                  .children(
+                    "No assistant yet. In your assistant, add a connector with this address. It will send you here to sign in and choose what it may do."
+                  ),
+                h.code
+                  .class(
+                    "bg-secondary rounded-xl px-3 py-2 break-all select-all"
+                  )
+                  .children(`${API_URL}/mcp`)
+              )
+          : h.ul
+              .class("divide-border divide-y")
+              .attr("aria-label", "Connected assistants")
+              .children(Arr.map(agents, renderRow))
+      )
+      .render();
 
     return h.div(
       Wordmark(h),
@@ -206,65 +313,40 @@ const AgentsPageBase = Html.component({
         CardContent(h)
           .class("grid gap-4")
           .children(
-            AsyncResult.isInitial(agents)
-              ? h.p.class("text-muted-foreground text-sm").children("Loading…")
-              : null,
-            refused === null
-              ? null
-              : h.p
-                  .class("text-destructive text-sm")
-                  .attr("role", "alert")
-                  .children(messageFor(refused)),
-            model.disconnectErrorCode === null
-              ? null
-              : h.p
-                  .class("text-destructive text-sm")
-                  .attr("role", "alert")
-                  .children(messageFor(model.disconnectErrorCode)),
-            AsyncResult.isSuccess(agents) && agents.value.length === 0
-              ? h.div
-                  .class("grid gap-2 text-sm")
-                  .children(
-                    h.p
-                      .class("text-muted-foreground")
-                      .children(
-                        "No assistant yet. In your assistant, add a connector with this address. It will send you here to sign in and choose what it may do."
-                      ),
-                    h.code
-                      .class(
-                        "bg-secondary rounded-xl px-3 py-2 break-all select-all"
-                      )
-                      .children(`${API_URL}/mcp`)
-                  )
-              : null,
-            AsyncResult.isSuccess(agents) && agents.value.length > 0
-              ? h.ul
-                  .class("divide-border divide-y")
-                  .children(Arr.map(agents.value, renderRow))
-              : null
+            model.notice !== null &&
+              h.p
+                .ref(Notice)
+                .class("text-sm")
+                .attrs({ role: "status", tabindex: "-1" })
+                .children(model.notice),
+            model.error !== null &&
+              ErrorText(h)
+                .ref(Problem)
+                .attr("tabindex", "-1")
+                .children(model.error),
+            list
           ),
-        Separator(h),
-        CardFooter(h)
-          .class("text-muted-foreground justify-between text-sm")
-          .children(
-            "Disconnecting ends its access at once.",
-            h.button
-              .class(buttonClass("link", "default", "h-auto px-0"))
-              .attr("type", "button")
-              .on("click", AgentsMessage.ClickedSignOut())
-              .children("Sign out")
-          )
+        AsyncResult.isSuccess(h.queries.agents) && Separator(h),
+        AsyncResult.isSuccess(h.queries.agents) &&
+          CardFooter(h)
+            .class("text-muted-foreground justify-between text-sm")
+            .children(
+              "Disconnecting ends its access at once.",
+              h.button
+                .class(buttonClass("link", "inline"))
+                .attrs(waiting)
+                .on("click", AgentsMessage.ClickedSignOut())
+                .children("Sign out")
+            )
       )
     );
   },
 });
 
-export const AgentsPage = AgentsPageBase.pipe(
-  Component.provide(
-    Layer.mergeAll(
-      GetConnectedAgents.layer,
-      DisconnectAgent.layer,
-      SignOut.layer
-    ).pipe(Layer.provide(WebApiHttpLayer))
-  )
+export const AgentsPage = AgentsPageNoDeps.pipe(
+  Component.provide([
+    GetConnectedAgents.layer,
+    DisconnectAgent.layer,
+    SignOutLive,
+  ])
 );

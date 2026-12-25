@@ -6,6 +6,7 @@ export const AppRoute = Route.union({
   Consent: Route.make("/consent", {
     search: {
       client_id: Schema.optional(Schema.String),
+      redirect_uri: Schema.optional(Schema.String),
       scope: Schema.optional(Schema.String),
     },
   }),

@@ -1,0 +1,51 @@
+diff --git a/alchemy.run.ts b/alchemy.run.ts
+index d7f95c0..03445a6 100644
+--- a/alchemy.run.ts
++++ b/alchemy.run.ts
+@@ -12,15 +12,18 @@ import * as Output from "alchemy/Output";
+ import * as RemovalPolicy from "alchemy/RemovalPolicy";
+ import { Config, Effect, Layer, Redacted } from "effect";
+
+-import GloupsWorker, {
+-  EU_PLACEMENT,
+-} from "./packages/gloups-server/src/GloupsWorker.ts";
++import { EU_PLACEMENT } from "./packages/gloups-server/src/GloupsWorker.ts";
++import { CatalogBucket } from "./packages/gloups-server/src/Library/CatalogBucket.ts";
++import { PhotosBucket } from "./packages/gloups-server/src/Photos/PhotosBucket.ts";
+ import { PROD_API_URL } from "./packages/gloups-server/src/Settings.ts";
++import {
++  AxiomIngest,
++  MobileEventsDataset,
++} from "./packages/gloups-server/src/Telemetry/Datasets.ts";
+ import {
+   revenueCatProviders,
+   RevenueCatWebhook,
+ } from "./stacks/revenuecat-webhook";
+-import { GloupsMy } from "./stacks/web";
+
+ const GITHUB_OWNER = "GloupsApp";
+ const GITHUB_REPOSITORY = "gloups-health";
+@@ -38,8 +41,12 @@ export const gloups = Effect.gen(function* deployGloups() {
+     }).pipe(adopt(true));
+   }
+
+-  // About to be emptied, on purpose: docs/cutover.md.
+-  const api = yield* GloupsWorker;
++  // Emptied, on purpose: docs/cutover.md. What people photographed stays.
++  yield* PhotosBucket;
++  yield* CatalogBucket;
++  yield* MobileEventsDataset;
++  yield* AxiomIngest;
++  const api = { url: Output.interpolate`emptied` };
+
+   const revenueCatProjectId = yield* Config.String(
+     "REVENUECAT_PROJECT_ID"
+@@ -62,7 +69,7 @@ export const gloups = Effect.gen(function* deployGloups() {
+     }).pipe(adopt(prod), RemovalPolicy.retain(prod));
+   }
+
+-  const web = yield* GloupsMy(api);
++  const web = api;
+
+   const frontProps = {
+     assets: {

@@ -15,8 +15,7 @@ export const home: Messages<typeof en> = {
     slowHint: "Ouvre ton profil pour viser un rythme plus doux",
     strainedBody: "Tu as eu faim {{hungry}} soirs, ralentis un peu.",
     unchangedTitle: "Objectif du jour inchangé : {{kcal}}",
-    underFloorBody:
-      "Tu perds {{kg}} kg par semaine, trop vite pour ton muscle.",
+    underFloorBody: "Tu perds {{kg}} kg par semaine, plus vite que prévu.",
     underFloorTitle: "Tu peux manger jusqu'à {{kcal}}",
     undoHint: "Remet l'objectif du jour d'avant",
     why: "Pourquoi",
@@ -143,7 +142,8 @@ export const home: Messages<typeof en> = {
   },
   headline: {
     approx: "cal environ",
-    macro: "{{label}} {{grams}} grammes",
+    macro_one: "{{label}} {{count}} gramme",
+    macro_other: "{{label}} {{count}} grammes",
     photo: "Voir la photo en grand",
     photos: "Voir les {{n}} photos",
   },
@@ -190,7 +190,7 @@ export const home: Messages<typeof en> = {
         title: "Pas encore de pesée",
       },
       plateau: {
-        line: "C'est normal, l'eau masque souvent la perte.",
+        line: "Ton poids n'a pas beaucoup bougé ces derniers temps. L'eau peut masquer un petit changement.",
         title: "Un plateau, pour l'instant",
       },
       reached: {
@@ -358,10 +358,11 @@ export const home: Messages<typeof en> = {
   },
   ring: {
     agoHours: "lu il y a {{n}} h",
-    agoMinutes: "lu il y a {{n}} min",
     alcohol: {
-      label:
-        "Alcool, {{grams}} grammes, {{kcal}} calories comptées dans le mangé, hors macros",
+      label_one:
+        "Alcool, {{count}} gramme, {{kcal}} calories comptées dans le mangé, hors macros",
+      label_other:
+        "Alcool, {{count}} grammes, {{kcal}} calories comptées dans le mangé, hors macros",
       outside: "hors macros",
       title: "Alcool",
     },
@@ -398,8 +399,11 @@ export const home: Messages<typeof en> = {
       pastSpent: "{{kcal}} calories au-dessus de l'équilibre",
       until: ". Encore {{until}} calories et ton objectif du jour monte",
     },
-    macroLabel: "{{label}}, {{consumed}} grammes sur {{target}}",
-    macroLabelOver: "{{label}}, {{consumed}} grammes sur {{target}}, au-dessus",
+    macroLabel_one: "{{label}}, {{count}} gramme sur {{target}}",
+    macroLabel_other: "{{label}}, {{count}} grammes sur {{target}}",
+    macroLabelOver_one: "{{label}}, {{count}} gramme sur {{target}}, au-dessus",
+    macroLabelOver_other:
+      "{{label}}, {{count}} grammes sur {{target}}, au-dessus",
     moved: "Bougé",
     movedRaisedLabel:
       "{{moved}} calories bougées, {{bonus}} calories de plus à manger",
@@ -440,22 +444,27 @@ export const home: Messages<typeof en> = {
         hint: "Morphologie, activité, poids visé",
         label: "Ton profil",
       },
+      sources: {
+        hint: "Sur quoi repose chaque chiffre de Gloups",
+        label: "Calculs et sources",
+      },
     },
     export: {
-      hint: "Tout ton journal, dans un fichier à garder",
+      hint: "Ton journal, à garder ou à emporter ailleurs",
       label: "Exporter mes données",
     },
     exportFailed: {
       message:
         "Tes données n'ont pas pu être préparées. Réessaie dans un instant.",
       title: "Export impossible",
+      tooLong:
+        "Ton journal est trop long pour être partagé depuis ce téléphone. Écris à {{email}}, on te l'enverra.",
     },
     forget: {
       confirm: "Tout effacer",
-      failed: "L'effacement s'est arrêté en route. Réessaie dans un instant.",
       failedTitle: "Effacement impossible",
       message:
-        "Ton profil, tes repas, tes photos et ton historique de poids. Rien ne peut être récupéré.",
+        "Ton profil, tes repas, tes photos et ton historique de poids. Tu ne pourras pas les retrouver.",
       title: "Tout effacer ?",
     },
     forgetAll: "Effacer toutes mes données",
@@ -488,8 +497,6 @@ export const home: Messages<typeof en> = {
     restoreAlert: {
       back: "Ton abonnement est de retour.",
       none: "Aucun abonnement trouvé sur ton compte {{store}}.",
-      unavailable:
-        "L'abonnement n'est pas encore disponible sur cette version.",
       unreachableApple:
         "Impossible de joindre l'App Store. Réessaie dans un instant.",
       unreachableGoogle:
@@ -500,6 +507,10 @@ export const home: Messages<typeof en> = {
       label: "Me déconnecter",
     },
     signOutAlert: {
+      changeMany:
+        "{{count}} modifications faites sans réseau ne sont pas encore envoyées : elles seront perdues.",
+      changeOne:
+        "Une modification faite sans réseau n’est pas encore envoyée : elle sera perdue.",
       keep: "Ton journal reste sur ton compte. Reconnecte-toi pour le retrouver, ici ou sur un autre téléphone.",
       title: "Te déconnecter ?",
       unsentMany:
@@ -510,7 +521,7 @@ export const home: Messages<typeof en> = {
     subscription: {
       free: "Gratuit, 3 analyses par jour",
       manage: "Gérer mon abonnement",
-      paid: "Analyses et coach sans limite",
+      paid: "Pas de quota sur les analyses ni le coach",
       yours: "Ton abonnement",
     },
     title: "Réglages",
@@ -542,6 +553,10 @@ export const home: Messages<typeof en> = {
     dropped: {
       bodyMany: "Note-les à nouveau s'ils comptent encore.",
       bodyOne: "{{reason}} Note-le à nouveau.",
+      changeBodyMany: "Refais-les si elles comptent encore.",
+      changeBodyOne: "Refais-la si elle compte encore.",
+      changeMany: "{{count}} modifications n'ont pas pu partir",
+      changeOne: "Une modification n'a pas pu partir",
       expired: "Resté trop longtemps hors ligne.",
       gotIt: "Compris",
       refused: "Refusé par le serveur.",
@@ -578,7 +593,7 @@ export const home: Messages<typeof en> = {
     },
     repeatFailed: "{{title}} n'est pas parti. Réessaie dans un instant.",
     stale: {
-      offlineBody: "Elle se met à jour au retour du réseau.",
+      offlineBody: "Ta journée se met à jour au retour du réseau.",
       offlineTitle: "Hors ligne",
       serverBody: "Voici ta journée à ta dernière ouverture.",
       serverTitle: "Le serveur n'a pas répondu",

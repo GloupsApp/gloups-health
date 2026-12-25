@@ -4,6 +4,9 @@ import { defineConfig } from "vite-plus";
 const effectServerPackages = [
   "packages/gloups-server/**",
   "packages/gloups-contracts/**",
+  "packages/gloups-domain/**",
+  "packages/gloups-client/**",
+  "packages/gloups-ai/**",
 ];
 
 const generatedIgnorePatterns = [
@@ -52,31 +55,11 @@ export default defineConfig({
     overrides: [
       {
         env: { browser: true, node: false },
-        files: ["packages/gloups-mobile/**", "packages/gloups-ui/**"],
-        plugins: ["react", "jsx-a11y"],
-        rules: {
-          "jsx-a11y/no-autofocus": "off",
-          "react/react-in-jsx-scope": "off",
-        },
-      },
-      {
-        env: { browser: true, node: false },
-        files: ["packages/gloups-web/**", "packages/gloups-front/**"],
-      },
-      // Native modules that exist only in a device build load lazily, so tests
-      // and the other platform never touch them.
-      {
         files: [
-          "packages/gloups-mobile/src/billing/purchases.ts",
-          "packages/gloups-mobile/src/health/bridge.ts",
+          "packages/gloups-ui/**",
+          "packages/gloups-web/**",
+          "packages/gloups-front/**",
         ],
-        rules: { "node/global-require": "off", "unicorn/prefer-module": "off" },
-      },
-      // The Hermes build the app ships has no Array.prototype.toSorted, so the
-      // one helper that sorts a copy does it in place.
-      {
-        files: ["packages/gloups-mobile/src/lib/sorted.ts"],
-        rules: { "unicorn/no-array-sort": "off" },
       },
     ],
     plugins: [

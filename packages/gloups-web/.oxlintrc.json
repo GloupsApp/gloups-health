@@ -9,14 +9,15 @@
   },
   "overrides": [
     {
-      "files": [
-        "src/app.ts",
-        "src/pages/agents-page.ts",
-        "src/pages/consent-page.ts",
-        "src/pages/sign-in-page.ts"
-      ],
+      "files": ["src/app.ts", "src/pages/*-page.ts"],
       "rules": {
         "effecttsgo/missing-pipeable-signature": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "effecttsgo/strict-effect-provide": "off"
       }
     }
   ]

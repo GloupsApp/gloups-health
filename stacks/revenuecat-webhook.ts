@@ -122,55 +122,32 @@ export const revenueCatProviders = () =>
           );
         }),
         reconcile: Effect.fn(function* reconcileWebhook({ news, output }) {
-          const authHeader =
-            news.authorizationHeader !== undefined &&
-            Redacted.value(news.authorizationHeader) !== ""
-              ? news.authorizationHeader
-              : null;
-
-          if (output !== undefined) {
-            const updated = yield* update({
-              authorization_header: authHeader,
-              environment: news.environment ?? null,
-              name: news.name,
-              project_id: news.projectId,
-              url: news.url,
-              webhook_integration_id: output.id,
-            });
-
-            return toAttributes(updated);
-          }
-
-          // Every page: a project with many integrations would otherwise get a twin.
-          const existing = yield* list
-            .items({ project_id: news.projectId })
-            .pipe(
-              Stream.filter((item) => item.name === news.name),
-              Stream.runHead
-            );
-
-          if (Option.isSome(existing)) {
-            const updated = yield* update({
-              authorization_header: authHeader,
-              environment: news.environment ?? null,
-              name: news.name,
-              project_id: news.projectId,
-              url: news.url,
-              webhook_integration_id: existing.value.id,
-            });
-
-            return toAttributes(updated);
-          }
-
-          const created = yield* create({
-            authorization_header: authHeader,
+          const wanted = {
+            authorization_header:
+              news.authorizationHeader !== undefined &&
+              Redacted.value(news.authorizationHeader) !== ""
+                ? news.authorizationHeader
+                : null,
             environment: news.environment ?? null,
             name: news.name,
             project_id: news.projectId,
             url: news.url,
-          });
+          };
 
-          return toAttributes(created);
+          // Every page: a project with many integrations would otherwise get a twin.
+          const known =
+            output ??
+            (yield* list.items({ project_id: news.projectId }).pipe(
+              Stream.filter((item) => item.name === news.name),
+              Stream.runHead,
+              Effect.map(Option.getOrUndefined)
+            ));
+
+          return toAttributes(
+            known === undefined
+              ? yield* create(wanted)
+              : yield* update({ ...wanted, webhook_integration_id: known.id })
+          );
         }),
         stables: ["id", "projectId"],
       };

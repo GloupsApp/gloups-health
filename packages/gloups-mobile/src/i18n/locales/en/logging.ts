@@ -43,6 +43,7 @@ export const logging = {
     continuing: "Still going",
     looking: "Looking",
     lookingAtPlate: "Looking at your plate",
+    unread: "A photo of your plate",
     quoted: "“{{what}}”",
     runningTotal: "Running total",
   },
@@ -72,13 +73,17 @@ export const logging = {
     habits: "Usuals",
     hideHabits: "Hide your favorites and usuals",
     noHabits: "Meals you log often show up here, to log again in one tap.",
-    permissionBody:
-      "That’s the whole idea: you snap your plate, we handle the rest. You can also write your meal.",
-    permissionTitle: "Gloups needs the camera",
     pickPhoto: "Pick a photo",
     shoot: "Take the photo",
     showHabits: "Show your favorites and usuals",
     writeInstead: "Write instead",
+  },
+  cameraOff: {
+    barcode:
+      "Gloups needs it to read the barcode, and records nothing. You can also type the code.",
+    photo:
+      "Gloups needs it to take a photo of your meal. You can also describe the meal in words.",
+    title: "The camera is off for Gloups",
   },
   correctionSheet: {
     footer: "Your corrections sharpen the next estimates.",
@@ -102,26 +107,11 @@ export const logging = {
     total: "{{kcal}} calories in all",
   },
   history: {
-    day: "{{weekday}}, {{month}} {{day}}",
     dayLabel: "{{label}}, {{kcal}} calories",
     dayLabelGoal: "{{label}}, {{kcal}} out of {{goal}} calories",
     emptyBody: "Type the name of a meal, a food or a product.",
     emptyTitle: "Nothing yet",
     end: "That’s your whole journal.",
-    months: {
-      april: "April",
-      august: "August",
-      december: "December",
-      february: "February",
-      january: "January",
-      july: "July",
-      june: "June",
-      march: "March",
-      may: "May",
-      november: "November",
-      october: "October",
-      september: "September",
-    },
     notFoundBody: "No meal or product mentions “{{query}}”.",
     notFoundTitle: "Nothing found",
     offline:
@@ -130,15 +120,6 @@ export const logging = {
     searchPlaceholder: "Search your journal",
     title: "Journal",
     today: "Today",
-    weekdays: {
-      friday: "Friday",
-      monday: "Monday",
-      saturday: "Saturday",
-      sunday: "Sunday",
-      thursday: "Thursday",
-      tuesday: "Tuesday",
-      wednesday: "Wednesday",
-    },
     yesterday: "Yesterday",
   },
   itemAlternatives: {
@@ -173,13 +154,14 @@ export const logging = {
       wine: "a glass of wine",
     },
     title: "Describe a meal",
+    discard: "Don’t keep this meal",
     trouble: {
       error: {
         body: "Spotty connection, probably. Analysis not counted.",
         title: "That didn’t work",
       },
       nofood: {
-        body: "Nothing was logged. Analysis not counted.",
+        body: "Nothing was logged. The first five of these a day aren’t counted.",
         title: "I don’t see anything to eat",
       },
       queued: {
@@ -190,13 +172,21 @@ export const logging = {
         body: "They come back tomorrow morning. Log your meal by hand.",
         title: "You’ve used your 3 analyses for today",
       },
+      tomorrow: {
+        body: "This meal is kept, and read tomorrow morning. Log it by hand to have it now.",
+        title: "You’ve used your 3 analyses for today",
+      },
       unavailable: {
         body: "Try again in a few minutes. Analysis not counted.",
         title: "Gloups is swamped",
       },
       unreadable: {
-        body: "Too dark, too blurry or out of frame. Analysis not counted.",
+        body: "Too dark, too blurry or out of frame. The first five of these a day aren’t counted.",
         title: "I can’t read this plate",
+      },
+      usedUp: {
+        body: "It comes back within a day or so. This meal waits in your journal until you try again. Log it by hand to have it now. Analysis not counted.",
+        title: "The free AI was used up",
       },
     },
   },
@@ -243,6 +233,8 @@ export const logging = {
       pin: "Keep as a favorite",
       unpin: "Remove from favorites",
     },
+    changedMeanwhile:
+      "You changed the meal while your correction was being read, so your changes stayed and the correction was left out. Say it again if it still holds.",
     more: "More actions",
     photos: "{{count}} photos",
     photosLabel: "See the {{count}} photos",
@@ -363,7 +355,7 @@ export const logging = {
   },
   productVerdict: {
     capped:
-      "Score capped at 49: contains {{additive}}, an additive EFSA advises against.",
+      "Score capped at {{ceiling}} because of {{additive}}. This limit is our own.",
     ingredients: "Ingredients",
     instead: "Instead",
     learnMore: "{{title}}, learn more",
@@ -381,6 +373,7 @@ export const logging = {
     sameAisle: "same aisle",
     scoreLabel: "Score {{value}} out of 100, {{band}}",
     summary: "{{negative}}, {{positive}}",
+    unknown: "No verdict",
     view: "View {{name}}",
   },
   products: {
@@ -413,7 +406,6 @@ export const logging = {
   scanner: {
     addToList: "Add to the list",
     added: "Added to your list",
-    allow: "Allow",
     backToCamera: "Back to the camera",
     barcode: "Barcode",
     check: "Check off",
@@ -431,8 +423,6 @@ export const logging = {
     onList: "On your list: {{name}}",
     page: "Product page",
     pageLabel: "See the product page",
-    permissionBody: "To read the barcode, nothing else. Nothing is recorded.",
-    permissionTitle: "Gloups needs the camera",
     products_one: "{{count}} product",
     products_other: "{{count}} products",
     search: "Search",
@@ -456,6 +446,7 @@ export const logging = {
     scanMore: "Scan more",
   },
   slotSheet: {
+    cut: "Some ideas couldn’t be prepared, nothing was counted.",
     ask: "See three ideas",
     changeMoment: "Change",
     changeMomentLabel: "Change the moment",

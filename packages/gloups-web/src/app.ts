@@ -1,7 +1,8 @@
-import { Schema } from "effect";
-import { Head, Router, UiSchema } from "effect/ui";
-import { Html, HtmlHead } from "effect/ui/html";
+import { Layer, Schema } from "effect";
+import { Component, Head, Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 
+import { AccountClientLive } from "#agents/services/account-client";
 import {
   buttonClass,
   Card,
@@ -10,18 +11,20 @@ import {
   CardHeader,
   CardTitle,
   Wordmark,
-} from "./components/ui";
-import { AgentsPage } from "./pages/agents-page";
-import { ConsentPage } from "./pages/consent-page";
-import { HomePage } from "./pages/home-page";
-import { SignInPage } from "./pages/sign-in-page";
-import { AppRoute } from "./routes";
+} from "#components/ui";
+import { WebAuthLive } from "#session/services/web-auth";
 
-const AppMessage = UiSchema.TaggedEnum({
-  ChangedRoute: { route: AppRoute },
-});
+import { SOCIAL_PROVIDERS } from "./config.ts";
+import { AgentsPage } from "./pages/agents-page.ts";
+import { ConsentPage } from "./pages/consent-page.ts";
+import { HomePage } from "./pages/home-page.ts";
+import { SignInPage } from "./pages/sign-in-page.ts";
+import { AppRoute } from "./routes.ts";
 
-export const App = Html.component({
+const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+
+/** The site, over whichever sign-in and API client it is given. */
+export const AppNoDeps = Html.component({
   message: AppMessage,
   model: Schema.Struct({ route: AppRoute }),
   name: "GloupsWeb",
@@ -30,9 +33,8 @@ export const App = Html.component({
   head: () => [
     Head.title("Gloups"),
     Head.titleTemplate((title) =>
-      title === "Gloups" ? "Gloups" : `${title} · Gloups`
+      title === "Gloups" ? title : `${title} · Gloups`
     ),
-    HtmlHead.lang("en"),
   ],
   init: ($) => ({ route: $.props.route }),
   subscriptions: ({ model }) => [
@@ -40,9 +42,7 @@ export const App = Html.component({
       AppMessage.ChangedRoute({ route })
     ),
   ],
-  update: {
-    ChangedRoute: (_, { route }) => ({ route }),
-  },
+  update: { ChangedRoute: (_, { route }) => ({ route }) },
   view: (h, { route }) =>
     h.main
       .class(
@@ -57,6 +57,7 @@ export const App = Html.component({
               key: AppRoute.print(matched),
               props: {
                 clientId: matched.search.client_id ?? "",
+                redirectUri: matched.search.redirect_uri ?? null,
                 scope: matched.search.scope ?? null,
               },
             }),
@@ -82,8 +83,15 @@ export const App = Html.component({
           SignIn: (matched) =>
             SignInPage(h, {
               key: AppRoute.printPath(matched),
-              props: { fromAgent: matched.search.client_id !== undefined },
+              props: {
+                fromAgent: matched.search.client_id !== undefined,
+                providers: SOCIAL_PROVIDERS,
+              },
             }),
         })
       ),
 });
+
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.merge(WebAuthLive, AccountClientLive))
+);

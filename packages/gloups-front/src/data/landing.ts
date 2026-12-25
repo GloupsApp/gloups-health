@@ -1,4 +1,4 @@
-export interface SampleRow {
+interface SampleRow {
   label: string;
   value: string;
 }
@@ -51,27 +51,6 @@ export const productChapters: ProductChapters = [
     title: "Record your meals",
   },
   {
-    action: "Record a glass",
-    alt: "Gloups water entry sheet showing a sample amount of 250 millilitres",
-    backdrop: "water.jpg",
-    description:
-      "Record the glasses and refills that add up throughout the day.",
-    detail: "Water entry",
-    howTitle: "Top up as you go",
-    id: "water",
-    image: "app-water.png",
-    label: "Water",
-    rows: [
-      { label: "This morning", value: "750 mL" },
-      { label: "This afternoon", value: "500 mL" },
-    ],
-    sample: "250 mL",
-    step: "Log water",
-    summary:
-      "From the first glass to the last refill, see how much water you’ve logged.",
-    title: "Keep water in view",
-  },
-  {
     action: "Ask Gloups",
     alt: "Example questions on the Gloups chat welcome screen",
     backdrop: "meadow.jpg",
@@ -97,12 +76,12 @@ export const productChapters: ProductChapters = [
 export const questions: readonly Question[] = [
   {
     answer:
-      "Gloups is a mobile health app for keeping a food diary, tracking water, and talking things through with its AI coach. It's still in development.",
+      "Gloups is a mobile health app for keeping a food diary and talking things through with its AI coach. It's still in development.",
     question: "What is Gloups?",
   },
   {
     answer:
-      "You can keep a food diary, set nutrition goals, record water, and chat with Gloups, its AI coach. The screens on this page are real development captures with sample data.",
+      "You can keep a food diary, set nutrition goals, and chat with Gloups, its AI coach. The screens on this page are real development captures with sample data.",
     question: "What can I do in the app?",
   },
   {

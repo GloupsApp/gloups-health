@@ -1,33 +1,42 @@
 # Gloups theme
 
-`@gloups/ui` holds the Gloups palette. `@gloups/ui/tokens` exports it as
-TypeScript, and `@gloups/ui/web-theme.css` turns it into the Tailwind theme the
-web app and the landing page read.
+`@gloups/ui` holds every color, corner, gap and spring Gloups draws with, in one
+file: [`src/tokens.ts`](src/tokens.ts).
 
 ## Tokens
 
-[`src/tokens.ts`](src/tokens.ts) ports the original palette and semantic
-themes from a fixed revision of the
+There are two palettes. The app is cream and orange; my.gloups.app and the
+landing page are blue and white, on the brand colors.
+
+| Export                      | Holds                                               | Read by                     |
+| --------------------------- | --------------------------------------------------- | --------------------------- |
+| `brand`                     | Named brand colors such as Metric Blue              | Landing page, `web`         |
+| `web.light`, `web.dark`     | Roles for my.gloups.app such as `ink` and `danger`  | Generated CSS, landing page |
+| `app.light`, `app.dark`     | The app's roles                                     | App                         |
+| `overlay`                   | The camera and the photo viewer, dark in both modes | App                         |
+| `ring`                      | The calorie ring's card, dark in both modes         | App                         |
+| `radius`, `space`, `motion` | Corners and gaps in points, springs                 | App                         |
+
+The app and the landing page's [`theme.ts`](../gloups-front/src/data/theme.ts)
+import `@gloups/ui/tokens`. my.gloups.app cannot import TypeScript into its
+stylesheet, so it imports `@gloups/ui/web-theme.css`, the Tailwind theme written
+from `web`.
+
+`brand` comes from a fixed revision of the
 [Gloups design file](https://github.com/GloupsApp/gloups/blob/c7892216d1f97a138d4f9b2249f987742489be74/design/colors.ts).
+Fonts and text styles stay with each surface, which uses its own font files.
 
-| Export                                                                                | Use                                                      |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `gloupsColors`                                                                        | Named brand colors such as Metric Blue                   |
-| `gloupsThemes.light`, `gloupsThemes.dark`                                             | Semantic roles such as `background`, `ink`, and `danger` |
-| `gloupsGradients`, `gloupsPageThemes`, `gloupsPageGradientColors`, `gloupsCardThemes` | Sunrise backgrounds and cards                            |
+## Change a token
 
-Use semantic roles for interface colors and brand colors for accents.
-Maintain 4.5:1 contrast for normal text. For a theme sync, update source
-provenance, run the web contrast checks, and inspect both appearances.
+Write a color as `#rrggbb` or `#rrggbbaa`, in lower case: CSS and native styles
+both read these. Use roles for the interface and brand colors for accents. Keep
+4.5:1 contrast for text and 3:1 for the focus ring, and look at light and dark.
 
-## Web theme
-
-[`scripts/web-theme.ts`](scripts/web-theme.ts) writes
-[`src/web-theme.css`](src/web-theme.css) from the tokens. Run it after a token
-change:
+After a change, write [`src/web-theme.css`](src/web-theme.css) again with
+[`scripts/themes.ts`](scripts/themes.ts):
 
 ```sh
-bun run --filter @gloups/ui theme:web
+bun run --filter @gloups/ui themes
 ```
 
 ## Design references
@@ -63,5 +72,5 @@ bun run --filter @gloups/ui build
 bun run ui:test:web
 ```
 
-The tests check that the web theme matches the tokens, defines every color for
-both schemes, and keeps 4.5:1 contrast for the semantic text pairs.
+The tests fail when the web theme is stale, when a color takes another form, and
+when a text pair or the focus ring loses its contrast.

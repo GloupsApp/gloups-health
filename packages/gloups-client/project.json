@@ -1,0 +1,16 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@gloups/client",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "executor": "nx:noop"
+    },
+    "test:worker": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    }
+  }
+}

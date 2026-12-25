@@ -1,0 +1,91 @@
+import * as Domain from '@alchemy.run/domain';
+
+import { Gloups } from './Gloups.model.ts';
+
+/**
+ * What the app and the web reach, each call behind `Session`. A command only
+ * the server sends has no `Session`, and stays out of this list: anyone could
+ * send it.
+ */
+export class GloupsApi extends Domain.Api('GloupsApi', {
+  model: Gloups,
+  commands: [
+    'GiveHealthConsent',
+    'ChangeKitchen',
+    'SaveProfile',
+    'SetTimeZone',
+    'WeighIn',
+    'CorrectWeighIn',
+    'DeleteWeighIn',
+    'SyncHealth',
+    'AcknowledgeReview',
+    'UndoReview',
+    'LogMeal',
+    'EditMeal',
+    'MoveMeal',
+    'RemoveMeal',
+    'AddFoods',
+    'ResizeMealItem',
+    'SwapMealItem',
+    'ConfirmMealItem',
+    'RemoveMealItem',
+    'SplitMeal',
+    'RescaleMeal',
+    'SetEatenShare',
+    'ConfirmCooking',
+    'AskEstimate',
+    'DismissReading',
+    'NoteHunger',
+    'NoteFast',
+    'PlanMeal',
+    'RemovePlan',
+    'EatPlanned',
+    'AddShoppingItem',
+    'CheckShoppingItem',
+    'RemoveShoppingItems',
+    'ChangePantry',
+    'StockUp',
+    'PinFavorite',
+    'RetouchFavorite',
+    'UnpinFavorite',
+    'UseFavorite',
+    'AskKitchen',
+    'CancelRun',
+    'ConfirmBatch',
+    'CallOffBatch',
+    'StartOver',
+    'AskCoach',
+    'CancelTurn',
+    'ClearThread',
+    'NotePlate',
+    'EraseAccount',
+  ],
+  // `CoachExchange` is read by `ExportCoach` alone, and `WeekPlan` by the kitchen's own brief:
+  // the phone reads the days, which it keeps with what waits on them.
+  views: [
+    'Me',
+    'BodySheet',
+    'DaySheet',
+    'MonthBook',
+    'Shelf',
+    'Habits',
+    'ShoppingSheet',
+    'FavoriteList',
+    'CookingSheet',
+    'KitchenRunSheet',
+    'CoachTurnSheet',
+    'Conversation',
+  ],
+  // Named too: left out, every query of the model would be served.
+  queries: [
+    'MealHistory',
+    'FindProduct',
+    'SearchProducts',
+    'ProductAlternatives',
+    'OfflineManifest',
+    'MealTips',
+    'ExportAccount',
+    'ExportMonth',
+    'ExportCoach',
+  ],
+}) {}

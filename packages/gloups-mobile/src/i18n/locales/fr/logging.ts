@@ -45,6 +45,7 @@ export const logging: Messages<typeof en> = {
     continuing: "Je continue",
     looking: "Je regarde",
     lookingAtPlate: "Je regarde ton assiette",
+    unread: "Une photo de ton assiette",
     quoted: "«\u00A0{{what}}\u00A0»",
     runningTotal: "Total en cours",
   },
@@ -75,13 +76,17 @@ export const logging: Messages<typeof en> = {
     hideHabits: "Masquer tes favoris et habituels",
     noHabits:
       "Les repas que tu notes souvent arrivent ici, pour les reprendre en un geste.",
-    permissionBody:
-      "C'est tout le principe\u00A0: tu photographies ton assiette, on s'occupe du reste. Tu peux aussi écrire ton repas.",
-    permissionTitle: "Gloups a besoin de l'appareil photo",
     pickPhoto: "Choisir une photo",
     shoot: "Prendre la photo",
     showHabits: "Voir tes favoris et habituels",
     writeInstead: "Écrire plutôt",
+  },
+  cameraOff: {
+    barcode:
+      "Gloups en a besoin pour lire le code-barres, et n'enregistre rien. Tu peux aussi taper le code.",
+    photo:
+      "Gloups en a besoin pour photographier ton repas. Tu peux aussi le décrire.",
+    title: "L'accès à l'appareil photo est désactivé",
   },
   correctionSheet: {
     footer: "Tes corrections affinent les estimations suivantes.",
@@ -105,26 +110,11 @@ export const logging: Messages<typeof en> = {
     total: "{{kcal}} calories en tout",
   },
   history: {
-    day: "{{weekday}} {{day}} {{month}}",
     dayLabel: "{{label}}, {{kcal}} calories",
     dayLabelGoal: "{{label}}, {{kcal}} calories sur {{goal}} calories",
     emptyBody: "Tape le nom d'un repas, d'un aliment ou d'un produit.",
     emptyTitle: "Rien encore",
     end: "C'est tout ton journal.",
-    months: {
-      april: "avril",
-      august: "août",
-      december: "décembre",
-      february: "février",
-      january: "janvier",
-      july: "juillet",
-      june: "juin",
-      march: "mars",
-      may: "mai",
-      november: "novembre",
-      october: "octobre",
-      september: "septembre",
-    },
     notFoundBody: "Ni repas ni produit ne parle de «\u00A0{{query}}\u00A0».",
     notFoundTitle: "Rien de trouvé",
     offline:
@@ -133,15 +123,6 @@ export const logging: Messages<typeof en> = {
     searchPlaceholder: "Chercher dans ton journal",
     title: "Journal",
     today: "Aujourd'hui",
-    weekdays: {
-      friday: "vendredi",
-      monday: "lundi",
-      saturday: "samedi",
-      sunday: "dimanche",
-      thursday: "jeudi",
-      tuesday: "mardi",
-      wednesday: "mercredi",
-    },
     yesterday: "Hier",
   },
   itemAlternatives: {
@@ -176,13 +157,14 @@ export const logging: Messages<typeof en> = {
       wine: "un verre de vin",
     },
     title: "Décrire un repas",
+    discard: "Ne pas garder ce repas",
     trouble: {
       error: {
         body: "Réseau capricieux, sans doute. Analyse non comptée.",
         title: "Ça n'a pas marché",
       },
       nofood: {
-        body: "Rien n'a été noté. Analyse non comptée.",
+        body: "Rien n'a été noté. Les cinq premières de la journée ne sont pas comptées.",
         title: "Je ne vois rien à manger",
       },
       queued: {
@@ -193,13 +175,21 @@ export const logging: Messages<typeof en> = {
         body: "Elles reviennent demain matin. Note ton repas à la main.",
         title: "Tes 3 analyses du jour sont utilisées",
       },
+      tomorrow: {
+        body: "Ce repas est gardé, et sera lu demain matin. Note-le à la main pour l’avoir tout de suite.",
+        title: "Tes 3 analyses du jour sont utilisées",
+      },
       unavailable: {
         body: "Réessaie dans quelques minutes. Analyse non comptée.",
         title: "Gloups est débordé",
       },
       unreadable: {
-        body: "Trop sombre, trop flou ou hors cadre. Analyse non comptée.",
+        body: "Trop sombre, trop flou ou hors cadre. Les cinq premières de la journée ne sont pas comptées.",
         title: "Je n'arrive pas à lire cette assiette",
+      },
+      usedUp: {
+        body: "Elle revient sous 24 heures environ. Ce repas attend dans ton journal jusqu’à ce que tu réessaies. Note-le à la main pour l’avoir tout de suite. Analyse non comptée.",
+        title: "L’IA gratuite était épuisée",
       },
     },
   },
@@ -246,6 +236,8 @@ export const logging: Messages<typeof en> = {
       pin: "Garder en favori",
       unpin: "Retirer des favoris",
     },
+    changedMeanwhile:
+      "Tu as modifié le repas pendant que ta correction était lue : tes changements sont gardés, pas la correction. Redis-la si elle vaut toujours.",
     more: "Plus d'actions",
     photos: "{{count}} photos",
     photosLabel: "Voir les {{count}} photos",
@@ -367,7 +359,7 @@ export const logging: Messages<typeof en> = {
   },
   productVerdict: {
     capped:
-      "Note limitée à 49\u00A0: contient {{additive}}, un additif déconseillé par l'EFSA.",
+      "Note limitée à {{ceiling}} à cause de {{additive}}. Cette limite est la nôtre.",
     ingredients: "Ingrédients",
     instead: "À la place",
     learnMore: "{{title}}, en savoir plus",
@@ -386,6 +378,7 @@ export const logging: Messages<typeof en> = {
     sameAisle: "même rayon",
     scoreLabel: "Note {{value}} sur 100, {{band}}",
     summary: "{{negative}}, {{positive}}",
+    unknown: "Sans verdict",
     view: "Voir {{name}}",
   },
   products: {
@@ -420,7 +413,6 @@ export const logging: Messages<typeof en> = {
   scanner: {
     addToList: "Ajouter à la liste",
     added: "Ajouté à ta liste",
-    allow: "Autoriser",
     backToCamera: "Revenir à la caméra",
     barcode: "Code-barres",
     check: "Cocher",
@@ -438,9 +430,6 @@ export const logging: Messages<typeof en> = {
     onList: "Sur ta liste\u00A0: {{name}}",
     page: "La fiche",
     pageLabel: "Voir la fiche",
-    permissionBody:
-      "Pour lire le code-barres, rien d'autre. Rien n'est enregistré.",
-    permissionTitle: "Gloups a besoin de la caméra",
     // French counts 0 as one, as the screen always did.
     products_one: "{{count}} produit",
     products_other: "{{count}} produits",
@@ -465,6 +454,7 @@ export const logging: Messages<typeof en> = {
     scanMore: "Scanner encore",
   },
   slotSheet: {
+    cut: "Certaines idées n’ont pas pu se préparer, rien n’a été décompté.",
     ask: "Voir trois idées",
     changeMoment: "Changer",
     changeMomentLabel: "Changer de moment",
