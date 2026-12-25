@@ -13,7 +13,7 @@ import { spokenLanguage } from "#sync/language";
  * The day the policy last changed in a way people have to be told of. Whoever
  * agreed since then agreed to that one, and nobody is told before it.
  */
-export const POLICY = "2027-01-01";
+export const POLICY = "2026-12-25";
 const KEY = "gloups.policy";
 
 /** Tells once of a policy that changed since the person agreed to it. */
