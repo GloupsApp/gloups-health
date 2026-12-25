@@ -3,7 +3,7 @@
  * policy-notice.ts, which tells of this policy whoever agreed to an earlier
  * one: a test of the app holds the two together.
  */
-export const PUBLISHED = "2027-01-01";
+export const PUBLISHED = "2026-12-25";
 
 /** The same day, as a page says it. */
 export const publishedOn = new Intl.DateTimeFormat("en-GB", {
