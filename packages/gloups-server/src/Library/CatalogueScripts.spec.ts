@@ -12,6 +12,8 @@ import {
   Effect,
   FileSystem,
   Path,
+  Predicate,
+  Record as Rec,
   Redacted,
   Schema,
   type Scope,
@@ -44,6 +46,12 @@ const Asked = Schema.fromJsonString(Schema.Struct({ sql: Schema.String }));
 /** What a load wrote, as Cloudflare counts it: the row, and one more for each of its indexes. */
 const ROWS_EACH = 4;
 
+/** A figure that Bun's SQLite writes in JSON with 15 digits, and Cloudflare's with the 17 that say it whole. */
+const LONG = '39.436619718309856';
+const asCloudflareWrites = (value: unknown) =>
+  Predicate.isString(value) ? Str.replaceAll('39.4366197183099', LONG)(value) : value;
+type Row = Readonly<Record<string, unknown>>;
+
 /** Cloudflare's database, asked over HTTP. */
 const answer = Effect.fnUntraced(function* (request: Request) {
   const { pathname } = new URL(request.url);
@@ -52,7 +60,7 @@ const answer = Effect.fnUntraced(function* (request: Request) {
   const { sql } = yield* Schema.decodeEffect(Asked)(text);
   const isRead = Str.startsWith(sql, 'SELECT');
   if (!isRead) sent = Arr.append(sent, sql);
-  const rows = isRead ? library.query(sql).all() : [];
+  const rows = isRead ? Arr.map(library.query<Row, []>(sql).all(), Rec.map(asCloudflareWrites)) : [];
   const changes = isRead ? 0 : library.query(sql).run().changes;
   return Response.json({
     success: true,
@@ -369,6 +377,18 @@ describe('loading the catalogue into the database', () => {
         expect(count()).toBe(2000);
 
         // All of it is there: nothing is written again.
+        sent = [];
+        yield* load(target);
+        expect(sent).toEqual([]);
+      }),
+    ));
+
+  it('writes a figure of many digits once, however each side writes it', () =>
+    run(
+      Effect.gen(function* () {
+        const { target } = yield* built([product('1', 'Soupe', { 'energy-kcal_100g': LONG })]);
+        yield* load(target);
+        expect(library.query('SELECT kcal FROM entry').values()).toEqual([[Number(LONG)]]);
         sent = [];
         yield* load(target);
         expect(sent).toEqual([]);

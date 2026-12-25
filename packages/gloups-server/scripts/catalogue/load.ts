@@ -20,7 +20,7 @@ import { queryDatabase } from '@distilled.cloud/cloudflare/d1';
 import { BunRuntime, BunServices } from '@effect/platform-bun';
 import type { OfflineCountry } from '@gloups/domain/Catalogue.external';
 import type { Entry } from '@gloups/domain/rules/grouping';
-import { Array as Arr, Config, Console, Effect, Equal, FileSystem, Path, Schema, Stream } from 'effect';
+import { Array as Arr, Config, Console, Effect, Equal, FileSystem, Path, Schema, SchemaGetter, Stream } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import { FetchHttpClient } from 'effect/http';
 import { canonicalIds } from './group.ts';
@@ -83,8 +83,15 @@ interface Product {
 
 const CONTENT = Arr.filter(COLUMNS, ([column]) => column !== 'build');
 const heldAs = (columns: readonly string[]) => `json_array(${Arr.join(columns, ', ')})`;
-/** What one product holds, read as values: two SQLites may write one figure two ways. */
-const Held = Schema.Unknown.pipe(Schema.Array, Schema.fromJsonString);
+/** One figure as both sides write it: Bun's SQLite keeps 15 digits of it in JSON, and Cloudflare's 17. */
+const Figure = Schema.Finite.pipe(
+  Schema.decode({
+    decode: SchemaGetter.transform((figure) => Number(figure.toPrecision(15))),
+    encode: SchemaGetter.passthrough(),
+  }),
+);
+/** What one product holds, to compare. */
+const Held = Schema.Union([Figure, Schema.String, Schema.Null]).pipe(Schema.Array, Schema.fromJsonString);
 const readProducts = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ barcode: Schema.String, row: Schema.String, held: Held })),
 );
