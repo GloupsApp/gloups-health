@@ -7,6 +7,7 @@ import { AskKitchen } from "@gloups/domain/Kitchen/AskKitchen.command";
 import { Cooking } from "@gloups/domain/Kitchen/Cooking.aggregate";
 import { KitchenRun } from "@gloups/domain/Kitchen/KitchenRun.aggregate";
 import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
+import { DRAFT_MS } from "@gloups/domain/rules/batch";
 import { planOf } from "@gloups/domain/rules/planned";
 import { settled } from "@gloups/domain/testing/turns";
 import * as Arr from "effect/Array";
@@ -259,23 +260,25 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
   );
 
   for (const [age, later] of [
-    ["fresh", "1 minute"],
-    ["expired", "4 days"],
+    ["fresh", 1000],
+    ["expired", DRAFT_MS + 1000],
   ] as const) {
     it.effect(`asks again for the last session, not an older ${age} one`, () =>
       Effect.gen(function* () {
         const { says } = yield* Cook;
         yield* askForBatch;
         yield* says(done(dishes));
+        const drafted = Cooking.use((all) => all.get(sam)).pipe(
+          Effect.map(({ draft }) => draft)
+        );
         yield* eventually(
-          Cooking.use((all) => all.get(sam)).pipe(
-            Effect.map(({ draft }) => draft?.id ?? null)
-          ),
+          Effect.map(drafted, (draft) => draft?.id ?? null),
           "batch-1"
         );
 
         const kitchen = yield* makeKitchen;
-        yield* TestClock.adjust(later);
+        // The journal dates a draft by the clock of the machine, not the test's.
+        yield* TestClock.setTime(((yield* drafted)?.draftedAt ?? 0) + later);
         yield* GloupsApi.Client.use((api) =>
           api.AskKitchen(
             AskKitchen.make({
