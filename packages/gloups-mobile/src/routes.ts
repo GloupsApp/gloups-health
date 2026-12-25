@@ -39,7 +39,8 @@ export const AppRoute = Router.navigable(
      */
     Log: Route.make("/log", { search: { date, meal: text, q: text } }),
     Macro: Route.make("/macro/:key", { params: { key: Schema.String } }),
-    Manual: Route.make("/manual", { search: { date, q: text } }),
+    /** `meal` is one that could not be read, which this one takes the place of. */
+    Manual: Route.make("/manual", { search: { date, meal: text, q: text } }),
     /** `date` is the day that holds the meal. */
     Meal: Route.make("/meal/:id", {
       params: { id: Schema.String },
@@ -109,6 +110,20 @@ const fullScreen: ScreenOptions = {
 const isFullScreen = AppRoute.isAnyOf(["Camera", "Photo", "Scanner"]);
 const isStep = AppRoute.isAnyOf(["Consent", "Onboarding", "SignIn", "Welcome"]);
 const isPushed = AppRoute.isAnyOf(["BatchSession", "History", "Tabs"]);
+
+const isSources = AppRoute.isAnyOf(["Sources"]);
+
+/**
+ * Whether `route` may open over the screens that start with `first`. Only the
+ * sources do over a step of the set-up, whoever is signed in: no link does.
+ */
+export const opensOver = ({
+  first,
+  route,
+}: {
+  readonly first: AppRoute;
+  readonly route: AppRoute;
+}): boolean => !isStep(first) || isSources(route);
 
 /** How the screen of `route` arrives: as a sheet, unless said otherwise. */
 export const presentationOf = (route: AppRoute): ScreenOptions => {

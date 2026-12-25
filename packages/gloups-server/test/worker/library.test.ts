@@ -10,7 +10,7 @@ import { expect } from 'bun:test';
 import { Array as Arr, Effect, FileSystem, Order, Record as Rec, Schema, Stream, String as Str } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import { build } from '../../scripts/catalogue/build.ts';
-import { loadStatements } from '../../scripts/catalogue/load.ts';
+import { insertsOf, productsIn, removalsOf } from '../../scripts/catalogue/load.ts';
 import { CatalogBucket } from '../../src/Library/CatalogBucket.ts';
 import { LibraryDb } from '../../src/Library/LibraryDb.ts';
 import LibraryProbe from './library.worker.ts';
@@ -224,11 +224,11 @@ test(
     yield* build({ target: file, country: 'fr', lines, additives: [] });
     const statements = yield* Effect.acquireUseRelease(
       Effect.sync(() => new DatabaseSync(file)),
-      (database) => Effect.sync(() => Arr.fromIterable(loadStatements(database))),
+      (database) => Effect.sync(() => Arr.fromIterable(insertsOf(productsIn(database)))),
       (database) => Effect.sync(() => database.close()),
     );
     yield* named(['Gone since']);
-    yield* library(...statements);
+    yield* library(...statements, ...removalsOf(['0']));
     yield* is(found('gone'), []);
     yield* is(found('pate'), [line.product_name]);
     yield* is(ask('Entry', { barcode: '7' }), {

@@ -1,7 +1,7 @@
 import * as DateTime from "effect/DateTime";
 
 import { formatTime } from "#format/format";
-import type { Speech } from "#i18n/language";
+import type { Clock } from "#i18n/language";
 
 /** When the phone reminds of each, on its own clock. */
 export const REMINDER_HOURS = {
@@ -13,17 +13,17 @@ export const REMINDER_HOURS = {
 
 /** Both, written as this phone writes the time. */
 export const reminderTimes = ({
+  clock,
   now,
-  speech,
 }: {
   readonly now: number;
-  readonly speech: Speech;
+  readonly clock: Clock;
 }) => {
   const written = (at: { readonly hour: number; readonly minute: number }) =>
     DateTime.makeZonedUnsafe(now, { timeZone: DateTime.zoneMakeLocal() }).pipe(
       DateTime.setParts(at),
       DateTime.toEpochMillis,
-      formatTime(speech)
+      formatTime(clock)
     );
 
   return {

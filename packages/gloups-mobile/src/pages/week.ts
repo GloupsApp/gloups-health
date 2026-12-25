@@ -86,7 +86,7 @@ import {
   usualChoices,
   weekFrom,
 } from "#plans/week";
-import { askLabel, kitchenLine, weekTrouble } from "#plans/words";
+import { askLabel, kitchenLine } from "#plans/words";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";
 
@@ -94,6 +94,14 @@ import { AppRoute } from "../routes.ts";
 
 /** About how long one meal of the week takes to write, for the bar to keep pace. */
 const MEAL_MS = 8000;
+
+/** Why the last week asked for came back empty. */
+const TROUBLES = {
+  error: "planning.week.error",
+  full: "planning.week.full",
+  quota: "planning.quotaWeek",
+  usedUp: "common.usedUp",
+} as const;
 
 /** Their words are under `planning.week.modes`. */
 const MODES: Readonly<Record<Mode, IconName>> = {
@@ -598,6 +606,11 @@ const weekOf = (slots: readonly Slot[], run: RunState) => {
 
   return {
     count: meals.length,
+    /** The moments that got no meal. */
+    missing: Arr.filter(
+      slots,
+      (slot) => !Arr.some(places, (place) => slotKey(place) === slotKey(slot))
+    ),
     places,
     /** Why nothing came of it, or only some of its meals, once it ended. */
     trouble:
@@ -872,10 +885,15 @@ const WeekPageNoDeps = Native.component({
               language,
               failure === null ? "planning.week.cut" : "planning.batch.error"
             )
-          : weekTrouble(trouble, language)
+          : t(language, TROUBLES[trouble])
       );
 
     if (isWritten) {
+      const asksAgain =
+        failure === null &&
+        (trouble === "error" || trouble === "usedUp") &&
+        week.missing.length > 0;
+
       return Sheet(h, {
         children: [
           page.children(
@@ -899,10 +917,19 @@ const WeekPageNoDeps = Native.component({
           ),
           !week.writing &&
             BottomBar(h).children(
+              asksAgain &&
+                Button(h, {
+                  id: "missing",
+                  label: t(language, "planning.week.askMissing"),
+                  onPress: Message.PressedAsk({
+                    wishes: [{ _tag: "Week", slots: week.missing }],
+                  }),
+                }),
               Button(h, {
                 id: "seeWeek",
                 label: t(language, "planning.week.seeWeek"),
                 onPress: onClose,
+                variant: asksAgain ? "secondary" : "primary",
               })
             ),
         ],

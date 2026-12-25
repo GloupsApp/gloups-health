@@ -54,8 +54,12 @@ export const SettingsRow = <Msg, R = never>(
     readonly control?: Native.NoTextInput<Msg, R>;
   }
 ) => {
-  const { hairline, scheme } = h.reads.app;
+  const { hairline, largeText, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
+
+  // Beside the name, or under it where it would leave the name no room.
+  const said =
+    value !== undefined && Text(h, "body", "inkSecondary").children(value);
 
   const row = (
     onPress === undefined
@@ -128,13 +132,12 @@ export const SettingsRow = <Msg, R = never>(
           .children(
             Text(h, "body").children(label),
             detail !== undefined &&
-              Text(h, "caption", "inkSecondary").children(detail)
+              Text(h, "caption", "inkSecondary").children(detail),
+            largeText && said
           ),
-        value !== undefined &&
-          Text(h, "body", "inkSecondary")
-            // In large text, a value on one line leaves its name no room.
-            .style({ flexShrink: 1, maxWidth: "60%", textAlign: "right" })
-            .children(value),
+        !largeText &&
+          said &&
+          said.style({ flexShrink: 1, maxWidth: "60%", textAlign: "right" }),
         control
       )
   );

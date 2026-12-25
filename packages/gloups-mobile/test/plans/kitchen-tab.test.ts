@@ -3,6 +3,7 @@ import { Day } from "@gloups/domain/Day/Day.aggregate";
 import { dayOf } from "@gloups/domain/Day/Day.id";
 import { PlanMeal } from "@gloups/domain/Day/PlanMeal.command";
 import { ShoppingList } from "@gloups/domain/Kitchen/ShoppingList.aggregate";
+import { atWallClock } from "@gloups/domain/rules/calendar";
 import { planOf } from "@gloups/domain/rules/planned";
 import { FREE_QUESTIONS_PER_WEEK } from "@gloups/domain/rules/quota";
 import { settled } from "@gloups/domain/testing/turns";
@@ -14,7 +15,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { KitchenTab } from "../../src/pages/tabs/Kitchen.ts";
 import { AppRoute } from "../../src/routes.ts";
-import { labelled } from "../kit/bench.ts";
+import { labelled, say } from "../kit/bench.ts";
 import { eventually, logged, monday, sam } from "../sync/journal.ts";
 import { Cook, dal, done, part, spend } from "./kitchen.ts";
 import { alerts, answer, layer, makeKitchen, shows } from "./phone.ts";
@@ -36,7 +37,9 @@ const soup = {
 
 const tab = Effect.gen(function* () {
   const kitchen = yield* makeKitchen;
-  const drawn = yield* kitchen.open((h) => KitchenTab(h, {}));
+  const drawn = yield* kitchen.open((h) =>
+    KitchenTab(h, { props: { evenings: 0 } })
+  );
   yield* shows(drawn, Locator.text("Your week"));
 
   return { ...kitchen, ...drawn, drawn };
@@ -183,11 +186,71 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("See three ideas");
       yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
 
       yield* press("See three ideas");
       yield* cook.says(part(dal), done([dal]));
       yield* shows(drawn, labelled("Plan Lentil dal"));
+    })
+  );
+
+  it.effect("says why the third idea is missing", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* tab;
+      const cook = yield* Cook;
+      yield* press("Plan a meal for tomorrow");
+      yield* press("See three ideas");
+      yield* cook.says(part(dal), { _tag: "Broke", code: "ai_overloaded" });
+      yield* shows(drawn, Locator.text(/^Some ideas couldn’t be prepared/u));
+      yield* play.expect(labelled("Plan Lentil dal")).toExist();
+
+      yield* press("More ideas, 1 request");
+      yield* cook.says(part(dal), { _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* play.expect(labelled("Plan Lentil dal")).toExist();
+
+      // Refused again, it takes away none of those already there.
+      yield* press("More ideas, 1 request");
+      yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, labelled("Plan Lentil dal"));
+
+      // Some of the free AI can be back at any moment.
+      yield* press("More ideas, 1 request");
+      yield* cook.says(part(dal), done([dal]));
+      yield* shows(drawn, labelled("More ideas, 1 request"));
+      yield* play
+        .expect(Locator.text(/^The free AI was used up/u))
+        .toBeAbsent();
+    })
+  );
+
+  it.effect("opens on tonight's ideas for whoever came from Today", () =>
+    Effect.gen(function* () {
+      const kitchen = yield* makeKitchen;
+      const drawn = yield* kitchen.open((h, said) => [
+        h.view
+          .prop("accessibilityLabel", "See")
+          .on("press", () => say("evening")),
+        KitchenTab(h, { props: { evenings: said.length } }),
+      ]);
+      yield* shows(drawn, Locator.text("Your week"));
+      yield* drawn.press("See");
+      yield* shows(drawn, Locator.text("Dinner, today"));
+      yield* drawn.play.expect(labelled("See three ideas")).toExist();
+    })
+  );
+
+  it.effect("offers dinner once lunch is over", () =>
+    Effect.gen(function* () {
+      const { drawn, play, press } = yield* tab;
+      yield* TestClock.setTime(
+        atWallClock("2026-12-21", 21 * 60, "Europe/Paris")
+      );
+      yield* TestClock.adjust("1 minute");
+      yield* press("Plan a meal for today");
+      yield* shows(drawn, Locator.text("Dinner, today"));
+      yield* play.expect(Locator.text("Lunch, today")).toBeAbsent();
     })
   );
 

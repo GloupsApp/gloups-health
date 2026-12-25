@@ -1,4 +1,5 @@
 import { type Look, theme } from "#kit/theme";
+import { LARGEST } from "#kit/typography";
 
 /** The most the journal takes of one sentence. */
 const LONGEST = 1000;
@@ -25,6 +26,7 @@ export const Paragraph = <Msg>(
     .props({
       accessibilityLabel: label,
       autoFocus: true,
+      maxFontSizeMultiplier: LARGEST.body,
       maxLength: LONGEST,
       multiline: true,
       placeholderTextColor: color.inkSecondary,

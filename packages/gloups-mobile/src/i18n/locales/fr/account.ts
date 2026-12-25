@@ -36,10 +36,13 @@ export const account: Messages<typeof en> = {
       body: "L'effacement s'est arrêté en route. Réessaie dans un instant.",
       title: "Effacement impossible",
     },
-    intro:
-      "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+    intro: {
+      android:
+        "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille et tes repas. Il lui faut ton accord.",
+      ios: "Pour fonctionner, Gloups traite des données de santé : ton poids, ta taille, tes repas, et ce que tu autorises dans Santé. Il lui faut ton accord.",
+    },
     points: {
-      ai: "Tes photos de repas et tes messages au coach, avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
+      ai: "Tes photos de repas, les repas et les corrections que tu décris, tes messages au coach et ce que tu demandes à la cuisine (idées, semaines, sessions de batch cooking), avec le contexte utile (repas, poids, objectif, allergies), sont envoyés à Gemma, un modèle d'IA exploité par Cloudflare sur son réseau mondial, qui peut se trouver hors de l'Union européenne. Cloudflare ne s'en sert pas pour entraîner des modèles d'IA.",
       neverSold:
         "Elles ne sont jamais vendues, ni utilisées pour la publicité.",
       storage: "Elles sont stockées dans l’Union européenne.",
@@ -211,6 +214,8 @@ export const account: Messages<typeof en> = {
       hint: "On en déduit ton objectif du jour.",
       kiloLess: "Un kilo de moins",
       kiloMore: "Un kilo de plus",
+      nothingToLose:
+        "Le seuil de santé pour ta taille est de {{floor}} kg, donc il n'y a pas de poids à perdre. Choisis de maintenir ou de prendre du muscle.",
       pace: "Rythme par semaine",
       rate: "{{rate}} kg",
       targetWeightKilos: "Poids visé en kilos",
@@ -227,7 +232,10 @@ export const account: Messages<typeof en> = {
         detail: "Surplus léger, avec un entraînement de force",
         label: "Prendre du muscle",
       },
-      lose: { detail: "Environ 0,5 kg par semaine", label: "Perdre du poids" },
+      lose: {
+        detail: "Un déficit, au rythme que tu choisis",
+        label: "Perdre du poids",
+      },
       maintain: { detail: "Rester où tu es", label: "Maintenir" },
     },
     healthCard: {
@@ -236,6 +244,8 @@ export const account: Messages<typeof en> = {
       title: "Gloups peut lire ta taille et ton poids dans {{store}}",
     },
     hints: {
+      aimHigher: "Pour prendre du muscle, vise plus que tes {{kg}} kg.",
+      aimLower: "Pour perdre du poids, vise moins que tes {{kg}} kg.",
       adultsOnly: "Gloups est fait pour les adultes, à partir de {{age}} ans.",
       height: "Entre 100 et 250 cm.",
       weight: "Entre 30 et 400 kg.",
@@ -258,8 +268,8 @@ export const account: Messages<typeof en> = {
     alwaysFree:
       "Toujours gratuit : 3 analyses par jour, le scan, la saisie et tes courbes.",
     included: {
-      coach: "Demandes au coach illimitées",
-      photos: "Analyses photo illimitées",
+      coach: "Pas de quota par semaine sur tes demandes au coach",
+      photos: "Pas de quota par jour sur tes analyses",
     },
     legal:
       "Abonnement mensuel, renouvelé automatiquement chaque mois tant que tu ne le résilies pas. Le paiement est débité sur ton compte {{store}} à la confirmation de l'achat. Pour résilier, va dans les réglages de ce compte au moins 24 heures avant la fin du mois en cours.",
@@ -273,7 +283,7 @@ export const account: Messages<typeof en> = {
     noneFound: "Aucun abonnement trouvé sur ton compte {{store}}.",
     offerUnavailable: "L'offre n'est pas disponible pour le moment.",
     paid: {
-      body: "Analyses et coach sans limite. L'abonnement se gère dans ton compte {{store}}.",
+      body: "Tu n’as plus de quota, ni sur les analyses ni sur le coach. L'abonnement se gère dans ton compte {{store}}.",
       manage: "Gérer mon abonnement",
       title: "Gloups illimité\nest à toi",
     },
@@ -299,12 +309,14 @@ export const account: Messages<typeof en> = {
         title: "Tes 3 analyses du jour sont utilisées",
       },
       settings: {
-        body: "Gratuit, 3 analyses par jour. Abonné, tout est illimité.",
+        body: "Gratuit, 3 analyses par jour. Abonné, tu n’as plus de quota.",
         stay: "Rester en gratuit",
         title: "Gloups illimité",
       },
     },
     restored: "Ton abonnement est de retour.",
+    shared:
+      "L’IA a une réserve limitée que tout le monde partage, abonnés compris. Quand elle est épuisée, les analyses et le coach reviennent sous 24 heures environ. Tu peux toujours noter à la main.",
     subscribe: "S'abonner",
     unreachable: {
       appStore: "Impossible de joindre l'App Store. Réessaie dans un instant.",
@@ -438,8 +450,11 @@ export const account: Messages<typeof en> = {
   },
   targetWeight: "Poids visé",
   welcome: {
-    footnote:
-      "Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+    footnote: {
+      android:
+        "Avec Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+      ios: "Avec Apple, Google ou ton adresse. Ton premier repas est noté en quinze secondes.",
+    },
     haveAccount: "J'ai déjà un compte",
     sample: {
       chicken: "Poulet grillé",

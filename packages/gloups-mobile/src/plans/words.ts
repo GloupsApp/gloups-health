@@ -64,6 +64,10 @@ export const askLabel = ({
   const { meals, mode } = asked;
   const boxes = asked.boxes * household;
 
+  if (meals + boxes === 0) {
+    return t(language, "planning.week.nothingLeft");
+  }
+
   if (isTooMuch(asked)) {
     return t(language, "planning.week.atMost", { max: MAX_SLOTS });
   }
@@ -76,17 +80,3 @@ export const askLabel = ({
     ? t(language, "planning.week.compose", { count: boxes })
     : t(language, "planning.week.mixedLabel", { boxes, meals });
 };
-
-const WEEK_TROUBLES = {
-  error: "planning.week.error",
-  full: "planning.week.full",
-  quota: "planning.quotaWeek",
-  usedUp: "common.usedUp",
-} as const;
-
-/** Why the last week asked for came back empty. */
-export const weekTrouble: Written<keyof typeof WEEK_TROUBLES> = dual(
-  2,
-  (failure: keyof typeof WEEK_TROUBLES, language: Language) =>
-    t(language, WEEK_TROUBLES[failure])
-);

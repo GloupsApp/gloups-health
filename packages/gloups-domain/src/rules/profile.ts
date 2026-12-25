@@ -55,14 +55,14 @@ export function savedProfile({ known, said }: {
 
 /**
  * Why this goal is not one the app will compute a deficit for, if it is not.
- * Losing weight from an already low weight, or towards one, is refused; so is
+ * Losing weight from the lowest healthy one, or towards less, is refused; so is
  * losing during a pregnancy or with a baby at the breast, which need more,
  * never less.
  */
 export function goalRefusal(profile: Profile): 'underweight' | 'expecting' | null {
   if (profile.goal !== 'lose') return null;
   const floor = lowestHealthyKg(profile.heightCm);
-  if (profile.weightKg < floor || (profile.targetWeightKg !== null && profile.targetWeightKg < floor)) {
+  if (profile.weightKg <= floor || (profile.targetWeightKg !== null && profile.targetWeightKg < floor)) {
     return 'underweight';
   }
   return profile.expecting ? 'expecting' : null;

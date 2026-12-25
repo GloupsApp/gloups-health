@@ -13,6 +13,7 @@ import { Scroll } from "#kit/Scroll";
 import { Tap } from "#kit/Tap";
 import { Heading, Text } from "#kit/Text";
 import { theme } from "#kit/theme";
+import { LARGEST_IN_BAR } from "#kit/typography";
 
 import { Told } from "../log-known.ts";
 import { Paragraph } from "./Paragraph.ts";
@@ -65,7 +66,7 @@ export const Composer = Native.component({
     Typed: ($, { text }) => $.evolve({ text }),
   },
   view: (h, { text }) => {
-    const { language, scheme } = h.reads.app;
+    const { language, largeText, scheme } = h.reads.app;
     const { color, font, radius, space } = theme(scheme);
     const { failed, past, quota } = h.props;
 
@@ -134,7 +135,12 @@ export const Composer = Native.component({
         })
         .children(
           h.view.style({ gap: space.md }).children(
-            Heading(h, "heading").children(t(language, "logging.log.question")),
+            // In large text it would push the field under the keyboard, which is
+            // open from the start; the field says the same of itself.
+            !largeText &&
+              Heading(h, "heading").children(
+                t(language, "logging.log.question")
+              ),
             Paragraph(h, {
               label: t(language, "logging.log.inputLabel"),
               placeholder: t(language, "logging.log.placeholder"),
@@ -166,7 +172,10 @@ export const Composer = Native.component({
       BottomBar(h)
         .style({ alignItems: "center", flexDirection: "row" })
         .children(
-          Text(h, "caption", "inkSecondary").style({ flex: 1 }).children(quota),
+          Text(h, "caption", "inkSecondary")
+            .prop("maxFontSizeMultiplier", LARGEST_IN_BAR)
+            .style({ flex: 1 })
+            .children(quota),
           Button(h, {
             disabled: Str.trim(text).length < 2,
             id: "analyse",

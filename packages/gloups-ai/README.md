@@ -95,8 +95,9 @@ reads the readings, and anything else looks back at the week.
   given up is not known.
 - **A failure is a code**, never a cause: a provider's error can quote the
   prompt. Spans and metrics hold no prompt, no answer and no argument of a tool.
-  `ai_used_up` is Workers AI alone: the free allowance of the day is spent, for
-  everybody, until midnight UTC. Nothing is asked again after a refusal.
+  `ai_used_up` is Workers AI alone: the free allowance is used up, for
+  everybody, for [up to a day](../gloups-server/README.md#model-provider).
+  Nothing is asked again after a refusal.
 - **A port keeps `capturedEngine`, never its whole context**, or its calls land
   in the trace of whatever built the Layer.
 - Every call writes one row in the ledger, however it ends, once a round has
@@ -119,8 +120,9 @@ bun run nx run @gloups/ai:typecheck
 Both evaluations ask the same ports as production, for someone nothing is known
 of. **They spend the same 10,000 neurons a day as production and staging**: about
 1,200 for the typed meals and 2,300 for the photos once. So they run by hand,
-never in CI, and best just after midnight UTC on a quiet day. They stop at once
-when the allowance is used up.
+never in CI, and only when people can do without the AI: what a run takes can be
+missing for everyone for up to a day after. They stop at once when the allowance
+is used up.
 
 From this package, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the
 environment or in an `.env` file here. The token needs Workers AI, Read and Edit.

@@ -6,7 +6,7 @@ import * as Arr from "effect/Array";
 import { formatTime } from "#format/format";
 import { formatDate } from "#i18n/format";
 import { t } from "#i18n/index";
-import type { Speech } from "#i18n/language";
+import type { Clock } from "#i18n/language";
 import type { PhoneTime } from "#sync/clock";
 
 /** A turn that came to nothing: its question goes back to the person instead. */
@@ -27,14 +27,10 @@ const STAMP_GAP_MS = 60 * 60_000;
 /** "Today 6:52 PM", "Yesterday 9:05 AM", "October 12 6:52 PM". */
 const stampOf = (
   at: number,
-  {
-    date: today,
-    language,
-    locale,
-    zone,
-  }: Pick<PhoneTime, "date" | "zone"> & Speech
+  { date: today, zone, ...clock }: Pick<PhoneTime, "date" | "zone"> & Clock
 ): string => {
-  const time = formatTime(at, { language, locale });
+  const { language, locale } = clock;
+  const time = formatTime(at, clock);
   const date = dayKey(at, zone);
 
   if (date >= today) {
@@ -51,7 +47,7 @@ export const stampsOf = ({
   turns,
   ...reader
 }: Pick<PhoneTime, "date" | "zone"> &
-  Speech & {
+  Clock & {
     readonly turns: readonly Pick<ThreadTurn, "askedAt">[];
   }): (string | null)[] =>
   Arr.map(turns, ({ askedAt }, index) => {

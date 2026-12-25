@@ -136,11 +136,12 @@ const ScreensView = Native.component({
         );
       }
 
-      if (place === "consent") {
+      if (place === "consent" || place === "onboarding") {
         return $.evolve({ placed: true }).run(
-          StartFrom.make({ route: AppRoute.Consent() }).pipe(
-            Command.as(Message.Placed())
-          )
+          StartFrom.make({
+            route:
+              place === "consent" ? AppRoute.Consent() : AppRoute.Onboarding(),
+          }).pipe(Command.as(Message.Placed()))
         );
       }
 
@@ -210,7 +211,11 @@ const ScreensView = Native.component({
               Nutrient: ({ params }) =>
                 NutrientPage(h, { ...page, props: params }),
               Offline: () => OfflinePage(h, { ...page }),
-              Onboarding: () => OnboardingPage(h, { ...page }),
+              Onboarding: () =>
+                OnboardingPage(h, {
+                  ...page,
+                  props: { covered: id !== top.id },
+                }),
               Paywall: ({ search }) =>
                 PaywallPage(h, { ...page, props: search }),
               Photo: ({ params, search }) =>

@@ -1,3 +1,4 @@
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import * as Native from "@effect/ui-native/Native";
 import { DayId, dayOf } from "@gloups/domain/Day/Day.id";
 import { DayLine, DayMeal } from "@gloups/domain/Day/Meal";
@@ -103,6 +104,10 @@ const troubleOf = ({ state }: Reread) => {
   return state === "changed" ? "changedMeanwhile" : "saveFailed";
 };
 
+/** The sentence that corrected the whole: one about a food has its own field. */
+const unsentOf = ({ kind, says }: Reread): string =>
+  kind === "whole" ? says : "";
+
 const ended = (reread: Reread | null) =>
   reread === null || reread.state === "going"
     ? undefined
@@ -142,6 +147,8 @@ export const MealEditor = Native.component({
     adding: Schema.Boolean,
     /** The food just taken off, while it can come back. */
     removed: Schema.NullOr(DayLine),
+    /** A correction that was not made, to send again without typing it. */
+    unsent: Schema.String,
     /** What went wrong last, null when nothing did. */
     failed: Schema.NullOr(
       Schema.Literals(["saveFailed", "changedMeanwhile", "usedUp"])
@@ -153,7 +160,12 @@ export const MealEditor = Native.component({
   reads: { app: Ambient },
 }).make({
   init: ($) => {
-    const first = $.set({ adding: false, failed: null, removed: null });
+    const first = $.set({
+      adding: false,
+      failed: null,
+      removed: null,
+      unsent: "",
+    });
     const { day, reread } = $.props;
 
     // It ended while nobody looked.
@@ -163,17 +175,22 @@ export const MealEditor = Native.component({
           adding: false,
           failed: troubleOf(reread),
           removed: null,
+          unsent: unsentOf(reread),
         }).run(letGo(day, reread));
   },
+  // Android's Back would close the whole meal over the sentence.
+  subscriptions: ({ props }) => [
+    props.correcting && BackHandler.onPress(Message.CancelledCorrection()),
+  ],
   onPropsChange: ({ reread }, before) =>
     reread?.state === before.reread?.state ? undefined : ended(reread),
   update: {
     CancelledCorrection: ($) => $.emit(MealEditorEvents.ClosedCorrection()),
     ClosedAdd: ($) => $.evolve({ adding: false }),
     Corrected: ($, { text }) =>
-      $.run(change($, MealEdit.Corrected({ text }))).emit(
-        MealEditorEvents.ClosedCorrection()
-      ),
+      $.evolve({ unsent: () => "" })
+        .run(change($, MealEdit.Corrected({ text })))
+        .emit(MealEditorEvents.ClosedCorrection()),
     Edited: ($, { edit }) => {
       const removed = MealEdit.isAnyOf(["Removed"])(edit)
         ? Option.getOrNull(
@@ -205,9 +222,10 @@ export const MealEditor = Native.component({
         : edited.emit(MealEditorEvents.Moving({ day: to }));
     },
     Ended: ($, { reread }) => {
-      const told = $.evolve({ failed: troubleOf(reread) }).run(
-        letGo($.props.day, reread)
-      );
+      const told = $.evolve({
+        failed: troubleOf(reread),
+        unsent: () => unsentOf(reread),
+      }).run(letGo($.props.day, reread));
 
       return reread.state === "quota"
         ? told.emit(MealEditorEvents.RanOut())
@@ -241,7 +259,7 @@ export const MealEditor = Native.component({
           );
     },
   },
-  view: (h, { adding, failed, removed }) => {
+  view: (h, { adding, failed, removed, unsent }) => {
     const { app } = h.reads;
     const { language, scheme } = app;
     const { color, radius, space } = theme(scheme);
@@ -262,6 +280,7 @@ export const MealEditor = Native.component({
               Cancelled: () => Message.CancelledCorrection(),
               Corrected: ({ text }) => Message.Corrected({ text }),
             },
+            props: { initial: unsent },
           })
         );
     }

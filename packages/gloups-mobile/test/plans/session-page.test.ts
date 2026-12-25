@@ -41,6 +41,16 @@ const page = Effect.gen(function* () {
   return shown;
 });
 
+/** The same, at its steps. */
+const cooking = Effect.gen(function* () {
+  yield* confirmBatch;
+  const shown = yield* Effect.flatMap(makeKitchen, opened);
+  yield* shows(shown.drawn, labelled("Let's cook"));
+  yield* shown.press("Let's cook");
+
+  return shown;
+});
+
 const checkedState = (
   { props }: { readonly props: (at: Locator.Locator) => object },
   label: string
@@ -401,6 +411,42 @@ suite(layer, { buildPerTest: true })("a session being cooked", (it) => {
       yield* shows(drawn, Locator.text("It's ready"));
       yield* TestClock.adjust("5 seconds");
       expect(felt).toStrictEqual([]);
+    })
+  );
+
+  it.effect("rings by itself for a timer the phone holds back", () =>
+    Effect.gen(function* () {
+      const { press, scheduled, shown } = yield* cooking;
+      yield* press("Start a 40-minute timer");
+      yield* TestClock.adjust("39 minutes");
+      expect([...shown]).toStrictEqual([]);
+      yield* TestClock.adjust("61 seconds");
+      yield* holds(() => {
+        expect([...shown]).toStrictEqual(["gloups.timer.0"]);
+      });
+      // It does not ring a second time, late.
+      expect([...scheduled.keys()]).toStrictEqual([]);
+
+      // Done, it leaves the phone's list too.
+      yield* press("Check off Roast the chicken");
+      yield* holds(() => {
+        expect([...shown]).toStrictEqual([]);
+      });
+    })
+  );
+
+  it.effect("does not ring again for one the phone rang for", () =>
+    Effect.gen(function* () {
+      const { felt, press, scheduled, shown } = yield* cooking;
+      yield* press("Start a 40-minute timer");
+      yield* TestClock.adjust("39 minutes");
+      scheduled.clear();
+      yield* TestClock.adjust("61 seconds");
+      yield* holds(() => {
+        expect(felt).toStrictEqual(["success"]);
+      });
+      yield* settled;
+      expect([...shown]).toStrictEqual([]);
     })
   );
 

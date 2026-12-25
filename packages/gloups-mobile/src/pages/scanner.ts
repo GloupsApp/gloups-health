@@ -12,6 +12,7 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -144,7 +145,12 @@ export const ScannerPage = Native.component({
     return Message.match(message, {
       Allowed: ({ allowed }) => $.evolve({ allowed: () => allowed }),
       // The settings are left for the app, with another answer maybe.
-      CameBack: () => $.run(ReadCamera.make({}).pipe(Command.map(told))),
+      CameBack: () =>
+        $.run(
+          ReadCamera.make({}).pipe(
+            Command.map((seen) => (seen.granted ? told(seen) : Component.noop))
+          )
+        ),
       Forgot: ({ barcode }) =>
         $.evolve({ recent: Arr.filter((one) => one !== barcode) }),
       Found: ({ barcode, product }) =>

@@ -131,7 +131,8 @@ function askedOf(date: string, body: BodyFacts, now: number, measuredKcal: numbe
   if (profile === null) return { objective: standIn(measuredKcal), targets: FALLBACK_TARGETS };
 
   // A past day keeps the body and the corrections it had; today, the profile
-  // already holds the latest weighing.
+  // already holds the latest weighing. The goal is always the one of now: the
+  // body keeps no earlier one.
   const { end } = dayWindow(date, profile.timeZone);
   const weightKg = end < now ? (weightAt(body.weighIns, end) ?? profile.weightKg) : profile.weightKg;
   const adjustKcal = adjustAt(body.reviews, end, body.adjustKcal);

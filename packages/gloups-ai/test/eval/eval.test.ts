@@ -53,7 +53,7 @@ describe('an estimate', () => {
       const claude = yield* refused('ai_credential_invalid', { GLOUPS_AI_PROVIDER: 'anthropic' });
       expect(claude.message).toContain('ANTHROPIC_API_KEY');
       const usedUp = yield* refused('ai_used_up', {});
-      expect(usedUp.message).toContain('midnight UTC');
+      expect(usedUp.message).toContain('within a day or so');
     }).pipe(scoped));
 });
 

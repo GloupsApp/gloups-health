@@ -19,6 +19,7 @@ import {
 import { paysNow, storeOf } from "#billing/plan";
 import { PRIVACY_URL, TERMS_URL } from "#format/links";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
@@ -124,6 +125,7 @@ const Paid = (h: Look<Message>, managementUrl: string | null) => {
 
 /** What it costs, and what it gives. */
 const Plan = (h: Look<Message>, price: string | null) => {
+  const { fill, row } = beside(h);
   const { hairline, language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
 
@@ -133,14 +135,15 @@ const Plan = (h: Look<Message>, price: string | null) => {
       h.view
         .style({
           alignItems: "center",
-          flexDirection: "row",
           gap: space.md,
           minHeight: 52,
           paddingHorizontal: space.lg,
+          paddingVertical: space.sm,
+          ...row,
         })
         .children(
           Text(h, "bodyStrong")
-            .style({ flex: 1 })
+            .style(fill)
             .children(t(language, "account.paywall.plan")),
           price !== null &&
             Text(h, "body", "inkSecondary").children(
@@ -159,6 +162,7 @@ const Plan = (h: Look<Message>, price: string | null) => {
             marginLeft: space.lg,
             minHeight: 48,
             paddingRight: space.lg,
+            paddingVertical: space.sm,
           })
           .children(
             Icon({
@@ -312,7 +316,7 @@ export const PaywallPage = Native.component({
     Started: ($, { moment: { now } }) => $.evolve({ now }),
   },
   view: (h, { busy, note, now, offer: { managementUrl, price } }) => {
-    const { language, scheme } = h.reads.app;
+    const { language, largeText, scheme } = h.reads.app;
     const { space } = theme(scheme);
     // What brought them here is said first.
     const { reason = "settings" } = h.props;
@@ -323,6 +327,8 @@ export const PaywallPage = Native.component({
         onClose: Message.PressedClose(),
       });
     }
+
+    const legal = Legal(h, price);
 
     return Sheet(h, {
       children: [
@@ -346,7 +352,13 @@ export const PaywallPage = Native.component({
           Plan(h, price),
           Text(h, "caption", "inkSecondary")
             .style({ marginTop: space.md, paddingHorizontal: space.lg })
-            .children(t(language, "account.paywall.alwaysFree"))
+            .children(t(language, "account.paywall.alwaysFree")),
+          // Said before they pay: a subscription does not lift this one.
+          Text(h, "caption", "inkSecondary")
+            .style({ marginTop: space.sm, paddingHorizontal: space.lg })
+            .children(t(language, "account.paywall.shared")),
+          // Under the buttons it would leave the offer no room.
+          largeText && h.view.style({ marginTop: space.lg }).children(legal)
         ),
         BottomBar(h)
           .style({ gap: space.xs })
@@ -368,7 +380,7 @@ export const PaywallPage = Native.component({
               onPress: Message.PressedClose(),
               variant: "ghost",
             }).style({ minHeight: 44 }),
-            Legal(h, price)
+            !largeText && legal
           ),
       ],
       onClose: Message.PressedClose(),

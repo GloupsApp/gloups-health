@@ -41,3 +41,25 @@ export const text = {
 } as const satisfies Styles;
 
 export type TextStyle = keyof typeof text;
+
+/**
+ * How many times its size each style grows at the most, for someone who asks
+ * for larger text. As with iOS's own, a title that is large already grows less.
+ * Past this, the words of a phone's screen no longer fit on their line.
+ */
+export const LARGEST = {
+  body: 2.6,
+  bodyStrong: 2.6,
+  button: 2.6,
+  caption: 2.6,
+  eyebrow: 2.4,
+  figure: 2.4,
+  figureLarge: 1.75,
+  heading: 2.4,
+  label: 2.6,
+  meta: 2.6,
+  title: 1.75,
+} as const satisfies Readonly<Record<TextStyle, number>>;
+
+/** The same for the words of a bar, which stays one line high. */
+export const LARGEST_IN_BAR = 1.3;

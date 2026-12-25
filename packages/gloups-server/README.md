@@ -101,12 +101,19 @@ address. Previews and local runs answer from a script, at no cost, and have no
 binding: nothing imitates it, so a local Worker that had it would ask the real
 account.
 
-The account is on the free plan: 10,000 neurons a day, which start again at
-midnight UTC. Everybody shares them, with `staging` and the evaluations. A typed
-meal takes 50 to 70, so a day holds about 150. Past them every call fails until
-the next day with `ai_used_up`: the person is told so, may log by hand, and gets
-the analysis or the question back. Nothing is billed. To see what is left, open
-Workers AI in the Cloudflare dashboard.
+The account is on the free plan: 10,000 neurons a day. Everybody shares them,
+with `staging` and the evaluations. A typed meal takes 50 to 70, so a day holds
+about 150. Past them every call fails with `ai_used_up`: the person is told so,
+may log by hand, and gets the analysis or the question back. Nothing is billed.
+Workers AI in the Cloudflare dashboard shows what was used since midnight UTC,
+which can be 0 while calls are still refused.
+
+Cloudflare's page says that they start again at 00:00 UTC. They do not: our
+account was still refused at 03:06 UTC, and [others measure](https://github.com/cloudflare/cloudflare-docs/issues/34137)
+about 24 hours after the last use, like a sliding day. So the app promises no
+hour, and offers to ask again at once: some may be back at any moment, and a
+refusal costs nothing. Workers Paid ends the wait, and bills what is past the
+10,000.
 
 `GLOUPS_AI_PROVIDER=anthropic` asks [Claude](https://platform.claude.com/docs)
 instead, with `ANTHROPIC_API_KEY`: Haiku 5.5 for words and Sonnet 5.5 for photos.
@@ -116,7 +123,15 @@ request:
 - `GLOUPS_AI_PROVIDER` in [`deploy.yml`](../../.github/workflows/deploy.yml);
 - the [privacy policy](../gloups-front/src/data/privacy.ts);
 - the app's consent screen and its notice of a new policy, in both languages
-  (`consent.points.ai` and `policy.body`).
+  (`consent.points.ai` and `policy.body`), and what the paywall says of the
+  shared allowance (`paywall.shared`);
+- [`CONSENT_VERSION`](../gloups-mobile/src/sync/consent.ts), so that everyone is
+  asked again, and the day of the policy: `POLICY` in
+  [`policy-notice.ts`](../gloups-mobile/src/session/services/policy-notice.ts),
+  with `PUBLISHED` on the front.
+
+Release the app first, and switch the server once people have it: an app from
+before asks for consent to the wrong provider.
 
 Claude is billed per token, from a credit balance. Calls to it ask for inference
 in the United States (`inference_geo`), which costs 1.1 times the list price.
@@ -252,6 +267,12 @@ bun packages/gloups-server/scripts/catalogue/build.ts                # France
 bun packages/gloups-server/scripts/catalogue/build.ts --country us
 bun packages/gloups-server/scripts/catalogue/load.ts --database <id of LibraryDb> --file .local/catalog/catalog-fr.sqlite.gz
 ```
+
+A load writes only what changed, the most scanned products first, and stops after
+50,000 rows. On the free plan D1 writes 100,000 a day for the whole account,
+indexes included. Past them it answers nothing until midnight UTC, so nobody could
+sign in. Run it again each day until it says that the database has the whole file.
+On Workers Paid, `--rows 10000000` does it at once.
 
 Phones download the built files from `offline/` in the `GloupsCatalog` bucket.
 Nothing sends them there yet: upload the catalogue and its list of changes

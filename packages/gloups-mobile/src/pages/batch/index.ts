@@ -61,6 +61,7 @@ import {
   shortDay,
   span,
   storageDays,
+  timelineOf,
 } from "#plans/batch";
 import * as Kitchen from "#plans/commands";
 import {
@@ -447,7 +448,8 @@ const Summary = (h: Look<Message>, draft: CookingSession | null) => {
       t(language, "planning.batch.summary", {
         boxes: boxCount(draft),
         day: dayName(draft.cookDate, app),
-        duration: duration(draft.minutes, app),
+        // The time its steps take, as the session will say it.
+        duration: duration(timelineOf(draft.steps).minutes, app),
       })
     ),
     draft.inBox &&
@@ -475,7 +477,8 @@ const Answers = (
     h.view
       .style({
         flexDirection: "row",
-        gap: space.xxl,
+        columnGap: space.xxl,
+        flexWrap: "wrap",
         justifyContent: "center",
       })
       .children(

@@ -43,7 +43,7 @@ import { vi } from "vitest";
 
 import {
   Ambient,
-  PaintWindowLive,
+  AmbientLive,
   type Surroundings,
 } from "../../src/ambient/components/Ambient.ts";
 import { ScanSession } from "../../src/ambient/components/ScanSession.ts";
@@ -171,6 +171,8 @@ const server = (shop: Shop) =>
 
 const home: Surroundings = {
   hairline: 0.5,
+  hours24: false,
+  largeText: false,
   insets: { bottom: 34, left: 0, right: 0, top: 47 },
   language: "en",
   locale: "en-US",
@@ -241,15 +243,23 @@ export interface Camera {
   canAskAgain: boolean;
   /** What a question changes it to. */
   answer: boolean;
+  /** Puts the question on the screen, until it is answered. */
+  shows: Effect.Effect<void>;
 }
 
 const cameraModule = (camera: Camera) => ({
   getCameraPermissionsAsync: () => Promise.resolve({ ...camera }),
   requestCameraPermissionsAsync: () => {
     camera.asked += 1;
-    camera.granted = camera.answer;
 
-    return Promise.resolve({ ...camera });
+    return camera.shows.pipe(
+      Effect.map(() => {
+        camera.granted = camera.answer;
+
+        return { ...camera };
+      }),
+      Effect.runPromise
+    );
   },
 });
 
@@ -262,6 +272,7 @@ export const makeAisle = Effect.fnUntraced(function* (
     asked: 0,
     canAskAgain: true,
     granted: true,
+    shows: Effect.void,
   };
   vi.stubGlobal("expo", { modules: { ExpoCamera: cameraModule(camera) } });
   yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
@@ -306,7 +317,7 @@ export const makeAisle = Effect.fnUntraced(function* (
   const open = Effect.fnUntraced(function* (route: AppRoute) {
     const context = yield* layers;
     const App = Component.provide(Screens, [
-      PaintWindowLive,
+      AmbientLive,
       { provider: Ambient, props: () => ({ initial: { ...home, ...around } }) },
       { provider: SignedIn, props: () => ({ person: sam }) },
       ScanSession,
@@ -352,10 +363,11 @@ export const makeAisle = Effect.fnUntraced(function* (
   };
 });
 
-export const aislePhone = Layer.mergeAll(
-  NodeServices.layer,
-  TestDevice.layer("ios")
-).pipe(Layer.provideMerge(TestHost.layer()));
+export const aislePhoneOn = (os: "android" | "ios") =>
+  Layer.mergeAll(NodeServices.layer, TestDevice.layer(os)).pipe(
+    Layer.provideMerge(TestHost.layer())
+  );
+export const aislePhone = aislePhoneOn("ios");
 
 type Fires = Pick<Play.Play<never, never, never, never>, "fire">;
 

@@ -18,6 +18,7 @@ import { daySummary } from "@gloups/domain/rules/day";
 import type { Language } from "@gloups/domain/rules/language";
 import { totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -76,9 +77,15 @@ const Message = UiSchema.TaggedEnum({
   PressedManual: { text: Schema.String },
   PressedPlans: {},
   PressedClose: {},
+  PressedDiscard: {},
   Settled: {},
 });
 type Message = typeof Message.Type;
+
+/** The answer can be there before the page knows what it asked. */
+const LookNow = Command.make("LogPage.lookNow", {}, () =>
+  Effect.succeed(Message.Looked())
+);
 
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
@@ -123,22 +130,25 @@ const troubleIn = (asked: Asked) => {
 
 /**
  * Lets go of the reading that failed, when the person goes another way. What
- * still waits is given up only by whoever writes the meal by hand.
+ * still waits is not given up.
  */
-const lettingGo = (asked: Asked, isByHand = false) => {
+const lettingGo = (asked: Asked) => {
   const trouble = troubleIn(asked);
 
-  if (trouble === null || trouble.day === null) {
-    return [];
-  }
-
-  const { day, readingId } = trouble;
-  const commandId = isByHand ? trouble.commandId : null;
-
-  return commandId === null && readingId === null
+  return trouble === null || trouble.day === null || trouble.readingId === null
     ? []
-    : [Meals.LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop)];
+    : [
+        Meals.LetGo.make({
+          commandId: null,
+          day: trouble.day,
+          readingId: trouble.readingId,
+        }).pipe(Command.asNoop),
+      ];
 };
+
+/** Whether it may work later: its reading is kept in the journal until then. */
+const waitsForAi = (kind: Trouble | undefined): boolean =>
+  kind === "usedUp" || kind === "unavailable";
 
 /** What was sent from the camera: only the sheet that opens for it asks. */
 const sentTo = ({
@@ -210,7 +220,13 @@ const Watching = (
 /** A question that ended with nothing, and the ways on. */
 const Troubled = (
   h: Look<Message>,
-  { kind, retries }: { readonly kind: Trouble; readonly retries: boolean }
+  {
+    kind,
+    retries,
+  }: {
+    readonly kind: Trouble;
+    readonly retries: boolean;
+  }
 ) =>
   h.view
     .key(`troubled:${kind}`)
@@ -234,6 +250,7 @@ const Troubled = (
             ways: {
               onClose: Message.PressedClose(),
               onDescribe: Message.PressedRestart(),
+              onDiscard: Message.PressedDiscard(),
               onManual: Message.PressedManual({ text: "" }),
               onPlans: Message.PressedPlans(),
               onRetake: Message.PressedRetake(),
@@ -375,7 +392,7 @@ const Page = Native.component({
         ranOut: false,
         sending: false,
         tips: () => null,
-      }),
+      }).run(LookNow.make({})),
     ClosedCorrection: ($) => $.evolve({ correcting: false }),
     Described: ($, { text }) =>
       $.model.sending
@@ -431,18 +448,43 @@ const Page = Native.component({
     },
     Moving: ($, { date }) =>
       $.evolve({ dates: (dates) => Arr.dedupe([date, ...dates]) }),
-    PressedClose: ($) => $.run(...lettingGo($), back),
+    PressedClose: ($) =>
+      waitsForAi(troubleIn($)?.kind)
+        ? $.run(back)
+        : $.run(...lettingGo($), back),
     PressedCorrect: ($) => $.evolve({ correcting: true }),
-    PressedManual: ($, { text }) =>
-      $.run(
-        ...lettingGo($, true),
-        // From the sentence it goes over this sheet; from a dead end, in its place.
-        ($.model.mealId === null
-          ? AppRoute.Manual.push
-          : AppRoute.Manual.replace)({
-          search: { date: $.props.date, ...(text !== "" && { q: text }) },
+    PressedDiscard: ($) => $.run(...lettingGo($), back),
+    PressedManual: ($, { text: typed }) => {
+      const { at, mealId, ranOut, written } = $.model;
+
+      // From the sentence it goes over this sheet; from a dead end, in its place.
+      if (mealId === null) {
+        return $.run(
+          AppRoute.Manual.push({
+            search: { date: $.props.date, ...(typed !== "" && { q: typed }) },
+          }).pipe(Command.asNoop)
+        );
+      }
+
+      // One with no analysis left for it was given up as it was told.
+      const trouble = ranOut ? null : troubleIn($);
+      const text = trouble === null ? written : wordsOf(trouble.aim);
+      const day = trouble?.day ?? null;
+
+      return $.run(
+        AppRoute.Manual.replace({
+          search: {
+            date:
+              day === null || dateOf(day) === at?.date
+                ? $.props.date
+                : dateOf(day),
+            // What was not read stays in the journal until this one is saved.
+            ...(trouble !== null && { meal: mealId }),
+            ...(text !== "" && { q: text }),
+          },
         }).pipe(Command.asNoop)
-      ),
+      );
+    },
     PressedPhoto: ($) => {
       const sought = soughtIn($);
 
@@ -541,7 +583,10 @@ const Page = Native.component({
 
     const body = () => {
       if (ranOut) {
-        return Troubled(h, { kind: "quota", retries: false });
+        return Troubled(h, {
+          kind: "quota",
+          retries: false,
+        });
       }
 
       if (isSending) {
@@ -573,7 +618,10 @@ const Page = Native.component({
       const { absence, day, plate, reread, state } = sought;
 
       if (Predicate.isTagged(plate, "Trouble")) {
-        return Troubled(h, { kind: plate.kind, retries: !plate.isPhotoLost });
+        return Troubled(h, {
+          kind: plate.kind,
+          retries: !plate.isPhotoLost,
+        });
       }
 
       if (Predicate.isTagged(plate, "Reading")) {

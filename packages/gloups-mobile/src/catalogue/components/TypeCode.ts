@@ -1,3 +1,4 @@
+import * as BackHandler from "@effect/ui-native/kit/BackHandler";
 import { KeyboardAvoidingView } from "@effect/ui-native/kit/KeyboardAvoidingView";
 import * as Native from "@effect/ui-native/Native";
 import * as Schema from "effect/Schema";
@@ -35,6 +36,8 @@ export const TypeCode = Native.component({
   reads: { app: Ambient },
 }).make({
   init: () => ({ code: "" }),
+  // Android's own Back would close the scanner under it.
+  subscriptions: () => [BackHandler.onPress(Message.PressedBack())],
   update: {
     PressedBack: ($) => $.emit(TypeCodeEvents.Closed()),
     PressedSearch: ($) =>
@@ -106,7 +109,7 @@ export const TypeCode = Native.component({
               ),
             h.view
               .style({
-                paddingBottom: space.md,
+                paddingBottom: Math.max(insets.bottom, space.md),
                 paddingHorizontal: space.screen,
               })
               .children(

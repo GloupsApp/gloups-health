@@ -32,22 +32,22 @@
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
     "@alchemy.run/github": "2.0.0-beta.88",
     "@alchemy.run/neon": "2.0.0-beta.88",
-    "@cloudflare/workers-types": "5.20261208.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@distilled.cloud/revenuecat": "1.0.0-rc.23",
     "@effect/platform-bun": "4.2.2",
     "@effect/platform-node": "4.2.2",
     "@effect/tsgo": "0.79.0",
-    "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
     "alchemy": "2.0.0-beta.88",
     "effect": "4.2.2",
     "husky": "9.1.7",
     "nx": "24.1.1",
     "oxlint": "1.98.0",
     "typescript": "7.0.2",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.11.1"
   },
   "overrides": {
     "@expo/plist": {
@@ -65,7 +65,7 @@
       "undici": "7.30.1"
     },
     "react": "19.3.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vitest": "5.1.2",
     "ws": "8.23.2",
     "zod": "4.6.7"

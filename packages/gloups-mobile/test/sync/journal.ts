@@ -220,6 +220,7 @@ export const makePhone = Effect.gen(function* () {
     string,
     Notifications.Alert | Notifications.Reminder
   >();
+  const shown = new Set<string>();
   const widget: Widget.TestWidget = {};
   const network = makeNetwork();
 
@@ -230,7 +231,7 @@ export const makePhone = Effect.gen(function* () {
     Locales.layerTest([
       { languageCode: "en", languageTag: "en-GB", regionCode: "GB" },
     ]),
-    Notifications.layerTest({ scheduled }),
+    Notifications.layerTest({ scheduled, shown }),
     Widget.layerTest(widget),
     Layer.succeed(
       PhotoServer,
@@ -244,15 +245,18 @@ export const makePhone = Effect.gen(function* () {
   /** One launch of the app, signed in. */
   const app = (
     health: Layer.Layer<HealthStore.HealthStore> = HealthStore.layerTest(),
-    person: PersonId = sam
+    person: PersonId = sam,
+    /** By default everything may leave, whatever they agreed to. */
+    gate: Layer.Layer<never> = Layer.empty
   ) =>
     keptFor(person).pipe(
       Layer.provideMerge(overNetwork(network)),
+      Layer.provideMerge(gate),
       Layer.provideMerge(health),
       Layer.provideMerge(launched)
     );
 
-  return { app, files, launched, network, scheduled, store, widget };
+  return { app, files, launched, network, scheduled, shown, store, widget };
 });
 
 /** An app in front, on a clock that starts at `now`. */

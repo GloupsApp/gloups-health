@@ -104,12 +104,28 @@ The plan of step 2 proves it, and says what to do if it is not so.
   Objects, and as many in D1. Past them nothing can be saved until the next day.
   So **rehearse and move on different days**, and move only if the rehearsal
   wrote less than half of them (step 4).
+- The plan also holds ten D1 databases for the whole account. Each stage has two:
+  production and staging take four, which leaves room for three open pull
+  requests. Count them, and close the previews that are not needed before the
+  merge of step 2 and each deploy of staging:
+
+  ```sh
+  cf d1 list
+  ```
+
+- Workers Paid lifts all these limits, for a month or for good. A Worker only
+  gets its longer CPU time with the next deploy: **after taking it, deploy again**
+  every stage that runs.
 - The AI has a limit of its own on that plan: 10,000 neurons a day, about 150
   typed meals, which production, staging and the evaluations share. Past it
-  nothing breaks. The app says "The free AI is used up for today" on a plate, in
+  nothing breaks. The app says "The free AI was used up" on a plate, in
   the coach and in the plans, meals are still logged by hand, and nobody loses an
-  analysis. It comes back after midnight UTC. Cloudflare's dashboard shows the
-  neurons used, under Workers AI.
+  analysis. It does not come back at midnight UTC, whatever Cloudflare's page
+  says, but [about 24 hours after the last use](https://github.com/cloudflare/cloudflare-docs/issues/34137):
+  a heavy day can leave everyone without AI for up to a day after. Workers Paid
+  ends it, and bills what is past the 10,000. Cloudflare's dashboard shows the
+  neurons used, under Workers AI, but counts from midnight UTC: it can say 0
+  while every call is still refused. Only an answer in the app is proof.
 - The token GitHub deploys with may write D1. It got that right on 24 December 2026. To see it: Cloudflare dashboard, your profile, API tokens, the `Gloups
   Alchemy CI` last used by a deploy. Its account policy lists **D1: Edit**.
 
@@ -162,7 +178,19 @@ Then merge the rebuild. The merge deploys production. When it is green, the old
 server still answers (`curl` above: `401`), and the new one waits, closed.
 
 Load the food catalogue, which the import does not copy because it has its own
-file. `LibraryDb` is in the list that the first command prints: copy its id.
+file. **It is far more than the free plan writes in a day.** Each of its 600,000
+products writes four rows or more, indexes included, so all of it takes over a
+month. The load stops at 50,000 rows a day, about 10,000 products, the most scanned
+first. Choose one:
+
+- stay on the free plan, and run the last command below once a day from now to
+  step 8, then until it says that the database has the whole file. **Not on the
+  day of the rehearsal, nor on that of the move**: they need the same allowance.
+  Until it ends, a search by name only finds what was loaded. A barcode is still
+  found, since Open Food Facts answers for the others;
+- or take Workers Paid first, and load all of it at once with `--rows 10000000`.
+
+`LibraryDb` is in the list that the first command prints: copy its id.
 
 ```sh
 cf d1 list
@@ -171,7 +199,11 @@ CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN=<token with D1 Write> \
   bun packages/gloups-server/scripts/catalogue/load.ts --database <LibraryDb id> --file .catalog/catalog-fr.sqlite.gz
 ```
 
-Expect a last line such as `612345 products loaded in 41 imports`.
+Expect a last line such as `50212 rows written, which is enough for today`, and
+once all of it is there, `612345 products loaded: the database has the whole file`.
+You can stop it with Ctrl-C: it goes on from where it was. If D1 refuses with a
+message about its daily limit, nothing answers from D1 until midnight UTC, sign-in
+included: wait for the next day.
 
 To stop here: do nothing. The new server is closed, and nobody reaches it. The
 old one can stay as it is for as long as you like, with the two limits below.
@@ -280,7 +312,7 @@ The same move, with the real data, on a copy of the new server that exists for
 an hour. It ends with that copy destroyed, by the same workflow. After its
 `--apply`, read the rows written that day in the dashboard (Durable Objects, and
 D1): more than 50,000 in either is too close to the free plan's limit for the day
-of the move. Then take Workers Paid for that month, or stop here. **Before any
+of the move. Then take Workers Paid for that month and deploy again, or stop here. **Before any
 real data goes there**, see that it can be: deploy the copy, destroy it, and
 deploy it again, with the three commands below, in that order.
 
@@ -357,7 +389,9 @@ Check three things.
 
 1. Open `$STAGING_WEB` in a browser and sign in **with an email address and a
    password**. Apple and Google only know production's address, so they fail
-   here. You should see your account.
+   here. You should see your account. Then sign out and in again about ten times
+   in ten minutes: each password takes 55 to 70 ms of CPU, every time, where the
+   free plan gives 10 and only lets a Worker go past it now and then.
 2. The session of the old server, taken before the copy, still works. **This one
    matters most**: if it did not, every phone would sign itself out and drop its
    waiting meals.
@@ -375,8 +409,14 @@ Check three things.
    over ten minutes. Then open the Worker of `staging` in the dashboard, and its
    metrics. The first call of an agent takes about 20 ms of CPU more than the
    others, where the free plan gives 10, and nobody has seen yet whether
-   Cloudflare lets it through. Expect no "Exceeded CPU limit". If there are
-   some, agents will see errors now and then: Workers Paid ends it.
+   Cloudflare lets it through. Expect no "Exceeded CPU limit", neither from the
+   agent, nor from the passwords of point 1, nor from the `--apply` above. If there
+   are some, people will be refused now and then, with error 1102. Take Workers
+   Paid, then **deploy again**: a version from before it keeps the old limit.
+
+The copy asks the real AI, from the allowance production will share: a meal or a
+question tried here can be missing there for up to a day. Try few, and none on the
+day before the move.
 
 Destroy the copy the same day, since it holds real data:
 
@@ -752,7 +792,8 @@ gh run watch --exit-status "$(gh run list --workflow deploy.yml --event workflow
 ```
 
 Last, go back to `main` and **deploy production**. Load the catalogue again as in
-step 2, since its database is new too, and begin again at step 3.
+step 2, since its database is new too, a day at a time on the free plan, and begin
+again at step 3.
 
 ```sh
 git switch main

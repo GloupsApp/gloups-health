@@ -7,7 +7,7 @@ import * as Str from "effect/String";
 import { dateFormat } from "../i18n/format.ts";
 import type { Written } from "../i18n/format.ts";
 import { t } from "../i18n/index.ts";
-import type { Speech } from "../i18n/language.ts";
+import type { Clock } from "../i18n/language.ts";
 
 /** French groups thousands with a narrow no-break space, English with a comma. */
 const GROUP_SEPARATOR: Record<Language, string> = { en: ",", fr: "\u202F" };
@@ -43,20 +43,28 @@ export const formatMealType: Written<MealType> = dual(
 );
 
 /**
- * An instant on the phone's clock: "8 h 10" in French, "8:10 AM" in American
+ * An instant on the phone's clock: "8 h 10" in French, "8:10 AM" or "08:10" in
  * English, with no-break spaces so the hour never wraps away from its minutes.
  */
-export const formatTime: Written<number, Speech> = dual(
+export const formatTime: Written<number, Clock> = dual(
   2,
-  (at: number, { language, locale }: Speech) => {
-    if (language === "fr") {
-      const time = DateTime.toDateUtc(DateTime.makeUnsafe(at));
+  (at: number, { hours24, language, locale }: Clock) => {
+    const time = DateTime.toDateUtc(DateTime.makeUnsafe(at));
+    const minutes = Str.padStart(String(time.getMinutes()), 2, "0");
 
-      return `${time.getHours()}\u00A0h\u00A0${Str.padStart(String(time.getMinutes()), 2, "0")}`;
+    if (language === "fr") {
+      return `${time.getHours()}\u00A0h\u00A0${minutes}`;
+    }
+
+    if (hours24) {
+      return `${Str.padStart(String(time.getHours()), 2, "0")}:${minutes}`;
     }
 
     return Str.replaceAll(
-      dateFormat({ hour: "numeric", minute: "2-digit" }, locale).format(at),
+      dateFormat(
+        { hour: "numeric", hour12: true, minute: "2-digit" },
+        locale
+      ).format(at),
       /\s/gu,
       "\u00A0"
     );

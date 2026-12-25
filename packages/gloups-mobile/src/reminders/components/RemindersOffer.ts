@@ -91,7 +91,7 @@ export const RemindersOffer = Native.component({
           t(
             language,
             "planning.reminders.offer.detail",
-            reminderTimes({ now: h.props.now, speech: h.reads.app })
+            reminderTimes({ clock: h.reads.app, now: h.props.now })
           )
         ),
         h.view

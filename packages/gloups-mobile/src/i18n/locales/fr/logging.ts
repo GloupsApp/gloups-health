@@ -45,6 +45,7 @@ export const logging: Messages<typeof en> = {
     continuing: "Je continue",
     looking: "Je regarde",
     lookingAtPlate: "Je regarde ton assiette",
+    unread: "Une photo de ton assiette",
     quoted: "«\u00A0{{what}}\u00A0»",
     runningTotal: "Total en cours",
   },
@@ -156,6 +157,7 @@ export const logging: Messages<typeof en> = {
       wine: "un verre de vin",
     },
     title: "Décrire un repas",
+    discard: "Ne pas garder ce repas",
     trouble: {
       error: {
         body: "Réseau capricieux, sans doute. Analyse non comptée.",
@@ -186,8 +188,8 @@ export const logging: Messages<typeof en> = {
         title: "Je n'arrive pas à lire cette assiette",
       },
       usedUp: {
-        body: "Elle revient après minuit UTC. Note ce repas à la main pour l’avoir tout de suite. Analyse non comptée.",
-        title: "L’IA gratuite est épuisée pour aujourd’hui",
+        body: "Elle revient sous 24 heures environ. Ce repas attend dans ton journal jusqu’à ce que tu réessaies. Note-le à la main pour l’avoir tout de suite. Analyse non comptée.",
+        title: "L’IA gratuite était épuisée",
       },
     },
   },
@@ -452,6 +454,7 @@ export const logging: Messages<typeof en> = {
     scanMore: "Scanner encore",
   },
   slotSheet: {
+    cut: "Certaines idées n’ont pas pu se préparer, rien n’a été décompté.",
     ask: "Voir trois idées",
     changeMoment: "Changer",
     changeMomentLabel: "Changer de moment",

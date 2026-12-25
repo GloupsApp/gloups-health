@@ -69,15 +69,24 @@ export const SheetTitle = <Msg>(
   }
 ) =>
   h.view
-    .style({ alignItems: "center", flexDirection: "row", minHeight: 44 })
+    .style(
+      h.reads.app.largeText
+        ? // The way out, then the title: on one row they would cover each other.
+          { alignItems: "flex-start", flexDirection: "column-reverse" }
+        : { alignItems: "center", flexDirection: "row", minHeight: 44 }
+    )
     .children(
       Heading(h, "bodyStrong")
-        .style({
-          left: 0,
-          position: "absolute",
-          right: 0,
-          textAlign: "center",
-        })
+        .style(
+          h.reads.app.largeText
+            ? {}
+            : {
+                left: 0,
+                position: "absolute",
+                right: 0,
+                textAlign: "center",
+              }
+        )
         .children(title),
       Tap(h, { hitSlop: 8, id: "cancel", onPress: onCancel })
         .prop("accessibilityLabel", label)

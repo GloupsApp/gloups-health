@@ -11,6 +11,8 @@ import { DayTotal } from "../../src/cards/DayTotal.ts";
 import { HabitRow, type RowHabit } from "../../src/cards/HabitRow.ts";
 import { type CardMeal, cardMeal, MealCard } from "../../src/cards/MealCard.ts";
 import { PlannedCard } from "../../src/cards/PlannedCard.ts";
+import { ReadingRow } from "../../src/days/components/ReadingRow.ts";
+import { reading } from "../days/fixtures.ts";
 import { benchIn, labelled, say, withProp } from "../kit/bench.ts";
 import { phone } from "./phone.ts";
 
@@ -272,6 +274,37 @@ layer(phone(), { buildPerTest: true })("a habit", (it) => {
         { accessibilityState: { busy: false, disabled: true }, opacity: 0.4 },
       ]);
       yield* drawn.play.expect(Locator.tag("activityIndicator")).toHaveCount(1);
+    })
+  );
+
+  it.effect("says of a plate nobody could read only that", () =>
+    Effect.gen(function* () {
+      const { play } = yield* benchIn({})((h) =>
+        ReadingRow(h, {
+          isWaiting: false,
+          mealType: "dinner",
+          onOpen: say("open"),
+          reading: reading({
+            aim: {
+              _tag: "NewMeal",
+              evidence: {
+                _tag: "Photo",
+                depth: null,
+                key: "sam/m-1/0.jpg",
+                note: null,
+              },
+            },
+            failed: "used_up",
+            hour: 20,
+          }),
+        })
+      );
+
+      yield* play
+        .expect(labelled("A photo of your plate, The free AI was used up"))
+        .toExist();
+      // Nothing is being worked out any more.
+      yield* play.expect(Locator.text("...")).toBeAbsent();
     })
   );
 });

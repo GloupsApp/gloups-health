@@ -165,7 +165,7 @@ const RemindersGroup = (
   const { app } = h.reads;
   const { language, scheme } = app;
   const { color } = theme(scheme);
-  const { nothing, shopping } = reminderTimes({ now, speech: app });
+  const { nothing, shopping } = reminderTimes({ clock: app, now });
   const label = t(language, "home.settings.reminders.label");
 
   return Group(h)

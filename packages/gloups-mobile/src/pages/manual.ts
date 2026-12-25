@@ -15,6 +15,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Ambient } from "#ambient/components/Ambient";
 import { formatCalories, formatGrams, formatKcal } from "#format/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -73,8 +74,9 @@ const FeelFailureLive = FeelFailure.toLayer(
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
 const FoodLine = (h: Look<Message>, { food, id }: Line) => {
-  const { hairline, language, scheme } = h.reads.app;
+  const { hairline, language, largeText, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
+  const { fill, row } = beside(h);
   const { name, portion } = food;
   const quantity = formatQuantity(portion.quantity, portion.unit, language);
   const kcal = formatCalories(portion.kcal, language);
@@ -116,19 +118,22 @@ const FoodLine = (h: Look<Message>, { food, id }: Line) => {
               alignItems: "center",
               borderBottomColor: color.line,
               borderBottomWidth: hairline,
-              flexDirection: "row",
-              gap: space.md,
+              columnGap: space.md,
               minHeight: 48,
               paddingRight: space.lg,
+              ...row,
             })
             .children(
               Text(h, "body")
                 .prop("numberOfLines", 2)
-                .style({ flex: 1 })
+                .style(fill)
                 .children(name),
               Text(h, "caption", "inkSecondary").children(quantity),
               Text(h, "bodyStrong")
-                .style({ minWidth: 64, textAlign: "right" })
+                .style({
+                  minWidth: 64,
+                  textAlign: largeText ? "left" : "right",
+                })
                 .children(kcal)
             )
         ),
@@ -246,6 +251,7 @@ const Page = Native.component({
         : $.evolve({ failed: false, saving: true }).run(
             LogKnown.make({
               date: $.props.date,
+              instead: $.props.meal,
               known: {
                 favorite: null,
                 items: Arr.map(lines, ({ food }) => declared(food)),

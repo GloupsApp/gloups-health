@@ -1,4 +1,4 @@
-import { SavedMe, stateOf } from "@gloups/client/saved";
+import { SavedMe } from "@gloups/client/saved";
 import { SyncHealth } from "@gloups/domain/Body/SyncHealth.command";
 import { GloupsApi } from "@gloups/domain/GloupsApi.api";
 import type { PersonId } from "@gloups/domain/Person.id";
@@ -23,7 +23,7 @@ import * as Query from "effect/ui/Query";
 
 import { HealthStore } from "#native/services/HealthStore";
 
-import { CONSENT_VERSION } from "./consent.ts";
+import { hasAgreed } from "./consent.ts";
 import {
   healthPreferences,
   isHealthConnected,
@@ -58,14 +58,6 @@ const nothing = (status: HealthRead["status"]): HealthRead => ({
 const { activity: Days, weights: Weights } = SyncHealth.fields;
 const isDay = Schema.is(Days.value);
 const isWeight = Schema.is(Weights.value);
-
-/** Whether the person agreed to this version of the words, as far as the phone knows. */
-const hasAgreed = (
-  me: AsyncResult.AsyncResult<typeof SavedMe.success.Type, unknown>
-): boolean =>
-  stateOf(me).pipe(
-    Option.exists(({ consent }) => consent?.version === CONSENT_VERSION)
-  );
 
 /**
  * What the phone knows of the account, once it knows: as the app opens it is

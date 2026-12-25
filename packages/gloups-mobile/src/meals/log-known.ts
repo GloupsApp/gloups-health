@@ -7,9 +7,11 @@ import { PersonId } from "@gloups/domain/Person.id";
 import { Language } from "@gloups/domain/rules/language";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
 import { mealTypeAt } from "@gloups/domain/rules/slot";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 
@@ -52,6 +54,8 @@ const Meal = Schema.Struct({
   known: Known,
   /** The day a past meal is added to. */
   date: Schema.optional(Schema.String),
+  /** The meal that could not be read, whose place it takes with its photo. */
+  instead: Schema.optional(Schema.String),
   /** Where it goes, when it is not for the clock to say. */
   mealType: Schema.optional(MealType),
   /** The product whose packaging is its photo, when that comes in time. */
@@ -77,7 +81,7 @@ export class LogKnown extends Command.Service<LogKnown>()("meals/LogKnown", {
 /** Provide it for as long as someone is signed in: a page is gone too soon. */
 export const LogKnownLive = LogKnown.toLayer(
   Effect.gen(function* () {
-    const { add } = yield* Outbox;
+    const { add, current, forget } = yield* Outbox;
     const haptics = yield* Haptics;
     const store = yield* KeyValueStore.KeyValueStore;
     const waiting = yield* PhotoFiles;
@@ -85,9 +89,26 @@ export const LogKnownLive = LogKnown.toLayer(
     const undo = yield* undoing;
     const scope = yield* Effect.scope;
 
+    /** Gives up the questions about this meal that still wait to be asked. */
+    const giveUp = Effect.fnUntraced(function* (mealId: string) {
+      const { entries } = yield* current;
+      const asks = Arr.filter(
+        entries,
+        ({ committed, draft: { write } }) =>
+          committed === null &&
+          Predicate.isTagged(write, "AskEstimate") &&
+          write.mealId === mealId
+      );
+      yield* Effect.forEach(asks, ({ commandId }) => forget(commandId), {
+        concurrency: 1,
+        discard: true,
+      });
+    });
+
     const log = Effect.fn("meals/LogKnown")(function* ({
       barcode,
       date,
+      instead,
       known,
       language,
       mealType,
@@ -100,7 +121,7 @@ export const LogKnownLive = LogKnown.toLayer(
       const filed = mealType ?? usual;
       const day = dayAt({ at, date, person });
       const { favorite, items, source, spread, title } = known;
-      const mealId = yield* newId;
+      const mealId = instead ?? (yield* newId);
       const file = `${mealId}.jpg`;
       const isPictured =
         barcode !== undefined && (yield* keepPackaging(barcode, file));
@@ -123,6 +144,10 @@ export const LogKnownLive = LogKnown.toLayer(
         ),
         Effect.onError(() => (isPictured ? waiting.remove(file) : Effect.void))
       );
+
+      if (instead !== undefined) {
+        yield* giveUp(instead);
+      }
 
       if (favorite !== null) {
         const { id: favoriteId, uses } = favorite;

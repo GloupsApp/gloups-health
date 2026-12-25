@@ -43,6 +43,7 @@ export const logging = {
     continuing: "Still going",
     looking: "Looking",
     lookingAtPlate: "Looking at your plate",
+    unread: "A photo of your plate",
     quoted: "“{{what}}”",
     runningTotal: "Running total",
   },
@@ -153,6 +154,7 @@ export const logging = {
       wine: "a glass of wine",
     },
     title: "Describe a meal",
+    discard: "Don’t keep this meal",
     trouble: {
       error: {
         body: "Spotty connection, probably. Analysis not counted.",
@@ -183,8 +185,8 @@ export const logging = {
         title: "I can’t read this plate",
       },
       usedUp: {
-        body: "It’s back after midnight UTC. Log this meal by hand to have it now. Analysis not counted.",
-        title: "The free AI is used up for today",
+        body: "It comes back within a day or so. This meal waits in your journal until you try again. Log it by hand to have it now. Analysis not counted.",
+        title: "The free AI was used up",
       },
     },
   },
@@ -444,6 +446,7 @@ export const logging = {
     scanMore: "Scan more",
   },
   slotSheet: {
+    cut: "Some ideas couldn’t be prepared, nothing was counted.",
     ask: "See three ideas",
     changeMoment: "Change",
     changeMomentLabel: "Change the moment",

@@ -423,7 +423,7 @@ const DayPageNoDeps = Native.component({
       person,
       queries: h.queries,
     });
-    const title = titleOf(date, { locale, today: time.date });
+    const title = Str.capitalize(titleOf(date, { locale, today: time.date }));
     const daysAgo = daysBetween(date, time.date);
 
     const body = () => {
