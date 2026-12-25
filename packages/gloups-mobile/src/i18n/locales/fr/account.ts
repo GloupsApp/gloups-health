@@ -316,7 +316,7 @@ export const account: Messages<typeof en> = {
     },
     restored: "Ton abonnement est de retour.",
     shared:
-      "L’IA a une réserve par jour que tout le monde partage, abonnés compris. Un jour où elle est épuisée, les analyses et le coach reviennent à {{time}}.",
+      "L’IA a une réserve limitée que tout le monde partage, abonnés compris. Quand elle est épuisée, les analyses et le coach reviennent en un jour environ. Tu peux toujours noter à la main.",
     subscribe: "S'abonner",
     unreachable: {
       appStore: "Impossible de joindre l'App Store. Réessaie dans un instant.",

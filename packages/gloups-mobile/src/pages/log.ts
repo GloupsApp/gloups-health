@@ -222,11 +222,9 @@ const Troubled = (
   h: Look<Message>,
   {
     kind,
-    now,
     retries,
   }: {
     readonly kind: Trouble;
-    readonly now: number;
     readonly retries: boolean;
   }
 ) =>
@@ -249,7 +247,6 @@ const Troubled = (
         .children(
           TroublePanel(h, {
             kind,
-            now,
             ways: {
               onClose: Message.PressedClose(),
               onDescribe: Message.PressedRestart(),
@@ -588,7 +585,6 @@ const Page = Native.component({
       if (ranOut) {
         return Troubled(h, {
           kind: "quota",
-          now: at?.now ?? 0,
           retries: false,
         });
       }
@@ -624,7 +620,6 @@ const Page = Native.component({
       if (Predicate.isTagged(plate, "Trouble")) {
         return Troubled(h, {
           kind: plate.kind,
-          now: at?.now ?? 0,
           retries: !plate.isPhotoLost,
         });
       }

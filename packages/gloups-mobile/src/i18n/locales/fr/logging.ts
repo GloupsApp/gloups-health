@@ -188,7 +188,7 @@ export const logging: Messages<typeof en> = {
         title: "Je n'arrive pas à lire cette assiette",
       },
       usedUp: {
-        body: "Elle revient chaque jour à {{time}}. Ce repas attend dans ton journal jusqu’à ce que tu réessaies. Note-le à la main pour l’avoir tout de suite. Analyse non comptée.",
+        body: "Elle revient en un jour environ. Ce repas attend dans ton journal jusqu’à ce que tu réessaies. Note-le à la main pour l’avoir tout de suite. Analyse non comptée.",
         title: "L’IA gratuite était épuisée",
       },
     },

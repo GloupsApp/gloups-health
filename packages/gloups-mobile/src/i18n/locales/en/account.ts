@@ -305,7 +305,7 @@ export const account = {
     },
     restored: "Your subscription is back.",
     shared:
-      "The AI has a daily allowance that everybody shares, subscribers included. On a day when it runs out, analyses and the coach come back at {{time}}.",
+      "The AI has a limited allowance that everybody shares, subscribers included. When it runs out, analyses and the coach come back within a day or so. You can still log by hand.",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",

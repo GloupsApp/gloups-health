@@ -86,7 +86,7 @@ import {
   usualChoices,
   weekFrom,
 } from "#plans/week";
-import { askLabel, kitchenLine, weekTrouble } from "#plans/words";
+import { askLabel, kitchenLine } from "#plans/words";
 import { SignedIn } from "#session/components/SignedIn";
 import { PhoneTime, ticking } from "#sync/clock";
 
@@ -94,6 +94,14 @@ import { AppRoute } from "../routes.ts";
 
 /** About how long one meal of the week takes to write, for the bar to keep pace. */
 const MEAL_MS = 8000;
+
+/** Why the last week asked for came back empty. */
+const TROUBLES = {
+  error: "planning.week.error",
+  full: "planning.week.full",
+  quota: "planning.quotaWeek",
+  usedUp: "common.usedUp",
+} as const;
 
 /** Their words are under `planning.week.modes`. */
 const MODES: Readonly<Record<Mode, IconName>> = {
@@ -877,13 +885,14 @@ const WeekPageNoDeps = Native.component({
               language,
               failure === null ? "planning.week.cut" : "planning.batch.error"
             )
-          : weekTrouble({ clock: app, now: now.now, trouble })
+          : t(language, TROUBLES[trouble])
       );
 
     if (isWritten) {
-      // Not with the AI used up: it would be refused.
       const asksAgain =
-        failure === null && trouble === "error" && week.missing.length > 0;
+        failure === null &&
+        (trouble === "error" || trouble === "usedUp") &&
+        week.missing.length > 0;
 
       return Sheet(h, {
         children: [

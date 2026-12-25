@@ -185,7 +185,7 @@ export const logging = {
         title: "I can’t read this plate",
       },
       usedUp: {
-        body: "It’s back every day at {{time}}. This meal waits in your journal until you try again. Log it by hand to have it now. Analysis not counted.",
+        body: "It comes back within a day or so. This meal waits in your journal until you try again. Log it by hand to have it now. Analysis not counted.",
         title: "The free AI was used up",
       },
     },

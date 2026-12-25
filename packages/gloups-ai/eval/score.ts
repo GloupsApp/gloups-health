@@ -40,10 +40,10 @@ const ACCESS = {
 
 /**
  * A refused call counts against the model, and the rest of the set still runs,
- * but not without a key, nor once the free answers of the day are spent.
+ * but not without a key, nor once the free allowance is used up.
  */
 export const reasonOf = Effect.fnUntraced(function* ({ code }: AiFailure) {
-  if (code === 'ai_used_up') return yield* NothingLeft.make({ message: 'The free allowance of the day is used up. It is back after midnight UTC' });
+  if (code === 'ai_used_up') return yield* NothingLeft.make({ message: 'The free allowance is used up. It comes back within a day or so' });
   if (code !== 'ai_credential_invalid') return code;
   const provider = yield* aiProvider;
   return yield* NothingLeft.make({ message: `The provider refuses the key: set ${ACCESS[provider]}, or ask for --scripted` });

@@ -17,7 +17,6 @@ import {
   RestorePurchases,
 } from "#billing/commands";
 import { paysNow, storeOf } from "#billing/plan";
-import { formatFreeAgain } from "#format/format";
 import { PRIVACY_URL, TERMS_URL } from "#format/links";
 import { t } from "#i18n/index";
 import { beside } from "#kit/beside";
@@ -357,11 +356,7 @@ export const PaywallPage = Native.component({
           // Said before they pay: a subscription does not lift this one.
           Text(h, "caption", "inkSecondary")
             .style({ marginTop: space.sm, paddingHorizontal: space.lg })
-            .children(
-              t(language, "account.paywall.shared", {
-                time: formatFreeAgain(now, h.reads.app),
-              })
-            ),
+            .children(t(language, "account.paywall.shared")),
           // Under the buttons it would leave the offer no room.
           largeText && h.view.style({ marginTop: space.lg }).children(legal)
         ),

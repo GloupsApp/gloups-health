@@ -565,7 +565,7 @@ const KitchenTabNoDeps = Native.component({
 
       return $.evolve({
         asks: ask,
-        ideas: () => ({ ...asked, at: now.now, failure: null, run: null }),
+        ideas: () => ({ ...asked, failure: null, run: null }),
       }).run(
         AskForMeals.make({
           again,

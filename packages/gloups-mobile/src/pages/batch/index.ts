@@ -40,7 +40,6 @@ import { Ambient } from "#ambient/components/Ambient";
 import { dayName } from "#cards/planned";
 import { SourcesLink } from "#cards/SourcesLink";
 import { CookingLoader } from "#drawings/Cooking";
-import { formatFreeAgain } from "#format/format";
 import { t } from "#i18n/index";
 import { BottomBar } from "#kit/BottomBar";
 import { Button } from "#kit/Button";
@@ -896,11 +895,7 @@ const BatchPageNoDeps = Native.component({
         page.children(
           heading,
           trouble !== null &&
-            Notice(h, "ink").children(
-              t(language, TROUBLES[trouble], {
-                time: formatFreeAgain(now.now, h.reads.app),
-              })
-            ),
+            Notice(h, "ink").children(t(language, TROUBLES[trouble])),
           proposal !== null && Proposal(h, { draft: proposal, open })
         ),
         proposal !== null &&

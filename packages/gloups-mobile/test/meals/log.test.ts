@@ -275,34 +275,32 @@ it.effect("a model that fails is asked again for the same meal", () =>
   )
 );
 
-it.effect(
-  "with no free AI left today, it is logged by hand or asked again",
-  () =>
-    onPhone(({ model, visited }) =>
-      Effect.gen(function* () {
-        const { press, shows } = yield* described("chicken curry");
-        yield* model.fails("ai_used_up");
-        yield* shows(text("The free AI was used up"));
-        yield* press("Try again");
-        yield* shows(text("“chicken curry”"));
-        yield* model.fails("ai_used_up");
-        yield* shows(text("The free AI was used up"));
-        yield* press("Log by hand");
-        // What was written is looked for by hand, and stays until it is saved.
-        const { mealId } = yield* firstReading;
-        expect(visited).toStrictEqual([
-          {
-            instead: AppRoute.Manual({
-              search: { date: undefined, meal: mealId, q: "chicken curry" },
-            }),
-          },
-        ]);
-        yield* settled;
-        yield* Effect.map(today, ({ reading }) =>
-          expect(reading).toHaveLength(1)
-        );
-      })
-    )
+it.effect("with no free AI left, it is logged by hand or asked again", () =>
+  onPhone(({ model, visited }) =>
+    Effect.gen(function* () {
+      const { press, shows } = yield* described("chicken curry");
+      yield* model.fails("ai_used_up");
+      yield* shows(text("The free AI was used up"));
+      yield* press("Try again");
+      yield* shows(text("“chicken curry”"));
+      yield* model.fails("ai_used_up");
+      yield* shows(text("The free AI was used up"));
+      yield* press("Log by hand");
+      // What was written is looked for by hand, and stays until it is saved.
+      const { mealId } = yield* firstReading;
+      expect(visited).toStrictEqual([
+        {
+          instead: AppRoute.Manual({
+            search: { date: undefined, meal: mealId, q: "chicken curry" },
+          }),
+        },
+      ]);
+      yield* settled;
+      yield* Effect.map(today, ({ reading }) =>
+        expect(reading).toHaveLength(1)
+      );
+    })
+  )
 );
 
 it.effect("closed with no free AI left, it waits in the journal", () =>
@@ -311,7 +309,7 @@ it.effect("closed with no free AI left, it waits in the journal", () =>
       const reading = Effect.map(today, (day) => day.reading.length);
       const { press, shows } = yield* described("chicken curry");
       yield* model.fails("ai_used_up");
-      yield* shows(text(/^It’s back every day at 1:00\u00A0AM\./u));
+      yield* shows(text(/^It comes back within a day or so\./u));
       yield* press("Close");
       expect(visited).toStrictEqual(["back"]);
       yield* settled;

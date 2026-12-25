@@ -4,11 +4,9 @@ import * as Arr from "effect/Array";
 import { dual } from "effect/Function";
 import * as Str from "effect/String";
 
-import { formatFreeAgain } from "#format/format";
 import { COOKING_LEVELS, DIETS } from "#format/kitchen";
 import type { Written } from "#i18n/format";
 import { t } from "#i18n/index";
-import type { Clock } from "#i18n/language";
 
 import { type Asked, isTooMuch, MAX_SLOTS } from "./week.ts";
 
@@ -82,24 +80,3 @@ export const askLabel = ({
     ? t(language, "planning.week.compose", { count: boxes })
     : t(language, "planning.week.mixedLabel", { boxes, meals });
 };
-
-const WEEK_TROUBLES = {
-  error: "planning.week.error",
-  full: "planning.week.full",
-  quota: "planning.quotaWeek",
-  usedUp: "common.usedUp",
-} as const;
-
-/** Why the last week asked for came back empty. */
-export const weekTrouble = ({
-  clock,
-  now,
-  trouble,
-}: {
-  readonly trouble: keyof typeof WEEK_TROUBLES;
-  readonly clock: Clock;
-  readonly now: number;
-}): string =>
-  t(clock.language, WEEK_TROUBLES[trouble], {
-    time: formatFreeAgain(now, clock),
-  });
