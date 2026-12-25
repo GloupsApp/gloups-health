@@ -1,6 +1,9 @@
+import * as AppState from "@effect/ui-native/kit/AppState";
 import * as Native from "@effect/ui-native/Native";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
 
 import { t } from "#i18n/index";
@@ -28,7 +31,11 @@ const answered = (
     Effect.orElseSucceed(() => ({ canAskAgain: true, granted: false }))
   );
 
-/** Whether the camera is allowed, for the way back from the settings. */
+/**
+ * Whether the camera is allowed, for the way back to the app. Only a yes is
+ * news: what the system says of a no may be the answer to its last question,
+ * and `AskForCamera` knows better whether it asks again.
+ */
 export const ReadCamera = Command.make("camera.read", {}, () =>
   answered(Camera.permission)
 );
@@ -53,11 +60,22 @@ export const AskForCamera = Command.make(
       return { canAskAgain: true, granted: true };
     }
 
+    // Android's question is a screen of its own, which the app goes behind.
+    const behind = yield* AppState.changes.pipe(
+      Stream.filter((state) => state !== "active"),
+      Stream.runHead,
+      Effect.forkChild({ startImmediately: true })
+    );
     const answer = yield* answered(Camera.requestPermission);
+    const wasAsked = behind.pollUnsafe() !== undefined;
+    yield* Fiber.interrupt(behind);
 
-    // Android can ask twice. It says "blocked" of its first question only when
-    // that was closed with no answer, and will ask it again.
-    return os === "android" && before?.status === "undetermined"
+    // Android can ask twice, and calls "blocked" a question closed with no
+    // answer, which it will ask again. One truly refused twice was not blocked
+    // before the second.
+    return os === "android" &&
+      (before?.status === "undetermined" ||
+        (before?.canAskAgain === false && wasAsked))
       ? { ...answer, canAskAgain: true }
       : answer;
   })

@@ -243,15 +243,23 @@ export interface Camera {
   canAskAgain: boolean;
   /** What a question changes it to. */
   answer: boolean;
+  /** Puts the question on the screen, until it is answered. */
+  shows: Effect.Effect<void>;
 }
 
 const cameraModule = (camera: Camera) => ({
   getCameraPermissionsAsync: () => Promise.resolve({ ...camera }),
   requestCameraPermissionsAsync: () => {
     camera.asked += 1;
-    camera.granted = camera.answer;
 
-    return Promise.resolve({ ...camera });
+    return camera.shows.pipe(
+      Effect.map(() => {
+        camera.granted = camera.answer;
+
+        return { ...camera };
+      }),
+      Effect.runPromise
+    );
   },
 });
 
@@ -264,6 +272,7 @@ export const makeAisle = Effect.fnUntraced(function* (
     asked: 0,
     canAskAgain: true,
     granted: true,
+    shows: Effect.void,
   };
   vi.stubGlobal("expo", { modules: { ExpoCamera: cameraModule(camera) } });
   yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
@@ -354,10 +363,11 @@ export const makeAisle = Effect.fnUntraced(function* (
   };
 });
 
-export const aislePhone = Layer.mergeAll(
-  NodeServices.layer,
-  TestDevice.layer("ios")
-).pipe(Layer.provideMerge(TestHost.layer()));
+export const aislePhoneOn = (os: "android" | "ios") =>
+  Layer.mergeAll(NodeServices.layer, TestDevice.layer(os)).pipe(
+    Layer.provideMerge(TestHost.layer())
+  );
+export const aislePhone = aislePhoneOn("ios");
 
 type Fires = Pick<Play.Play<never, never, never, never>, "fire">;
 

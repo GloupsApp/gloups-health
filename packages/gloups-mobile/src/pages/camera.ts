@@ -415,7 +415,13 @@ const Page = Native.component({
         shot: () => null,
       }),
     Returned: ($) =>
-      $.run(ReadCamera.make({}).pipe(Command.map(readPermission))),
+      $.run(
+        ReadCamera.make({}).pipe(
+          Command.map((seen) =>
+            seen.granted ? readPermission(seen) : Component.noop
+          )
+        )
+      ),
     // The camera says a code for as long as it sees it. A product logs now: a
     // past day keeps to the photo and the words.
     SawBarcode: ($, { barcode }) =>
