@@ -186,7 +186,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("See three ideas");
       yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
 
       yield* press("See three ideas");
       yield* cook.says(part(dal), done([dal]));
@@ -206,9 +206,13 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("More ideas, 1 request");
       yield* cook.says(part(dal), { _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI is used up for today/u));
+      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
       yield* play.expect(labelled("Plan Lentil dal")).toExist();
       yield* play.expect(labelled("More ideas, 1 request")).toBeAbsent();
+
+      // The free AI starts again at midnight UTC, and the sheet is still open.
+      yield* TestClock.adjust("14 hours");
+      yield* shows(drawn, labelled("More ideas, 1 request"));
     })
   );
 

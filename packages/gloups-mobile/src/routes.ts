@@ -39,7 +39,8 @@ export const AppRoute = Router.navigable(
      */
     Log: Route.make("/log", { search: { date, meal: text, q: text } }),
     Macro: Route.make("/macro/:key", { params: { key: Schema.String } }),
-    Manual: Route.make("/manual", { search: { date, q: text } }),
+    /** `meal` is one that could not be read, which this one takes the place of. */
+    Manual: Route.make("/manual", { search: { date, meal: text, q: text } }),
     /** `date` is the day that holds the meal. */
     Meal: Route.make("/meal/:id", {
       params: { id: Schema.String },

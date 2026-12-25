@@ -5,7 +5,7 @@ import { KitchenRunId } from "@gloups/domain/Kitchen/KitchenRun.id";
 import { unasked } from "@gloups/domain/Kitchen/KitchenRun.state";
 import { Idea } from "@gloups/domain/Kitchen/Wish";
 import { isPaid } from "@gloups/domain/rules/billing";
-import { Instant } from "@gloups/domain/rules/calendar";
+import { DAY_MS, Instant } from "@gloups/domain/rules/calendar";
 import { frequentMeals } from "@gloups/domain/rules/habits";
 import { MealType, totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
@@ -48,6 +48,8 @@ import {
 export const AskedIdeas = Schema.Struct({
   date: Schema.String,
   mealType: MealType,
+  /** When it was asked. */
+  at: Instant,
   /** Null until the question leaves. */
   run: Schema.NullOr(KitchenRunId),
   failure: Schema.NullOr(AskFailure),
@@ -82,6 +84,9 @@ const IDEA_MS = 12_000;
 const PICTURE = 56;
 /** The meals eaten most often that are offered. */
 const HABITS = 4;
+
+/** The day of the free AI, which starts at midnight UTC. */
+const dayOf = (at: number): number => Math.floor(at / DAY_MS);
 
 /** What came of a question so far. */
 const answerOf = (
@@ -311,8 +316,9 @@ const Ideas = (
           )
         ),
       status === "ready" && [
-        // Asked now, they would be refused.
-        cut !== "usedUp" && Group(h).key("more").children(more),
+        // Asked the same day, they would be refused, and take these ones away.
+        (cut !== "usedUp" || dayOf(now) > dayOf(asked.at)) &&
+          Group(h).key("more").children(more),
         Footnote(h).children(t(language, "logging.slotSheet.pickHint")),
       ]
     );

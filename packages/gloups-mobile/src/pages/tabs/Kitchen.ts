@@ -554,9 +554,9 @@ const KitchenTabNoDeps = Native.component({
       );
     },
     AskedIdeas: ($, { again, mealType }) => {
-      const { slot } = $.model;
+      const { now, slot } = $.model;
 
-      if (slot === null) {
+      if (now === null || slot === null) {
         return $.model;
       }
 
@@ -565,7 +565,7 @@ const KitchenTabNoDeps = Native.component({
 
       return $.evolve({
         asks: ask,
-        ideas: () => ({ ...asked, failure: null, run: null }),
+        ideas: () => ({ ...asked, at: now.now, failure: null, run: null }),
       }).run(
         AskForMeals.make({
           again,

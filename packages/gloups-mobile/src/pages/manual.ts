@@ -246,6 +246,7 @@ const Page = Native.component({
         : $.evolve({ failed: false, saving: true }).run(
             LogKnown.make({
               date: $.props.date,
+              instead: $.props.meal,
               known: {
                 favorite: null,
                 items: Arr.map(lines, ({ food }) => declared(food)),

@@ -118,7 +118,7 @@ The plan of step 2 proves it, and says what to do if it is not so.
   every stage that runs.
 - The AI has a limit of its own on that plan: 10,000 neurons a day, about 150
   typed meals, which production, staging and the evaluations share. Past it
-  nothing breaks. The app says "The free AI is used up for today" on a plate, in
+  nothing breaks. The app says "The free AI was used up" on a plate, in
   the coach and in the plans, meals are still logged by hand, and nobody loses an
   analysis. It comes back after midnight UTC. Cloudflare's dashboard shows the
   neurons used, under Workers AI.

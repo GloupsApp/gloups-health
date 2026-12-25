@@ -145,8 +145,8 @@ export const planning: Messages<typeof en> = {
     title: "Ton coach",
     usedUp: {
       message:
-        "Elle revient à {{time}}. Ta question attend dans le champ, rien n’a été décompté.",
-      title: "L’IA gratuite est épuisée pour aujourd’hui",
+        "Elle revient chaque jour à {{time}}. Ta question attend dans le champ, rien n’a été décompté.",
+      title: "L’IA gratuite était épuisée",
     },
   },
   cookingLoader: {

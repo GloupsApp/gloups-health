@@ -18,6 +18,7 @@ import { daySummary } from "@gloups/domain/rules/day";
 import type { Language } from "@gloups/domain/rules/language";
 import { totalsOf } from "@gloups/domain/rules/meal";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -81,6 +82,11 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
+/** The answer can be there before the page knows what it asked. */
+const LookNow = Command.make("LogPage.lookNow", {}, () =>
+  Effect.succeed(Message.Looked())
+);
+
 const back = Router.Back.make({}).pipe(Command.asNoop);
 
 /** What was written, for a question asked in words. */
@@ -124,21 +130,20 @@ const troubleIn = (asked: Asked) => {
 
 /**
  * Lets go of the reading that failed, when the person goes another way. What
- * still waits is given up only by whoever writes the meal by hand.
+ * still waits is not given up.
  */
-const lettingGo = (asked: Asked, isByHand = false) => {
+const lettingGo = (asked: Asked) => {
   const trouble = troubleIn(asked);
 
-  if (trouble === null || trouble.day === null) {
-    return [];
-  }
-
-  const { day, readingId } = trouble;
-  const commandId = isByHand ? trouble.commandId : null;
-
-  return commandId === null && readingId === null
+  return trouble === null || trouble.day === null || trouble.readingId === null
     ? []
-    : [Meals.LetGo.make({ commandId, day, readingId }).pipe(Command.asNoop)];
+    : [
+        Meals.LetGo.make({
+          commandId: null,
+          day: trouble.day,
+          readingId: trouble.readingId,
+        }).pipe(Command.asNoop),
+      ];
 };
 
 /** Whether it may work later: its reading is kept in the journal until then. */
@@ -390,7 +395,7 @@ const Page = Native.component({
         ranOut: false,
         sending: false,
         tips: () => null,
-      }),
+      }).run(LookNow.make({})),
     ClosedCorrection: ($) => $.evolve({ correcting: false }),
     Described: ($, { text }) =>
       $.model.sending
@@ -453,17 +458,33 @@ const Page = Native.component({
     PressedCorrect: ($) => $.evolve({ correcting: true }),
     PressedDiscard: ($) => $.run(...lettingGo($), back),
     PressedManual: ($, { text: typed }) => {
-      const trouble = troubleIn($);
-      // From a dead end, the sentence that was not read is the one to look for.
-      const text = trouble === null ? typed : wordsOf(trouble.aim);
+      const { at, mealId, ranOut, written } = $.model;
+
+      // From the sentence it goes over this sheet; from a dead end, in its place.
+      if (mealId === null) {
+        return $.run(
+          AppRoute.Manual.push({
+            search: { date: $.props.date, ...(typed !== "" && { q: typed }) },
+          }).pipe(Command.asNoop)
+        );
+      }
+
+      // One with no analysis left for it was given up as it was told.
+      const trouble = ranOut ? null : troubleIn($);
+      const text = trouble === null ? written : wordsOf(trouble.aim);
+      const day = trouble?.day ?? null;
 
       return $.run(
-        ...lettingGo($, true),
-        // From the sentence it goes over this sheet; from a dead end, in its place.
-        ($.model.mealId === null
-          ? AppRoute.Manual.push
-          : AppRoute.Manual.replace)({
-          search: { date: $.props.date, ...(text !== "" && { q: text }) },
+        AppRoute.Manual.replace({
+          search: {
+            date:
+              day === null || dateOf(day) === at?.date
+                ? $.props.date
+                : dateOf(day),
+            // What was not read stays in the journal until this one is saved.
+            ...(trouble !== null && { meal: mealId }),
+            ...(text !== "" && { q: text }),
+          },
         }).pipe(Command.asNoop)
       );
     },

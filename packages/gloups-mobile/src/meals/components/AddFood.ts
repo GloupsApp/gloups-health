@@ -27,6 +27,7 @@ import { Ambient } from "#ambient/components/Ambient";
 import { formatCalories } from "#format/format";
 import { readDecimal } from "#i18n/format";
 import { t } from "#i18n/index";
+import { beside } from "#kit/beside";
 import { Button } from "#kit/Button";
 import { Group } from "#kit/Group";
 import { Icon } from "#kit/Icon";
@@ -147,6 +148,7 @@ const FoodRow = (
 ) => {
   const { hairline, language, scheme } = h.reads.app;
   const { color, space } = theme(scheme);
+  const { fill, row } = beside(h);
   const { favoriteId, hidden, name, portion } = food;
   const said = formatPortion(
     portion.quantity,
@@ -186,17 +188,14 @@ const FoodRow = (
           borderBottomColor: color.line,
           borderBottomWidth: last ? 0 : hairline,
           flex: 1,
-          flexDirection: "row",
           gap: space.md,
           minHeight: 48,
           paddingRight: space.lg,
           paddingVertical: space.sm,
+          ...row,
         })
         .children(
-          Text(h, "body")
-            .prop("numberOfLines", 2)
-            .style({ flex: 1 })
-            .children(name),
+          Text(h, "body").prop("numberOfLines", 2).style(fill).children(name),
           Text(h, "caption", "inkSecondary").children(
             `${said} · ${formatCalories(portion.kcal, language)}`
           )
@@ -285,8 +284,9 @@ const Row = (
     readonly suffix?: string;
   }
 ) => {
-  const { hairline, scheme } = h.reads.app;
+  const { hairline, largeText, scheme } = h.reads.app;
   const { color, font, space } = theme(scheme);
+  const { row } = beside(h);
 
   return h.view
     .key(field)
@@ -297,6 +297,8 @@ const Row = (
       flexDirection: "row",
       gap: space.md,
       paddingRight: space.lg,
+      // The words of the food need the whole width in large text.
+      ...(field === "name" && row),
     })
     .children(
       Text(h, "body", "inkSecondary").children(label),
@@ -312,10 +314,11 @@ const Row = (
         .style({
           ...font.body,
           color: color.ink,
-          flex: 1,
           fontSize: 17,
           minHeight: 46,
-          textAlign: "right",
+          ...(field === "name" && largeText
+            ? { textAlign: "left" as const }
+            : { flex: 1, textAlign: "right" as const }),
         })
         .on("input", ({ value }) => Message.Typed({ field, text: value })),
       suffix !== undefined && Text(h, "body", "inkSecondary").children(suffix)
@@ -605,6 +608,13 @@ export const AddFood = Native.component({
           )
       );
 
+    const typed = h.view
+      .key("typed")
+      .style({ gap: 6 })
+      .children(typeValues, typing && TypedIn(h, { form, unit }));
+    // Words brought here are first, or they look lost under what is usual.
+    const isBrought = h.props.prefill !== undefined;
+
     const body = Scroll(h, { sheet: true })
       .contentContainerStyle({ gap: space.lg, paddingTop: space.sm })
       .children(
@@ -618,6 +628,7 @@ export const AddFood = Native.component({
             placeholder: t(language, "logging.addFoodSheet.searchPlaceholder"),
           },
         }),
+        isBrought && typed,
         !isKnown &&
           Arr.isReadonlyArrayEmpty(foods) &&
           ActivityIndicator(h, { props: { color: color.accent } }),
@@ -632,9 +643,7 @@ export const AddFood = Native.component({
             title: t(language, "logging.addFoodSheet.sections.usual"),
           }),
         h.props.asks && query.length > 1 && Ask(h, query),
-        h.view
-          .style({ gap: 6 })
-          .children(typeValues, typing && TypedIn(h, { form, unit }))
+        !isBrought && typed
       );
 
     return Modal(h, {

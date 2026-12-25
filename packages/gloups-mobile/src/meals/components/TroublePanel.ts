@@ -74,7 +74,6 @@ export const TroublePanel = <Msg>(
     variant: "ghost",
   });
 
-  // What waits is let go of as they write it by hand, or it would land twice.
   const spent = [
     manual,
     Button(h, {

@@ -73,8 +73,9 @@ export const formatTime: Written<number, Clock> = dual(
 );
 
 /**
- * When the free AI is back, once everybody's allowance of the day is spent: it
- * starts again at midnight UTC, which this says on the phone's clock.
+ * When the free AI is back, each day that everybody's allowance is spent: it
+ * starts again at midnight UTC, which this says on the phone's clock. Say it as
+ * the hour of every day: the page may be read long after the failure.
  */
 export const formatFreeAgain: Written<number, Clock> = dual(
   2,

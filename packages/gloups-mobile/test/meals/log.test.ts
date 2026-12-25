@@ -10,6 +10,7 @@ import { Locator } from "effect/ui/testing";
 
 import { AskMeal, layer as Meals } from "../../src/meals/commands.ts";
 import { LogPage } from "../../src/pages/log.ts";
+import { ManualPage } from "../../src/pages/manual.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { labelled, withProp } from "../kit/bench.ts";
 import { date, eventually, profiled, sam } from "../sync/journal.ts";
@@ -281,23 +282,24 @@ it.effect(
       Effect.gen(function* () {
         const { press, shows } = yield* described("chicken curry");
         yield* model.fails("ai_used_up");
-        yield* shows(text("The free AI is used up for today"));
+        yield* shows(text("The free AI was used up"));
         yield* press("Try again");
         yield* shows(text("“chicken curry”"));
         yield* model.fails("ai_used_up");
-        yield* shows(text("The free AI is used up for today"));
+        yield* shows(text("The free AI was used up"));
         yield* press("Log by hand");
-        // What was written is looked for by hand.
+        // What was written is looked for by hand, and stays until it is saved.
+        const { mealId } = yield* firstReading;
         expect(visited).toStrictEqual([
           {
             instead: AppRoute.Manual({
-              search: { date: undefined, q: "chicken curry" },
+              search: { date: undefined, meal: mealId, q: "chicken curry" },
             }),
           },
         ]);
-        yield* eventually(
-          Effect.map(today, ({ reading }) => reading.length),
-          0
+        yield* settled;
+        yield* Effect.map(today, ({ reading }) =>
+          expect(reading).toHaveLength(1)
         );
       })
     )
@@ -309,7 +311,7 @@ it.effect("closed with no free AI left, it waits in the journal", () =>
       const reading = Effect.map(today, (day) => day.reading.length);
       const { press, shows } = yield* described("chicken curry");
       yield* model.fails("ai_used_up");
-      yield* shows(text(/^It’s back at 1:00\u00A0AM\./u));
+      yield* shows(text(/^It’s back every day at 1:00\u00A0AM\./u));
       yield* press("Close");
       expect(visited).toStrictEqual(["back"]);
       yield* settled;
@@ -390,7 +392,7 @@ it.effect("the last analysis spent, the question is given up", () =>
     Effect.gen(function* () {
       yield* spent(model);
       const { press, shows } = yield* described("four");
-      yield* shows(text(NONE_LEFT));
+      yield* shows(text(/^They come back tomorrow morning/u));
       yield* press("Log by hand");
       expect(visited).toStrictEqual([
         {
@@ -459,14 +461,33 @@ it.effect("tomorrow, with no network, that plate still waits", () =>
   )
 );
 
-it.effect("a plate that waits goes once it is written by hand", () =>
+it.effect("a plate that waits goes once its meal is saved by hand", () =>
   onPhone((on) =>
     Effect.gen(function* () {
       const mealId = yield* heldPlate(on);
-      const { press, shows } = yield* page({ meal: mealId });
-      yield* shows(text(NONE_LEFT));
-      yield* press("Log by hand");
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const { press, shows } = yield* page({ meal: mealId });
+          yield* shows(text(NONE_LEFT));
+          yield* press("Log by hand");
+        })
+      );
+      yield* settled;
+      yield* Effect.map(waits, (count) => expect(count).toBe(1));
+
+      yield* elsewhere({ mealId: "m-1" });
+      const { press, shows } = yield* open((h) =>
+        ManualPage(h, { props: { meal: mealId } })
+      );
+      yield* shows(labelled("Add Rice"));
+      yield* press("Add Rice");
+      yield* press("Add to journal");
       yield* eventually(waits, 0);
+      yield* eventually(
+        Effect.map(mealIds, (ids) => Arr.contains(ids, mealId)),
+        true
+      );
+      expect(on.model.asked).toStrictEqual(["one", "two", "three"]);
     })
   )
 );
@@ -538,7 +559,7 @@ it.effect("a correction rewrites the meal, and one that fails leaves it", () =>
       yield* correct;
       yield* press("No sauce");
       yield* model.fails("ai_used_up");
-      yield* shows(text(/^The free AI is used up for today\./u));
+      yield* shows(text(/^The free AI was used up\./u));
       yield* play.expect(text("438")).toExist();
 
       // The sentence that was not read is there, to change or to send again.
