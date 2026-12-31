@@ -6,8 +6,8 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
 import { Models } from './models.ts';
 
-/** Room to think and to answer: thinking counts as output, and the provider's own default is the model's maximum. */
-const MAX_OUTPUT_TOKENS = 16_000;
+/** Room to think and to answer: thinking counts as output, and multi-slot plans at medium effort need over 16k. */
+const MAX_OUTPUT_TOKENS = 32_000;
 
 interface Provider {
   /** Empty when none is set: every call then ends in `ai_credential_invalid`, and none leaves. */

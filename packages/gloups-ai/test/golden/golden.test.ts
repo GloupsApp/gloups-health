@@ -91,7 +91,7 @@ describe.each(asked)('$id', ({ golden, id, language }) => {
       for (const request of yield* read) {
         expect(request).toMatchObject({
           inference_geo: 'us',
-          max_tokens: 16_000,
+          max_tokens: 32_000,
           model: seesPhoto ? SONNET : 'claude-haiku-5-5',
           output_config: { effort: 'medium' },
         });
