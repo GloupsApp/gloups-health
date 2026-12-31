@@ -21,6 +21,7 @@ const PRICES: Readonly<Record<string, { input: number; cached: number; output: n
   '@cf/google/gemma-4-26b-a4b-it': { input: 0.1, cached: 0.1, output: 0.3 },
   'claude-haiku-5-5': { input: 0.1, cached: 0.01, output: 0.5 },
   'claude-sonnet-5-5': { input: 2, cached: 0.1, output: 10 },
+  'claude-sonnet-5-6': { input: 2, cached: 0.1, output: 10 },
   'claude-opus-5-5': { input: 4, cached: 0.2, output: 20 },
 };
 /** What writing to that cache costs, against plain input. */

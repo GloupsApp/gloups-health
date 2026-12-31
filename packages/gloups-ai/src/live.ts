@@ -14,7 +14,7 @@ const anthropic = Config.all({
   apiKey: Config.Redacted('ANTHROPIC_API_KEY').pipe(Config.withDefault(Redacted.make(''))),
   apiUrl: Config.String('ANTHROPIC_API_URL').pipe(Config.withDefault('https://api.anthropic.com')),
   models: Config.all({
-    photos: Config.String('ANTHROPIC_PHOTO_MODEL').pipe(Config.withDefault('claude-sonnet-5-5')),
+    photos: Config.String('ANTHROPIC_PHOTO_MODEL').pipe(Config.withDefault('claude-haiku-5-5')),
     words: Config.String('ANTHROPIC_MODEL').pipe(Config.withDefault('claude-haiku-5-5')),
   }),
 });

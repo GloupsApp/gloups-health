@@ -116,7 +116,7 @@ refusal costs nothing. Workers Paid ends the wait, and bills what is past the
 10,000.
 
 `GLOUPS_AI_PROVIDER=anthropic` asks [Claude](https://platform.claude.com/docs)
-instead, with `ANTHROPIC_API_KEY`: Haiku 5.5 for words and Sonnet 5.5 for photos.
+instead, with `ANTHROPIC_API_KEY`: Haiku 5.5 for words and photos.
 The deploy workflow sets who answers. To change it, change these in the same pull
 request:
 

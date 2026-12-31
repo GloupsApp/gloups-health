@@ -12,7 +12,7 @@ import { HttpClient, type HttpClientRequest, HttpClientResponse } from 'effect/h
 import { GEMMA } from '../src/engine/workers-ai.ts';
 import { type AiLayer, aiLive } from '../src/live.ts';
 import { AiScripted } from '../src/scripted.ts';
-import { HAIKU, sam, scoped, SONNET } from './engine/engine.ts';
+import { HAIKU, sam, scoped } from './engine/engine.ts';
 import { clientOf, refuses } from './workers-ai-stub.ts';
 
 const now = Date.UTC(2026, 10, 18, 6, 30);
@@ -96,7 +96,7 @@ describe('the ports over Claude', () => {
       const known = { agent: 'gloups-api/1.0', key: 'synthetic-key', url: 'https://api.anthropic.com/v1/messages' };
       expect(Arr.map(asked, ({ url, ...one }) => ({ ...one, url: Str.replace(/\?.*/, '')(url) }))).toEqual([
         { ...known, model: HAIKU },
-        { ...known, model: SONNET },
+        { ...known, model: HAIKU },
       ]);
       expect(codes).toEqual(['ai_rate_limited', 'ai_rate_limited']);
     }).pipe(Effect.orDie, scoped));
@@ -118,7 +118,7 @@ describe('the ports over Claude', () => {
     Effect.gen(function* () {
       const env = { ...claude, ANTHROPIC_API_KEY: 'synthetic-key', ANTHROPIC_API_URL: '', ANTHROPIC_MODEL: '', ANTHROPIC_PHOTO_MODEL: '' };
       const { asked } = yield* wired(env);
-      expect(Arr.map(asked, ({ model }) => model)).toEqual([HAIKU, SONNET]);
+      expect(Arr.map(asked, ({ model }) => model)).toEqual([HAIKU, HAIKU]);
       expect(asked[0]?.url).toStartWith('https://api.anthropic.com/');
     }).pipe(Effect.orDie, scoped));
 

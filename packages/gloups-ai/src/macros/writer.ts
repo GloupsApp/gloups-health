@@ -73,7 +73,7 @@ export const MacroWriterLive = Layer.effect(
           // Figures for the catalogue everyone shares: no person pays for them,
           // and no person's language belongs in them.
           caller: { language: 'fr', person: null },
-          effort: 'low',
+          effort: 'medium',
           purpose: 'macros',
           system: SYSTEM_PROMPT,
           text: messageOf(product, missing),

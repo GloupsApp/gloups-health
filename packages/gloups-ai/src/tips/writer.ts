@@ -16,7 +16,7 @@ export const TipWriterLive = Layer.effect(
         answerTo({
           answer: TipAnswer,
           caller: brief,
-          effort: 'low',
+          effort: 'medium',
           purpose: 'tips',
           system: TIPS_SYSTEM_PROMPT,
           text: tipsMessage(brief),
