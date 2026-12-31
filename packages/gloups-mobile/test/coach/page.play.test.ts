@@ -402,7 +402,7 @@ layer(world(coach), { buildPerTest: true })("the coach", (it) => {
           const page = yield* open();
           yield* page.ask("What is left today?");
           yield* coach.plays({ fails: "ai_used_up" });
-          yield* page.shows(Locator.text("The free AI was used up"));
+          yield* page.shows(Locator.text("The AI is unavailable for now"));
           expect(page.field()).toBe("What is left today?");
         }).pipe(Effect.provide(phone.app()));
       })

@@ -401,7 +401,7 @@ suite(layer, { buildPerTest: true })("the batch page", (it) => {
       yield* Cook.use(({ says }) =>
         says({ _tag: "Broke", code: "ai_used_up" })
       );
-      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, Locator.text(/^The AI is unavailable for now/u));
       yield* shows(drawn, labelled("Try again"));
     })
   );

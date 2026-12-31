@@ -186,7 +186,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("See three ideas");
       yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, Locator.text(/^The AI is unavailable for now/u));
 
       yield* press("See three ideas");
       yield* cook.says(part(dal), done([dal]));
@@ -206,13 +206,13 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
 
       yield* press("More ideas, 1 request");
       yield* cook.says(part(dal), { _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, Locator.text(/^The AI is unavailable for now/u));
       yield* play.expect(labelled("Plan Lentil dal")).toExist();
 
       // Refused again, it takes away none of those already there.
       yield* press("More ideas, 1 request");
       yield* cook.says({ _tag: "Broke", code: "ai_used_up" });
-      yield* shows(drawn, Locator.text(/^The free AI was used up/u));
+      yield* shows(drawn, Locator.text(/^The AI is unavailable for now/u));
       yield* shows(drawn, labelled("Plan Lentil dal"));
 
       // Some of the free AI can be back at any moment.
@@ -220,7 +220,7 @@ suite(layer, { buildPerTest: true })("the kitchen tab", (it) => {
       yield* cook.says(part(dal), done([dal]));
       yield* shows(drawn, labelled("More ideas, 1 request"));
       yield* play
-        .expect(Locator.text(/^The free AI was used up/u))
+        .expect(Locator.text(/^The AI is unavailable for now/u))
         .toBeAbsent();
     })
   );

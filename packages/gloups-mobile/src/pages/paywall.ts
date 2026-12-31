@@ -353,10 +353,6 @@ export const PaywallPage = Native.component({
           Text(h, "caption", "inkSecondary")
             .style({ marginTop: space.md, paddingHorizontal: space.lg })
             .children(t(language, "account.paywall.alwaysFree")),
-          // Said before they pay: a subscription does not lift this one.
-          Text(h, "caption", "inkSecondary")
-            .style({ marginTop: space.sm, paddingHorizontal: space.lg })
-            .children(t(language, "account.paywall.shared")),
           // Under the buttons it would leave the offer no room.
           largeText && h.view.style({ marginTop: space.lg }).children(legal)
         ),

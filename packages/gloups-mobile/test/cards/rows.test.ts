@@ -301,7 +301,9 @@ layer(phone(), { buildPerTest: true })("a habit", (it) => {
       );
 
       yield* play
-        .expect(labelled("A photo of your plate, The free AI was used up"))
+        .expect(
+          labelled("A photo of your plate, The AI is unavailable for now")
+        )
         .toExist();
       // Nothing is being worked out any more.
       yield* play.expect(Locator.text("...")).toBeAbsent();

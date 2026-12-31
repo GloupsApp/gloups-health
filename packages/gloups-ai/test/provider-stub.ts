@@ -8,7 +8,7 @@ export const json = (value: unknown): string => Result.getOrThrow(encodeJson(val
 
 /** What it says to one request. */
 export type Reply =
-  | { readonly status: number }
+  | { readonly status: number; readonly message?: string }
   | {
       /** Sent one after the other, so the reader gets them apart. */
       readonly frames: readonly string[];
@@ -145,7 +145,7 @@ export const provider = (...replies: Reply[]) =>
               left += 1;
             });
             if ('status' in reply) {
-              const error = { type: 'error', error: { type: 'synthetic', message: 'synthetic' } };
+              const error = { type: 'error', error: { type: 'synthetic', message: reply.message ?? 'synthetic' } };
               return Response.json(error, { status: reply.status });
             }
             return new Response(bodyOf(reply), { headers: { 'content-type': 'text/event-stream' } });

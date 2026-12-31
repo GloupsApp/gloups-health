@@ -143,7 +143,7 @@ describe('a refusal', () => {
   for (const [status, code] of [
     [400, 'ai_failed'],
     [401, 'ai_credential_invalid'],
-    [402, 'ai_rate_limited'],
+    [402, 'ai_used_up'],
     [403, 'ai_credential_invalid'],
     [404, 'ai_failed'],
     [413, 'ai_failed'],
@@ -161,7 +161,7 @@ describe('a refusal', () => {
 
   for (const [type, code] of [
     ['rate_limit_error', 'ai_rate_limited'],
-    ['billing_error', 'ai_rate_limited'],
+    ['billing_error', 'ai_used_up'],
     ['authentication_error', 'ai_credential_invalid'],
     ['permission_error', 'ai_credential_invalid'],
     ['api_error', 'ai_overloaded'],
@@ -175,6 +175,15 @@ describe('a refusal', () => {
         expect(refused).toEqual({ asked: 1, code });
       }).pipe(scoped));
   }
+
+  it('with status 400 and low credit balance reads as ai_used_up, and is not tried again', () =>
+    Effect.gen(function* () {
+      const refused = yield* refusal({
+        status: 400,
+        message: 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.',
+      });
+      expect(refused).toEqual({ asked: 1, code: 'ai_used_up' });
+    }).pipe(scoped));
 
   it('of the connection reads as ai_overloaded', () =>
     Effect.gen(function* () {

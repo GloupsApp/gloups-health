@@ -117,7 +117,7 @@ jobs:
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           # Who answers in production and staging. Written here, so that changing
           # it is a pull request: the privacy policy and the consent name them.
-          GLOUPS_AI_PROVIDER: cloudflare
+          GLOUPS_AI_PROVIDER: anthropic
           # Read only when that says `anthropic`. A preview's answers are scripted.
           ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
           REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}

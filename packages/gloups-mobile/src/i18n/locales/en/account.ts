@@ -39,7 +39,7 @@ export const account = {
       ios: "To work, Gloups processes health data: your weight, your height, your meals, and what you allow in Health. It needs your consent.",
     },
     points: {
-      ai: "Your meal photos, the meals and corrections you describe, your messages to the coach, and what you ask of the kitchen (ideas, weeks, batch sessions), with the useful context (meals, weight, goal, allergies), are sent to Gemma, an AI model run by Cloudflare on its global network, which can be outside the European Union. Cloudflare doesn’t use them to train AI models.",
+      ai: "Your meal photos, the meals and corrections you describe, your messages to the coach, and what you ask of the kitchen (ideas, weeks, batch sessions), with the useful context (meals, weight, goal, allergies), are sent to Claude, an AI model run by Anthropic in the United States. Anthropic doesn’t use them to train its models.",
       neverSold: "It’s never sold, or used for advertising.",
       storage: "It’s stored in the European Union.",
       withdraw:
@@ -304,8 +304,6 @@ export const account = {
       },
     },
     restored: "Your subscription is back.",
-    shared:
-      "The AI has a limited allowance that everybody shares, subscribers included. When it runs out, analyses and the coach come back within a day or so. You can still log by hand.",
     subscribe: "Subscribe",
     unreachable: {
       appStore: "Can’t reach the App Store. Try again in a moment.",
@@ -313,7 +311,7 @@ export const account = {
     },
   },
   policy: {
-    body: "It now says where your journal is kept, which AI reads your meals and who runs it, who handles crash reports, and how long erasing your account takes.",
+    body: "It now says where your journal is kept, what is sent to the AI, who handles crash reports, and how long erasing your account takes.",
     read: "Read it",
     title: "Our privacy policy has changed",
   },

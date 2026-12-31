@@ -21,5 +21,5 @@ export const common = {
   /** In place of a screen that failed. */
   unavailable: "This screen couldn’t be shown. Try again in a moment.",
   usedUp:
-    "The free AI was used up. It comes back within a day or so, and you can try again at any time. Nothing was counted.",
+    "The AI is unavailable for now. Try again later, nothing was counted.",
 };

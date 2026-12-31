@@ -142,8 +142,8 @@ export const planning = {
     title: "Your coach",
     usedUp: {
       message:
-        "It comes back within a day or so. Your question is waiting in the field, nothing was counted. Meanwhile, you can log your meals by hand.",
-      title: "The free AI was used up",
+        "Your question is waiting in the field, nothing was counted. Meanwhile, you can log your meals by hand.",
+      title: "The AI is unavailable for now",
     },
   },
   cookingLoader: {
