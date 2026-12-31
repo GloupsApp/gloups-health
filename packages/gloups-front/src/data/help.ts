@@ -87,7 +87,7 @@ export const deletion = {
         rows: [
           ["Account, email address, sign-in sessions", "Erased at once"],
           [
-            "Profile, meals, photos, water, weight, plans, coach conversations",
+            "Profile, meals, photos, weight, plans, coach conversations",
             "Erased at once",
           ],
           [
@@ -116,5 +116,5 @@ export const deletion = {
       title: "What is erased and what is kept",
     },
   ] satisfies readonly LegalSection[],
-  updated: "12 November 2026",
+  updated: "24 December 2026",
 } as const;

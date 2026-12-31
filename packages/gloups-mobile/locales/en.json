@@ -1,8 +1,8 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Gloups uses the camera to estimate your meals.",
+    "NSCameraUsageDescription": "Gloups uses the camera to photograph your meals and read barcodes, so it can estimate their calories.",
     "NSPhotoLibraryUsageDescription": "Gloups opens your photo library for the meal photo you pick, and nothing else.",
-    "NSHealthShareUsageDescription": "Gloups reads the calories you burn and your weight to adjust your daily goal.",
+    "NSHealthShareUsageDescription": "Gloups reads your active calories, steps, weight, height, sex and date of birth to work out your daily goal.",
     "NSHealthUpdateUsageDescription": "Gloups writes your meals and weigh-ins to Health so everything stays in one place."
   }
 }

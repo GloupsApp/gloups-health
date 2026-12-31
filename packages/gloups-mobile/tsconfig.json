@@ -1,12 +1,30 @@
 {
-  "extends": "expo/tsconfig.base",
+  "$schema": "../../node_modules/@effect/tsgo/schema.json",
+  "extends": "../../tsconfig.effect.json",
   "compilerOptions": {
-    "strict": true,
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "types": ["jest"]
+    "types": ["node", "@effect/ui-native/assets"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect",
+          "@effect/platform-node",
+          "@effect/ui-native",
+          "@effect/vitest"
+        ],
+        "allowedExperimentalApis": [
+          "effect",
+          "@effect/platform-node",
+          "@effect/ui-native",
+          "@effect/vitest"
+        ]
+      }
+    ]
   },
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["scripts"]
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

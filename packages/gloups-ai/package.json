@@ -1,0 +1,27 @@
+{
+  "name": "@gloups/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/live.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "effect-tsgo --tsrs-lint oxlint --config .oxlintrc.json --deny-warnings .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "bun test test --parallel --randomize"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/ai-anthropic": "4.2.2",
+    "@gloups/domain": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.2.2",
+    "@types/bun": "1.5.0"
+  }
+}

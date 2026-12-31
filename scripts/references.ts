@@ -26,15 +26,17 @@ const references: readonly Reference[] = [
     tag: (version) => `effect@${version}`,
   },
   {
+    // Also holds the domain framework, in packages/domain.
     name: "alchemy",
     packageName: "alchemy",
     repository: "alchemy-run/alchemy",
     tag: (version) => `v${version}`,
   },
   {
-    name: "drizzle-orm",
-    packageName: "drizzle-orm",
-    repository: "drizzle-team/drizzle-orm",
+    // The clients of outside APIs, one package for each.
+    name: "distilled",
+    packageName: "@distilled.cloud/cloudflare",
+    repository: "alchemy-run/distilled",
     tag: (version) => `v${version}`,
   },
   {

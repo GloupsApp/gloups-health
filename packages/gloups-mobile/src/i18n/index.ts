@@ -1,87 +1,54 @@
-import { Storage } from "expo-sqlite/kv-store";
+import type { Language } from "@gloups/domain/rules/language";
 import { createInstance } from "i18next";
-import { initReactI18next } from "react-i18next";
-import { create } from "zustand";
+import type { TFunction } from "i18next";
 
-import { shareLanguage } from "@/lib/widget";
-
-import {
-  DEFAULT_LANGUAGE,
-  formattingLocale,
-  isLanguageChoice,
-  LANGUAGES,
-  resolveLanguage,
-} from "./language";
-import type { Language, LanguageChoice } from "./language";
+import { DEFAULT_LANGUAGE } from "./language.ts";
 import { en } from "./locales/en";
 import { fr } from "./locales/fr";
 
-export { LANGUAGES, type Language, type LanguageChoice } from "./language";
+// The Hermes build the app ships has no `Intl.PluralRules`. i18next would then
+// count as English does in every language, and French says "0 gramme".
+Reflect.set(
+  Intl,
+  "PluralRules",
+  class {
+    readonly #isFrench: boolean;
 
-const CHOICE_KEY = "gloups.language";
+    constructor(language: string) {
+      this.#isFrench = language === "fr";
+    }
 
-/**
- * Read synchronously, so the first screen is already in the right language.
- * The SQLite store only answers in a device build; elsewhere it throws.
- */
-const storedChoice = (): LanguageChoice => {
-  try {
-    const stored = Storage.getItemSync(CHOICE_KEY);
+    resolvedOptions() {
+      return { pluralCategories: ["one", "other"] };
+    }
 
-    return isLanguageChoice(stored) ? stored : "system";
-  } catch {
-    return "system";
+    select(count: number) {
+      return count === 1 || (this.#isFrench && Math.abs(count) < 2)
+        ? "one"
+        : "other";
+    }
   }
-};
+);
 
-const initialChoice = storedChoice();
+const i18n = createInstance();
 
-export const i18n = createInstance();
-
-void i18n.use(initReactI18next).init({
+// Synchronous with `initAsync: false`: the first screen already has its words.
+void i18n.init({
   fallbackLng: DEFAULT_LANGUAGE,
   initAsync: false,
   interpolation: { escapeValue: false },
-  lng: resolveLanguage(initialChoice),
   resources: { en: { translation: en }, fr: { translation: fr } },
+  // An appliance with nothing to add has an empty detail. By default i18next
+  // takes it for a missing one, and answers with the key.
+  returnEmptyString: true,
   returnNull: false,
-  supportedLngs: [...LANGUAGES],
 });
 
-shareLanguage(resolveLanguage(initialChoice));
+const words: Record<Language, TFunction> = {
+  en: i18n.getFixedT("en"),
+  fr: i18n.getFixedT("fr"),
+};
 
-/** For code outside React: stores, alerts, notifications. Components use `useTranslation`. */
-export const t = i18n.t.bind(i18n);
-
-interface LanguageState {
-  choice: LanguageChoice;
-  language: Language;
-  /** The tag Intl formats with, such as "fr-FR" or "en-GB". */
-  locale: string;
-  setChoice: (choice: LanguageChoice) => void;
-}
-
-export const useLanguageStore = create<LanguageState>((set) => ({
-  choice: initialChoice,
-  language: resolveLanguage(initialChoice),
-  locale: formattingLocale(resolveLanguage(initialChoice)),
-  setChoice: (choice) => {
-    try {
-      Storage.setItemSync(CHOICE_KEY, choice);
-    } catch {
-      // Not remembered: the choice still holds until the app closes.
-    }
-
-    const language = resolveLanguage(choice);
-    void i18n.changeLanguage(language);
-    shareLanguage(language);
-    set({ choice, language, locale: formattingLocale(language) });
-  },
-}));
-
-/** The language the app speaks right now. */
-export const currentLanguage = (): Language =>
-  useLanguageStore.getState().language;
-
-/** The tag Intl formats dates and numbers with right now. */
-export const currentLocale = (): string => useLanguageStore.getState().locale;
+/** The words for `key`: `t(h.reads.app.language, "common.close")`. */
+export const t = (language: Language, ...args: Parameters<TFunction>): string =>
+  words[language](...args);

@@ -1,17 +1,12 @@
 import { Array as Arr, Function, pipe } from "effect";
 import type { Html } from "effect/ui/html";
 
-export type ButtonVariant =
-  | "default"
-  | "destructive"
-  | "ghost"
-  | "link"
-  | "outline";
+type ButtonVariant = "default" | "destructive" | "ghost" | "link" | "outline";
 
-export type ButtonSize = "default" | "sm";
+type ButtonSize = "default" | "inline" | "sm";
 
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 cursor-pointer";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
@@ -25,6 +20,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
   default: "h-10 px-4 py-2",
+  inline: "min-h-6",
   sm: "h-8 rounded-lg px-3 text-xs",
 };
 
@@ -51,9 +47,8 @@ export const buttonClass = (
 
 export const Wordmark = <M>(h: Html.H<M>) =>
   h.p
-    .class("mb-6 text-center font-serif text-3xl tracking-tight")
-    .attr("aria-label", "Gloups")
-    .children("gloups");
+    .class("mb-6 text-center font-serif text-3xl tracking-tight lowercase")
+    .children("Gloups");
 
 export const Card = <M>(h: Html.H<M>) =>
   h.section.class(
@@ -93,7 +88,7 @@ export const Separator: {
 );
 
 export const InputClass =
-  "border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-xl border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-xl border px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const PencilIcon = <M>(h: Html.H<M>) =>
   h.svg
@@ -157,3 +152,7 @@ export const SparklesIcon = <M>(h: Html.H<M>) =>
       h.path.attr("d", "M4 17v2"),
       h.path.attr("d", "M5 18H3")
     );
+
+/** Why something failed. It is announced as it appears. */
+export const ErrorText = <M>(h: Html.H<M>) =>
+  h.p.class("text-destructive text-sm").attr("role", "alert");

@@ -1,0 +1,18 @@
+import { Array as Arr, Effect, Order, Record as Rec, Result, Schema } from 'effect';
+import { Hex } from 'effect/encoding';
+import { sha256 } from '../sha256.ts';
+
+/** SHA-256, in hexadecimal. */
+export const digestOf = (text: string) => Effect.map(sha256(text), Hex.encode);
+
+const encoded = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
+export const toJson = (value: unknown) => Result.getOrThrow(encoded(value));
+
+/** One value as one text, whatever order its keys and what holds them came in. */
+export function canonical(value: unknown): string {
+  if (Arr.isArray(value)) return `[${Arr.join(Arr.map(value, canonical), ',')}]`;
+  if (typeof value !== 'object' || value === null) return toJson(value);
+  const entries = Arr.sortWith(Rec.toEntries({ ...value }), ([key]) => key, Order.String);
+  return `{${Arr.join(Arr.map(entries, ([key, held]) => `${toJson(key)}:${canonical(held)}`), ',')}}`;
+}

@@ -15,7 +15,7 @@ export const terms = {
     },
     {
       before: [
-        "Gloups is a food diary. You log meals with a photo, a sentence, or a barcode, and Gloups estimates their calories and nutrients, keeps your weight and water, plans meals, and lets you ask an AI coach about your own diary.",
+        "Gloups is a food diary. You log meals with a photo, a sentence, or a barcode, and Gloups estimates their calories and nutrients, keeps your weight, plans meals, and lets you ask an AI coach about your own diary.",
         "Gloups is for adults. You must be at least 18 to use it.",
       ],
       id: "service",
@@ -133,5 +133,5 @@ export const terms = {
     "It's free with a daily allowance of AI estimates. Gloups Unlimited is a monthly subscription you can cancel at any time in your store account.",
     "What you log stays yours, and you can export or erase it whenever you want.",
   ],
-  updated: "12 November 2026",
+  updated: "24 December 2026",
 } as const;

@@ -12,7 +12,8 @@
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/bun.lock",
-      "{workspaceRoot}/tsconfig.base.json"
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/tsconfig.effect.json"
     ]
   },
   "targetDefaults": {
@@ -63,6 +64,10 @@
     "typecheck": {
       "dependsOn": ["^build"],
       "cache": true
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "cache": false
     }
   }
 }

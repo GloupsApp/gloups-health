@@ -1,31 +1,15 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../tsconfig.effect.json",
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noEmit": true,
-    "types": ["vite/client"],
+    "types": ["bun", "vite/client"],
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": [
-          "effect",
-          "@effect/ai-anthropic",
-          "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
-        ],
-        "allowedExperimentalApis": [
-          "effect",
-          "@effect/ai-anthropic",
-          "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
-        ]
+        "allowedUnstableApis": ["effect", "@effect/ui-devtools"],
+        "allowedExperimentalApis": ["effect", "@effect/ui-devtools"]
       }
     ]
   },
-  "include": ["src/**/*.ts", "vite.config.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*.ts", "vite.config.ts"]
 }

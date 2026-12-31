@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@gloups/domain",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "executor": "nx:noop"
+    },
+    "test:worker": {
+      "cache": false
+    },
+    "verify": {
+      "cache": false
+    },
+    "verify:quick": {
+      "command": "vitest run --config vitest.verify.config.ts --project '!*.SplitMeal' --project '!*.ResizeMealItem' --project '!*.SwapMealItem'",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    }
+  }
+}

@@ -1,156 +1,99 @@
+const { withAppDelegate, withMainApplication } = require("expo/config-plugins");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 
-const {
-  withAppBuildGradle,
-  withAppDelegate,
-  withMainApplication,
-  withPlugins,
-} = require("expo/config-plugins");
+const LOCAL = ["127.0.0.1", "localhost"];
 
-/** Nothing happens without a key, so development builds carry no crash reporting. */
-const DSN_PATH = /^\/api\/telemetry\/crashes\/\d+$/u;
+/** Sentry's European region, where the reports must stay. */
+const EUROPE = /\.ingest\.de\.sentry\.io$/u;
 
-const injectCrashPrivacy = (source, language) => {
-  const initialization = readFileSync(
-    path.join(__dirname, "crash", `native-crash-privacy.${language}`),
-    "utf-8"
-  );
+const PREVIOUS =
+  /\n\/\/ gloups-crash-reporting:start[\s\S]*?\/\/ gloups-crash-reporting:end\n/u;
 
-  const previous =
-    /\/\/ gloups-crash-privacy:start[\s\S]*?\/\/ gloups-crash-privacy:end/u;
-
-  if (previous.test(source)) {
-    return source.replace(previous, initialization.trim());
-  }
-
-  const anchor =
-    language === "kt"
-      ? /super\.onCreate\(\)/u
-      : /func application\([^)]*didFinishLaunchingWithOptions[^)]*\) -> Bool \{/su;
-
-  if (!anchor.test(source)) {
-    throw new Error(
-      "Review the native startup template before enabling crash reporting"
-    );
-  }
-
-  const updated = source.replace(
-    anchor,
-    (match) => `${match}\n${initialization}\n`
-  );
-
-  return language === "swift"
-    ? `import Sentry\nimport RNSentry\n${updated}`
-    : updated;
+const NATIVE = {
+  kt: { anchor: /super\.onCreate\(\)\n/u, imports: "" },
+  swift: {
+    anchor:
+      /func application\([^)]*didFinishLaunchingWithOptions[^)]*\) -> Bool \{\n/su,
+    imports: "import RNSentry\nimport Sentry\n",
+  },
 };
 
-const withNativeCrashPrivacy = (config) => {
-  const symbols = withAppBuildGradle(config, (gradle) => {
-    const source = gradle.modResults.contents;
-
-    if (!source.includes("debugSymbolLevel 'FULL'")) {
-      if (!/release\s*\{/u.test(source)) {
-        throw new Error("Review the Android release template");
-      }
-
-      gradle.modResults.contents = source.replace(
-        /release\s*\{/u,
-        "$&\n            ndk { debugSymbolLevel 'FULL' }"
-      );
-    }
-
-    return gradle;
-  });
-
-  const android = withMainApplication(symbols, (application) => {
-    if (application.modResults.language !== "kt") {
-      throw new Error("Crash privacy needs the Kotlin template");
-    }
-
-    application.modResults.contents = injectCrashPrivacy(
-      application.modResults.contents,
-      "kt"
-    );
-
-    return application;
-  });
-
-  return withAppDelegate(android, (delegate) => {
-    if (delegate.modResults.language !== "swift") {
-      throw new Error("Crash privacy needs the Swift template");
-    }
-
-    delegate.modResults.contents = injectCrashPrivacy(
-      delegate.modResults.contents,
-      "swift"
-    );
-
-    return delegate;
-  });
-};
-
+// The address goes in source code as it is, so nothing else may be in it.
 const validate = (dsn) => {
-  const parsed = new URL(dsn);
-  const local = ["127.0.0.1", "localhost"].includes(parsed.hostname);
-
-  const secure =
-    parsed.protocol === "https:" || (local && parsed.protocol === "http:");
+  const url = new URL(dsn);
+  const local = LOCAL.includes(url.hostname);
 
   if (
-    !secure ||
-    !parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash
+    !/^\w+$/u.test(url.username) ||
+    !/^\/\d+$/u.test(url.pathname) ||
+    url.password ||
+    url.search ||
+    url.hash
   ) {
-    throw new Error("The crash DSN must be a public-key DSN");
+    throw new Error("The crash DSN must be a public key, a host and a project");
   }
 
-  if (!local && !DSN_PATH.test(parsed.pathname)) {
-    throw new Error("The crash DSN must use the crash ingest path");
+  if (!local && (url.protocol !== "https:" || !EUROPE.test(url.hostname))) {
+    throw new Error("The crash DSN must be of Sentry's European region");
   }
+
+  return url.href;
 };
 
-module.exports = function withCrashReporting(config) {
-  const dsn = process.env.EXPO_PUBLIC_CRASH_DSN;
+/** `source`, which starts Sentry as the app starts, whatever it did before. */
+const startSentry = (source, { build, dsn, language, release }) => {
+  const { anchor, imports } = NATIVE[language];
+  const clean = source.replace(PREVIOUS, "").replace(imports, "");
 
-  if (!dsn) {
+  if (!anchor.test(clean)) {
+    throw new Error("Review where the native template starts the app");
+  }
+
+  const start = readFileSync(
+    path.join(__dirname, "crash", `crash-reporting.${language}`),
+    "utf-8"
+  )
+    .replace("__DSN__", JSON.stringify(dsn))
+    .replace("__RELEASE__", JSON.stringify(release))
+    .replace("__BUILD__", JSON.stringify(build));
+
+  return `${imports}${clean.replace(anchor, (match) => `${match}\n${start}`)}`;
+};
+
+// Sentry's own plugin is not used. It writes its options to a file, wraps the
+// builds to upload with its command line, and starts the SDK without a filter.
+module.exports = function withCrashReporting(config) {
+  // Without it, the app reports nothing: its JavaScript asks an SDK that never
+  // started. Neither do development builds, which skip the start.
+  const address = process.env.EXPO_PUBLIC_CRASH_DSN;
+
+  if (!address) {
     return config;
   }
 
-  validate(dsn);
+  const dsn = validate(address);
+  const release = `gloups-mobile.${config.version}`;
+  // The UUID of a build on EAS, which scripts/upload-symbols.ts knows too.
+  const build = process.env.EAS_BUILD_ID || null;
 
-  return withPlugins(config, [
-    [
-      "@sentry/react-native/expo",
-      {
-        options: {
-          attachScreenshot: false,
-          attachViewHierarchy: false,
-          dsn,
-          enableAutoPerformanceTracing: false,
-          enableAutoSessionTracking: false,
-          enableLogs: false,
-          enableMemoryIntrospection: false,
-          environment: "production",
-          maxBreadcrumbs: 0,
-          maxCacheItems: 20,
-          maxQueueSize: 10,
-          replaysOnErrorSampleRate: 0,
-          replaysSessionSampleRate: 0,
-          sendClientReports: false,
-          sendDefaultPii: false,
-          spotlight: false,
-        },
-        organization: "gloups",
-        project: "mobile",
-        url: process.env.SENTRY_URL ?? "http://localhost:3180/",
-        useNativeInit: false,
-      },
-    ],
-    withNativeCrashPrivacy,
-  ]);
+  const write = (language) => (file) => {
+    if (file.modResults.language !== language) {
+      throw new Error(`Crash reporting needs a template in ${language}`);
+    }
+
+    file.modResults.contents = startSentry(file.modResults.contents, {
+      build,
+      dsn,
+      language,
+      release,
+    });
+
+    return file;
+  };
+
+  return withAppDelegate(
+    withMainApplication(config, write("kt")),
+    write("swift")
+  );
 };
-
-module.exports.injectCrashPrivacy = injectCrashPrivacy;

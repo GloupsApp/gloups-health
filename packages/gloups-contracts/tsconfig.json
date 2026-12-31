@@ -9,26 +9,15 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "effect",
-          "@effect/ai-anthropic",
-          "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "effect"
         ],
         "allowedExperimentalApis": [
-          "effect",
-          "@effect/ai-anthropic",
-          "@effect/platform-bun",
-          "@effect/sql-pg",
-          "@effect/platform-node-shared"
+          "effect"
         ]
       }
     ]
   },
   "include": [
     "src/**/*.ts"
-  ],
-  "exclude": [
-    "src/**/*.test.ts"
   ]
 }

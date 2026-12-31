@@ -36,8 +36,25 @@ jobs:
     timeout-minutes: 180
     env:
       DO_NOT_TRACK: "1"
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
+      # A secret that is missing is empty, and would only fail once the app is
+      # built, half an hour later.
+      - name: Check that every secret is there
+        env:
+          HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+          HAS_SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+          # Only Android needs it.
+          HAS_GOOGLE_PLAY_KEY: ${{ matrix.platform != 'android' || secrets.GOOGLE_PLAY_KEY != '' }}
+        run: |
+          missing=0
+          for name in EXPO_TOKEN SENTRY_AUTH_TOKEN GOOGLE_PLAY_KEY; do
+            has="HAS_$name"
+            if [ "${!has}" != true ]; then
+              echo "::error::The secret $name is missing or empty: gh secret set $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -58,5 +75,8 @@ jobs:
       - name: Build, then hand it to the testers
         working-directory: packages/gloups-mobile
         env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           PLATFORM: ${{ matrix.platform }}
+          # Without the symbols, a crash of this build could not be read.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: bun run "release:$PLATFORM"

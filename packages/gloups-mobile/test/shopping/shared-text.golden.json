@@ -1,0 +1,4468 @@
+[
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Peach",
+        "quantity": "2 large onions",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "strawberry",
+        "quantity": "1 large onion",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i2",
+        "name": "Rice",
+        "quantity": null,
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Chicken breasts",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Chicken breasts",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Eggs",
+        "quantity": "1 l",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Salmon fillets",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Radishes",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Onions",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- Peach (2 large onions)\n- strawberry (1 large onion)\n- Onions (2 boîtes)\n\nMeat and poultry\n- Chicken breasts (1,5 kg)\n\nSeafood\n- Salmon fillets (450g)\n\nDairy and eggs\n- Eggs (1 l)\n\nSavory pantry\n- Rice",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Peach",
+        "quantity": "2 large onions",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i0"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "strawberry",
+        "quantity": "1 large onion",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i1"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Onions",
+        "quantity": "2 boîtes",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i8"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Radishes",
+        "quantity": "une pincée",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i7"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Chicken breasts",
+        "quantity": "1,5 kg",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i3", "i4"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Salmon fillets",
+        "quantity": "450g",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i6"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Eggs",
+        "quantity": "1 l",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i5"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Rice",
+        "quantity": null,
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i2"],
+        "aisle": "grocery"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Mâche",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Filets de poulet",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Sel",
+        "quantity": "200 millilitres",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Poireaux",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Pain complet",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Mâche",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Pain complet",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Poireaux",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "riz basmati",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "pêche",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "oeuf",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i11",
+        "name": "Saumon",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i12",
+        "name": "Riz",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "riz basmati",
+        "quantity": "2 large onions",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "oignon",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Riz",
+        "quantity": "1",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Jus d'orange",
+        "quantity": null,
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "lait de coco",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Oignons",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i19",
+        "name": "Poireaux",
+        "quantity": "1",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "poireau",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i21",
+        "name": "poireau",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i22",
+        "name": "Filets de poulet",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "Lait",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Filets de poulet",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i25",
+        "name": "Sel",
+        "quantity": "1",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i26",
+        "name": "riz basmati",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i27",
+        "name": "oeuf",
+        "quantity": "une pincée",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i28",
+        "name": "Sel",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i29",
+        "name": "oignon",
+        "quantity": "50 cl",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i30",
+        "name": "Oignons",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i31",
+        "name": "Filets de poulet",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i32",
+        "name": "oeuf",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- Mâche (2 boîtes)\n- Poireaux (1,5 kg + 1 filet + 2 fillets)\n- pêche (50 cl)\n- oignon (50 cl + 2 filets)\n\nBoulangerie\n- Pain complet (700 g)\n\nBoucherie, volaille\n- Filets de poulet (1 boîte + une pincée + 2 boîtes)\n\nPoissonnerie\n- Saumon (1 fillet)\n\nCrèmerie, œufs\n- oeuf (une pincée)\n- Lait (50 cl)\n\nÉpicerie salée\n- Sel (1 + 0.5 kg)\n- riz basmati (2 large onions)\n- Riz (450g)\n\nBoissons\n- Jus d'orange",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "2 boîtes",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i0", "i5"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Poireaux",
+        "quantity": "1,5 kg + 1 filet + 2 fillets",
+        "tonight": false,
+        "usedFor": "Curry, Chili",
+        "ids": ["i3", "i7", "i19", "i20", "i21"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "pêche",
+        "quantity": "50 cl",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i9"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "oignon",
+        "quantity": "50 cl + 2 filets",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Curry",
+        "ids": ["i14", "i18", "i29", "i30"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Pain complet",
+        "quantity": "700 g",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i4", "i6"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "1 boîte + une pincée + 2 boîtes",
+        "tonight": true,
+        "usedFor": "Chili sin carne, riz, Curry, Chili",
+        "ids": ["i1", "i22", "i24", "i31"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "1 fillet",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i11"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "oeuf",
+        "quantity": "une pincée",
+        "tonight": true,
+        "usedFor": "Saumon, Curry",
+        "ids": ["i10", "i27", "i32"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Lait",
+        "quantity": "50 cl",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i23"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Sel",
+        "quantity": "1 + 0.5 kg",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Saumon",
+        "ids": ["i2", "i25", "i28"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "riz basmati",
+        "quantity": "2 large onions",
+        "tonight": false,
+        "usedFor": "Chili, Curry",
+        "ids": ["i8", "i13", "i26"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Riz",
+        "quantity": "450g",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i12", "i15"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "lait de coco",
+        "quantity": "0,8 kg",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i17"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Jus d'orange",
+        "quantity": null,
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i16"],
+        "aisle": "drinks"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Rice",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Milk",
+        "quantity": "2 boîtes",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Sparkling water",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Eggs",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "tomato",
+        "quantity": "3",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Chicken breasts",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "potatoes",
+        "quantity": "2 large onions",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Peach",
+        "quantity": "2 liters",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Rice",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Dish soap",
+        "quantity": "0.5 kg",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Sparkling water",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "Strawberries",
+        "quantity": "1 fillet",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "coconut milk",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Sparkling water",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Peach",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "potatoes",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": true
+      },
+      {
+        "id": "i16",
+        "name": "Chicken breasts",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "Sparkling water",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "rice",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i19",
+        "name": "Bread",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "Peaches",
+        "quantity": null,
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i21",
+        "name": "Potato",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i22",
+        "name": "Milk",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "Peach",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Radishes",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i25",
+        "name": "Sparkling water",
+        "quantity": "2",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i26",
+        "name": "Rice",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i27",
+        "name": "Dish soap",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i28",
+        "name": "Tomatoes",
+        "quantity": "2",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i29",
+        "name": "Eggs",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i30",
+        "name": "rice",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": true
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- tomato (2)\n- potatoes (2 large onions + 1 filet + 250 grams)\n- Peach (2 liters + 2 liters + 2)\n- Strawberries (1 fillet)\n- Radishes (1 filet)\n\nBakery\n- Bread (1 large onion)\n\nMeat and poultry\n- Chicken breasts (une pincée)\n\nDairy and eggs\n- Milk (2 boîtes + une pincée)\n\nSavory pantry\n- Rice (300 g + 1 filet + 1 boîte)\n\nDrinks\n- Sparkling water (1 + 1 large onion + 2 gousses)\n\nHousehold\n- Dish soap (0.5 kg)",
+    "lines": [
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "tomato",
+        "quantity": "2",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i4", "i28"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "potatoes",
+        "quantity": "2 large onions + 1 filet + 250 grams",
+        "tonight": true,
+        "usedFor": "Saumon, Chili sin carne, riz, Curry",
+        "ids": ["i6", "i15", "i21"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Peach",
+        "quantity": "2 liters + 2 liters + 2",
+        "tonight": true,
+        "usedFor": "Saumon, Curry, Dinner",
+        "ids": ["i7", "i14", "i20", "i23"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Strawberries",
+        "quantity": "1 fillet",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i11"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Radishes",
+        "quantity": "1 filet",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i24"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Bread",
+        "quantity": "1 large onion",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i19"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Chicken breasts",
+        "quantity": "une pincée",
+        "tonight": false,
+        "usedFor": "Saumon, Chili sin carne, riz",
+        "ids": ["i5", "i16"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Milk",
+        "quantity": "2 boîtes + une pincée",
+        "tonight": false,
+        "usedFor": "Chili, Curry",
+        "ids": ["i1", "i22"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Eggs",
+        "quantity": "2 filets + 2 boîtes",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i3", "i29"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Rice",
+        "quantity": "300 g + 1 filet + 1 boîte",
+        "tonight": true,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i0", "i8", "i18", "i26", "i30"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "coconut milk",
+        "quantity": "2 filets",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i12"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Sparkling water",
+        "quantity": "1 + 1 large onion + 2 gousses",
+        "tonight": true,
+        "usedFor": "Chili, Curry",
+        "ids": ["i2", "i10", "i13", "i17", "i25"],
+        "aisle": "drinks"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Dish soap",
+        "quantity": "0.5 kg",
+        "tonight": true,
+        "usedFor": "Curry, Dinner",
+        "ids": ["i9", "i27"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Saumon",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Sel",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Filets de poulet",
+        "quantity": "2 large onions",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Lait",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Oignons",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "oignon",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Filets de poulet",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Saumon",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "pêche",
+        "quantity": null,
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Mâche",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Pêches",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "Jus d'orange",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Tomates",
+        "quantity": "1",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "riz basmati",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Filets de poulet",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Pêches",
+        "quantity": "1 litre",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Œufs",
+        "quantity": "2",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "lait de coco",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Filets de poulet",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i19",
+        "name": "Pêches",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "Filets de poulet",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i21",
+        "name": "Tomates",
+        "quantity": "33 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i22",
+        "name": "Chocolat noir",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "Saumon",
+        "quantity": "1 fillet",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Saumon",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i25",
+        "name": "Tomates",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i26",
+        "name": "Poireaux",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- Oignons (3)\n- pêche (1 litre + 1,5 kg)\n- Mâche (200 millilitres)\n- Tomates (1 + 33 cl + 200 millilitres)\n- Poireaux (200 millilitres)\n\nBoucherie, volaille\n- Filets de poulet (2 large onions + 0.5 kg + 2)\n\nPoissonnerie\n- Saumon (250 grams + 2 + 1 fillet)\n\nÉpicerie salée\n- Sel (300 g)\n- riz basmati (1 l)\n\nBoissons\n- Jus d'orange (2 liters)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Oignons",
+        "quantity": "3",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i4", "i5"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "pêche",
+        "quantity": "1 litre + 1,5 kg",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i8", "i10", "i15", "i19"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "200 millilitres",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i9"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Tomates",
+        "quantity": "1 + 33 cl + 200 millilitres",
+        "tonight": true,
+        "usedFor": "Saumon, Dinner, Chili sin carne, riz",
+        "ids": ["i12", "i21", "i25"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Poireaux",
+        "quantity": "200 millilitres",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i26"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "2 large onions + 0.5 kg + 2",
+        "tonight": false,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i2", "i6", "i14", "i18", "i20"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "250 grams + 2 + 1 fillet",
+        "tonight": true,
+        "usedFor": "Curry, Chili, Saumon",
+        "ids": ["i0", "i7", "i23", "i24"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Lait",
+        "quantity": "1 large onion",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i3"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "tofu",
+        "checked": true,
+        "name": "Œufs",
+        "quantity": "2",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i16"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Sel",
+        "quantity": "300 g",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i1"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "riz basmati",
+        "quantity": "1 l",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i13"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "lait de coco",
+        "quantity": "450g",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i17"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Chocolat noir",
+        "quantity": "300 g",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i22"],
+        "aisle": "sweet"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Jus d'orange",
+        "quantity": "2 liters",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i11"],
+        "aisle": "drinks"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Salmon fillets",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Potato",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Peach",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Salmon fillets",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Dark chocolate",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Dark chocolate",
+        "quantity": "300 g",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Bread",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Salmon fillets",
+        "quantity": "1 kilo",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Onion",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Milk",
+        "quantity": "2 fillets",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Onion",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i11",
+        "name": "Peach",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- Potato (2 liters)\n- Peach (1 fillet)\n- Onion (2)\n\nBakery\n- Bread (1 kilo)\n\nSeafood\n- Salmon fillets (1 kilo)\n\nSweet pantry\n- Dark chocolate (300 g)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Potato",
+        "quantity": "2 liters",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i1"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Peach",
+        "quantity": "1 fillet",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i2", "i11"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Onion",
+        "quantity": "2",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i8", "i10"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Bread",
+        "quantity": "1 kilo",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i6"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Salmon fillets",
+        "quantity": "1 kilo",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i0", "i3", "i7"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "tofu",
+        "checked": true,
+        "name": "Milk",
+        "quantity": "2 fillets",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i9"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Dark chocolate",
+        "quantity": "300 g",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i4", "i5"],
+        "aisle": "sweet"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Oignons",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "poireau",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i2",
+        "name": "Mâche",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Riz",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Filets de poulet",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i5",
+        "name": "Oignons",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Pain complet",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "poireau",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Pain complet",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "tomate",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Tomates",
+        "quantity": "33 cl",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "oeuf",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Pain complet",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Épinards surgelés",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Poireaux",
+        "quantity": "1 kilo",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Filets de poulet",
+        "quantity": null,
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Saumon",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "poireau",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "poireau",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i19",
+        "name": "Sel",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "oeuf",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i21",
+        "name": "Pain complet",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i22",
+        "name": "Sel",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "riz basmati",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Sel",
+        "quantity": null,
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i25",
+        "name": "Tomates",
+        "quantity": "3",
+        "alternative": "turkey",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i26",
+        "name": "Pain complet",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i27",
+        "name": "Riz",
+        "quantity": "200 millilitres",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i28",
+        "name": "Épinards surgelés",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i29",
+        "name": "Chocolat noir",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i30",
+        "name": "Tomates",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i31",
+        "name": "poireau",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- Oignons (1 large onion)\n- poireau (1 large onion + 50 cl + 1 kilo + 2 fillets + 2 liters)\n- Mâche (2 fillets)\n- tomate (0.5 kg + 33 cl + 50 cl)\n\nBoulangerie\n- Pain complet (50 cl + 1,5 kg + 0,8 kg + 2 gousses)\n\nBoucherie, volaille\n- Filets de poulet (0,8 kg)\n\nPoissonnerie\n- Saumon (1 fillet)\n\nCrèmerie, œufs\n- oeuf (1)\n\nÉpicerie salée\n- Riz (200 millilitres)\n- Sel (1 kilo)\n\nSurgelés\n- Épinards surgelés (1,3 kg)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Oignons",
+        "quantity": "1 large onion",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i0", "i5"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "poireau",
+        "quantity": "1 large onion + 50 cl + 1 kilo + 2 fillets + 2 liters",
+        "tonight": true,
+        "usedFor": "Curry, Chili sin carne, riz, Saumon",
+        "ids": ["i1", "i7", "i14", "i17", "i18", "i31"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "2 fillets",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i2"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "tomate",
+        "quantity": "0.5 kg + 33 cl + 50 cl",
+        "tonight": false,
+        "usedFor": "Curry, Chili",
+        "ids": ["i9", "i10", "i25", "i30"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Pain complet",
+        "quantity": "50 cl + 1,5 kg + 0,8 kg + 2 gousses",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Curry, Saumon",
+        "ids": ["i6", "i8", "i12", "i21", "i26"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "0,8 kg",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i4", "i15"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "1 fillet",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i16"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "oeuf",
+        "quantity": "1",
+        "tonight": true,
+        "usedFor": "Chili",
+        "ids": ["i11", "i20"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Riz",
+        "quantity": "200 millilitres",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i3", "i27"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Sel",
+        "quantity": "1 kilo",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i19", "i22", "i24"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "riz basmati",
+        "quantity": "450g",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i23"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Chocolat noir",
+        "quantity": "2 fillets",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i29"],
+        "aisle": "sweet"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Épinards surgelés",
+        "quantity": "1,3 kg",
+        "tonight": true,
+        "usedFor": "Chili, Dinner",
+        "ids": ["i13", "i28"],
+        "aisle": "frozen"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "tomato",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i1",
+        "name": "Tomatoes",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Dark chocolate",
+        "quantity": "250 grams",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i3",
+        "name": "Frozen peas",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Frozen peas",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Potato",
+        "quantity": "450g",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Sparkling water",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Salmon fillets",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Dish soap",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Sparkling water",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "tomato",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "Frozen peas",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Frozen peas",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i13",
+        "name": "Peach",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Onion",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Bread",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Frozen peas",
+        "quantity": "33 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "Bread",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Onion",
+        "quantity": "2 fillets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i19",
+        "name": "Onion",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- tomato (200 millilitres + 3)\n- Potato (450g)\n- Peach (une pincée)\n- Onion (300 g)\n\nBakery\n- Bread (2 liters)\n\nSweet pantry\n- Dark chocolate (250 grams)\n\nFrozen\n- Frozen peas (1 l + 300 g + 200 millilitres + 33 cl)\n\nDrinks\n- Sparkling water (250 grams + une pincée)\n\nHousehold\n- Dish soap (1 l)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "tomato",
+        "quantity": "200 millilitres + 3",
+        "tonight": true,
+        "usedFor": "Chili, Saumon",
+        "ids": ["i0", "i1", "i10"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Potato",
+        "quantity": "450g",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i5"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Peach",
+        "quantity": "une pincée",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i13"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Onion",
+        "quantity": "300 g",
+        "tonight": true,
+        "usedFor": "Dinner, Saumon",
+        "ids": ["i14", "i18", "i19"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Bread",
+        "quantity": "2 liters",
+        "tonight": false,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i15", "i17"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Salmon fillets",
+        "quantity": "2 boîtes",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i7"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Dark chocolate",
+        "quantity": "250 grams",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i2"],
+        "aisle": "sweet"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Frozen peas",
+        "quantity": "1 l + 300 g + 200 millilitres + 33 cl",
+        "tonight": true,
+        "usedFor": "Curry, Saumon, Chili",
+        "ids": ["i3", "i4", "i11", "i12", "i16"],
+        "aisle": "frozen"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Sparkling water",
+        "quantity": "250 grams + une pincée",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i6", "i9"],
+        "aisle": "drinks"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Dish soap",
+        "quantity": "1 l",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i8"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "poireau",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "lait de coco",
+        "quantity": "300 g",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Jus d'orange",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Lait",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i4",
+        "name": "Filets de poulet",
+        "quantity": "300 g",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "lait de coco",
+        "quantity": "1 litre",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Œufs",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- poireau (0,8 kg)\n\nBoucherie, volaille\n- Filets de poulet (300 g)\n\nCrèmerie, œufs\n- Œufs (1 filet)\n\nÉpicerie salée\n- lait de coco (300 g + 1 litre)\n\nBoissons\n- Jus d'orange (50 cl)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "poireau",
+        "quantity": "0,8 kg",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i0"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "300 g",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i4"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Œufs",
+        "quantity": "1 filet",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i6"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Lait",
+        "quantity": "1 l",
+        "tonight": true,
+        "usedFor": "Saumon",
+        "ids": ["i3"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "lait de coco",
+        "quantity": "300 g + 1 litre",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i1", "i5"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Jus d'orange",
+        "quantity": "50 cl",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i2"],
+        "aisle": "drinks"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [],
+    "text": "My groceries\n\n",
+    "lines": []
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Saumon",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Œufs",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i2",
+        "name": "tomate",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Tomates",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Poireaux",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i5",
+        "name": "oignon",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Poireaux",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Oignons",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Papier cuisson",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Épinards surgelés",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Épinards surgelés",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "riz basmati",
+        "quantity": "3",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Saumon",
+        "quantity": "1 litre",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "oignon",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Oignons",
+        "quantity": null,
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Oignons",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i16",
+        "name": "Lait",
+        "quantity": "200 millilitres",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i17",
+        "name": "Tomates",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Filets de poulet",
+        "quantity": "33 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- tomate (2 + 1 large onion)\n- Poireaux (2 + 2 gousses)\n- oignon (2 boîtes + 2)\n\nBoucherie, volaille\n- Filets de poulet (33 cl)\n\nPoissonnerie\n- Saumon (3 l)\n\nCrèmerie, œufs\n- Œufs (2 filets)\n- Lait (200 millilitres)\n\nSurgelés\n- Épinards surgelés (500 g)\n\nMaison\n- Papier cuisson (300 g)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "tomate",
+        "quantity": "2 + 1 large onion",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Chili",
+        "ids": ["i2", "i3", "i17"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Poireaux",
+        "quantity": "2 + 2 gousses",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i4", "i6"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "oignon",
+        "quantity": "2 boîtes + 2",
+        "tonight": true,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i5", "i7", "i13", "i14", "i15"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "33 cl",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i18"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "3 l",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i0", "i12"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Œufs",
+        "quantity": "2 filets",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i1"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Lait",
+        "quantity": "200 millilitres",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i16"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "riz basmati",
+        "quantity": "3",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i11"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Épinards surgelés",
+        "quantity": "500 g",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i9", "i10"],
+        "aisle": "frozen"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Papier cuisson",
+        "quantity": "300 g",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i8"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Potato",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Tomatoes",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Radishes",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i3",
+        "name": "Bread",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Peaches",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Onion",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "strawberry",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Peach",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Bread",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Milk",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Strawberries",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": true
+      },
+      {
+        "id": "i11",
+        "name": "Radishes",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i12",
+        "name": "coconut milk",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Frozen peas",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i14",
+        "name": "Peaches",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "coconut milk",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Tomatoes",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "Salmon fillets",
+        "quantity": "0.5 kg",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Milk",
+        "quantity": "2 boîtes",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i19",
+        "name": "Strawberries",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "Onion",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i21",
+        "name": "Bread",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i22",
+        "name": "Frozen peas",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "potatoes",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Sparkling water",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": true
+      },
+      {
+        "id": "i25",
+        "name": "Eggs",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i26",
+        "name": "potatoes",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i27",
+        "name": "Onions",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i28",
+        "name": "Milk",
+        "quantity": "2",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i29",
+        "name": "Eggs",
+        "quantity": "1 boîte",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i30",
+        "name": "Strawberries",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i31",
+        "name": "Potato",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i32",
+        "name": "Strawberries",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- Potato (50 cl + 3 + 2 liters)\n- Tomatoes (3 + 1 large onion)\n- Radishes (0,8 kg)\n- Peaches (2 + 1 l + 1 l)\n- Onion (2 liters + 50 cl + 450g)\n- strawberry (1 + 1,5 kg + 2 filets + 3)\n\nBakery\n- Bread (300 g + 1 boîte + 2 gousses)\n\nSeafood\n- Salmon fillets (0.5 kg)\n\nDairy and eggs\n- Milk (2)\n- Eggs (1 kilo + 1 boîte)\n\nSavory pantry\n- coconut milk (1 l + 450g)\n\nFrozen\n- Frozen peas (3)\n\nDrinks\n- Sparkling water (1 l)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Potato",
+        "quantity": "50 cl + 3 + 2 liters",
+        "tonight": false,
+        "usedFor": "Chili, Curry",
+        "ids": ["i0", "i23", "i26", "i31"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Tomatoes",
+        "quantity": "3 + 1 large onion",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i1", "i16"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Radishes",
+        "quantity": "0,8 kg",
+        "tonight": true,
+        "usedFor": "Curry, Dinner",
+        "ids": ["i2", "i11"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Peaches",
+        "quantity": "2 + 1 l + 1 l",
+        "tonight": false,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i4", "i7", "i14"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Onion",
+        "quantity": "2 liters + 50 cl + 450g",
+        "tonight": false,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i5", "i20", "i27"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "strawberry",
+        "quantity": "1 + 1,5 kg + 2 filets + 3",
+        "tonight": true,
+        "usedFor": "Chili, Chili sin carne, riz",
+        "ids": ["i6", "i10", "i19", "i30", "i32"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Bread",
+        "quantity": "300 g + 1 boîte + 2 gousses",
+        "tonight": false,
+        "usedFor": "Saumon, Chili",
+        "ids": ["i3", "i8", "i21"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Salmon fillets",
+        "quantity": "0.5 kg",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i17"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Milk",
+        "quantity": "2",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Chili, Curry",
+        "ids": ["i9", "i18", "i28"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Eggs",
+        "quantity": "1 kilo + 1 boîte",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i25", "i29"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "coconut milk",
+        "quantity": "1 l + 450g",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i12", "i15"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Frozen peas",
+        "quantity": "3",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i13", "i22"],
+        "aisle": "frozen"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Sparkling water",
+        "quantity": "1 l",
+        "tonight": true,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i24"],
+        "aisle": "drinks"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "oeuf",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i1",
+        "name": "Lait",
+        "quantity": "250 grams",
+        "alternative": "turkey",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "riz basmati",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Lait",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "poireau",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i5",
+        "name": "oignon",
+        "quantity": "0,8 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Chocolat noir",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "poireau",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Oignons",
+        "quantity": "une pincée",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Mâche",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Œufs",
+        "quantity": "0,8 kg",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "tomate",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Saumon",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Poireaux",
+        "quantity": "450g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Chocolat noir",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i15",
+        "name": "Pain complet",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Tomates",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "Papier cuisson",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Pain complet",
+        "quantity": "1 litre",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i19",
+        "name": "Œufs",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i20",
+        "name": "Oignons",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i21",
+        "name": "Papier cuisson",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i22",
+        "name": "riz basmati",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "Saumon",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "poireau",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i25",
+        "name": "Oignons",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i26",
+        "name": "Lait",
+        "quantity": "2 liters",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- poireau (0.5 kg + 2 liters + 1 kilo)\n- oignon (0,8 kg + une pincée + 1 fillet)\n- Mâche (2 gousses)\n- tomate (1 kilo + 3)\n\nBoulangerie\n- Pain complet (1 litre)\n\nPoissonnerie\n- Saumon (1 large onion + 1 filet)\n\nCrèmerie, œufs\n- oeuf (2 + 0,8 kg + 3)\n- Lait (250 grams + 2 liters)\n\nÉpicerie salée\n- riz basmati (1 litre)\n\nÉpicerie sucrée\n- Chocolat noir (3)\n\nMaison\n- Papier cuisson (1,5 l)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "poireau",
+        "quantity": "0.5 kg + 2 liters + 1 kilo",
+        "tonight": true,
+        "usedFor": "Chili",
+        "ids": ["i4", "i7", "i13", "i24"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "oignon",
+        "quantity": "0,8 kg + une pincée + 1 fillet",
+        "tonight": false,
+        "usedFor": "Curry, Chili sin carne, riz, Saumon",
+        "ids": ["i5", "i8", "i20", "i25"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "2 gousses",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i9"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "tomate",
+        "quantity": "1 kilo + 3",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Curry",
+        "ids": ["i11", "i16"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Pain complet",
+        "quantity": "1 litre",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Saumon",
+        "ids": ["i15", "i18"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "1 large onion + 1 filet",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Saumon",
+        "ids": ["i12", "i23"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "oeuf",
+        "quantity": "2 + 0,8 kg + 3",
+        "tonight": true,
+        "usedFor": "Dinner, Chili",
+        "ids": ["i0", "i10", "i19"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Lait",
+        "quantity": "250 grams + 2 liters",
+        "tonight": true,
+        "usedFor": "Curry, Dinner",
+        "ids": ["i1", "i3", "i26"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "riz basmati",
+        "quantity": "1 litre",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i2", "i22"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Chocolat noir",
+        "quantity": "3",
+        "tonight": true,
+        "usedFor": "Chili",
+        "ids": ["i6", "i14"],
+        "aisle": "sweet"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Papier cuisson",
+        "quantity": "1,5 l",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i17", "i21"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Peaches",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i1",
+        "name": "Tomatoes",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "coconut milk",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "rice",
+        "quantity": "2 liters",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Frozen peas",
+        "quantity": "1 boîte",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "strawberry",
+        "quantity": "3",
+        "alternative": "turkey",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i6",
+        "name": "Strawberries",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Frozen peas",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Dish soap",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": false
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- Peaches (1 litre)\n- Tomatoes (1 fillet)\n- strawberry (300 g)\n\nSavory pantry\n- coconut milk (1 fillet)\n- rice (2 liters)\n\nFrozen\n- Frozen peas (1 boîte + 2 gousses)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Peaches",
+        "quantity": "1 litre",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i0"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Tomatoes",
+        "quantity": "1 fillet",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i1"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "strawberry",
+        "quantity": "300 g",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i5", "i6"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "coconut milk",
+        "quantity": "1 fillet",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i2"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "rice",
+        "quantity": "2 liters",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i3"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Frozen peas",
+        "quantity": "1 boîte + 2 gousses",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz",
+        "ids": ["i4", "i7"],
+        "aisle": "frozen"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Dish soap",
+        "quantity": "2 gousses",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i8"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "riz basmati",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i1",
+        "name": "Chocolat noir",
+        "quantity": "2 liters",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "oeuf",
+        "quantity": "2 filets",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "Pêches",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Filets de poulet",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Pain complet",
+        "quantity": "1 large onion",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Tomates",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Lait",
+        "quantity": "300 g",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "tomate",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i9",
+        "name": "Riz",
+        "quantity": null,
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili",
+        "tonight": true
+      },
+      {
+        "id": "i10",
+        "name": "Tomates",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "Sel",
+        "quantity": "1 l",
+        "alternative": "tofu",
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Riz",
+        "quantity": "une pincée",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Pêches",
+        "quantity": "1 litre",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i14",
+        "name": "Mâche",
+        "quantity": "200 millilitres",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i15",
+        "name": "Riz",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Mâche",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i17",
+        "name": "Saumon",
+        "quantity": "33 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Tomates",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i19",
+        "name": "Chocolat noir",
+        "quantity": "0.5 kg",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i20",
+        "name": "Sel",
+        "quantity": "1 boîte",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i21",
+        "name": "Pêches",
+        "quantity": "2 gousses",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i22",
+        "name": "riz basmati",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i23",
+        "name": "oeuf",
+        "quantity": "2 large onions",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i24",
+        "name": "Lait",
+        "quantity": "33 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- Pêches (2 gousses)\n- Tomates (1 boîte + 0.5 kg + 1,5 kg)\n- Mâche (200 millilitres + 1 fillet)\n\nBoulangerie\n- Pain complet (1 large onion)\n\nBoucherie, volaille\n- Filets de poulet (2 gousses)\n\nPoissonnerie\n- Saumon (33 cl)\n\nCrèmerie, œufs\n- oeuf (2 large onions)\n- Lait (33 cl)\n\nÉpicerie salée\n- riz basmati (3)\n- Riz (2)\n- Sel (1 l)\n\nÉpicerie sucrée\n- Chocolat noir (0.5 kg)",
+    "lines": [
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Pêches",
+        "quantity": "2 gousses",
+        "tonight": true,
+        "usedFor": "Chili sin carne, riz, Dinner, Curry",
+        "ids": ["i3", "i13", "i21"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Tomates",
+        "quantity": "1 boîte + 0.5 kg + 1,5 kg",
+        "tonight": true,
+        "usedFor": "Curry, Chili, Saumon",
+        "ids": ["i6", "i8", "i10", "i18"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "200 millilitres + 1 fillet",
+        "tonight": true,
+        "usedFor": "Saumon, Chili sin carne, riz",
+        "ids": ["i14", "i16"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Pain complet",
+        "quantity": "1 large onion",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i5"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "2 gousses",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i4"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "33 cl",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i17"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "oeuf",
+        "quantity": "2 large onions",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i2", "i23"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Lait",
+        "quantity": "33 cl",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i7", "i24"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "riz basmati",
+        "quantity": "3",
+        "tonight": true,
+        "usedFor": "Chili, Chili sin carne, riz",
+        "ids": ["i0", "i22"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Riz",
+        "quantity": "2",
+        "tonight": true,
+        "usedFor": "Chili",
+        "ids": ["i9", "i12", "i15"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": "tofu",
+        "checked": false,
+        "name": "Sel",
+        "quantity": "1 l",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i11", "i20"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Chocolat noir",
+        "quantity": "0.5 kg",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i1", "i19"],
+        "aisle": "sweet"
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Onion",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i1",
+        "name": "Bread",
+        "quantity": "2 boîtes",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i2",
+        "name": "Dish soap",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "strawberry",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Dinner",
+        "tonight": true
+      },
+      {
+        "id": "i4",
+        "name": "Chicken breasts",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i5",
+        "name": "coconut milk",
+        "quantity": "3",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Onion",
+        "quantity": "1 kilo",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Dinner",
+        "tonight": true
+      }
+    ],
+    "text": "My groceries\n\nFruits and vegetables\n- Onion (1 l)\n- strawberry (200 millilitres)\n\nMeat and poultry\n- Chicken breasts (2)\n\nHousehold\n- Dish soap (2)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Onion",
+        "quantity": "1 l",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i0", "i6"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "strawberry",
+        "quantity": "200 millilitres",
+        "tonight": true,
+        "usedFor": "Dinner",
+        "ids": ["i3"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Bread",
+        "quantity": "2 boîtes",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i1"],
+        "aisle": "bakery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Chicken breasts",
+        "quantity": "2",
+        "tonight": true,
+        "usedFor": "Saumon",
+        "ids": ["i4"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "coconut milk",
+        "quantity": "3",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i5"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Dish soap",
+        "quantity": "2",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i2"],
+        "aisle": "household"
+      }
+    ]
+  },
+  {
+    "language": "fr",
+    "items": [
+      {
+        "id": "i0",
+        "name": "Épinards surgelés",
+        "quantity": "50 cl",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": true
+      },
+      {
+        "id": "i1",
+        "name": "Mâche",
+        "quantity": "1 litre",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i2",
+        "name": "Poireaux",
+        "quantity": "1,5 kg",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i3",
+        "name": "oeuf",
+        "quantity": "1 fillet",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i4",
+        "name": "Tomates",
+        "quantity": "1,5 kg",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i5",
+        "name": "Poireaux",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i6",
+        "name": "Œufs",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i7",
+        "name": "Tomates",
+        "quantity": "250 grams",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i8",
+        "name": "Sel",
+        "quantity": "1,5 kg",
+        "alternative": "turkey",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i9",
+        "name": "poireau",
+        "quantity": "1 filet",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i10",
+        "name": "Pêches",
+        "quantity": "3",
+        "alternative": null,
+        "checked": false,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i11",
+        "name": "Oignons",
+        "quantity": "1 l",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i12",
+        "name": "Filets de poulet",
+        "quantity": "1",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Curry",
+        "tonight": false
+      },
+      {
+        "id": "i13",
+        "name": "Épinards surgelés",
+        "quantity": "200 millilitres",
+        "alternative": null,
+        "checked": true,
+        "usedFor": "Chili sin carne, riz",
+        "tonight": false
+      },
+      {
+        "id": "i14",
+        "name": "Jus d'orange",
+        "quantity": "2 large onions",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      },
+      {
+        "id": "i15",
+        "name": "Saumon",
+        "quantity": "2 fillets",
+        "alternative": "turkey",
+        "checked": false,
+        "usedFor": "Chili",
+        "tonight": false
+      },
+      {
+        "id": "i16",
+        "name": "Sel",
+        "quantity": "2 boîtes",
+        "alternative": "tofu",
+        "checked": true,
+        "usedFor": "Curry",
+        "tonight": true
+      },
+      {
+        "id": "i17",
+        "name": "Jus d'orange",
+        "quantity": "2",
+        "alternative": null,
+        "checked": false,
+        "usedFor": "Saumon",
+        "tonight": false
+      },
+      {
+        "id": "i18",
+        "name": "Pêches",
+        "quantity": "3",
+        "alternative": null,
+        "checked": true,
+        "usedFor": null,
+        "tonight": false
+      }
+    ],
+    "text": "Mes courses\n\nFruits et légumes\n- Mâche (1 litre)\n- Poireaux (200 millilitres + 1 filet)\n- Tomates (1,5 kg)\n- Pêches (3)\n\nBoucherie, volaille\n- Filets de poulet (1)\n\nPoissonnerie\n- Saumon (2 fillets)\n\nCrèmerie, œufs\n- oeuf (3)\n\nSurgelés\n- Épinards surgelés (50 cl)\n\nBoissons\n- Jus d'orange (2)",
+    "lines": [
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Mâche",
+        "quantity": "1 litre",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i1"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Poireaux",
+        "quantity": "200 millilitres + 1 filet",
+        "tonight": false,
+        "usedFor": "Chili sin carne, riz, Chili",
+        "ids": ["i2", "i5", "i9"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Tomates",
+        "quantity": "1,5 kg",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i4", "i7"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Pêches",
+        "quantity": "3",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i10", "i18"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": true,
+        "name": "Oignons",
+        "quantity": "1 l",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i11"],
+        "aisle": "produce"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Filets de poulet",
+        "quantity": "1",
+        "tonight": false,
+        "usedFor": "Curry",
+        "ids": ["i12"],
+        "aisle": "meat"
+      },
+      {
+        "alternative": "turkey",
+        "checked": false,
+        "name": "Saumon",
+        "quantity": "2 fillets",
+        "tonight": false,
+        "usedFor": "Chili",
+        "ids": ["i15"],
+        "aisle": "fish"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "oeuf",
+        "quantity": "3",
+        "tonight": false,
+        "usedFor": null,
+        "ids": ["i3", "i6"],
+        "aisle": "dairy"
+      },
+      {
+        "alternative": "turkey",
+        "checked": true,
+        "name": "Sel",
+        "quantity": "1,5 kg + 2 boîtes",
+        "tonight": true,
+        "usedFor": "Curry",
+        "ids": ["i8", "i16"],
+        "aisle": "grocery"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Épinards surgelés",
+        "quantity": "50 cl",
+        "tonight": true,
+        "usedFor": "Saumon, Chili sin carne, riz",
+        "ids": ["i0", "i13"],
+        "aisle": "frozen"
+      },
+      {
+        "alternative": null,
+        "checked": false,
+        "name": "Jus d'orange",
+        "quantity": "2",
+        "tonight": false,
+        "usedFor": "Saumon",
+        "ids": ["i14", "i17"],
+        "aisle": "drinks"
+      }
+    ]
+  }
+]

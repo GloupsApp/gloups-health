@@ -20,4 +20,8 @@ export const common: Messages<typeof en> = {
   openSettings: "Ouvrir les réglages",
   retry: "Réessayer",
   save: "Enregistrer",
+  /** In place of a screen that failed. */
+  unavailable: "Cet écran n’a pas pu s’afficher. Réessaie dans un instant.",
+  usedUp:
+    "L’IA est indisponible pour le moment. Réessaie plus tard, rien n’a été décompté.",
 };

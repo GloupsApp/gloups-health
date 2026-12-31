@@ -6,7 +6,8 @@
 #   ~/.config/gloups/secrets/asc-api-key.json ({ "key_id", "issuer_id", "key" })
 # - Google Play service account: ~/.config/gloups/secrets/google-service-account.json
 #
-# Run from packages/gloups-mobile: `fastlane ios check`, `fastlane android check`.
+# Run from packages/gloups-mobile: `fastlane ios check`, `fastlane ios hand_out`,
+# `fastlane android check`.
 
 ASC_API_KEY = File.expand_path("~/.config/gloups/secrets/asc-api-key.json")
 
@@ -15,6 +16,17 @@ platform :ios do
   lane :check do
     latest = latest_testflight_build_number(api_key_path: ASC_API_KEY)
     UI.success("App Store Connect key works, latest TestFlight build: #{latest}")
+  end
+
+  desc "Gives the testers the latest build, once upload:ios has sent it"
+  lane :hand_out do
+    upload_to_testflight(
+      api_key_path: ASC_API_KEY,
+      distribute_only: true,
+      groups: ["Gloups health checks"],
+      # They are internal testers: Apple has nothing to review.
+      submit_beta_review: false
+    )
   end
 end
 

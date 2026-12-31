@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "noEmit": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect",
+          "@effect/vitest",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/platform-node",
+          "@effect/platform-node-shared"
+        ],
+        "allowedExperimentalApis": [
+          "effect",
+          "@effect/vitest",
+          "@effect/ai-anthropic",
+          "@effect/platform-bun",
+          "@effect/platform-node",
+          "@effect/platform-node-shared"
+        ]
+      }
+    ]
+  }
+}

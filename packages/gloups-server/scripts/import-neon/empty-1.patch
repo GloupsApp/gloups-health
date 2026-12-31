@@ -1,0 +1,83 @@
+diff --git a/alchemy.run.ts b/alchemy.run.ts
+index 766ed26..d7f95c0 100644
+--- a/alchemy.run.ts
++++ b/alchemy.run.ts
+@@ -38,8 +38,8 @@ export const gloups = Effect.gen(function* deployGloups() {
+     }).pipe(adopt(true));
+   }
+
+-  // People's journal lives in this Worker's own classes: no deploy may drop them.
+-  const api = yield* GloupsWorker.pipe(RemovalPolicy.protect(prod));
++  // About to be emptied, on purpose: docs/cutover.md.
++  const api = yield* GloupsWorker;
+
+   const revenueCatProjectId = yield* Config.String(
+     "REVENUECAT_PROJECT_ID"
+diff --git a/packages/gloups-server/src/Identity/AccountsDb.ts b/packages/gloups-server/src/Identity/AccountsDb.ts
+index fcb9b46..a8d8cc0 100644
+--- a/packages/gloups-server/src/Identity/AccountsDb.ts
++++ b/packages/gloups-server/src/Identity/AccountsDb.ts
+@@ -1,6 +1,4 @@
+ import * as Cloudflare from '@alchemy.run/cloudflare';
+-import * as Alchemy from 'alchemy';
+-import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+
+ /**
+  * Accounts, sessions, connected agents and what the model cost, kept and read
+@@ -12,4 +10,4 @@ import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+ export const AccountsDb = Cloudflare.D1.Database('AccountsDb', {
+   jurisdiction: 'eu',
+   migrations: `${import.meta.dirname}/../../migrations/accounts`,
+-}).pipe(RemovalPolicy.protect(Alchemy.Stack.useSync(({ stage }) => stage === 'prod')));
++});
+diff --git a/packages/gloups-server/src/Library/CatalogBucket.ts b/packages/gloups-server/src/Library/CatalogBucket.ts
+index 0a59953..b9ba124 100644
+--- a/packages/gloups-server/src/Library/CatalogBucket.ts
++++ b/packages/gloups-server/src/Library/CatalogBucket.ts
+@@ -1,5 +1,6 @@
+ import * as Cloudflare from '@alchemy.run/cloudflare';
+ import * as Alchemy from 'alchemy';
++import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+
+ /**
+  * Pictures of products, and the catalogues phones download. Production's bucket
+@@ -12,4 +13,4 @@ export const CatalogBucket = Cloudflare.R2.Bucket(
+     locationHint: 'weur' as const,
+     forceDestroy: stage !== 'prod',
+   })),
+-);
++).pipe(RemovalPolicy.protect());
+diff --git a/packages/gloups-server/src/Library/LibraryDb.ts b/packages/gloups-server/src/Library/LibraryDb.ts
+index 97fa4f3..397b2f6 100644
+--- a/packages/gloups-server/src/Library/LibraryDb.ts
++++ b/packages/gloups-server/src/Library/LibraryDb.ts
+@@ -1,6 +1,4 @@
+ import * as Cloudflare from '@alchemy.run/cloudflare';
+-import * as Alchemy from 'alchemy';
+-import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+
+ /**
+  * The national catalogue, products, additives and shared estimates, in the EU.
+@@ -9,4 +7,4 @@ import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+ export const LibraryDb = Cloudflare.D1.Database('LibraryDb', {
+   jurisdiction: 'eu',
+   migrations: `${import.meta.dirname}/../../migrations/library`,
+-}).pipe(RemovalPolicy.protect(Alchemy.Stack.useSync(({ stage }) => stage === 'prod')));
++});
+diff --git a/packages/gloups-server/src/Photos/PhotosBucket.ts b/packages/gloups-server/src/Photos/PhotosBucket.ts
+index 9290caa..2180d35 100644
+--- a/packages/gloups-server/src/Photos/PhotosBucket.ts
++++ b/packages/gloups-server/src/Photos/PhotosBucket.ts
+@@ -1,5 +1,6 @@
+ import * as Cloudflare from '@alchemy.run/cloudflare';
+ import * as Alchemy from 'alchemy';
++import * as RemovalPolicy from 'alchemy/RemovalPolicy';
+
+ /**
+  * Meals' photos and their smaller copies, stored in the EU. Production's bucket
+@@ -13,4 +14,4 @@ export const PhotosBucket = Cloudflare.R2.Bucket(
+     locationHint: 'weur' as const,
+     forceDestroy: stage !== 'prod',
+   })),
+-);
++).pipe(RemovalPolicy.protect());

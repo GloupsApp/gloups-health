@@ -8,8 +8,9 @@ import {
   CardHeader,
   CardTitle,
   Wordmark,
-} from "../components/ui";
-import { AppRoute } from "../routes";
+} from "#components/ui";
+
+import { AppRoute } from "../routes.ts";
 
 export const HomePage = <M>(h: Html.H<M>) =>
   h.div(

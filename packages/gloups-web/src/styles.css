@@ -16,7 +16,7 @@
     color-scheme: light dark;
   }
   body {
-    @apply bg-page text-foreground min-h-dvh font-sans antialiased;
+    @apply bg-page text-foreground min-h-dvh font-sans wrap-anywhere antialiased;
     background-image: var(--page-gradient);
   }
 }

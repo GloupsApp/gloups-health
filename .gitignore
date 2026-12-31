@@ -14,18 +14,17 @@ __pycache__/
 *.py[cod]
 packages/gloups-mobile/ios/
 packages/gloups-mobile/android/
-packages/gloups-mobile/.rnstorybook/storybook.requires.ts
-packages/gloups-mobile/sentry.options.json
-packages/gloups-mobile/observability-artifacts/
 
 # Runtime logs and tool caches
 *.log
 *.log.*
 .cache/
 .metro-health-check*
+/snapshot-fallback.png
 
 # Local workspaces, state and editor files
-/.alchemy/
+.alchemy/
+.catalog/
 /.claude/
 .local/
 .nx/
@@ -59,10 +58,6 @@ Thumbs.db
 *.mobileprovision
 credentials.json
 google-service-account*.json
-packages/gloups-server/data/
-
-# Eval photos are downloaded on demand.
-packages/gloups-server/eval/photos/
 
 # fastlane run output
 packages/gloups-mobile/fastlane/report.xml
