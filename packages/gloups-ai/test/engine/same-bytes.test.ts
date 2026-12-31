@@ -31,7 +31,7 @@ describe('the requests of today, byte for byte', () => {
             ...said,
             ...limitsOf(golden),
             caller: { ...sam, language },
-            effort: golden.purpose === 'photo' ? 'medium' : 'low',
+            effort: 'medium',
             purpose: golden.purpose,
           }).pipe(Stream.runDrain, Effect.provide(layer));
           expect(bodies).toEqual([...expected]);

@@ -35,7 +35,7 @@ The others are read only for Claude:
 | `ANTHROPIC_API_KEY` | Every call fails with `ai_credential_invalid`, and none leaves |
 | `ANTHROPIC_API_URL` | `https://api.anthropic.com` |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5`, for words |
-| `ANTHROPIC_PHOTO_MODEL` | `claude-sonnet-5-5`, for any call that carries a photo |
+| `ANTHROPIC_PHOTO_MODEL` | `claude-haiku-5-5`, for any call that carries a photo |
 
 A key at hand is no reason to use it: who answers is written in the privacy
 policy and in the app's consent, so it changes with them, in one pull request.

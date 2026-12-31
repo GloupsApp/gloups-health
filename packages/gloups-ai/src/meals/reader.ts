@@ -33,7 +33,7 @@ type Asked = Pick<Question<unknown>, 'caller' | 'image' | 'purpose' | 'system' |
 
 /** Every plate is estimated the same way, but a photo, which is new. */
 const estimated = (asked: Asked) =>
-  answerTo({ ...asked, answer: Estimation, effort: 'low', tools: [foodTable(asked.caller.language)] }).pipe(
+  answerTo({ ...asked, answer: Estimation, effort: 'medium', tools: [foodTable(asked.caller.language)] }).pipe(
     Effect.map(({ model, value }) => ({ estimation: ground(value, asked.caller.language), model })),
   );
 

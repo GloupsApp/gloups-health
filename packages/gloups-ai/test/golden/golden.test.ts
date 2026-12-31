@@ -93,7 +93,7 @@ describe.each(asked)('$id', ({ golden, id, language }) => {
           inference_geo: 'us',
           max_tokens: 16_000,
           model: seesPhoto ? SONNET : 'claude-haiku-5-5',
-          output_config: { effort: golden.purpose === 'photo' ? 'medium' : 'low' },
+          output_config: { effort: 'medium' },
         });
         expect(Arr.map(request.tools ?? [], ({ name }) => name)).toEqual(TOOLS[golden.purpose] ?? []);
       }

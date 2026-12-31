@@ -77,7 +77,7 @@ const answering = (request: CoachRequest): Stream.Stream<CoachEvent, AiFailure, 
     const made = nothingMade();
     return rounds({
       caller: request,
-      effort: 'low',
+      effort: 'medium',
       max: MAX_ROUNDS,
       // Out of rounds, the turn says what it did.
       mustAnswer: false,

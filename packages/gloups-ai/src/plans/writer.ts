@@ -45,7 +45,7 @@ export const PlanWriterLive = Layer.effect(
         write(asked, (brief) => ({
           answer: MealIdeas,
           caller: brief,
-          effort: 'low',
+          effort: 'medium',
           parts: { key: 'ideas', item: MealIdea },
           purpose: 'ideas',
           system: IDEAS_SYSTEM_PROMPT,
@@ -55,7 +55,7 @@ export const PlanWriterLive = Layer.effect(
         write(asked, (brief) => ({
           answer: WeekAnswer,
           caller: brief,
-          effort: 'low',
+          effort: 'medium',
           parts: { key: 'meals', item: WeekMeal },
           purpose: 'week',
           system: WEEK_SYSTEM_PROMPT,
@@ -65,8 +65,7 @@ export const PlanWriterLive = Layer.effect(
         write(asked, (brief) => ({
           answer: CookableBatch,
           caller: brief,
-          // Most of the wait is the writing, not the thinking, and the prompt keeps the answer lean.
-          effort: 'low',
+          effort: 'medium',
           parts: { key: 'recipes', item: RecipeAnswer },
           purpose: brief.swap === undefined ? 'batch' : 'batch-swap',
           system: BATCH_SYSTEM_PROMPT,
